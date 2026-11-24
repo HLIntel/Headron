@@ -29,6 +29,11 @@ by HEADRON_ROOT.
 Note: the run command is `uvx --from headron-software headron-mcp`. Bare
 `uvx headron-software` fails because the binary is named headron-mcp.
 
+Toolchain notes: Python ≥ 3.11, managed by uv — never a system Python change.
+Homebrew is optional (language packs only); do not set
+`HOMEBREW_NO_INSTALL_FROM_API=1`, which forces a multi-gigabyte tap clone, and
+expect source builds (slow) on macOS releases that do not have bottles yet.
+
 Tools (14): headron, port, route, gate, steps, failures, successes, proof,
 mind_classify, mind_plan, mind_route, mind_health, mind_receipts, mind_search.
 
