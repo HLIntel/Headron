@@ -10,7 +10,7 @@ Headron Harness is a separate workspace and runtime that can consume the public 
 
 The platform separates open-source engine capabilities from private hosted and enterprise infrastructure:
 
-| Capability | Open source (MIT, `HLIntel/Headron`) | Private / Hosted (`HLIntel`, `HeadronLayer`) |
+| Capability | Open source (MIT, `HLIntel/Headron`) | Private / Hosted (private organizations) |
 |---|---|---|
 | Core verification engine | Deterministic gates, invariants, and local verifier | None |
 | Evidence & receipts | Tamper-evident receipts and signature validators | Cross-repository audit retention |

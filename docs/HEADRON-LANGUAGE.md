@@ -62,6 +62,42 @@ program that validates and says nothing.
 Refused rather than accepted: `schema`, `atlas_version` — these are DERIVED, from the schema's own `const` and from `VERSION`, and writing either one in a program is a second declaration of a value that already has one. An unknown key, a repeated key, an unclosed block and a bare word where a quoted string belongs are each refused with the line that holds them.
 <!-- END generated: headron-surface -->
 
+## The canonical program shape
+
+Every valid program is the same skeleton; the four shipped examples are its
+references. `schema` and `atlas_version` are DERIVED (writing either is
+refused). What the compiled contract REQUIRES as a declared value:
+
+| write | required because the contract holds |
+|---|---|
+| `task <id> { … }` | `task_id` |
+| `objective <value>` | `objective` — the one sentence nothing in the tree can derive |
+| `profile <value>` | `task_profile` |
+| `change <value>` | `change_class` |
+| `status <value>` | `status` |
+| `scope { allow … }` | `allowed_paths` |
+| `commands { allow … }` | `allowed_commands` |
+| `effects { … }` | `effects` |
+| `budget { … }` | `budgets` |
+| `accept { … }` | `acceptance` |
+
+Everything else is optional and load-bearing when present: `target`, `route`,
+`uses`, `model`, `agent`, `base`, `forbid`, the `network`/`side_effects`
+lines, `prove`, `risk`, `watch`, and — only where the parent holds more — a
+`delegate { … }` that stays inside `budget { … }` on every axis. A
+high-impact effect (`delegate`, `deploy`, `money`, `external`) must also be
+named in `approval { … }`: an effect with no token to bind is a control
+declared and never reached.
+
+The examples are the shape's four instances: the delegate example (an
+orchestrator handing down a smaller ceiling), the deploy example (a command
+that derives a `deploy` effect and binds its approval), the review example
+(the narrowest program — a role that may not edit, no network, no approval),
+and the polyglot example (a boundary: two `uses`, the polyglot profile that
+answers for it, and a `route` inside its own spans). All four compile with
+`headron compile`, and an example that stops compiling is a bug in the
+language, not in the example.
+
 ## The lessons a program carries
 
 `watch { <shape> … }` names the `agent_failure_modes` entries this task checks its own steps against.
