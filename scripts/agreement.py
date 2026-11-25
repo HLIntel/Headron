@@ -28,6 +28,7 @@ import subprocess
 import sys
 
 from atlascore import ROOT, atlas, diff_names, rel, root_coherence_error, text_of, tracked
+from headron_mcp import FEATURED, MIND_API, TOOL, UNOFFERED
 
 
 def _file_of(reference: str) -> str:
@@ -287,6 +288,27 @@ def named_verbs(text: str) -> set[tuple[str, tuple[str, ...]]]:
     return {(verb, ()) for verb in NAMED_VERB.findall(text)}
 
 
+# Only a backticked argv example is an instruction to a hosted agent; a bare ["git", ...] is code.
+MCP_ARGV = re.compile(r'`\["([a-z][a-z0-9_-]*)"\s*,')
+
+
+def mcp_argv_errors(surface: str, text: str) -> list[str]:
+    """An MCP example `["verify", ...]` must name a verb the read-only route actually offers.
+
+    SECOND SIGHTING of a documented step naming a dead command: the check above reads `headron <verb>`
+    and "the <verb> verb", but a hosted agent is told to call the MCP tool with argv — and `verify`
+    is refused there because it runs gates. A first step copied from llms.txt then exits with a refusal.
+    """
+    if surface not in ENTRY_SURFACES:
+        return []
+    offered = {TOOL, *FEATURED, *MIND_API}
+    return [
+        f"{surface} tells a hosted agent to call MCP argv {verb!r}, which the read-only route refuses"
+        for verb in sorted(set(MCP_ARGV.findall(text)))
+        if verb not in offered or verb in UNOFFERED
+    ]
+
+
 def documented_command_errors() -> list[str]:
     """Every tracked document and first-contact surface names only commands and flags this CLI has.
 
@@ -312,6 +334,7 @@ def documented_command_errors() -> list[str]:
     for surface in sorted(written | (set(ENTRY_SURFACES) - set(missing))):
         text = text_of(ROOT / surface, errors="replace")
         prose = named_verbs(text) if surface in ENTRY_SURFACES else set()
+        errors += mcp_argv_errors(surface, text)
         for verb, flags in sorted(documented_commands(text) | prose):
             absent = [f"{verb} {flag}" for flag in flags if flag not in parsed[verb]] if verb in parsed else []
             absent += [verb] if verb not in parsed and verb not in own_flags else []

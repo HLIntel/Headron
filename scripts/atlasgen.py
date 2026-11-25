@@ -271,8 +271,8 @@ def llms_txt() -> str:
         # HOSTED FIRST: a host such as Headron Desktop attaches the `headron` MCP tool to every agent it runs;
         # the link-reader's first reply would open each session with a pitch, so a hosted agent skips it.
         "**First reply**: act; ask for a task only if none was given. "
-        "With `headron`, skip this reply; `[\"port\", \"<file>\"]` before edits; `[\"verify\"]` before done. "
-        "No shell: [CHAT.md](CHAT.md), skill first.",
+        "MCP: `[\"port\", \"<file>\"]` before edits, `[\"proof\", \"<file>\"]` for gates; read-only; "
+        "`headron verify` on the CLI before done. No shell: [CHAT.md](CHAT.md), skill first.",
         "",
         "## Verbs",
         "",

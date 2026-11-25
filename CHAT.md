@@ -9,7 +9,7 @@
 
 **Start with the task.** Use the smallest relevant context, route changed files to their declared checks, and run checks when tools are available and authorized. Otherwise state what remains unverified and give the next actionable step.
 
-**Hosted** (a `headron` tool is attached): call it with argv — `["route", "<file>"]`, `["gate", "<file>"]`, `["failures"]` — instead of fetching; skip the skill install and the first reply. The processes below still hold.
+**Hosted** (a `headron` tool is attached): call it with argv — `["route", "<file>"]`, `["gate", "<file>"]`, `["failures"]` — instead of fetching; skip the skill install and the first reply. Typed tools answer the same questions by name: `port`, `route`, `gate`, `steps`, `failures`, `successes`, `proof`; the Mind tools route an agent's work. Names and arguments are declared in `llms-install.md`. The route is read-only and never runs verification. The processes below still hold.
 
 **Raw base** `R` = `https://raw.githubusercontent.com/HLIntel/Headron/main/`. Every path below is relative to `R`: fetch it, never recall it.
 
