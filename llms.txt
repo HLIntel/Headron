@@ -9,7 +9,7 @@
 - **`headron init` writes:** AGENTS.md, CLAUDE.md, .mcp.json, .codex/config.toml, .cursor/mcp.json, .git/hooks/pre-commit. `--dry-run` previews; `--no-wiring` skips hooks/config; `headron enforce uninstall` restores hooks.
 - **Mind API:** optional hosted verifier. CLI and local MCP work 100% offline and free with no key or account.
 
-**First reply**: act; ask for a task only if none was given. With `headron`, skip this reply; `["port", "<file>"]` before edits; `["verify"]` before done. No shell: [CHAT.md](CHAT.md), skill first.
+**First reply**: act; ask for a task only if none was given. MCP: `["port", "<file>"]` before edits, `["proof", "<file>"]` for gates; read-only; `headron verify` on the CLI before done. No shell: [CHAT.md](CHAT.md), skill first.
 
 ## Verbs
 

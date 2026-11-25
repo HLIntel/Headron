@@ -84,7 +84,17 @@ def verify_flags_case(module: ModuleType) -> None:
     named = named_verbs("use the report verb, then the `gate` verb; a verb alone is no name")
     if named != {("report", ()), ("gate", ())}:
         raise SystemExit(f"FAIL named_verbs misread prose: {sorted(named)}")
+    from agreement import mcp_argv_errors
+
+    dead = mcp_argv_errors("llms.txt", 'MCP: `["verify", "<file>"]` before done; `["port", "<file>"]` first.')
+    if dead != ["llms.txt tells a hosted agent to call MCP argv 'verify', which the read-only route refuses"]:
+        raise SystemExit(f"FAIL mcp_argv_errors missed a refused verb or fired on a live one: {dead}")
+    if mcp_argv_errors("changelog.md", 'code: ["git", "status"]') or mcp_argv_errors("llms.txt", ""):
+        raise SystemExit("FAIL mcp_argv_errors read code or an empty surface as an MCP instruction")
     module.CASES.append(("verify's promised flags parse and reach verify.py", "a documented flag that exits 2"))
+    module.CASES.append(
+        ("a hosted step naming a refused MCP verb is refused", "an argv example exiting with a refusal")
+    )
     print("  ok    verify's promised flags parse and reach verify.py")
 
 
