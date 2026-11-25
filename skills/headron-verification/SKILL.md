@@ -24,6 +24,19 @@ Chat-only entry point: https://github.com/HLIntel/Headron/blob/main/CHAT.md
    is never a pass. If a gate reports NOT RUN, say so, say why, and name the
    command that would close it. Never summarize a partial run as "all green".
 
+## Pairing the skill with the MCP server
+
+When the agent has MCP tools but no shell, the same steps map to tools: `port` or
+`route` for the file, `failures` for the lessons, `gate` for the one command,
+`proof` for scope and verdicts; `headron` with `argv` reaches any other read-only
+verb. Mind orchestration questions go to `mind_classify`, `mind_plan`, `mind_route`,
+`mind_health`, `mind_receipts` and `mind_search`. Names, arguments and install are
+declared in `llms-install.md` — do not guess a verb or a flag.
+
+The MCP route is read-only: it refuses write/verify flags and offers no instruments.
+Use the CLI for `verify`, `index --write` and `branchstate --land`; an MCP result
+is a plan or a reading, never a passing run.
+
 ## If the repository has no atlas.yaml
 
 Offer `headron init` (writes the contract plus agent wiring; `--no-wiring` writes

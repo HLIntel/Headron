@@ -29,6 +29,27 @@ python scripts/branchstate.py --land                        # land a branch (nev
 
 Hooks: shell `headron shell --json "<cmd>"` · edit `headron port <file> --line` · done `headron verify`
 
+## When you only have MCP tools (no shell)
+
+The read-only MCP server answers the same questions as the CLI above. Pair the intent with the tool;
+the full tool list and install block live in `llms-install.md`, not here.
+
+| Intent | MCP tool | CLI equivalent |
+|---|---|---|
+| What does this file need? | `port` (target) | `atlas.py port` |
+| Which pack owns this path? | `route` (path) | `atlas.py route` |
+| What is the one command for gate X? | `gate` (path, gate) | `atlas.py gate` |
+| Ordered plan for this runtime | `steps` (path, runtime) | `atlas.py steps` |
+| Known mistakes on this task | `failures` (for) | `atlas.py failures` |
+| Moves that replaced them | `successes` (for) | `atlas.py successes` |
+| Scope, gates and measured verdicts | `proof` (path, task, change) | `atlas.py proof` |
+| Anything else, by argv | `headron` (argv) | `headron <argv>` |
+| Agent-routing questions | `mind_classify` / `mind_plan` / `mind_route` / `mind_health` / `mind_receipts` / `mind_search` | hosted Mind |
+
+The MCP route is **read-only by construction**: it refuses `--write`, `--run`, `--fix` and `proof
+--verify`, and offers no instruments. Editing, verification and landing stay on the CLI. An MCP
+answer is a plan, never a passing run — run the gate and read its exit code before saying done.
+
 ## Rules that fail the build
 
 1. No count typed into prose — generate it or name the instrument that prints it.
