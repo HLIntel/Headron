@@ -42,9 +42,10 @@ def run(module: ModuleType):
     consumer_placement_cases()
     consumer_check_cases()
     compile_output_cases()
-    from atlas_gate_adoption_test import gate_adoption_cases
+    from atlas_gate_adoption_test import gate_adoption_cases, gate_root_cases
 
     gate_adoption_cases(CASES)
+    gate_root_cases(CASES)
     lesson_cases()
     skill_tax_cases()
     rescue_tag_cases()

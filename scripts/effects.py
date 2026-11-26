@@ -167,8 +167,13 @@ def classify(event: str, args: tuple[Any, ...]) -> tuple[str, str, str] | None:
         return "write", "", f"{event} {target}"
     if event == "subprocess.Popen":
         executable, argv = args[0], args[1]
-        first = executable or (argv if isinstance(argv, (str, bytes)) else (list(argv) or [""])[0])
-        exe = os.path.basename(os.fsdecode(first).split()[0]) if first else ""
+        if executable:
+            exe = os.path.basename(os.fsdecode(executable))
+        elif not isinstance(argv, (str, bytes)):
+            first = (list(argv) or [""])[0]
+            exe = os.path.basename(os.fsdecode(first)) if first else ""
+        else:
+            exe = os.path.basename(os.fsdecode(argv).split()[0]) if argv else ""
         return "spawn", exe, f"start {exe}"
     if event in ("os.posix_spawn", "os.exec", "os.spawn"):
         exe = os.path.basename(os.fsdecode(args[0])) if args else ""

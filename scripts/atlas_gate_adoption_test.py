@@ -1,6 +1,7 @@
 """Gate adoption regression cases."""
 
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -116,3 +117,29 @@ def gate_adoption_cases(CASES: list) -> None:
         )
     )
     print("  ok    a formatter runs only where adopted, and a tool never reads a dialect it cannot parse")
+
+
+def gate_root_cases(CASES: list) -> None:
+    """A landing gate runs against the clean checkout it was given, never an inherited HEADRON_ROOT."""
+    import branchstate
+
+    probe = [sys.executable, "-c", "import os; print(os.environ.get('HEADRON_ROOT', ''))"]
+    with tempfile.TemporaryDirectory() as clean, tempfile.TemporaryDirectory() as elsewhere:
+        old = os.environ.get("HEADRON_ROOT")
+        os.environ["HEADRON_ROOT"] = elsewhere
+        try:
+            code, out = branchstate.run_gate(probe, Path(clean))
+        finally:
+            if old is None:
+                os.environ.pop("HEADRON_ROOT", None)
+            else:
+                os.environ["HEADRON_ROOT"] = old
+        if code != 0 or out.strip() != str(Path(clean)):
+            raise SystemExit(f"FAIL a landing gate saw HEADRON_ROOT={out.strip()!r}, expected its clean checkout")
+    CASES.append(
+        (
+            "a landing gate runs with HEADRON_ROOT pinned to its clean checkout",
+            "an inherited HEADRON_ROOT pointed the gate at another tree",
+        )
+    )
+    print("  ok    a landing gate runs with HEADRON_ROOT pinned to its clean checkout")
