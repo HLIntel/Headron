@@ -101,6 +101,12 @@ def spawn_cases() -> None:
     allowed = _run(effects.Declared({"spawn"}, {os.path.basename(sys.executable)}), spawn)
     if allowed.status != "ok":
         _fail("a spawn of a declared capability was refused", allowed)
+    # An executable or argv[0] whose directory has a space names the binary, not the path's first word.
+    spaced = "/Applications/My Tools/bin/git"
+    for args in ((spaced, ["git"], None, None), (None, [spaced, "status"], None, None)):
+        found = effects.classify("subprocess.Popen", args)
+        if not found or found[1] != "git":
+            _fail(f"a spawn of {args[:2]} classified as {found}, not git")
 
 
 def net_cases() -> None:

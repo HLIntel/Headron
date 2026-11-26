@@ -430,7 +430,7 @@ def run_gate(gate: list[str], cwd: Path, keep: int = 4096) -> tuple[int, str]:
     """
     from gaterunner import run
 
-    done = run(gate, cwd=cwd, timeout=GATE_SECONDS, keep=keep, merge=True)
+    done = run(gate, cwd=cwd, env={**os.environ, "HEADRON_ROOT": str(cwd)}, timeout=GATE_SECONDS, keep=keep, merge=True)
     return done.returncode, done.stdout
 
 
