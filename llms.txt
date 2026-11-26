@@ -35,8 +35,9 @@
 ## Records
 
 - `.agent/bootstrap.json`: this entry as JSON · `.agent/facts.json`: every published figure
-- `AGENTS.md`/`CLAUDE.md`: agent runtimes; rules for changing Headron itself · `CHAT.md`: a chat with no shell
+- `AGENTS.md`/`CLAUDE.md`: agent runtimes; rules for changing Headron itself
 - `route <file>`: which of the 40 packs governs it; then read its `tools.yaml`
+- `<dir>/HEADRON.md`: what each top-level directory is and proves
 
 ## When asked to use, install, open, run, pull, report
 
@@ -50,7 +51,8 @@
 ## Files
 
 - [简体中文](translations/llms-zh.txt) · [日本語](translations/llms-ja.txt) · [한국어](translations/llms-ko.txt)
-- [MODEL.md](MODEL.md): operating model; read when routed
-- [atlas.yaml](atlas.yaml): single source of truth: routes, invariants, gates, profiles, policy
+- [MODEL.md](MODEL.md): operating model
+- [llms-install.md](llms-install.md): install as an MCP server
+- [atlas.yaml](atlas.yaml): single source of truth
 - [docs/INDEX.md](docs/INDEX.md): every document
-- [SECURITY.md](SECURITY.md): security policy and measured platform controls
+- [SECURITY.md](SECURITY.md): security policy
