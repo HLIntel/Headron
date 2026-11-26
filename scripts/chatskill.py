@@ -149,6 +149,15 @@ def chat_md() -> str:
         "`headron proof <path> --verify` runs the proof for a routed path",
         "- an agent with a shell plugs in with `python scripts/atlas.py port <path>` and runs the verdict "
         "`python scripts/atlas.py check`, judged on the exit code",
+        # THE PLACES, INLINE: a chat cannot run `headron route <dir>`, so each top-level place is named here
+        # with the first clause of its atlas.yaml/directory_scopes `is`; `<dir>/HEADRON.md` holds the rest.
+        "- places (`<dir>/HEADRON.md` each: what it proves, its traps): "
+        + " · ".join(
+            f"`{name}/` {str((row or {}).get('is') or '').split(' — ')[0]}"
+            for name, row in sorted((atlas().get("directory_scopes") or {}).items())
+            if not name.startswith(".")
+        )
+        + " · `.<runtime>/` each runtime's own wiring",
     ]
     return "\n".join(lines) + "\n"
 

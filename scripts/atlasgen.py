@@ -283,10 +283,11 @@ def llms_txt() -> str:
         "## Records",
         "",
         "- `.agent/bootstrap.json`: this entry as JSON · `.agent/facts.json`: every published figure",
-        "- `AGENTS.md`/`CLAUDE.md`: agent runtimes; rules for changing Headron itself · `CHAT.md`: a chat with no shell",
+        "- `AGENTS.md`/`CLAUDE.md`: agent runtimes; rules for changing Headron itself",
         # ONE LINE STATES WHAT EVERY PACK LINE REPEATED (2.28.0): links cost ~40 B a pack on the paid
         # surface; `check` proves every pack has its guide, card and manifest, so the convention holds.
         f"- `route <file>`: which of the {len(route_targets())} packs governs it; then read its `tools.yaml`",
+        "- `<dir>/HEADRON.md`: what each top-level directory is and proves",
         "",
         f"## When asked to {', '.join(atlas()['intents'])}",
         "",
@@ -297,10 +298,11 @@ def llms_txt() -> str:
         *i18n.links(),
     ]
     lines += [ln for ln in (
-        link("MODEL.md", "operating model; read when routed"),
-        link("atlas.yaml", "single source of truth: routes, invariants, gates, profiles, policy"),
+        link("MODEL.md", "operating model"),
+        link("llms-install.md", "install as an MCP server"),
+        link("atlas.yaml", "single source of truth"),
         link("docs/INDEX.md", "every document"),
-        link("SECURITY.md", "security policy and measured platform controls"),
+        link("SECURITY.md", "security policy"),
     ) if ln]
     return "\n".join(lines) + "\n"
 
