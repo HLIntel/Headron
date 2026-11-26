@@ -12,6 +12,7 @@ import functools
 import json
 import re
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -982,7 +983,12 @@ def index(write: bool) -> int:
     (3.49.0): measured-benefits sizes lazy docs whose blocks are written after it, so one pass left
     README a build behind and `check` red after a clean `index --write`. FILES TOO (3.53.0):
     `.agent/facts.json` sizes files the blocks write, so it was the one left a pass behind.
+
+    NEVER INTO ANOTHER TREE (3.64.x): HEADRON_ROOT naming another checkout wrote into its dirty tree.
     """
+    if write and (incoherent := atlascore.root_coherence_error()):
+        print(f"index --write refused: {incoherent}", file=sys.stderr)
+        return 2
     missing = 0
     for _ in range(3):
         wrote = _write_generated_files(write)

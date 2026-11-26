@@ -23,7 +23,18 @@ def _rows() -> list[tuple[str, str, bool]]:
     with mock.patch.object(knowledgecli, "glance_figures", lambda: {**real_g, "failures": PLANTED}):
         glance = knowledgecli.glance_block()
     facts = json.loads(atlasgen.public_facts())
+    wrote: list[bool] = []
+    with (
+        mock.patch.object(atlasgen.atlascore, "root_coherence_error", lambda: "root incoherence: planted"),
+        mock.patch.object(atlasgen, "_write_generated_files", lambda write: wrote.append(write)),
+    ):
+        refused = atlasgen.index(write=True)
     return [
+        (
+            "index --write refuses a misdirected root before writing a file",
+            "a HEADRON_ROOT naming another checkout lets a regen overwrite that lane's tree",
+            refused == 2 and not wrote,
+        ),
         (
             "the measured-benefits block prints the planted figure from measured_figures",
             "a README block that computes its own figure beside the facts record",
