@@ -27,7 +27,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import atomicfile
@@ -62,6 +65,31 @@ BREAK = "\n)(]\n"
 # A binary on PATH is not proof its managed runtime is configured. Each entry is intentionally opt-in:
 # commands without a portable readiness probe keep their existing check-only invocation.
 CAPABILITY_PROBES = {"lean": ["lean", "--version"]}
+
+
+_CLAIMED: list[Path] = []
+_CLAIM_CV = threading.Condition()
+
+
+def _overlaps(a: Path, b: Path) -> bool:
+    """ROOT is listed shallow, so it overlaps only itself; any other two trees overlap when one holds the other."""
+    root = resolved_once(ROOT)
+    return a == b or (root not in (a, b) and (a in b.parents or b in a.parents))
+
+
+@contextmanager
+def _claim(tree: Path) -> Iterator[None]:
+    """A CHECK OWNS ITS TREE WHILE IT RUNS. In a fresh clone `gleam check` (home examples/gleam) wrote build/ while
+    the pooled tomllib check of examples/gleam/gleam.toml diffed that folder, and the toml was refused as litter."""
+    with _CLAIM_CV:
+        _CLAIM_CV.wait_for(lambda: not any(_overlaps(tree, held) for held in _CLAIMED))
+        _CLAIMED.append(tree)
+    try:
+        yield
+    finally:
+        with _CLAIM_CV:
+            _CLAIMED.remove(tree)
+            _CLAIM_CV.notify_all()
 
 
 def _listing(folder: Path) -> set[str]:
@@ -156,15 +184,16 @@ def check_file(path: Path) -> tuple[str, str]:
     if "why" in placed:
         return "SKIP", placed["why"]
     home = placed["home"]
-    before = _listing(path.resolve().parent)
-    with tempfile.TemporaryDirectory() as scratch:
-        cmd, cwd = ([tool, *argv[1:]], home) if home else ([tool, *argv[1:], str(path.resolve())], scratch)
-        try:
-            done = run_process(cmd, cwd=cwd, timeout=TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return "FAIL", f"{' '.join(argv)} timed out"
-    # A CHECK MAY NOT LITTER (3.4.0): ocamlopt wrote .cmi/.cmx/.o beside the source it was only checking.
-    litter = sorted(_listing(path.resolve().parent) - before)
+    with _claim(Path(home).resolve() if home else path.resolve().parent):
+        before = _listing(path.resolve().parent)
+        with tempfile.TemporaryDirectory() as scratch:
+            cmd, cwd = ([tool, *argv[1:]], home) if home else ([tool, *argv[1:], str(path.resolve())], scratch)
+            try:
+                done = run_process(cmd, cwd=cwd, timeout=TIMEOUT)
+            except subprocess.TimeoutExpired:
+                return "FAIL", f"{' '.join(argv)} timed out"
+        # A CHECK MAY NOT LITTER (3.4.0): ocamlopt wrote .cmi/.cmx/.o beside the source it was only checking.
+        litter = sorted(_listing(path.resolve().parent) - before)
     if litter and not home:
         return "FAIL", f"{' '.join(argv)} wrote {', '.join(litter[:3])} beside the source — a check must not write"
     if done.returncode != 0:

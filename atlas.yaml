@@ -397,6 +397,7 @@ instrument_roster:
     chatskill.py: 'the chat-skill builders that atlasgen.py maps into GENERATED_FILES; its proof and limits are that instrument''s'
     i18n.py: 'localized entry builders used by atlasgen.py; their proof and limits are that instrument''s'
     floor_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    enforce_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     bounds_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     receipt_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     receiptsign_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'

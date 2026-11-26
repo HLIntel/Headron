@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-161 modules and 494 imports between them, read from the source; 86 test modules are left out of the rows. In the diagram an arrow is an import and the number is how many modules use that hub. `atlascore` is left out of the diagram and the imports column, because 108 modules use it. These 76 rows are the modules at least 2 others use; the other 85, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+161 modules and 494 imports between them, read from the source; 87 test modules are left out of the rows. In the diagram an arrow is an import and the number is how many modules use that hub. `atlascore` is left out of the diagram and the imports column, because 108 modules use it. These 76 rows are the modules at least 2 others use; the other 85, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 ```mermaid
 flowchart LR
