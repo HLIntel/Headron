@@ -492,6 +492,7 @@ instrument_roster:
     polyglot_plan_test.py: 'a case module verifying native capability negotiation, fallback chains, and cross-boundary plans'
     help_dispatch.py: 'unified Headron Help query dispatcher combining intent, auth, polyglot, and provenance; its proof is help_dispatch_test.py'
     help_dispatch_test.py: 'a case module verifying unified Help query execution, authorization, and redaction'
+    weakening_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     requirements.lock.txt: 'the hash-pinned closure of that input, verified by the build, not an instrument'
     build-requirements.lock.txt: 'the hash-pinned build tools the release job installs, not an instrument'
 
@@ -565,6 +566,16 @@ instruments:
       only a pre-push hook this wrote, and never beside a set core.hooksPath
     does_not_prove: that any declared step checks what its name says; each step's own instrument is that proof
     closed_by: cilocal_test.py, which runs planted pipelines through the CLI and reads what each unit saw
+  'weakening.py':
+    script: scripts/weakening.py
+    options: [--base, --head, --root]
+    proves: what a diff takes away from enforcement, read as data from both commits with git show and never run from
+      the head; a removed enforced_by reference, a removed row that named one, a lowered case pin total or a deleted
+      test, mutant, hook or workflow file is a finding, and a finding with no Weakens trailer and reason in base..head
+      fails; a reference moved to another module is not a finding; a ref that does not resolve is NOT RUN (exit 2)
+    does_not_prove: that a guard whose names, files and pins all stay still checks what it did; the planted suites
+      and their pins are that proof. Nor that the base's copy ran, unless the step that runs it copies the base's
+    closed_by: weakening_test.py, which plants each weakening in a scratch repository and reads the verdict
   'ci.py':
     script: scripts/ci.py
     proves: the `headron ci` command runs the CI the current checkout declares through that tree's .github/ci-local.sh, or refuses
@@ -1771,7 +1782,7 @@ context_policy:
     routes: 40
     routes_raised_to_42: 212 tracked files - config, data, documents and .headron programs - had no route,
       so no check ran on them at commit; six format packs give each one its parser as the gate
-    instruments: 95
+    instruments: 96
     raised_to_73: a host whose scheduled jobs fire at deleted targets reported green on two hosts —
       the sweep and its planted cases are depth on proof of change, not a new pack
     raised_to_75: shell_verdict refused one agent shell command in 32 over seven days, most of them
@@ -1799,6 +1810,9 @@ context_policy:
       claims.py checks every claim and revise names the dependents to revise before an edit
     raised_to_95: a refuted claim named its dependents and nothing drafted their revision; propose drafts it
       outside the tree, and forbidden_calls/propose_never_lands keeps the loop from landing it
+    raised_to_96: every gate ran from the commit it judged, so one diff could drop an enforced_by reference,
+      delete the planting test and lower the pin that would notice; weakening.py reads both commits as data
+      and runs from the base's copy — depth on proof of change, not a new pack or verb
     why_frozen: depth over breadth — new work strengthens a proof of change or the contract
       language, and is reached by declaring or deleting rather than by another pack or instrument
 
@@ -3020,6 +3034,22 @@ agent_failure_modes:
     sightings: 2
     prevented_by: a mutant counts as killed only by the NAMED assertion written for it, beside a
       control run that must pass, with the import checked in the SAME process as the suite
+  a_check_edited_by_the_diff_it_checks:
+    enforced_by: [weakening.findings, weakening_test.run]
+    shape: one diff drops an enforced_by reference, deletes the test that plants the defect or lowers the case
+      pin, and every gate passes, because every gate ran from the commit it was judging
+    looks_like: a green land. Agents in published benchmarks edit the evaluator, delete failing tests and remove
+      the defence a test failed on (RewardHackingAgents, ImpossibleBench, SpecGuard); a gate the change can edit
+      is read as a suggestion
+    tell: an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
+    sightings: 1
+    prevented_by: the CI step runs the BASE's scripts/weakening.py, which parses both commits as data and refuses
+      a removed enforcer or row, a lowered pin, a deleted test, hook or workflow, or a removed CI step, unless a
+      Weakens trailer naming the finding with a reason declares it. The head's copy runs only when the base has none
+    closed_by: still open where the judge runs from the head. The step is declared in the head's cipipeline.py, so
+      a diff that deletes it is named (step/<name>) only by a run from outside the diff, a pull_request_target
+      workflow or a land script the repository does not hold; a privileged trigger this repository refuses without
+      review, so anchoring it is the maintainer's decision
   a_verdict_printed_and_not_gated:
     enforced_by: [.githooks/pre-commit, branchstate.clean_checkout_errors]
     shape: a script prints each rung's exit code and then proceeds regardless — the verdict is

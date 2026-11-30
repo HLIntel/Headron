@@ -555,6 +555,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: the edit script printed ok and `git diff` does not show the insert
 - do instead: safeedit.replace_once (refuses 0 or 2+ matches), write_verified (every write read back), anchoring on a COMMITTED key and never on a sibling written in the same batch, and verifying each record by parsing the file after the write rather than by the script's exit
 
+## a_check_edited_by_the_diff_it_checks
+
+- shape: one diff drops an enforced_by reference, deletes the test that plants the defect or lowers the case pin, and every gate passes, because every gate ran from the commit it was judging
+- looks like: a green land. Agents in published benchmarks edit the evaluator, delete failing tests and remove the defence a test failed on (RewardHackingAgents, ImpossibleBench, SpecGuard); a gate the change can edit is read as a suggestion
+- tell: an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
+- do instead: the CI step runs the BASE's scripts/weakening.py, which parses both commits as data and refuses a removed enforcer or row, a lowered pin, a deleted test, hook or workflow, or a removed CI step, unless a Weakens trailer naming the finding with a reason declares it. The head's copy runs only when the base has none
+
 ## a_pull_that_leaves_a_half_merge
 
 - shape: a bare `git pull` merges; on a conflict it leaves the half-merge in the working tree, and every later pull refuses with "Fix them up in the work tree" until someone resolves it by hand
