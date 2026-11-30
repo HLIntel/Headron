@@ -899,7 +899,10 @@ def _check_mind_key_child_isolation() -> None:
 
 def _check_bad_json_recovery() -> None:
     root = Path(__file__).resolve().parent.parent
-    bad = ['{"id":' + "9" * 5000 + "}", "[" * 20000 + "0" + "]" * 20000]
+    # The deep array is left UNCLOSED, measured at 3.64.0: a balanced 20000-deep array raises RecursionError on
+    # 3.13.18 but PARSES on 3.14.8 and 3.15.2 (server answers -32600, not -32700). Unclosed, it raises
+    # RecursionError on 3.13 and ValueError on 3.14+, so every version reaches the parse-error arm. Do not rebalance.
+    bad = ['{"id":' + "9" * 5000 + "}", "[" * 20000 + "0"]
     ping = json.dumps({"jsonrpc": "2.0", "id": 42, "method": "ping"})
     done = subprocess.run(
         [sys.executable, str(root / "scripts" / "headron_mcp.py")],
