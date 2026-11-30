@@ -81,6 +81,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_lookup_by_name_that_finds_the_dead_record` (any): a lookup by name returns a record already merged or closed
 - `a_restore_that_erases_a_concurrent_write` (headron): an edit made while a suite ran in the background is gone and no command failed
 - `an_anchored_insert_that_silently_did_nothing` (any): the edit script printed ok and `git diff` does not show the insert
+- `a_check_edited_by_the_diff_it_checks` (headron): an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
 - `a_pull_that_leaves_a_half_merge` (any): git says "you have unmerged files" or "Fix them up in the work tree" on a pull nobody ran by hand
 - `a_branch_judged_landed_by_its_file_list` (any): the closing comment cites file names, and no `git cherry`, diff or patch comparison appears before it
 - `an_untrack_that_deletes_on_every_other_clone` (any): a diff shows a tracked directory removed with `--cached`, and the repository is pulled by another machine

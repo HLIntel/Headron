@@ -225,6 +225,20 @@ JOBS: tuple[Job, ...] = (
             ),
             Step("Audit the workflows for security", "uvx zizmor@1.14.2 --offline .", timeout_s=480),
             Step("Run repository harness", "python scripts/atlas.py check", timeout_s=480),
+            Step(
+                "Refuse an undeclared weakening, judged by the base's copy",
+                (
+                    'judge="$(mktemp -d)" && base="${HEADRON_BASE:-origin/main}" && '
+                    "for f in weakening.py atlascore.py; do "
+                    'git show "$base:scripts/$f" > "$judge/$f" 2>/dev/null || cp "scripts/$f" "$judge/$f"; done && '
+                    'python "$judge/weakening.py" --root . --base "$base"; rc=$?; rm -rf "$judge"; exit $rc'
+                ),
+                timeout_s=120,
+                why=(
+                    "THE DIFF DOES NOT JUDGE ITSELF (failure mode a_check_edited_by_the_diff_it_checks). The base's "
+                    "weakening.py and atlascore.py read both commits as data; the head's copy runs only when the base has none."
+                ),
+            ),
         ),
     ),
     Job(

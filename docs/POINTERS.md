@@ -35,8 +35,8 @@ flowchart LR
 | `directory_scopes/*/never/*` | tree | 6 |
 | `identity/banner` | tree | 1 |
 | `public_surface/network_modules/*` | file | 9 |
-| `instruments/*/script` | tree | 95 |
-| `instrument_roster/not_a_script/@` | script | 168 |
+| `instruments/*/script` | tree | 96 |
+| `instrument_roster/not_a_script/@` | script | 169 |
 | `instrument_roster/unreached/@` | script | 9 |
 | `language_selection/*/packs/*` | route | 60 |
 | `linguist_names/@` | route | 40 |
