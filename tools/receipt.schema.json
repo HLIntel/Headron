@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/HLIntel/Headron/tools/receipt.schema.json",
-  "title": "Headron receipt v1",
-  "description": "One verify run as a record that verifies from its own bytes. A verdict is PASS only when every check PASSED and the policy was read from the base commit; NOT RUN and FAIL are never a pass; SKIP is counted apart and is never a pass. Separate from tools/atlas-output.schema.json, which is the frozen --json contract and is not changed by this file.",
+  "title": "Headron receipt v2",
+  "description": "One verify run as a record that verifies from its own bytes. A verdict is PASS only when every check PASSED and the policy was read from the base commit; NOT RUN and FAIL are never a pass; SKIP is counted apart and is never a pass. Separate from tools/atlas-output.schema.json, which is the frozen --json contract and is not changed by this file. Schema 2 adds evidence_digest to every check; a schema 1 receipt has none and still verifies.",
   "type": "object",
   "required": ["schema", "kind", "receipt_id", "base_commit", "policy", "input_digest", "checks", "counts", "verdict"],
   "additionalProperties": false,
   "properties": {
-    "schema": {"const": 1},
+    "schema": {"enum": [1, 2]},
     "kind": {"const": "headron.receipt"},
     "receipt_id": {
       "description": "sha256 over the canonical JSON of every other field. Recomputed by the verifier; a mismatch is a tampered or mis-copied receipt.",
@@ -43,6 +43,12 @@
   },
   "allOf": [
     {
+      "description": "Schema 2: every check carries evidence_digest. Schema 1: no check does.",
+      "if": {"properties": {"schema": {"const": 2}}, "required": ["schema"]},
+      "then": {"properties": {"checks": {"items": {"required": ["evidence_digest"]}}}},
+      "else": {"properties": {"checks": {"items": {"not": {"required": ["evidence_digest"]}}}}}
+    },
+    {
       "description": "A PASS verdict needs a base commit and a pinned policy digest.",
       "if": {"properties": {"verdict": {"const": "PASS"}}, "required": ["verdict"]},
       "then": {"properties": {"base_commit": {"$ref": "#/$defs/commit"}, "policy": {"properties": {"digest": {"$ref": "#/$defs/sha256"}}, "required": ["digest"]}, "checks": {"minItems": 1, "items": {"properties": {"state": {"const": "PASS"}}}}, "counts": {"properties": {"PASS": {"minimum": 1}, "FAIL": {"const": 0}, "NOT RUN": {"const": 0}, "SKIP": {"const": 0}}}}}
@@ -73,7 +79,11 @@
         "name": {"type": "string"},
         "state": {"$ref": "#/$defs/state"},
         "duration_ms": {"type": "integer", "minimum": 0},
-        "why": {"description": "The cause, recorded for any state other than PASS. Absent on a PASS so a re-used proof and a fresh one read the same.", "type": "string"}
+        "why": {"description": "The cause, recorded for any state other than PASS. Absent on a PASS so a re-used proof and a fresh one read the same.", "type": "string"},
+        "evidence_digest": {
+          "description": "Schema 2 only. sha256 of the canonical JSON (sorted keys, no spaces, UTF-8) of {\"position\": the check's 0-based index in checks, \"input_digest\": the receipt's input_digest, \"policy_digest\": policy.digest (null when null), \"check\": this check without duration_ms and evidence_digest}. Recomputed by the verifier; a mismatch is an edited, moved or transplanted check.",
+          "$ref": "#/$defs/sha256"
+        }
       }
     },
     "file_touched": {
