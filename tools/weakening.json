@@ -1,0 +1,10 @@
+{
+  "sections": ["agent_failure_modes", "parser_discipline", "branch_policy", "agent_policy/controls"],
+  "pins": ["CORE_CASES", "GUARD_PARTS"],
+  "guarded_files": {
+    "tests": "scripts/[^/]+_test\\.py",
+    "mutants": "scripts/[^/]*mutants?[^/]*",
+    "githooks": "\\.githooks/[^/]+",
+    "workflows": "\\.github/workflows/[^/]+"
+  }
+}
