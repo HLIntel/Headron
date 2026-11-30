@@ -21,13 +21,7 @@ from typing import Any
 from atlascore import atlas, parsed_python, text_of
 from callshape import covers, rules
 from decide import GateVerdict
-from decide import reset_caches as reset_decide_caches
 from importgraph import import_nodes, statement_imports
-
-
-def reset_caches() -> None:
-    """Clear all reflex caches."""
-    reset_decide_caches()
 
 
 def rules_covering(file_path: str) -> list[str]:

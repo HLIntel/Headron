@@ -956,8 +956,8 @@ instruments:
   'decide.py':
     script: scripts/decide.py
     proves: the decision_tables section is self-consistent — verdict types, gate categories, command
-      patterns and transitions — and the compiled engine returns typed verdicts from pre-compiled
-      tables rather than parsing atlas.yaml per-request
+      patterns and transitions — and the engine returns typed verdicts from the current tables, read by
+      one owner at check time and run time, refusing a table with a row it cannot use
     does_not_prove: that a verdict is correct for the task — only that the declaration is valid and
       the lookup works; the gates it names still run to produce their own verdicts
     closed_by: decide_test.py, which plants malformed tables and asserts refusal; decision_table_errors
@@ -2637,6 +2637,18 @@ agent_failure_modes:
       documented setting disables it
     closed_by: sweeps use `command grep` or a scanner that walks the paths itself; ad-hoc grep is a hint
     prevented_by: a STANDING VERDICT (graduated from intake at 3.2.0) — no in-tree guard can reach the harness shell
+  a_reader_that_drops_what_it_cannot_read:
+    enforced_by: [decide.command_categories, decide_test.run]
+    shape: a reader meets a row, file or value it cannot parse and goes on without it — a skipped regex, a risk
+      read as 0, a pipeline that does not parse read as no steps — so the answer comes from what survived
+    looks_like: a normal verdict; nothing printed says a row was dropped
+    tell: '`except <Error>: pass` or a `.get(key, 0)` in a reader whose check-time twin refuses the same input'
+    sightings: 2
+    prevented_by: one function reads the rows and returns the reasons it could not use one; the check reports
+      them and the run-time caller refuses on them (decide.command_categories, NOT RUN in decide-engine), and
+      weakening.py reports a head file that does not parse as NOT RUN, never as empty
+    closed_by: still open repository-wide. The planted cases prove these two readers; a counted guard on
+      swallowed exceptions in production code is the move that would close the shape, not yet built
   a_gate_that_aliases_another:
     enforced_by: [atlasinv._inv_gates_resolve_distinctly, agentpolicy.gate_resolution]
     shape: many gate names resolve to one command — the plain test runner, a bare runtime, a bare build
@@ -3702,6 +3714,18 @@ not_a_success: [added, built, created, fixed, implemented, merged, landed, shipp
 # that prove it, so failure -> move -> guard is one graph: `headron failures --for` prints the move beside the
 # shape, and `successes_answer_recurring_failures` refuses a failure seen twice with no move.
 agent_success_patterns:
+  return_the_reasons_with_the_rows:
+    move: 'give a table one reader that returns the rows it can use AND the reason for each it cannot; the
+      check reports the reasons and the run-time caller refuses on them, so neither answers from what survived'
+    when: 'a check-time validator and a run-time lookup read the same declaration'
+    verification: 'decide_test.py: a broken regex beside a matching row, and a row with no risk, each make
+      command_verdict raise TableRefused naming the row; the old skip and the old risk-0 default both fail it'
+    evidence: 'decide.py validated command_categories at check time and skipped a bad row at run time, so a
+      command that row should catch could fall through to a lower-risk one; weakening.py read an unparseable pipeline as no steps'
+    pairs: [a_reader_that_drops_what_it_cannot_read]
+    proven_by: [decide.command_categories, decide_test.run]
+    kinds: [reusable, ai_beneficial]
+    reused: 1
   read_and_parse_through_the_shared_cache:
     move: 'read every file through atlascore.text_of and parse YAML through atlascore.strict_yaml, so a
       lookup repeated per item costs one read and one parse, not one per call'
@@ -6367,6 +6391,7 @@ orphan_exemptions:
   testgroups.run_counted: the case harness a test module runs its cases under; a test is its only caller by design
   testgroups.micro_shreds: the case harness that splits a test module's cases; a test is its only caller by design
   testgroups.run_guard_halves: the case harness that runs both guards halves in one process; a test is its only caller by design
+  packmanifest.reset_caches: the invalidation seam a planted test calls after it edits the schema on disk; a test is its only caller by design
   capability_catalog.is_valid_capability: 'validation helper for permanent capability IDs (100..500); called on demand or via tests'
   help_redact.redact_record: 'nested credential redaction for structured objects; called by Help or tests'
   help_provenance.verify_provenance: 'verification helper for cached provenance records; called by Help verification or tests'

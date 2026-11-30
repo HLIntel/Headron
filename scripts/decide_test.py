@@ -56,7 +56,6 @@ GO_CORPUS = [
 def _run_check() -> tuple[int, str]:
     """Run the decision_table_errors enforcer alone and return (rc, output)."""
     atlas.atlas.cache_clear()
-    decide.reset_caches()
     errors = decide.decision_table_errors()
     rc = 1 if errors else 0
     out = "\n".join(f"- {e}" for e in errors) if errors else ""
@@ -77,7 +76,6 @@ def mutated(filename: str, mutator: Callable[[str], str]):
     finally:
         path.write_bytes(original)
         atlas.atlas.cache_clear()
-        decide.reset_caches()
         graph._graph = None
 
 
@@ -157,7 +155,6 @@ def _test_decision_tables() -> None:
     print("  ok    clean decision_tables section passes")
 
     # Command verdict classifications.
-    decide.reset_caches()
     cat, risk = decide.command_verdict("git status")
     if cat != "safe" or risk != 0:
         raise SystemExit(f"FAIL command_verdict safe\n  got ({cat!r}, {risk})")
@@ -171,12 +168,37 @@ def _test_decision_tables() -> None:
     CASES.append(("command_verdict classifies safe command", "a classifier that mislabels a read-only git command"))
     print("  ok    command_verdict classifies safe command")
 
-    decide.reset_caches()
     cat, risk = decide.command_verdict("git push origin main")
     if cat != "guarded" or risk != 1:
         raise SystemExit(f"FAIL command_verdict guarded\n  got ({cat!r}, {risk})")
     CASES.append(("command_verdict classifies guarded command", "a classifier that mislabels a write git command"))
     print("  ok    command_verdict classifies guarded command")
+
+    # A ROW THE ENGINE CANNOT USE REFUSES THE TABLE, NEVER DROPS OUT OF IT. The run-time reader once skipped a
+    # broken regex and read a missing risk as 0, so `sudo` fell through to a lower-risk row or came back risk 0.
+    planted = {
+        "a broken regex beside a matching row refuses, never answers from the rest": (
+            {"refused": {"pattern": "^(sudo ", "risk": 2}, "safe": {"pattern": "^sudo", "risk": 0}},
+            "command_categories/refused pattern is not a valid regex",
+            "a run-time reader that skips the row it cannot compile and answers from the others",
+        ),
+        "a row with no risk refuses, never reads risk 0": (
+            {"refused": {"pattern": "^sudo "}},
+            "command_categories/refused declares no risk level",
+            "a run-time reader that defaults an undeclared risk to 0, the safe level",
+        ),
+    }
+    for name, (rows, reason, kills) in planted.items():
+        with patch.object(decide, "_load_tables", return_value={"command_categories": rows}):
+            try:
+                got = decide.command_verdict("sudo rm -rf /")
+            except decide.TableRefused as refused:
+                if reason not in str(refused):
+                    raise SystemExit(f"FAIL {name}\n  refused for another reason: {refused}") from refused
+            else:
+                raise SystemExit(f"FAIL {name}\n  answered {got!r}")
+        CASES.append((name, kills))
+        print(f"  ok    {name}")
 
     # Transition lookups.
     if decide.transition("ingest", "pass") != "classify":
@@ -382,7 +404,6 @@ def _go_answers_from_the_tables() -> None:
     if done.returncode != 0:
         raise SystemExit(f"FAIL Go run\n  {done.stderr[:500]}")
     answers = json.loads(done.stdout)
-    decide.reset_caches()
     python = [list(decide.command_verdict(c)) for c in GO_CORPUS]
     go = [[a["category"], a["risk"]] for a in answers["commands"]]
     if go != python:
@@ -478,7 +499,7 @@ def main() -> int:
     go_ran = _test_go_engine()
     _test_go_bridge()
 
-    expected = 31 + GO_CASES * go_ran
+    expected = 33 + GO_CASES * go_ran
     if len(CASES) != expected:
         raise SystemExit(f"FAIL case count: {len(CASES)} cases, expected {expected}")
     print(f"\n{len(CASES)}/{expected} cases passed")

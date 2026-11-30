@@ -69,16 +69,7 @@ def decision_table_errors() -> list[str]:
                 f"decision_tables/verdict_types/{vtype} is not a valid verdict type "
                 f"(expected one of {sorted(valid_verdicts)})"
             )
-    for cat_name, cat_spec in (tables.get("command_categories") or {}).items():
-        pattern = str((cat_spec or {}).get("pattern", ""))
-        if pattern:
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                errors.append(f"decision_tables/command_categories/{cat_name} pattern is not a valid regex: {exc}")
-        risk = (cat_spec or {}).get("risk")
-        if risk is None:
-            errors.append(f"decision_tables/command_categories/{cat_name} declares no risk level")
+    errors += command_categories(tables)[1]
     valid_states = valid_verdicts | {"ingest", "classify", "verify", "halt", "sandbox_review", "exit"}
     for state, transitions in (tables.get("transitions") or {}).items():
         if str(state) not in valid_states:
@@ -96,44 +87,49 @@ def _load_tables() -> dict[str, Any]:
     return atlas().get("decision_tables") or {}
 
 
-# An optional pattern list; the default reads current rules on every decision.
-_COMMAND_PATTERNS: list[tuple[str, re.Pattern, int]] = []
+class TableRefused(ValueError):
+    """A command table the engine cannot answer from. Raised, never skipped: a dropped row is unknown, not absent."""
 
 
-def reset_caches() -> None:
-    """Clear all compiled caches. Called before mutation tests plant defects."""
-    global _COMMAND_PATTERNS
-    _COMMAND_PATTERNS = []
+def command_categories(tables: dict[str, Any]) -> tuple[list[tuple[str, re.Pattern, int]], list[str]]:
+    """The ONE reader of command_categories: the usable rows, and every reason a row cannot be used.
 
-
-def _compile_command_patterns() -> list[tuple[str, re.Pattern, int]]:
-    """Pre-compile all command category regex patterns from decision_tables."""
-    if _COMMAND_PATTERNS:
-        return _COMMAND_PATTERNS
-    tables = _load_tables()
-    patterns = []
+    `decision_table_errors` reports the reasons at check time and `command_verdict` refuses on them at run
+    time, so the two cannot disagree. The run-time copy once skipped a broken regex and read a missing
+    risk as 0, so a command the broken row should catch could fall through to a lower-risk row.
+    The rules are read on every call, never held: a cache keyed on nothing outlives the rules it compiled.
+    """
+    rows: list[tuple[str, re.Pattern, int]] = []
+    errors: list[str] = []
     for cat_name, cat_spec in (tables.get("command_categories") or {}).items():
-        pattern_str = str((cat_spec or {}).get("pattern", ""))
-        risk = int((cat_spec or {}).get("risk", 0))
-        if pattern_str:
+        where = f"decision_tables/command_categories/{cat_name}"
+        pattern, risk = str((cat_spec or {}).get("pattern", "")), (cat_spec or {}).get("risk")
+        compiled = None
+        if pattern:
             try:
-                compiled = re.compile(pattern_str)
-                patterns.append((cat_name, compiled, risk))
-            except re.error:
-                pass
-    return patterns
+                compiled = re.compile(pattern)
+            except re.error as exc:
+                errors.append(f"{where} pattern is not a valid regex: {exc}")
+        if risk is None:
+            errors.append(f"{where} declares no risk level")
+        elif compiled is not None:
+            rows.append((str(cat_name), compiled, int(risk)))
+    return rows, errors
 
 
 def command_verdict(command: str, context: dict | None = None) -> tuple[str, int]:
     """Classify a command string against pre-compiled command categories.
 
     Returns (category, risk_level) for the first matching pattern, or ("unknown", -1) if no match.
+    Raises TableRefused when any row cannot be used: an answer from the rows that survived is a guess.
 
-    proves: a command is classified against declared patterns in one pass
+    proves: a command is classified against declared patterns in one pass, or refused whole
     does_not_prove: that the classification is correct for the task context
-    closed_by: reflex_test.py, which plants ambiguous commands and asserts refusal
+    closed_by: decide_test.py, which plants a broken row beside a matching one and asserts refusal
     """
-    patterns = _compile_command_patterns()
+    patterns, errors = command_categories(_load_tables())
+    if errors:
+        raise TableRefused("; ".join(errors))
     for cat_name, pattern, risk in patterns:
         if pattern.search(command):
             return cat_name, risk

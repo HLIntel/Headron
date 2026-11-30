@@ -15,12 +15,15 @@ import json
 
 def decide_engine(target: str, mode: str, as_json: bool) -> int:
     """`headron decide-engine <target>` — classify a file or command using the compiled decision engine."""
-    from decide import command_verdict, reset_caches  # noqa: PLC0415
+    from decide import TableRefused, command_verdict  # noqa: PLC0415
     from reflex import classify_change, classify_diff, forbidden_path_touched  # noqa: PLC0415
 
-    reset_caches()
     if mode == "command":
-        cat, risk = command_verdict(target)
+        try:
+            cat, risk = command_verdict(target)
+        except TableRefused as refused:
+            print(f"decide-engine: NOT RUN — {refused}")
+            return 2
         record = {"command": "decide-engine", "cmd": target, "category": cat, "risk": risk, "type": "command"}
     else:
         files = [target]
