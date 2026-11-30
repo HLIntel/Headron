@@ -548,7 +548,24 @@ def silent_skip_cases(module: ModuleType) -> None:
     )
 
 
+def pinned_fallback_case(module: ModuleType) -> None:
+    """The no-.venv fallback picks the CI-pinned interpreter, not uv's host default.
+
+    A clean landing worktree has no .venv, so ci-local.sh falls back to `uv run`. Without --python
+    it took the newest interpreter on this host, and every step refused the Python 3.13 check.
+    """
+    script = (ROOT / ".github" / "ci-local.sh").read_text(encoding="utf-8")
+    fallback = next(line for line in script.splitlines() if "uv run --frozen" in line)
+    _case(
+        module,
+        "a clean worktree's fallback runner asks uv for the pinned Python",
+        "a landing replay that runs the host's newest interpreter and fails its own version check",
+        "--python 3.13" in fallback,
+    )
+
+
 def run(module: ModuleType) -> None:
+    pinned_fallback_case(module)
     with tempfile.TemporaryDirectory(prefix="headron-cilocal-") as directory:
         base = Path(directory)
         graph_cases(module)
