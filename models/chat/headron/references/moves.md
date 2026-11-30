@@ -2,6 +2,13 @@
 
 GENERATED from atlas.yaml/agent_success_patterns.
 
+## return_the_reasons_with_the_rows
+
+- move: give a table one reader that returns the rows it can use AND the reason for each it cannot; the check reports the reasons and the run-time caller refuses on them, so neither answers from what survived
+- when: a check-time validator and a run-time lookup read the same declaration
+- verify: decide_test.py: a broken regex beside a matching row, and a row with no risk, each make command_verdict raise TableRefused naming the row; the old skip and the old risk-0 default both fail it
+- answers: a_reader_that_drops_what_it_cannot_read
+
 ## read_and_parse_through_the_shared_cache
 
 - move: read every file through atlascore.text_of and parse YAML through atlascore.strict_yaml, so a lookup repeated per item costs one read and one parse, not one per call
