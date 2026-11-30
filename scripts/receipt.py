@@ -197,6 +197,12 @@ def digest(obj: object) -> str:
     return hashlib.sha256(canonical(obj)).hexdigest()
 
 
+def json_values(obj: object) -> Any:
+    """`obj` as the JSON values its canonical bytes spell: the same digest, and what a JSON peer (the server that
+    checks completeness against a pinned policy) recomputes it from. A YAML date is the string it hashed as."""
+    return json.loads(canonical(obj))
+
+
 def as_check(row: Mapping[str, Any]) -> Check:
     """Any result row (`state` or `verdict`, `id`, optional `why`) as a receipt check. A PASS drops its why, so a
     re-used proof and a fresh one write the same bytes; a non-PASS always says why."""
