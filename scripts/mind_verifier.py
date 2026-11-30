@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import IO, Any
 
 import receipt
+from atlascore import strict_yaml
 from resilience import wait_until
 
 HOSTED = "https://headron.tech/api/mind"
@@ -397,10 +398,52 @@ def _ensure_dpop_token(device: dict[str, Any], origin: str) -> dict[str, Any] | 
     return updated
 
 
+def policy_of(text: str) -> object:
+    """The verification_policy section of an atlas.yaml text; ValueError when it has none (a finding, not a skip)."""
+    data = strict_yaml(text, "atlas.yaml")
+    if not isinstance(data, dict) or "verification_policy" not in data:
+        raise ValueError("no verification_policy section")
+    return data["verification_policy"]
+
+
+def policy_at(root: Path, commit: str) -> object:
+    """The verification_policy atlas.yaml held at `commit`, as JSON values; ValueError when it cannot be read."""
+    done = subprocess.run(
+        ["git", "-C", str(root), "show", f"{commit}:atlas.yaml"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if done.returncode:
+        raise ValueError(f"atlas.yaml is not readable at {commit[:12]}: {done.stderr.strip()[:160]}")
+    return receipt.json_values(policy_of(done.stdout))
+
+
+def _policy_refusal(receipt_data: dict[str, Any], policy: object) -> str | None:
+    """THE POLICY TRAVELS WITH THE RECEIPT THAT PINS IT. Without it the server records completeness as unchecked,
+    so a receipt missing a required gate's row reads like a complete one. A pinned receipt is never sent alone."""
+    pinned = (receipt_data.get("policy") or {}).get("digest") if isinstance(receipt_data.get("policy"), dict) else None
+    if pinned is None:
+        return None
+    if policy is None:
+        return "receipt pins a verification_policy but none was given; the server could not check completeness"
+    if receipt.digest(policy) != pinned:
+        return "the given verification_policy is not the one the receipt pins (digest differs)"
+    return None
+
+
 def upload_receipt(
-    receipt_data: dict[str, Any], *, url: str | None = None, subject: str | None = None
+    receipt_data: dict[str, Any], *, url: str | None = None, subject: str | None = None, policy: object = None
 ) -> tuple[bool, str]:
-    """Upload a verified receipt via paired DPoP device or HEADRON_MIND_KEY / HEADRON_MIND_TOKEN."""
+    """Upload a verified receipt, with the verification_policy it pins, via paired DPoP device or
+    HEADRON_MIND_KEY / HEADRON_MIND_TOKEN."""
+    if refusal := _policy_refusal(receipt_data, policy):
+        return False, refusal
+    extra = {
+        **({"subject": subject} if subject else {}),
+        **({"policy": receipt.json_values(policy)} if policy is not None else {}),
+    }
     origin = (url or os.environ.get("HEADRON_MIND_URL") or SITE_ORIGIN).strip().rstrip("/")
     parsed = urllib.parse.urlsplit(origin)
     base_origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else origin
@@ -418,7 +461,7 @@ def upload_receipt(
                 return False, "paired device token renewal failed; run `headron` connect again"
             target = f"{base_origin}/api/trust/receipts"
             proof = _dpop_proof(fresh["private_pem"], fresh["jwk"], "POST", target, fresh["access_token"])
-            body = {"receipt": receipt_data, **({"subject": subject} if subject else {})}
+            body = {"receipt": receipt_data, **extra}
             status, data = _json_request(
                 target, body, headers={"Authorization": f"DPoP {fresh['access_token']}", "DPoP": proof}
             )
@@ -434,10 +477,7 @@ def upload_receipt(
             "jsonrpc": "2.0",
             "id": 1,
             "method": "tools/call",
-            "params": {
-                "name": "receipt.upload",
-                "arguments": {"receipt": receipt_data, **({"subject": subject} if subject else {})},
-            },
+            "params": {"name": "receipt.upload", "arguments": {"receipt": receipt_data, **extra}},
         }
         status, data = _json_request(
             mcp_url, rpc, headers={"Authorization": f"Bearer {key}", "Accept": "application/json, text/event-stream"}
@@ -471,7 +511,7 @@ def finish_verify_receipt(
         if receipt_to is not None:
             receipt_to.write_text(receipt.dumps(body), encoding="utf-8")
         if push:
-            ok, msg = upload_receipt(dict(body))
+            ok, msg = upload_receipt(dict(body), policy=pin.get("policy"))
             if live_stream:
                 print(f"verify push: {'OK' if ok else 'FAIL'} — {msg}", file=sys.stdout if ok else sys.stderr)
     return {
@@ -531,6 +571,19 @@ def _connect(args: argparse.Namespace) -> int:
     return int(outcome["code"])
 
 
+def _pushed_policy(args: argparse.Namespace, data: object) -> object:
+    """The policy a pushed receipt pins: --policy <json file>, else atlas.yaml at the receipt's base_commit in --root.
+    None only when the receipt pins nothing; upload_receipt refuses a pinned receipt sent without it."""
+    if args.policy:
+        return json.loads(_read_text(Path(args.policy)))
+    if not isinstance(data, dict) or not isinstance(data.get("policy"), dict) or data["policy"].get("digest") is None:
+        return None
+    base = data.get("base_commit")
+    if not isinstance(base, str) or not base:
+        raise ValueError("the receipt has no base_commit to read its policy at; pass --policy <file>")
+    return policy_at(Path(args.root), base)
+
+
 def _push(args: argparse.Namespace) -> int:
     path = Path(args.file)
     try:
@@ -538,7 +591,12 @@ def _push(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"cannot read receipt {path}: {exc}", file=sys.stderr)
         return 1
-    ok, msg = upload_receipt(data, url=args.url or None, subject=args.subject or None)
+    try:
+        policy = _pushed_policy(args, data)
+    except (OSError, ValueError) as exc:
+        print(f"cannot read the policy receipt {path} pins: {exc}", file=sys.stderr)
+        return 1
+    ok, msg = upload_receipt(data, url=args.url or None, subject=args.subject or None, policy=policy)
     print(msg, file=sys.stdout if ok else sys.stderr)
     return 0 if ok else 1
 
@@ -560,6 +618,10 @@ def main(argv: list[str] | None = None) -> int:
     push.add_argument("file", help="path to verify.json receipt")
     push.add_argument("--url", default="", help="hosted Headron origin override")
     push.add_argument("--subject", default="", help="optional subject label")
+    push.add_argument(
+        "--policy", default="", help="verification_policy JSON the receipt pins (default: base atlas.yaml)"
+    )
+    push.add_argument("--root", default=".", help="repository to read atlas.yaml at the receipt's base_commit from")
     parsed = parser.parse_args(argv)
     if parsed.command == "connect":
         return _connect(parsed)

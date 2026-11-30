@@ -33,9 +33,9 @@ from typing import IO, Any
 
 import receipt
 import resilience
-from atlascore import ROOT, atlas, changed_paths, diff_names, resolved_once, strict_yaml, text_of
+from atlascore import ROOT, atlas, changed_paths, diff_names, resolved_once, text_of
 from localtools import find_tool
-from mind_verifier import finish_verify_receipt
+from mind_verifier import finish_verify_receipt, policy_of
 from verifyinputs import _digest, _input_names, input_digest
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
@@ -711,18 +711,11 @@ def _commit_of(tree: Path, ref: str) -> str | None:
     return found.strip() if found and found.strip() else None
 
 
-def _policy_of(text: str) -> object:
-    """The verification_policy section of an atlas.yaml text; ValueError when it has none (a finding, not a skip)."""
-    data = strict_yaml(text, "atlas.yaml")
-    if not isinstance(data, dict) or "verification_policy" not in data:
-        raise ValueError("no verification_policy section")
-    return data["verification_policy"]
-
-
-def _pin(ok: bool, why: str, commit: str | None, digest: str | None) -> dict:
-    """The policy_pinned row, and the pin the receipt carries: base commit and policy digest, None where unread."""
+def _pin(ok: bool, why: str, commit: str | None, digest: str | None, policy: object = None) -> dict:
+    """The policy_pinned row, and the pin the receipt carries: base commit, policy digest and the BASE policy itself
+    (sent beside the receipt so the server can check completeness), None where unread."""
     row = {"id": "policy_pinned", "argv": [], "verdict": "PASS" if ok else "FAIL", "why": why}
-    return {"row": row, "base_commit": commit, "digest": digest}
+    return {"row": row, "base_commit": commit, "digest": digest, "policy": policy}
 
 
 def policy_pin(tree: Path, argv: list[str]) -> dict:
@@ -742,7 +735,8 @@ def policy_pin(tree: Path, argv: list[str]) -> dict:
     if base_text is None:
         return _pin(False, f"atlas.yaml missing at base {commit[:12]}: no policy to read", commit, None)
     try:
-        digest = receipt.digest(_policy_of(base_text))
+        policy = receipt.json_values(policy_of(base_text))
+        digest = receipt.digest(policy)
     except Exception as error:  # a finding: the base's policy is unreadable, so nothing can be pinned to it
         return _pin(False, f"atlas.yaml at base {commit[:12]} is not a policy: {error}", commit, None)
     if not (tree / "atlas.yaml").is_file():
@@ -751,19 +745,21 @@ def policy_pin(tree: Path, argv: list[str]) -> dict:
             f"atlas.yaml removed in the PR head: refused, the policy is read from base {commit[:12]}",
             commit,
             digest,
+            policy,
         )
     try:
-        same = receipt.digest(_policy_of(text_of(tree / "atlas.yaml"))) == digest
+        same = receipt.digest(policy_of(text_of(tree / "atlas.yaml"))) == digest
     except Exception as error:
-        return _pin(False, f"atlas.yaml in the PR head is not a policy: {error}", commit, digest)
+        return _pin(False, f"atlas.yaml in the PR head is not a policy: {error}", commit, digest, policy)
     if not same:
         return _pin(
             False,
             f"verification_policy edited in the PR head: refused, the policy is read from base {commit[:12]}",
             commit,
             digest,
+            policy,
         )
-    return _pin(True, f"verification_policy unchanged from base {commit[:12]}", commit, digest)
+    return _pin(True, f"verification_policy unchanged from base {commit[:12]}", commit, digest, policy)
 
 
 def main(argv: list[str]) -> int:
