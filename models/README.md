@@ -24,6 +24,7 @@ in [MODEL.md](../MODEL.md). See [ROUTING.md](ROUTING.md) for task and host routi
 | A repository's CI | call the reusable workflow; drift fails the pull request |
 | A retrieval or RAG pipeline | run the retrieval_change gates (chunk boundaries, freshness stamp, hybrid recall, citations) so an answer rests on what was retrieved |
 | An autonomous agent run | write a task contract; `python scripts/sandboxgen.py docker <contract>` prints its sandbox (no network, read-only root, only the worktree writable) |
+| A chat with a Python sandbox | fetch `https://headron.tech/assets/static-gates.py` and run it on the pasted or uploaded change — computed PASS/FAIL for syntax, test-integrity tells, secret tripwires and the scope fence, with a per-file SHA-256 report (`headron-chat-report/1`). Sandbox-blind gates stay SKIP; the report is an input to `headron verify`, never a receipt. The same engine answers through the hosted MCP (`static_gates`) and `/api/assistant/gates`. With `https://headron.tech/mcp` attached, fetch the policy revision via `plan_change` and pass it through — never type a revision into prose. |
 | A chat or agent with memory | save verdicts by id (gate, change class, ledger entry) with the contract version, never a paraphrase: an id re-checks, a summary drifts |
 <!-- END generated: settings -->
 
@@ -38,7 +39,7 @@ in [MODEL.md](../MODEL.md). See [ROUTING.md](ROUTING.md) for task and host routi
 | opencode | `AGENTS.md` | 905 |
 | Hermes | `.agent/bootstrap.json` | 693 |
 | any model given a link | `llms.txt` | 959 |
-| any chat assistant | `CHAT.md` | 3,035 |
+| any chat assistant | `CHAT.md` | 3,189 |
 | Headron Desktop | `llms.txt` | 959 |
 | Junie | `AGENTS.md` | 905 |
 | Google Antigravity | `AGENTS.md` | 905 |
