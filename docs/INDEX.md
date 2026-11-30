@@ -68,6 +68,7 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 | GitHub backend | [GITHUB-BACKEND.md](GITHUB-BACKEND.md) · [GITHUB-FINALIZATION.md](GITHUB-FINALIZATION.md) · [App implementation](../scripts/githubapp.py) · [offline tests](../scripts/githubapp_test.py); hosting is separate |
 | OpenSSF Scorecard | [SCORECARD-IMPROVEMENT.md](SCORECARD-IMPROVEMENT.md) |
 | product strategy | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |
+| what a change costs, and the base-judged design that lowers it | [CHANGE-SHAPE.md](CHANGE-SHAPE.md) |
 | retired pages | [DECISIONS.md](DECISIONS.md) · [PACKAGE-CATALOG.md](PACKAGE-CATALOG.md) · [SECURITY-HYGIENE.md](SECURITY-HYGIENE.md) |
 
 ## Assurance patterns
