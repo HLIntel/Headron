@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
@@ -913,12 +914,12 @@ def _core_cases() -> bool:
     cli_test.run(sys.modules[__name__])
 
     # 9. THE ENTRY POINT the reviewer called brittle: it must work from anywhere.
-    # The interpreter running this suite, not PATH's python3: on a machine whose system python lacks the
-    # lock, PATH's copy failed the closure invariant and the case blamed the working directory.
-    out = sys.executable
-    for cwd in (ROOT, ROOT / "scripts", Path("/tmp")):
-        r = subprocess.run([out, str(ROOT / "scripts" / "atlas.py"), "check"], cwd=cwd, capture_output=True, text=True, check=False, timeout=600)
-        assert r.returncode == 0, f"atlas.py check failed from {cwd}: {(r.stdout + r.stderr)[-400:]}"
+    # This interpreter, not PATH's python3 (one lacking the lock failed closure and blamed the cwd). CONCURRENT,
+    # never fewer: three read-only checks of one tree; MEASURED 13.0 s of core run one after another.
+    cwds, cmd = (ROOT, ROOT / "scripts", Path("/tmp")), [sys.executable, str(ROOT / "scripts" / "atlas.py"), "check"]
+    with ThreadPoolExecutor(len(cwds)) as pool:
+        for cwd, r in zip(cwds, pool.map(lambda d: subprocess.run(cmd, cwd=d, capture_output=True, text=True, check=False, timeout=600), cwds)):
+            assert r.returncode == 0, f"atlas.py check failed from {cwd}: {(r.stdout + r.stderr)[-400:]}"
     CASES.append(("atlas.py check runs from any working directory", "an entry point that only works from scripts/"))
     print("  ok    atlas.py check runs from repo root, scripts/ and /tmp")
 

@@ -28,6 +28,8 @@ def run(module: ModuleType, part: int | None = None) -> None:
     ROOT, CASES, case, mutated, atlas, suite_lock = (module.ROOT, module.CASES, module.case,
                                                      module.mutated, module.atlas, module.suite_lock)
     if part in (None, 0):
+        import atlas_landing_test  # on part 0: part 1 ran 170 s alone vs 134 s; moves cases between parts only
+        atlas_landing_test.run(module)
         parse_budget_cases()
         editorconfig_cases()
         landing_cases()
@@ -67,8 +69,6 @@ def run(module: ModuleType, part: int | None = None) -> None:
     for planted in groups:
         run_group(module, planted, __import__(planted).run)
     if part in (None, 1):
-        import atlas_landing_test
-        atlas_landing_test.run(module)
         atlas_rules_test.run(module)
 
 
