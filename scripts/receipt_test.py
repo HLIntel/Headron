@@ -1,4 +1,4 @@
-"""Planted receipt cases (receipt v1): a verdict that is a verdict, a policy read from base, and a receipt that
+"""Planted receipt cases (receipt v2, v1 still read): a verdict that is a verdict, a policy read from base, and a receipt that
 verifies from its own bytes. Loaded by atlas_guards_test; each case plants the defect a verdict could hide:
 a NOT RUN read as a pass, a SKIP read as a pass, a missing input read as a skip, a policy edited in the PR head,
 a receipt whose bytes disagree with its verdict, and a verdict that moves between two runs of one tree.
@@ -41,6 +41,83 @@ def _legacy_pass(receipt: ModuleType, mixed: dict) -> dict:
     body = dict(mixed, verdict="PASS")
     body["receipt_id"] = receipt.digest({k: v for k, v in body.items() if k != "receipt_id"})
     return body
+
+
+def _resealed(receipt: ModuleType, body: dict) -> bytes:
+    """`body` with a recomputed receipt_id: the writer of a forged receipt can always do this, so only the
+    per-check evidence digest is left to refuse it."""
+    body = {k: v for k, v in body.items() if k != "receipt_id"}
+    return json.dumps({"receipt_id": receipt.digest(body), **body}).encode()
+
+
+def _evidence_case(receipt: ModuleType, refused: Callable[[object], bool]) -> tuple[str, str, bool, object]:
+    """Schema 2: every check carries an evidence_digest the verifier recomputes from the receipt's own bytes."""
+    rows = [{"id": "contract", "verdict": "PASS"}, {"id": "lint", "verdict": "FAIL", "why": "E501"}]
+    built = _build(receipt, rows)
+    other = receipt.build(rows, base_commit="a" * 40, policy_digest="b" * 64, input_digest="d" * 64)
+
+    def forged(edit: Callable[[dict], None]) -> tuple[list[str], bool]:
+        body = json.loads(json.dumps(built))
+        edit(body)
+        data = _resealed(receipt, body)
+        return receipt.verify_bytes(data), refused(json.loads(data))
+
+    def tamper(body: dict) -> None:
+        body["checks"][1]["why"] = "E502"
+
+    def missing(body: dict) -> None:
+        del body["checks"][0]["evidence_digest"]
+
+    def reorder(body: dict) -> None:
+        body["checks"].reverse()
+
+    def transplant(body: dict) -> None:
+        body["checks"][1] = other["checks"][1]
+
+    tampered, missed, reordered, moved = forged(tamper), forged(missing), forged(reorder), forged(transplant)
+    v1 = {k: v for k, v in built.items() if k != "receipt_id"}
+    v1["schema"] = 1
+    v1["checks"] = [{k: v for k, v in c.items() if k != "evidence_digest"} for c in v1["checks"]]
+    v1_data = _resealed(receipt, v1)
+    v1_with = json.loads(v1_data)
+    v1_with["checks"][0]["evidence_digest"] = built["checks"][0]["evidence_digest"]
+    mismatch = "evidence_digest does not match its evidence"
+    got = {
+        "schema": built["schema"],
+        "intact": receipt.verify_bytes(json.dumps(built).encode()),
+        "tampered": tampered[0],
+        "missing": missed,
+        "reordered": reordered[0],
+        "transplanted": moved[0],
+        "v1": receipt.verify_bytes(v1_data),
+        "v1_with_digest": receipt.verify_bytes(_resealed(receipt, v1_with)),
+    }
+    ok = (
+        built["schema"] == 2
+        and all(receipt._is_sha_hex(c.get("evidence_digest"), 64) for c in built["checks"])
+        and got["intact"] == []
+        and not refused(built)
+        and len(tampered[0]) == 1
+        and tampered[0][0].startswith("check 1 'lint': " + mismatch)
+        and len(missed[0]) == 1
+        and "'contract' has no evidence_digest" in missed[0][0]
+        and missed[1]
+        and len(reordered[0]) == 2
+        and all(mismatch in f for f in reordered[0])
+        and len(moved[0]) == 1
+        and moved[0][0].startswith("check 1 'lint': " + mismatch)
+        and got["v1"] == []
+        and not refused(json.loads(v1_data))
+        and got["v1_with_digest"] == ["check fields are invalid"]
+        and refused(v1_with)
+    )
+    return (
+        "receipt v2 binds each check to its position, tree and policy: a tampered byte, a missing digest, a "
+        "reordered check and one copied from another receipt are each refused with receipt_id recomputed; v1 still verifies",
+        "a forged receipt whose writer recomputed receipt_id after editing, dropping, moving or transplanting a check",
+        ok,
+        got,
+    )
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -421,7 +498,7 @@ def run(module: ModuleType) -> None:
             _refused(v) for v in (bad_state, no_policy_pass, no_base_pass, legacy_mixed, dict(mixed, verdict="SKIP"))
         )
         numeric_receipt = _build(receipt, PASS_ROWS)
-        numeric_receipt["schema"] = 1.0
+        numeric_receipt["schema"] = float(receipt.RECEIPT_SCHEMA)
         numeric_receipt["counts"]["PASS"] = 2.0
         numeric_receipt["receipt_id"] = receipt.digest({k: v for k, v in numeric_receipt.items() if k != "receipt_id"})
         malformed = _malformed_receipts(receipt)
@@ -437,6 +514,7 @@ def run(module: ModuleType) -> None:
             _upload_case(receipt),
             _policy_push_case(receipt, top, same_repo, same_base),
             _policy_refusal_case(receipt),
+            _evidence_case(receipt, _refused),
             (
                 "a NOT RUN check, alone or beside PASSes, never yields PASS; an empty receipt is NOT RUN",
                 "a gate that did not run counted as a pass because the others passed, or no check at all counted as done",

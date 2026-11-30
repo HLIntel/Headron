@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Headron receipt v1: one verify run as a record that verifies from its own bytes.
+"""Headron receipt v2: one verify run as a record that verifies from its own bytes.
 
 WHY (receipt v1). A verify run's verdict lived in the terminal and in a marker inside .git, which nothing
 outside this clone could read or re-check. A receipt is the same verdict as data: the base commit the policy
 was read from, the tree the checks ran over, each check's state, and the verdict those states give. This is
 the ONE mapping from states to a verdict and the ONE checker of a receipt. It is stdlib only, so a receipt is
 verified from its bytes with no repository at hand.
+
+WHY (v2). receipt_id said the receipt was not edited, but not that a check belongs where it sits: a check row
+lifted from another run, or moved to another position, made a receipt whose id the writer simply recomputed. Each
+v2 check carries `evidence_digest`, binding it to its position, the tree digest and the pinned policy digest; the
+verifier recomputes every one and refuses a mismatch or a missing one. A v1 receipt still verifies under v1 rules.
 
 STATES. PASS, FAIL, NOT RUN, SKIP. A verdict is PASS only with at least one PASS and no FAIL, NOT RUN, or SKIP;
 SKIP is counted apart and makes the verdict incomplete. A verdict this module does not recognise is a FAIL finding.
@@ -32,7 +37,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
 
-RECEIPT_SCHEMA = 1
+RECEIPT_SCHEMA = 2
+RECEIPT_SCHEMAS = (1, 2)
+COMPUTATION_SCHEMA = 1
 KIND = "headron.receipt"
 COMPUTATION_KIND = "headron.computation_receipt"
 STATES = ("PASS", "FAIL", "NOT RUN", "SKIP")
@@ -54,6 +61,7 @@ class Check(TypedDict):
     name: NotRequired[str]
     duration_ms: NotRequired[int]
     why: NotRequired[str]
+    evidence_digest: NotRequired[str]
 
 
 class ReceiptBody(TypedDict):
@@ -83,6 +91,8 @@ REQUIRED = ("receipt_id", "base_commit", "policy", "input_digest", "checks", "co
 OPTIONAL = ("repo", "branch", "head_commit", "files_touched", "diff_summary", "failure_ids")
 ALLOWED = frozenset((*REQUIRED, "schema", "kind", *OPTIONAL))
 CHECK_KEYS = frozenset(("id", "name", "state", "why", "duration_ms"))
+CHECK_KEYS_V2 = CHECK_KEYS | {"evidence_digest"}
+EVIDENCE_EXCLUDES = frozenset(("duration_ms", "evidence_digest"))
 FILE_TOUCHED_KEYS = frozenset(("path", "change_class", "lines_added", "lines_removed"))
 FINDING_WHY_CAP = 200
 
@@ -124,12 +134,15 @@ def _optional_fields_error(receipt: dict) -> str | None:
 
 
 def _shape_error(receipt: dict) -> str | None:
-    """Check the v1 schema with the standard library, including nested fields."""
+    """Check schema 1 or 2 with the standard library, including nested fields. Schema 2 adds one required field
+    per check, `evidence_digest`; schema 1 has none."""
     keys = set(receipt)
+    schema = receipt.get("schema")
     if not {*REQUIRED, "schema", "kind"} <= keys or not keys <= ALLOWED:
-        return "receipt fields do not match schema 1"
-    if isinstance(receipt["schema"], bool) or receipt["schema"] != 1 or receipt["kind"] != KIND:
+        return f"receipt fields do not match schema {schema}"
+    if isinstance(schema, bool) or schema not in RECEIPT_SCHEMAS or receipt["kind"] != KIND:
         return "receipt schema or kind is invalid"
+    check_keys = CHECK_KEYS_V2 if schema == 2 else CHECK_KEYS
     if not _is_sha_hex(receipt["receipt_id"], 64) or not _is_sha_hex(receipt["input_digest"], 64):
         return "receipt_id or input_digest is not a sha256 digest"
     base = receipt["base_commit"]
@@ -147,8 +160,10 @@ def _shape_error(receipt: dict) -> str | None:
     if not isinstance(checks, list):
         return "checks is not an array"
     for check in checks:
-        if not isinstance(check, dict) or not {"id", "state"} <= set(check) <= CHECK_KEYS:
+        if not isinstance(check, dict) or not {"id", "state"} <= set(check) <= check_keys:
             return "check fields are invalid"
+        if schema == 2 and not _is_sha_hex(check.get("evidence_digest"), 64):
+            return f"check {check.get('id')!r} has no evidence_digest: schema 2 binds every check to its evidence"
         if not isinstance(check["id"], str) or not check["id"] or check["state"] not in STATES:
             return "check id or state is invalid"
         if "why" in check and not isinstance(check["why"], str):
@@ -201,6 +216,17 @@ def json_values(obj: object) -> Any:
     """`obj` as the JSON values its canonical bytes spell: the same digest, and what a JSON peer (the server that
     checks completeness against a pinned policy) recomputes it from. A YAML date is the string it hashed as."""
     return json.loads(canonical(obj))
+
+
+def evidence_digest(check: Mapping[str, Any], position: int, input_digest: str, policy_digest: str | None) -> str:
+    """Schema 2: one check bound to where it sat, the tree it ran over and the policy it was judged by. The
+    check's own fields are hashed without its timing and without this digest, so a re-run of one tree gives the
+    same value; an edited byte, a check moved to another position, or one copied from another receipt does not.
+    tools/receipt.schema.json spells the same rule for a peer that recomputes it."""
+    evidence = {key: value for key, value in check.items() if key not in EVIDENCE_EXCLUDES}
+    return digest(
+        {"position": position, "input_digest": input_digest, "policy_digest": policy_digest, "check": evidence}
+    )
 
 
 def as_check(row: Mapping[str, Any]) -> Check:
@@ -272,6 +298,8 @@ def build(
 ) -> Receipt:
     """One receipt from verify rows, optionally enriched with workspace context for chat triage."""
     checks = [as_check(row) for row in rows]
+    for position, check in enumerate(checks):
+        check["evidence_digest"] = evidence_digest(check, position, input_digest, policy_digest)
     states = [check["state"] for check in checks]
     body: ReceiptBody = {
         "schema": RECEIPT_SCHEMA,
@@ -318,7 +346,7 @@ def build_computation_receipt(
     if (status == "ok") != (verdict == "PASS"):
         raise ValueError(f"{program}: status {status!r} contradicts check verdict {verdict}")
     body: dict[str, Any] = {
-        "schema": RECEIPT_SCHEMA,
+        "schema": COMPUTATION_SCHEMA,
         "kind": COMPUTATION_KIND,
         "program": str(program),
         "version": str(version),
@@ -360,8 +388,12 @@ COMPUTATION_REQUIRED = (
 
 def _computation_shape_error(receipt: dict) -> str | None:
     if set(receipt) != set(COMPUTATION_REQUIRED):
-        return "computation receipt fields do not match schema 1"
-    if isinstance(receipt["schema"], bool) or receipt["schema"] != 1 or receipt["kind"] != COMPUTATION_KIND:
+        return f"computation receipt fields do not match schema {COMPUTATION_SCHEMA}"
+    if (
+        isinstance(receipt["schema"], bool)
+        or receipt["schema"] != COMPUTATION_SCHEMA
+        or receipt["kind"] != COMPUTATION_KIND
+    ):
         return "computation receipt schema or kind is invalid"
     if not _is_sha_hex(receipt["receipt_id"], 64) or not _is_sha_hex(receipt["input_digest"], 64):
         return "receipt_id or input_digest is not a sha256 digest"
@@ -404,8 +436,9 @@ def verify_bytes(data: bytes) -> list[str]:
         return ["receipt must be an object"]
     if receipt.get("kind") == COMPUTATION_KIND:
         return verify_computation_receipt(receipt)
-    if receipt.get("schema") != RECEIPT_SCHEMA or receipt.get("kind") != KIND:
-        return [f"not a {KIND} schema {RECEIPT_SCHEMA} record"]
+    schema = receipt.get("schema")
+    if isinstance(schema, bool) or schema not in RECEIPT_SCHEMAS or receipt.get("kind") != KIND:
+        return [f"not a {KIND} schema {' or '.join(map(str, RECEIPT_SCHEMAS))} record"]
     missing = [field for field in REQUIRED if field not in receipt]
     if missing:
         return [f"missing field(s): {', '.join(missing)}"]
@@ -425,6 +458,15 @@ def verify_bytes(data: bytes) -> list[str]:
     if receipt["verdict"] != verdict_of(states):
         findings.append(f"verdict {receipt['verdict']!r} is not what the checks give ({verdict_of(states)!r})")
     policy = receipt["policy"] if isinstance(receipt["policy"], dict) else {}
+    if schema == 2:
+        for position, check in enumerate(checks):
+            if check["evidence_digest"] != evidence_digest(
+                check, position, receipt["input_digest"], policy.get("digest")
+            ):
+                findings.append(
+                    f"check {position} {check['id']!r}: evidence_digest does not match its evidence "
+                    "(edited, moved, or copied from another receipt)"
+                )
     if receipt["verdict"] == "PASS" and not policy.get("digest"):
         findings.append("PASS without a pinned policy digest: nothing says which policy it was judged against")
     if receipt["verdict"] == "PASS" and not receipt["base_commit"]:
@@ -434,7 +476,7 @@ def verify_bytes(data: bytes) -> list[str]:
 
 @dataclass(frozen=True)
 class ReceiptSummary:
-    """Summary of an execution receipt verified against receipt v1 integrity rules."""
+    """Summary of an execution receipt verified against the receipt integrity rules (schema 1 or 2)."""
 
     receipt_id: str
     verdict: str
