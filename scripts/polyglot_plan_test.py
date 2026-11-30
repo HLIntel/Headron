@@ -21,7 +21,7 @@ def test_negotiate_python_capabilities():
 
         res_fmt = negotiate_capability(FORMAT_CODE, root, route="python")
         assert res_fmt["capability"] == FORMAT_CODE
-        assert "ruff" in res_fmt.get("selected_tool", "") or res_fmt["status"] == "unavailable"
+        assert res_fmt["status"] == "unavailable" or "ruff" in (res_fmt.get("selected_tool") or "")
 
 
 def test_negotiate_unsupported_route():
