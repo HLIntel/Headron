@@ -81,7 +81,7 @@
         "duration_ms": {"type": "integer", "minimum": 0},
         "why": {"description": "The cause, recorded for any state other than PASS. Absent on a PASS so a re-used proof and a fresh one read the same.", "type": "string"},
         "evidence_digest": {
-          "description": "Schema 2 only. sha256 of the canonical JSON (sorted keys, no spaces, UTF-8) of {\"position\": the check's 0-based index in checks, \"input_digest\": the receipt's input_digest, \"policy_digest\": policy.digest (null when null), \"check\": this check without duration_ms and evidence_digest}. Recomputed by the verifier; a mismatch is an edited, moved or transplanted check.",
+          "description": "Schema 2 only. sha256 of the same canonical JSON as receipt_id (keys sorted, separators \",\" and \":\", non-ASCII escaped as lowercase \\uXXXX, then UTF-8) of {\"position\": the check's 0-based index in checks, \"input_digest\": the receipt's input_digest, \"policy_digest\": policy.digest (null when null), \"check\": this check without duration_ms and evidence_digest}. Recomputed by the verifier; a mismatch is an edited, moved or transplanted check.",
           "$ref": "#/$defs/sha256"
         }
       }
