@@ -16,6 +16,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_test_that_inherits_the_host_environment` (any): the same commit passes on one host and fails on another
 - `a_guard_matched_on_the_tool_name_rather_than_the_act` (any): the guard has no misses to show
 - `a_flow_value_split_on_a_comma` (headron): the loaded record has a key made of words and no value, and the field it split from ends mid-sentence
+- `a_reader_that_drops_what_it_cannot_read` (headron): `except <Error>: pass` or a `.get(key, 0)` in a reader whose check-time twin refuses the same input
 - `a_generator_that_reads_the_disk_not_the_tree` (any): the generated table links to files under an ignored build directory that exist only on the machine that ran the example
 - `a_count_typed_into_prose` (any): a number in a document disagrees with what the tool prints today, and no tool generated that number
 - `a_blanket_rule_over_unlike_things` (any): after the fix, files that were fine before start failing, because the rule matched a suffix or folder whose members are not alike

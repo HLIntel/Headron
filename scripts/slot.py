@@ -303,10 +303,15 @@ def slot_status() -> dict:
     - load_1m: current 1-minute load average
     - cores: CPU count
     - inherited: whether this process tree inherited a slot from an ancestor
+    - unknown: what could not be read; a count it touches is None, never a guessed 0 or "free"
+
+    UNKNOWN IS NOT ABSENT: an unreadable queue directory reported queue_depth 0 and an unreadable slot file
+    counted as free, so a dashboard read "idle" off a machine it could not see.
     """
     inh = inherited()
     holders = []
-    free_count = 0
+    free_count: int | None = 0
+    unknown: list[str] = []
     for k, path in enumerate(lock_paths()):
         if k and not spare_cores():
             holders.append(withheld(k))
@@ -321,11 +326,12 @@ def slot_status() -> dict:
                     holders.append(handle.read().strip() or f"slot {k} held")
                     continue
             free_count += 1
-        except OSError:
-            # Slot file doesn't exist or can't be read — count as free
-            free_count += 1
+        except FileNotFoundError:
+            free_count += 1  # never taken: no holder has written it, so it is free
+        except OSError as error:
+            unknown.append(f"slot {k}: {error.strerror or type(error).__name__}")
 
-    queue_depth = 0
+    queue_depth: int | None = 0
     try:
         qdir = queue_dir()
         if qdir.exists():
@@ -333,8 +339,11 @@ def slot_status() -> dict:
                 pid = ticket.name.rsplit("-", 1)[-1]
                 if pid.isdigit() and _alive(int(pid)):
                     queue_depth += 1
-    except OSError:
-        pass
+    except OSError as error:
+        queue_depth = None
+        unknown.append(f"queue: {error.strerror or type(error).__name__}")
+    if any(item.startswith("slot ") for item in unknown):
+        free_count = None
 
     return {
         "slots": slot_count(),
@@ -345,6 +354,7 @@ def slot_status() -> dict:
         "cores": os.cpu_count() or 1,
         "inherited": inh,
         "divergent_spacing": True,
+        "unknown": unknown,
     }
 
 

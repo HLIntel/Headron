@@ -386,7 +386,7 @@ instrument_roster:
     onboard_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     atlas_landing_test.py: 'landing and lifecycle cases loaded by atlas_guards_test'
     atlas_gate_adoption_test.py: 'gate adoption cases loaded by atlas_landing_test'
-    slot.py: 'the machine suite slot `headron slot -- <command>` runs, and atlas_test.host_lock and the land wait take; slot_test.py plants a held, a forged and a nested holder'
+    slot.py: 'the machine suite slot `headron slot -- <command>` runs, and atlas_test.host_lock and the land wait take; slot_test.py plants a held, a forged and a nested holder, and an unreadable queue reported unknown, never 0'
     upstream.py: 'the upstream count verify.py imports as its upstream_bound row; it reads the last fetch and never fetches, so `branchstate.py --land` closes a stale count by fetching and rebasing'
     links.py: 'the `headron links` record the site build and Headron Desktop read, served through knowledgecli.py and validated against the output schema by cli_test.py; its proof and limits are that instrument''s'
     claude_hook.py: 'the Claude Code PreToolUse adapter: it refuses a bare, forced or --no-verify push by running .githooks/pre-push on the ref line, adds no rule of its own; its proof is claude_hook_cases in atlas_guards_test.py'
@@ -2638,16 +2638,17 @@ agent_failure_modes:
     closed_by: sweeps use `command grep` or a scanner that walks the paths itself; ad-hoc grep is a hint
     prevented_by: a STANDING VERDICT (graduated from intake at 3.2.0) — no in-tree guard can reach the harness shell
   a_reader_that_drops_what_it_cannot_read:
-    enforced_by: [decide.command_categories, decide_test.run]
+    enforced_by: [decide.command_categories, decide_test.run, slot.slot_status, slot_test.unknown_queue_case]
     shape: a reader meets a row, file or value it cannot parse and goes on without it — a skipped regex, a risk
-      read as 0, a pipeline that does not parse read as no steps — so the answer comes from what survived
+      read as 0, a pipeline that does not parse read as no steps, a slot queue it could not list read as depth 0 — so the answer comes from what survived
     looks_like: a normal verdict; nothing printed says a row was dropped
     tell: '`except <Error>: pass` or a `.get(key, 0)` in a reader whose check-time twin refuses the same input'
-    sightings: 2
+    sightings: 3
     prevented_by: one function reads the rows and returns the reasons it could not use one; the check reports
       them and the run-time caller refuses on them (decide.command_categories, NOT RUN in decide-engine), and
-      weakening.py reports a head file that does not parse as NOT RUN, never as empty
-    closed_by: still open repository-wide. The planted cases prove these two readers; a counted guard on
+      weakening.py reports a head file that does not parse as NOT RUN, never as empty; slot.slot_status reports
+      an unreadable queue or slot file as None with its reason in `unknown`, never as 0 or free
+    closed_by: still open repository-wide. The planted cases prove these three readers; a counted guard on
       swallowed exceptions in production code is the move that would close the shape, not yet built
   a_gate_that_aliases_another:
     enforced_by: [atlasinv._inv_gates_resolve_distinctly, agentpolicy.gate_resolution]

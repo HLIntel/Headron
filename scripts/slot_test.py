@@ -20,7 +20,7 @@ def _run(env: dict[str, str], *args: str, timeout: float = 60):
     return subprocess.run([sys.executable, SLOT, *args], env=env, capture_output=True, text=True, timeout=timeout)
 
 
-def _held(env: dict[str, str]) -> int:
+def _status(env: dict[str, str]) -> dict:
     telemetry = subprocess.run(
         [sys.executable, "-c", "import json, slot; print(json.dumps(slot.slot_status()))"],
         cwd=Path(SLOT).parent,
@@ -32,7 +32,27 @@ def _held(env: dict[str, str]) -> int:
     )
     if telemetry.returncode:
         raise SystemExit(f"FAIL slot telemetry crashed: {telemetry.stderr!r}")
-    return json.loads(telemetry.stdout)["held"]
+    return json.loads(telemetry.stdout)
+
+
+def _held(env: dict[str, str]) -> int:
+    return _status(env)["held"]
+
+
+def unknown_queue_case() -> None:
+    """An unreadable queue directory reported queue_depth 0: a machine it could not see read as idle."""
+    with tempfile.TemporaryDirectory() as tmp:
+        lock = Path(tmp) / "suite.lock"
+        env = {**os.environ, "HEADRON_SLOT_LOCK": str(lock), "HEADRON_SLOTS": "1"}
+        env.pop("HEADRON_SLOT_HELD", None)
+        clean = _status(env)
+        if clean["queue_depth"] != 0 or clean["unknown"]:
+            raise SystemExit(f"FAIL a readable, empty queue did not read 0 with nothing unknown: {clean!r}")
+        lock.with_name(f"{lock.name}.queue").write_text("not a directory")
+        torn = _status(env)
+    if torn["queue_depth"] is not None or not any(item.startswith("queue:") for item in torn["unknown"]):
+        raise SystemExit(f"FAIL an unreadable queue was reported as a count, not unknown: {torn!r}")
+    print("  ok    an unreadable slot queue reads as unknown with its reason, never as depth 0")
 
 
 def slot_case(module: ModuleType | None) -> None:
@@ -254,6 +274,7 @@ def idle_gate_case() -> None:
 
 def run(module: ModuleType | None) -> None:
     slot_case(module)
+    unknown_queue_case()
     second_slot_case()
     idle_gate_case()
     root_env_case()
