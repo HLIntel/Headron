@@ -20,8 +20,16 @@ A finding is one of:
   enforcer/<section>/<row>/<ref>   a row lost an enforced_by reference
   row/<section>/<row>              a row that named an enforcer is gone
   pin/<name>                       a case pin went DOWN (cases were removed, not moved)
-  deleted/<path>                   a test, mutant, hook or workflow file was deleted
+  deleted/<path>                   a test, mutant, hook or workflow file was deleted, or the pattern file itself
   step/<name>                      a CI step scripts/cipipeline.py declared is gone, this one included
+  pattern/<kind>/<entry>           the head's tools/weakening.json dropped or changed an entry the base had
+
+WHAT COUNTS AS ENFORCEMENT IS DATA: tools/weakening.json names the atlas sections, the case pins and the
+guarded-file patterns (each a full-match regex). It is read at the BASE with `git show`, never from beside
+this script: CI copies only weakening.py and atlascore.py to the judge directory, so a file found by __file__
+would be missing there, and a copy read from the head would let the diff choose what counts. A pattern file
+that is missing at base, is not JSON, has an unknown or missing key, an empty list or a regex that does not
+compile is NOT RUN, never "nothing to guard".
 
 A WEAKENING CAN BE DELIBERATE, SO IT IS DECLARED, NEVER SILENT. A commit in base..head may carry a trailer
 `Weakens: <finding> — <reason>`; a finding named with a reason is printed as DECLARED and passes. The
@@ -37,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import re
 import subprocess
 import sys
@@ -45,11 +54,8 @@ from pathlib import Path
 from atlascore import parsed_python, strict_yaml, walked
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("agent_failure_modes", "parser_discipline", "branch_policy")
-PINS = ("CORE_CASES", "GUARD_PARTS")
-GUARDED_FILES = re.compile(
-    r"^(scripts/[^/]+_test\.py|scripts/[^/]*mutants?[^/]*|\.githooks/[^/]+|\.github/workflows/[^/]+)$"
-)
+PATTERNS = "tools/weakening.json"
+KINDS = ("sections", "pins", "guarded_files")
 TRAILER = re.compile(r"^Weakens:\s*(\S+)\s+(?:[—-]+\s*)?((?=.*\w)\S.*)$", re.M)
 
 
@@ -76,17 +82,82 @@ def _tree(text: str, where: str) -> ast.Module:
     return tree
 
 
-def enforcers(atlas_text: str) -> dict[str, set[str]]:
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    keys = [key for key, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise NotRun(f"{PATTERNS} repeats a key: {sorted({k for k in keys if keys.count(k) > 1})}")
+    return dict(pairs)
+
+
+def _names(value: object, where: str) -> list[str]:
+    if not isinstance(value, list) or not value or not all(isinstance(v, str) and v for v in value):
+        raise NotRun(f"{where} must be a non-empty list of non-empty strings")
+    if len(value) != len(set(value)):
+        raise NotRun(f"{where} repeats an entry")
+    return value
+
+
+def patterns(text: str) -> dict:
+    """tools/weakening.json validated: {sections, pins, guarded_files {name: compiled full-match regex}}.
+    Anything malformed is NOT RUN: a pattern list that does not load never reads as nothing to guard."""
+    try:
+        data = json.loads(text, object_pairs_hook=_unique_keys)
+    except ValueError as error:
+        raise NotRun(f"{PATTERNS} is not JSON: {str(error)[:160]}") from error
+    if not isinstance(data, dict) or set(data) != set(KINDS):
+        found = sorted(data) if isinstance(data, dict) else type(data).__name__
+        raise NotRun(f"{PATTERNS} must hold exactly {list(KINDS)}, has {found}")
+    files = data["guarded_files"]
+    if not isinstance(files, dict) or not files:
+        raise NotRun(f"{PATTERNS} guarded_files must be a non-empty object of name -> regex")
+    compiled = {}
+    for name, rx in files.items():
+        if not name or not isinstance(rx, str) or not rx:
+            raise NotRun(f"{PATTERNS} guarded_files/{name or '?'} must be a non-empty regex string")
+        try:
+            compiled[name] = re.compile(rx)
+        except re.error as error:
+            raise NotRun(f"{PATTERNS} guarded_files/{name} does not compile: {error}") from error
+    return {
+        "sections": _names(data["sections"], f"{PATTERNS} sections"),
+        "pins": _names(data["pins"], f"{PATTERNS} pins"),
+        "guarded_files": compiled,
+    }
+
+
+def entries(rules: dict) -> set[str]:
+    """Every entry as `<kind>/<entry>`; a guarded-file pattern is named with its regex, so editing one drops it."""
+    out = {f"sections/{name}" for name in rules["sections"]} | {f"pins/{name}" for name in rules["pins"]}
+    return out | {f"guarded_files/{name}={rx.pattern}" for name, rx in rules["guarded_files"].items()}
+
+
+def _dropped_patterns(root: Path, base: str, head: str, rules: dict) -> list[str]:
+    """What the head's pattern file no longer guards. A head without the file deleted it; one that does not
+    load is NOT RUN, never an empty list."""
+    if not _git(root, "ls-tree", "--name-only", head, "--", PATTERNS).strip():
+        return [f"deleted/{PATTERNS}"]
+    theirs = entries(patterns(_show(root, head, PATTERNS)))
+    return [f"pattern/{entry.split('=', 1)[0]}" for entry in sorted(entries(rules) - theirs)]
+
+
+def _table(data: dict, section: str) -> object:
+    """A section path such as `agent_policy/controls`, walked one mapping at a time."""
+    node: object = data
+    for part in section.split("/"):
+        node = node.get(part) if isinstance(node, dict) else None
+    return node
+
+
+def enforcers(atlas_text: str, sections: list[str]) -> dict[str, set[str]]:
     """`<section>/<row>` -> its enforced_by references, for every row that names one."""
     try:
         data = strict_yaml(atlas_text, "atlas.yaml") or {}
     except Exception as error:  # noqa: BLE001 — any parse failure is NOT RUN, never clean
         raise NotRun(f"atlas.yaml does not parse: {str(error)[:160]}") from error
     out: dict[str, set[str]] = {}
-    tables = [(name, data.get(name)) for name in SECTIONS]
-    tables.append(("agent_policy/controls", (data.get("agent_policy") or {}).get("controls")))
-    for section, rows in tables:
-        for row, spec in (rows or {}).items():
+    for section in sections:
+        rows = _table(data, section)
+        for row, spec in (rows if isinstance(rows, dict) else {}).items():
             refs = (spec or {}).get("enforced_by") if isinstance(spec, dict) else None
             refs = [refs] if isinstance(refs, str) else list(refs or [])
             if refs:
@@ -94,13 +165,13 @@ def enforcers(atlas_text: str) -> dict[str, set[str]]:
     return out
 
 
-def pins(testgroups_text: str) -> dict[str, int]:
+def pins(testgroups_text: str, names: list[str]) -> dict[str, int]:
     """Each case pin's total, read with ast: the head's module is data here, never imported."""
     found: dict[str, int] = {}
     for node in _tree(testgroups_text, "scripts/testgroups.py").body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             name = node.targets[0].id
-            if name in PINS:
+            if name in names:
                 value = ast.literal_eval(node.value)
                 found[name] = sum(value) if isinstance(value, tuple) else int(value)
     return found
@@ -130,8 +201,11 @@ def _steps_at(root: Path, ref: str) -> set[str]:
 
 def findings(root: Path, base: str, head: str) -> list[str]:
     """Every enforcement the head has that the base had more of."""
-    out: list[str] = []
-    ours, theirs = enforcers(_show(root, base, "atlas.yaml")), enforcers(_show(root, head, "atlas.yaml"))
+    rules = patterns(_show(root, base, PATTERNS))  # the BASE decides what counts; never the head, never __file__
+    out = _dropped_patterns(root, base, head, rules)
+    sections = rules["sections"]
+    ours = enforcers(_show(root, base, "atlas.yaml"), sections)
+    theirs = enforcers(_show(root, head, "atlas.yaml"), sections)
     for key, refs in sorted(ours.items()):
         if key not in theirs:
             out.append(f"row/{key}")
@@ -140,13 +214,16 @@ def findings(root: Path, base: str, head: str) -> list[str]:
         # compaction). A dropped reference whose function the row still names under another module moved.
         kept = {ref.rsplit(".", 1)[-1] for ref in theirs[key] - refs}
         out += [f"enforcer/{key}/{ref}" for ref in sorted(refs - theirs[key]) if ref.rsplit(".", 1)[-1] not in kept]
-    before, after = pins(_show(root, base, "scripts/testgroups.py")), pins(_show(root, head, "scripts/testgroups.py"))
-    out += [f"pin/{name}" for name in PINS if name in before and after.get(name, 0) < before[name]]
+    names = rules["pins"]
+    before = pins(_show(root, base, "scripts/testgroups.py"), names)
+    after = pins(_show(root, head, "scripts/testgroups.py"), names)
+    out += [f"pin/{name}" for name in names if name in before and after.get(name, 0) < before[name]]
     # THE STEP THAT RUNS THIS CHECK IS ITSELF A FINDING TO DROP: without it, one diff deletes the step and
     # nothing reports that the judge stopped running.
     out += [f"step/{name}" for name in sorted(_steps_at(root, base) - _steps_at(root, head))]
     deleted = _git(root, "diff", "--name-only", "--diff-filter=D", base, head).split()
-    out += [f"deleted/{path}" for path in deleted if GUARDED_FILES.match(path)]
+    guarded = rules["guarded_files"].values()
+    out += [f"deleted/{path}" for path in deleted if any(rx.fullmatch(path) for rx in guarded)]
     return out
 
 
