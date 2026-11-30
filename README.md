@@ -90,10 +90,6 @@ headron verify && headron proof <file> --verify   # after a change: verdicts, th
 
 `headron verify --changed` checks only modified files (`--change <class>` narrows it); plain `headron verify` is the final verdict.
 
-## Toolchain notes
-
-Python ≥ 3.11 via uv; Homebrew optional, never in tap mode. See [llms-install.md](llms-install.md).
-
 ## Recorded results
 
 See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove) for their scope.
