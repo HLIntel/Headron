@@ -11,40 +11,37 @@ NOT RUN for the checks a change owes. A check that did not run is never a pass.
 
 ## Local server (stdio, read-only)
 
-Requires Python and uv. The server reads the atlas.yaml of the checkout named
-by HEADRON_ROOT.
+On first use, the installed server can download the atlas for its release and cache it.
+To use an existing atlas checkout, set the optional `HEADRON_ROOT` to its directory.
 
 ```json
 {
   "mcpServers": {
     "headron": {
       "command": "uvx",
-      "args": ["--from", "headron-software", "headron-mcp"],
-      "env": { "HEADRON_ROOT": "/absolute/path/to/your/checkout" }
+      "args": ["--from", "headron-software", "headron-mcp"]
     }
   }
 }
 ```
-
-Note: the run command is `uvx --from headron-software headron-mcp`. Bare
-`uvx headron-software` fails because the binary is named headron-mcp.
 
 Toolchain notes: Python ≥ 3.11, managed by uv — never a system Python change.
 Homebrew is optional (language packs only); do not set
 `HOMEBREW_NO_INSTALL_FROM_API=1`, which forces a multi-gigabyte tap clone, and
 expect source builds (slow) on macOS releases that do not have bottles yet.
 
-Tools (14): headron, port, route, gate, steps, failures, successes, proof,
-mind_classify, mind_plan, mind_route, mind_health, mind_receipts, mind_search.
-
-Verify the install by calling mind_health, then route on any file in the
-checkout: it returns the checks that file owes.
+Call `tools/list` to see the available tools and their input schemas. Call `route`
+with the path of an existing source file to confirm the server can resolve its
+language pack. Use `proof` to plan verification. Its planned record carries exit
+code 2 until checks run. Run the checks in the CLI to produce verification evidence.
 
 ## Hosted endpoint (no install)
 
-https://headron.tech/mcp (Streamable HTTP). Documentation tools are public
-(read_document). Planning (plan_change) requires a Headron Mind key
-sent as a Bearer token.
+Connect to https://headron.tech/mcp using Streamable HTTP. Use `tools/list` to
+discover the current catalog. Public documentation and Headronist design guidance
+are available there. Follow the endpoint's authorization instructions for protected
+operations. In a workbench, keep design findings alongside the software verification
+receipt so a reviewer can see which checks ran and what each result covers.
 
 ## CLI only
 
@@ -53,7 +50,7 @@ sent as a Bearer token.
 # install
 uv tool install headron-software && headron doctor
 # editable, to change Headron itself
-git clone --depth 1 --branch v3.64.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+git clone --depth 1 --branch v3.64.1 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 <!-- END generated: install -->
 

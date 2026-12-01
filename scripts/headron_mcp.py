@@ -194,8 +194,10 @@ def tools() -> list[dict]:
         for n, s in FEATURED.items()
         if s["verb"] in granted
     ]
+    # Mind may contact its configured verifier or hosted API, including through the generic tool.
+    mind_annotations = {**ANNOTATIONS, "openWorldHint": True}
     mind_tools = [
-        {"name": n, "description": s["about"], "inputSchema": _mind_api_schema(n), "annotations": ANNOTATIONS}
+        {"name": n, "description": s["about"], "inputSchema": _mind_api_schema(n), "annotations": mind_annotations}
         for n, s in MIND_API.items()
         if s["verb"] in granted
     ]
@@ -205,7 +207,7 @@ def tools() -> list[dict]:
             "description": f"Fallback: run read-only Headron CLI command argv when no dedicated typed tool covers the task; verbs: {verbs}. "
             f'{"Programs: mind --micro list. " if "mind" in granted else ""}["commands", "--json"] lists arguments; exit code is the verdict.',
             "inputSchema": _generic_schema(),
-            "annotations": ANNOTATIONS,
+            "annotations": mind_annotations,
         },
         *typed,
         *mind_tools,
@@ -247,7 +249,7 @@ def _argv(command: str, arguments: dict) -> list[str]:
         value = arguments[dest]
         # ONE VALUE IS ONE WORD (3.50.x): a list for a single-value argument became separate words, so
         # `do {"action": ["check", "--run"]}` ran the file; a leading dash is an option, never a value.
-        if isinstance(value, list) and action.nargs in (None, "?"):
+        if isinstance(value, list) and action.nargs in (None, "?") and not isinstance(action, argparse._AppendAction):  # noqa: SLF001
             raise ValueError(f"'{dest}' takes one value, not a list")
         if any(str(v).startswith("-") for v in (value if isinstance(value, list) else [value])):
             raise ValueError(f"'{dest}' refused: a value starting with '-' would be read as an option")
@@ -314,8 +316,8 @@ FEATURED: dict[str, dict] = {
     },
     "proof": {
         "verb": "proof",
-        "about": "Scope ONE file's change deterministically: resolves change class, required verification gates, and test tools. CLI runs verification.",
-        "args": {"path": "path", "task": "task", "change": "change", "modifier": "modifier"},
+        "about": "Plan the verification gates owed by one changed file. Supply its path, change class and any risk modifiers. Use gate for a command. Run verification in the CLI.",
+        "args": {"path": "path", "task": "task", "change": "change", "modifier": "modifiers"},
         "required": ["path"],
         "paths": {"path": True},
     },
