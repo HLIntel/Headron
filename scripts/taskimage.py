@@ -331,6 +331,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def cli(action: str, target: str, execute: bool, as_json: bool, incremental: bool = False) -> int:
     try:
+        if os.environ.get("HEADRON_READ_ONLY") and (action != "inspect" or execute):
+            raise Refused("only task inspection is available in read-only mode")
         if Path(_git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve() != resolved_once(ROOT):
             raise Refused("task images are only supported in the runner's repository")
         if action == "inspect":

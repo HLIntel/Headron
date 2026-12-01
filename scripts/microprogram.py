@@ -704,6 +704,13 @@ def run(name: str, context: Mapping[str, Any] | None = None) -> MicroResult:
     return stamped
 
 
+def registry_rows() -> list[dict[str, Any]]:
+    """Discover registered programs and their effects without invoking them."""
+    return [
+        {"name": p.name, "version": p.version, "declared": effects.declared_of(p).to_dict()} for p in REGISTRY.values()
+    ]
+
+
 def cli(name: str, args: list[str], as_json: bool) -> int:
     """`headron mind --micro <name> [args]`: exit 0 only for an actionable answer; `list` prints the registry.
 
@@ -712,10 +719,7 @@ def cli(name: str, args: list[str], as_json: bool) -> int:
     closed_by: microprogram_test.py, which runs the CLI on each status
     """
     if name == "list":
-        rows = [
-            {"name": p.name, "version": p.version, "declared": effects.declared_of(p).to_dict()}
-            for p in REGISTRY.values()
-        ]
+        rows = registry_rows()
         print(json.dumps(rows) if as_json else "\n".join(f"{r['name']} {r['version']}" for r in rows))
         return 0
     context: Mapping[str, Any] = {"files": args, "query": " ".join(args), "args": args}
