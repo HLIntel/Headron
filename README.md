@@ -126,9 +126,9 @@ Entry context: ~1,652 tokens. Each experiment uses its own contract and task set
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟253 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟255 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟279 ⠿3 │ → headron check
+○ . │ ⠟281 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
