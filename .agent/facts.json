@@ -36,34 +36,59 @@
     "failures_recurring_host_only": 3,
     "failures_sightings": 232,
     "field_headline": {
-      "clean_verifications": 209,
-      "landings": 613,
-      "lessons": 931,
-      "refusals": 1194,
-      "sessions": 527,
-      "verifications": 1155
+      "clean_verifications": 218,
+      "landings": 681,
+      "lessons": 947,
+      "refusals": 1202,
+      "sessions": 597,
+      "verifications": 1185
     },
-    "field_lands": 613,
-    "field_lands_armed": 429,
-    "field_lessons": 1373,
-    "field_lessons_served": 931,
-    "field_refires": 682,
+    "field_lands": 681,
+    "field_lands_armed": 451,
+    "field_lessons": 1397,
+    "field_lessons_served": 947,
+    "field_refires": 685,
     "field_refusal_shapes": 38,
-    "field_refusals": 1194,
-    "field_sessions": 527,
-    "field_verify_fail": 946,
-    "field_verify_pass": 209,
-    "field_verify_runs": 1155,
+    "field_refusals": 1202,
+    "field_sessions": 597,
+    "field_verify_check_verdicts": {
+      "FAIL": 1550,
+      "NOT RUN": 8788,
+      "PASS": 10933,
+      "REUSED": 1300
+    },
+    "field_verify_exit_codes": {
+      "0": 218,
+      "1": 680,
+      "2": 287
+    },
+    "field_verify_fail": 967,
+    "field_verify_measurements": {
+      "duplicate_checks_avoided": {
+        "runs": 1,
+        "total": 0
+      },
+      "spared_seconds": {
+        "runs": 1,
+        "total": 0
+      },
+      "wall_seconds": {
+        "runs": 323,
+        "total": 64106.52
+      }
+    },
+    "field_verify_pass": 218,
+    "field_verify_runs": 1185,
     "gate_classes": 7,
     "gates": 64,
-    "harness_py": 250,
+    "harness_py": 251,
     "install_kib": 12,
     "install_modules": 1,
     "instruments": 96,
     "invariants": 53,
     "languages": 40,
     "lazy_docs": 173,
-    "lazy_kib": 780,
+    "lazy_kib": 781,
     "pair_checks": 9,
     "pairs": 360,
     "pairs_absent": 250,

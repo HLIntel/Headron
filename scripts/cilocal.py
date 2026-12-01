@@ -39,6 +39,7 @@ import cipipeline
 import gaterunner
 import micrograph
 from atlascore import git_run, text_of
+from fieldstats import LAND_REFUSALS, LAND_UNATTRIBUTED
 from microprogram import MicroResult
 from slot import admitter, take
 
@@ -249,10 +250,6 @@ def verdict(results: Iterable[MicroResult]) -> int:
     return 1 if "refused" in statuses else 2 if statuses - {"ok"} else 0
 
 
-# WHY A LANDING NEEDS A HAND, declared (field ledger 2026-11: 47 of 182 landings exited 65, cause unrecorded,
-# so no fix could be ranked). Every 65 in branchstate._land_once names one; one that names none is "unattributed".
-LAND_REFUSALS = ("uninspectable", "diverged", "rebase", "merge", "gate", "replay", "post_ci")
-LAND_UNATTRIBUTED = "unattributed"  # a 65 whose cause no `refuse` named: the role known, its value not
 refusal: dict[str, str] = {}  # this landing's cause; record_landing consumes it, so none reaches the next landing
 
 

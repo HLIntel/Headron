@@ -378,6 +378,7 @@ def verification_row() -> str:
     states = ("PASS", "REUSED", "FAIL", "NOT RUN")
     if not (
         isinstance(codes, dict)
+        and all(type(n) is int and n >= 0 for n in codes.values())
         and isinstance(verdicts, dict)
         and all(isinstance(verdicts.get(state), int) for state in states)
         and isinstance(held, int)
@@ -388,7 +389,8 @@ def verification_row() -> str:
     total = sum(verdicts[state] for state in states)
     return (
         f"| Verification outcomes | {total:,} checks: {shown}. "
-        f"{codes.get('1', 0)} runs failed; {held} stopped with an unrun check; "
+        f"Of {sum(codes.values()):,} runs, {codes.get('0', 0):,} were clean, {codes.get('1', 0):,} failed, "
+        f"and {codes.get('2', 0):,} were incomplete. {held:,} stopped with an unrun check. "
         f"{gapped} reported clean despite a failed or unrun check |"
     )
 
@@ -494,9 +496,8 @@ def measured_block() -> str:
         f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted, across identified models |",
         *task_rows(),
         "",
-        f"Entry context: ~{f['pre_tokens']:,} tokens; the rest loads on demand. Each row is its own record, "
-        "contract version and task set: rows are never summed into one figure, and no run crowns a model.",
-        "[Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
+        f"Entry context: ~{f['pre_tokens']:,} tokens. Each experiment uses its own contract and task set.",
+        "[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
         "[screen](benchmarks/screen-universal.json). [Per model, per record](docs/RESULTS.md).",
     ]
     return "\n".join(lines)
@@ -584,6 +585,9 @@ def measured_figures() -> dict:
         "field_verify_runs": fld.get("verify_runs"),
         "field_verify_pass": fld.get("verify_pass"),
         "field_verify_fail": fld.get("verify_fail"),
+        "field_verify_exit_codes": fld.get("verify_exit_codes"),
+        "field_verify_check_verdicts": fld.get("verify_check_verdicts"),
+        "field_verify_measurements": fld.get("verify_measurements"),
         "field_lands": fld.get("lands"),
         "field_lands_armed": fld.get("lands_armed"),
         "field_lessons": fld.get("lessons_shown"),

@@ -17,6 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import patch
 
 from atlascore import atlas, files_under
 from leaks import network_imports
@@ -280,6 +281,10 @@ def _headline_problems(module: ModuleType) -> list[str]:
             aside.rename(stream)
             with stream.open("a", encoding="utf-8") as handle:
                 handle.write("not an event\n")
+            prior_mark = mark.read_bytes()
+            with patch.object(agents, "_record_snapshot") as write, contextlib.redirect_stdout(io.StringIO()):
+                if agents._field_report(True) != 1 or write.called or mark.read_bytes() != prior_mark:
+                    problems.append("a refused report changed the mark or published a snapshot")
             if report()[0] != 1:
                 problems.append("a new broken chain read green")
             pinned = subprocess.run(
@@ -294,6 +299,11 @@ def _headline_problems(module: ModuleType) -> list[str]:
             rc, said = report()
             if pinned.returncode != 0 or rc != 0 or said.get("accepted_broken_chains") != 1:
                 problems.append(f"a pinned break still read red: accept={pinned.returncode} rc={rc}")
+            original = stream.read_bytes()
+            stream.write_bytes(original.replace(b"not an event", b"changed after acceptance"))
+            if report()[0] != 1:
+                problems.append("a second edit to a pinned stream read green")
+            stream.write_bytes(original)
             archived = stream.parent / "archive" / f"{stream.name}.gz"
             archived.parent.mkdir(exist_ok=True)
             archived.write_bytes(gzip.compress(stream.read_bytes()))
@@ -309,6 +319,10 @@ def _headline_problems(module: ModuleType) -> list[str]:
             if rc != 1 or said.get("new_broken_chains") != 1:
                 problems.append(f"a break beside a pinned one read green: rc={rc}")
             other.unlink()
+            other.write_text('{"event":"field_verify","body":null}\n', encoding="utf-8")
+            if report()[0] != 1:
+                problems.append("an invalid event body did not report the break")
+            other.unlink()
             mark.write_text("{torn", encoding="utf-8")
             if report()[0] != 2 or mark.read_text(encoding="utf-8") != "{torn":
                 problems.append("an unreadable mark was reset, which lets any drop pass")
@@ -319,8 +333,10 @@ def _headline_problems(module: ModuleType) -> list[str]:
                 fell = agents._record_snapshot(summary, snapshot)
             if fell != agents.HEADLINE_DROPPED or "5" not in snapshot.read_text():
                 problems.append("--record wrote a snapshot lower than the committed one")
-            if agents._record_snapshot(summary | {"refusals": 6}, snapshot) != 0:
+            if agents._record_snapshot(summary | {"refusals": 6, "broken_chain_details": ["private"]}, snapshot) != 0:
                 problems.append("--record refused a snapshot that rose")
+            if "private" in snapshot.read_text():
+                problems.append("--record published a private chain diagnostic")
         finally:
             if saved is None:
                 del os.environ["HEADRON_HOME"]
@@ -573,7 +589,7 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
                     ("field_refused", {"shape": "x"}),
                     ("field_refused", {"shape": "x"}),
                     ("field_verify", {"exit": 1}),
-                    ("field_verify", {"exit": 0}),
+                    ("field_verify", {"exit": 0, "spared_seconds": 2.5, "duplicate_checks_avoided": 0}),
                 ],
             ),
             (
@@ -587,7 +603,21 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
                     ("field_verify", {"exit": 1}),
                 ],
             ),
-            ("d", [("field_verify", {"exit": 2, "tally": {"PASS": 1, "NOT RUN": 2}})]),
+            (
+                "d",
+                [
+                    (
+                        "field_verify",
+                        {
+                            "exit": 2,
+                            "tally": {"PASS": 1, "NOT RUN": 2},
+                            "not_run": ["unit_tests:a", "unit_tests:b", "unit_tests:c", "private-name:file"],
+                            "spared_seconds": -3,
+                            "duplicate_checks_avoided": True,
+                        },
+                    )
+                ],
+            ),
         ):
             os.environ["CLAUDE_CODE_SESSION_ID"] = session
             for kind, body in kinds:
@@ -597,6 +627,11 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
             os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
         else:
             os.environ["CLAUDE_CODE_SESSION_ID"] = saved
+    import agentaudit
+
+    agentaudit.append(stream, "field_verify", {"exit": "private/path"})
+    agentaudit.append(stream, "field_verify", {"exit": False})
+    agentaudit.append(stream, "field_landed", {"reason": "private/reason", "result_code": 65})
     s = agents.field_summary([stream])
     return {
         k: s[k]
@@ -607,7 +642,12 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
             "sessions_recovered",
             "broken_chains",
             "verify_other_nonzero",
+            "verify_exit_codes",
+            "lands_refused_by_reason",
             "verify_check_verdicts",
+            "verify_measurements",
+            "verify_not_run_gates",
+            "verify_chronic_not_run",
             "verify_gaps_held",
             "verify_clean_with_gap",
         )
@@ -764,12 +804,22 @@ def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
         (
             "a nonzero verification exit outside code 1 is reported as non-successful",
             "an incomplete verification disappearing from the failure and session totals",
-            lifecycle["joins"]["verify_other_nonzero"] == 1,
+            lifecycle["joins"]["verify_other_nonzero"] == 3
+            and lifecycle["joins"]["verify_exit_codes"] == {"0": 2, "1": 3, "2": 1, "other": 2}
+            and lifecycle["joins"]["lands_refused_by_reason"] == {"other": 1},
         ),
         (
             "check verdicts sum per state across runs, and a corrupt count stays out of the total",
             "a NOT RUN folded into PASS, or a corrupt tally crashing the report",
-            lifecycle["joins"]["verify_check_verdicts"] == {"PASS": 1, "REUSED": 3, "FAIL": 1, "NOT RUN": 3},
+            lifecycle["joins"]["verify_check_verdicts"] == {"PASS": 1, "REUSED": 3, "FAIL": 1, "NOT RUN": 3}
+            and lifecycle["joins"]["verify_measurements"]
+            == {
+                "wall_seconds": {"runs": 0, "total": None},
+                "spared_seconds": {"runs": 1, "total": 2.5},
+                "duplicate_checks_avoided": {"runs": 1, "total": 0},
+            }
+            and lifecycle["joins"]["verify_not_run_gates"] == {"unit_tests": 1, "other": 1}
+            and not lifecycle["joins"]["verify_chronic_not_run"],
         ),
         (
             "a non-clean run with no failure and an unrun check is a gap held; a clean exit carrying one is counted",

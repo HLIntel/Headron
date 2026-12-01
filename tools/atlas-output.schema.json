@@ -1369,6 +1369,10 @@
               "seconds": {
                 "type": "number"
               },
+              "duplicate_checks_avoided": {
+                "type": "integer",
+                "minimum": 1
+              },
               "self_report": {
                 "$ref": "#/$defs/string_list"
               },

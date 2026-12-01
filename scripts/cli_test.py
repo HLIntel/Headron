@@ -698,10 +698,7 @@ def measured_proof_case() -> None:
 
 
 def cli_record_cases() -> None:
-    """EVERY `--json` COMMAND'S REAL OUTPUT, against the frozen schema (3.47.0).
-
-    Sample set is asserted EQUAL to the roster's `--json` commands.
-    """
+    """Validate real output from every registered JSON command against the frozen schema."""
     import commands
     import packmanifest
     import verify
@@ -798,7 +795,11 @@ def cli_record_cases() -> None:
             ("fail", ["python", "-c", "raise SystemExit(1)"]),
             ("absent", ["headron-no-such-binary"]),
         )
-    ] + [verify.unpushed_row()]
+    ] + [
+        verify.unpushed_row(),
+        {"id": "changed_files", "verdict": "NOT RUN", "argv": None, "why": "missing base"},
+        {"id": "shared", "verdict": "REUSED", "scope": "internal", "duplicate_checks_avoided": 1},
+    ]
     assert [r["verdict"] for r in rows[:3]] == ["PASS", "FAIL", "NOT RUN"], "verify rows did not cover each verdict"
     records.append(
         verify.record(rows, {v: sum(r["verdict"] == v for r in rows) for v in ("PASS", "REUSED", "FAIL", "NOT RUN")}, 1)

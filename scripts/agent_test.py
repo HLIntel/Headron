@@ -7,9 +7,7 @@ stop and asserts the refusal names the right control — and the reference contr
 pass FIRST, because a guard that fires on correct input gets silenced, and a silenced guard stops
 nothing at all.
 
-THE HELD-OUT CASE matters more than it looks: a contract the policy was never tuned against must
-still validate and resolve. Without it these tests only prove the policy agrees with the one
-contract it was written beside.
+A held-out contract also has to validate and resolve.
 
     python scripts/agent_test.py
 """
@@ -352,7 +350,10 @@ def audit_cases() -> None:
     size = capped.stat().st_size
     check("a capped stream stays the size it was capped at",
           "a refusal re-recorded on every dropped event, so the cap is a rate and the stream still grows",
-          agentaudit.append(capped, "task_created", {})["event"] == "audit_capped" and capped.stat().st_size == size)
+          agentaudit.append(capped, "task_created", {})["event"] == "audit_capped"
+          and agentaudit.append(capped, "audit_capped", {})["event"] == "audit_capped"
+          and capped.stat().st_size == size <= cap and len(agentaudit.read_events(capped)) == 1
+          and not agentaudit.verify(capped))
 
 
 def _raises(thunk: Callable[[], object], kind: type[BaseException] | tuple[type[BaseException], ...] = ValueError) -> bool:
