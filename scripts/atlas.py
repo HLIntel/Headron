@@ -65,12 +65,14 @@ from atlascore import (
     text_of,
     tracked,
 )
+from capability_catalog import core_inventory
 from cidrift import workflow_files
 from commands import (
     RUN_BY_NAME,
     argparse_reader_errors,
     build_parser,
     cli_errors,
+    command_roster,
     commands,
     forwarded_argv,
     instruments_on_path,
@@ -899,6 +901,10 @@ def main(argv: list[str] | None=None) -> int:
         return run_instrument(argv[0], argv[1:])
     args = parser.parse_args(argv)
     if args.command == "commands":
+        if args.inventory:
+            from microprogram import registry_rows
+            print(json.dumps(core_inventory(command_roster(), registry_rows()), indent=2))
+            return 0
         return commands(args.json)
     if args.command == "verify":
         from branchstate import _own_checkout  # noqa: PLC0415

@@ -46,6 +46,8 @@ from typing import Any
 import agents
 from atlascore import ROOT, atlas
 from commands import command_table
+from mcp_resources import read as _read_resource
+from mcp_resources import resources as _list_resources
 from mind_verifier import NoRedirect as _NoRedirect
 from mind_verifier import hosted_config as _hosted_mind_config
 from mind_verifier import url_refusal as _url_refusal
@@ -817,35 +819,11 @@ PROMPT_ARGUMENTS = {
 
 
 def _resources(_params: dict) -> dict:
-    return {
-        "resources": [
-            {
-                "uri": f"headron://atlas/{key}",
-                "name": key,
-                "mimeType": "application/yaml",
-                "description": f"atlas.yaml/{key}",
-            }
-            for key in atlas()
-        ]
-    }
+    return _list_resources(offered)
 
 
 def _read(params: dict) -> dict:
-    import yaml  # noqa: PLC0415
-
-    uri = str(params.get("uri"))
-    key = uri.removeprefix("headron://atlas/")
-    if not uri.startswith("headron://atlas/") or key not in atlas():
-        raise KeyError(uri)
-    return {
-        "contents": [
-            {
-                "uri": uri,
-                "mimeType": "application/yaml",
-                "text": yaml.safe_dump({key: atlas()[key]}, sort_keys=False, allow_unicode=True),
-            }
-        ]
-    }
+    return _read_resource(params, offered, call, TOOL)
 
 
 def _prompts(_params: dict) -> dict:

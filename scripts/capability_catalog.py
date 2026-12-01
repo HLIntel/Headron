@@ -6,8 +6,11 @@ IDs are permanent, unique, and never recycled.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Final
+
+from atlascore import ROOT, route_targets
 
 
 @dataclass(frozen=True)
@@ -156,3 +159,30 @@ def is_valid_capability(cap_id: int) -> bool:
 def list_capabilities() -> list[CapabilityDefinition]:
     """Return all registered capabilities sorted by ID."""
     return [CAPABILITY_REGISTRY[k] for k in sorted(CAPABILITY_REGISTRY)]
+
+
+def core_inventory(roster: dict, microprograms: list[dict]) -> dict:
+    """Describe the installed Core contract. Listing a definition grants no authority to execute it."""
+    return {
+        "schema": "headron-core-inventory/1",
+        "location": "local",
+        "contract_version": roster["version"],
+        "policy_sha256": hashlib.sha256((ROOT / "atlas.yaml").read_bytes()).hexdigest(),
+        "roster": roster,
+        "microprograms": microprograms,
+        "capability_definitions": [
+            {
+                "schema": 1,
+                "kind": "headron.capability",
+                "capability": c.capability,
+                "name": c.name,
+                "contract_version": c.contract_version,
+                "description": c.description,
+                "requires": list(c.requires),
+                "result": {"schema": c.result_schema},
+            }
+            for c in list_capabilities()
+        ],
+        "schema_files": [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "tools").glob("*.schema.json"))],
+        "language_routes": route_targets(),
+    }

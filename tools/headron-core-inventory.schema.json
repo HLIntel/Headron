@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HLIntel/Headron/tools/headron-core-inventory.schema.json",
+  "title": "Installed Core inventory",
+  "description": "A read-only catalog of CLI operations and protocol definitions. Implementations must obtain the local project context, execution permissions and native tools required by an operation before invoking it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "location", "contract_version", "policy_sha256", "roster", "microprograms", "capability_definitions", "schema_files", "language_routes"],
+  "properties": {
+    "schema": {"const": "headron-core-inventory/1"},
+    "location": {"const": "local"},
+    "contract_version": {"type": "string", "minLength": 1},
+    "policy_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "roster": {"$ref": "headron-commands.schema.json"},
+    "microprograms": {"type": "array", "items": {"$ref": "#/$defs/microprogram"}},
+    "capability_definitions": {"type": "array", "items": {"$ref": "capabilities.schema.json"}},
+    "schema_files": {"$ref": "#/$defs/names"},
+    "language_routes": {"$ref": "#/$defs/names"}
+  },
+  "$defs": {
+    "names": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "microprogram": {
+      "type": "object",
+      "required": ["name", "version", "declared"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "declared": {
+          "type": "object",
+          "required": ["effects", "capabilities", "cache_policy", "deterministic"],
+          "properties": {
+            "effects": {"$ref": "#/$defs/names"},
+            "capabilities": {"$ref": "#/$defs/names"},
+            "deterministic": {"type": "boolean"},
+            "cache_policy": {"enum": ["none", "content"]}
+          }
+        }
+      }
+    }
+  }
+}

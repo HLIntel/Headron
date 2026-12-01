@@ -21,7 +21,7 @@ import functools
 import json
 import re
 
-from atlascore import ROOT, atlas, text_of, tracked
+from atlascore import ROOT, atlas, parsed_python, text_of, tracked
 
 
 def instruments_on_path() -> dict[str, str]:
@@ -59,8 +59,6 @@ def runs_when_executed(source: str) -> bool:
     exited 0 — a blind run reading as a pass. Runnable: a `__main__` block, or a top-level loop or bare call
     (`main()`, `print()`); `TABLE.update(...)` is setup, not a run."""
     import ast
-
-    from atlascore import parsed_python
 
     # THE COMMON SHAPE ANSWERS WITHOUT A PARSE (3.57.0). MEASURED: every `headron` call, `--version`
     # included, parsed all 69 instrument sources to build its parser — 0.2s of a 0.58s start. A guard at
@@ -135,7 +133,7 @@ def argparse_reader_errors(paths: list | None = None) -> list[str]:
     return errors
 
 
-def commands(as_json: bool) -> int:
+def command_roster() -> dict:
     """Every command this entry point answers, with the sentence that says what it is for.
 
     THE ROSTER A HARNESS, AN MCP SERVER OR A FRONT END READS (3.7.0), so none of them keeps its own
@@ -157,10 +155,14 @@ def commands(as_json: bool) -> int:
         for n, s in sorted(instruments_on_path().items())
         if n not in table
     ]
+    return {"schema": "headron-commands/1", "version": atlas().get("version"), "commands": rows}
+
+
+def commands(as_json: bool) -> int:
+    roster = command_roster()
+    rows = roster["commands"]
     if as_json:
-        print(
-            json.dumps({"schema": "headron-commands/1", "version": atlas().get("version"), "commands": rows}, indent=2)
-        )
+        print(json.dumps(roster, indent=2))
         return 0
     for row in rows:
         print(f"  {row['name']:<16} {row['kind']:<10} {row['summary'][:96]}")
@@ -260,7 +262,12 @@ RUN_BY_NAME = ("slot",)  # handed to its instrument before any parser reads it, 
 # means one of two things (#16): text that starts "emit" is the flag's help; any other text says WHY the
 # command takes no --json. `cli_errors` refuses a command whose parser carries neither.
 COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
-    ("commands", "every command and instrument, as text or JSON", "emit the roster as a JSON record", ()),
+    (
+        "commands",
+        "every command and instrument, as text or JSON",
+        "emit the roster as a JSON record",
+        (_arg("--inventory", **_ON, help="emit the installed Core discovery contract as JSON"),),
+    ),
     (
         "check",
         "the whole contract",

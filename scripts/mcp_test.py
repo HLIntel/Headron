@@ -36,6 +36,9 @@ def run(module: ModuleType) -> None:
     scope_cases()
     batch_cases()
     prompt_cases()
+    import mcp_resources_test
+
+    mcp_resources_test.run(module)
     featured_cases()
     portability_cases()
     stdio_case()
