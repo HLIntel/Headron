@@ -663,6 +663,9 @@ def consumer_placement_cases() -> None:
             f"go vet ./... @ {home}/mod",
             f"rustc --emit=metadata --out-dir {gateplace.gate_output()} loose/x.rs @ {home}",
         ]
+        shared = [r for r in rows if r.get("argv") == ["cargo", "test"]]
+        if len(shared) != 1 or shared[0].get("duplicate_checks_avoided") != 1:
+            raise SystemExit(f"FAIL a shared check did not record the avoided execution: {shared}")
         missing = [w for w in want if ran.count(w) != 1]
         if missing:
             raise SystemExit(f"FAIL a per-project runner did not run once in its project: {missing} in {ran}")

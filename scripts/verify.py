@@ -193,7 +193,7 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
         saved = json.loads(text_of(_evidence_path()))
     except (OSError, json.JSONDecodeError):
         return {}
-    rows = saved.get("rows") if saved.get("schema") == EVIDENCE_SCHEMA else None
+    rows = saved.get("rows") if isinstance(saved, dict) and saved.get("schema") == EVIDENCE_SCHEMA else None
     keys = {gate_key(g, root): g for g in gates}
     if not isinstance(rows, dict):
         return {}
@@ -201,6 +201,7 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
         k: r
         for k, r in rows.items()
         if k in keys
+        and isinstance(r, dict)
         and r.get("verdict") == "PASS"
         and r.get("argv") == keys[k].get("argv")
         and r.get("scope") == proof_scope(keys[k], tree, root, scoped)
@@ -484,11 +485,21 @@ def record(rows: list[dict], tally: dict, code: int) -> dict:
     asserts real rows against it without running verify inside the suite verify itself runs."""
     from runtime import resolve  # noqa: PLC0415
 
+    properties = json.loads(text_of(ROOT / "tools/atlas-output.schema.json"))["$defs"]["verify"]["properties"]
+    fields = properties["rows"]["items"]["properties"]
+    published = []
+    for row in rows:
+        public = {key: row[key] for key in fields if key in row}
+        public["argv"] = row.get("argv") or []
+        public.setdefault("mutates", False)
+        public.setdefault("machine_dependent", False)
+        public.setdefault("why", "")
+        published.append(public)
     return {
         "schema": 1,
         "command": "verify",
         "atlas_version": str(atlas().get("version")),
-        "rows": rows,
+        "rows": published,
         "tally": tally,
         "exit": code,
         "agent": resolve(),
@@ -620,12 +631,17 @@ def consumer_rows(tree: Path, base: str | None = None, change_class: str = "sour
         why = "; ".join(w for w in (unknown, f"no changed file in {tree}") if w)
         return [{"id": "changed_files", "argv": [], "verdict": "NOT RUN", "why": why}]
     rows: list[dict] = [{"id": "changed_files", "argv": [], "verdict": "NOT RUN", "why": unknown}] if unknown else []
-    ran: list[tuple[list[str], str]] = []
+    ran: dict[tuple[tuple[str, ...], str], dict] = {}
     for rec in consumer_records(tree, files, consumer_pin() or change_class, base):
         argv, name, home = rec.get("argv"), f"{rec.get('gate')}:{rec['path']}", str(rec.get("cwd") or ".")
-        if rec.get("state") == "runnable" and argv and (argv, home) not in ran:
-            ran.append((argv, home))  # a per-project runner runs in its project: once per project, not per file
-            rows.append(run_gate({"id": name, "argv": argv}, cwd=tree / home))
+        if rec.get("state") == "runnable" and argv:
+            key = (tuple(argv), home)
+            if key in ran:
+                row = ran[key]
+                row["duplicate_checks_avoided"] = row.get("duplicate_checks_avoided", 0) + 1
+                continue
+            ran[key] = run_gate({"id": name, "argv": argv}, cwd=tree / home)
+            rows.append(ran[key])
         elif rec.get("state") not in ("runnable", "absent"):
             rows.append(
                 {"id": name, "argv": argv, "verdict": "NOT RUN", "why": str(rec.get("why") or rec.get("state"))}
@@ -814,11 +830,6 @@ def main(argv: list[str]) -> int:
         for key, gate in zip(keys, gates, strict=True)
         if key in saved
     }
-    # Display cached results immediately for the edit loop, clearly marked REUSED or stale
-    if on_row and reused:
-        for gate_id, evidence in reused.items():
-            row = {"id": gate_id, "verdict": "REUSED", "seconds": 0, "why": "cached"}
-            on_row(row)
     jobs = _jobs(argv)
     rows: list[dict[str, Any]] = run_declared_gates(gates, tree_root, jobs, reused, on_row=on_row)
     proven = {
@@ -927,6 +938,7 @@ def report(
         "wall_seconds": wall_seconds,
         "cpu_seconds": cpu_seconds,
         "spared_seconds": spared,
+        "duplicate_checks_avoided": sum(row.get("duplicate_checks_avoided", 0) for row in rows),
         "speedup": speedup,
         "jobs": jobs,
     }
@@ -948,6 +960,8 @@ def report(
                 "not_run": [r["id"] for r in rows if r.get("verdict") in ("NOT RUN", "SKIP")],
                 "input_digest": (binding or {}).get("input_digest"),
                 "wall_seconds": wall_seconds,
+                "spared_seconds": spared,
+                "duplicate_checks_avoided": telemetry["duplicate_checks_avoided"],
             },
         )
     if "--json" in argv:

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import time
@@ -278,7 +279,6 @@ def proof_scope_case(module: ModuleType | SimpleNamespace) -> None:
 def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
     import contextlib
     import io
-    import json
     from types import SimpleNamespace
     from unittest.mock import patch
 
@@ -329,6 +329,10 @@ def history_never_decides_case(module: ModuleType | SimpleNamespace) -> None:
         verify._evidence_path = lambda: store
         try:
             key, scope = verify.gate_key(gate), verify.proof_scope(gate, "tree")
+            for malformed in ([], {"schema": verify.EVIDENCE_SCHEMA, "rows": {key: None}}):
+                store.write_text(json.dumps(malformed))
+                if verify.reuse_evidence([gate], "tree"):
+                    raise SystemExit("FAIL malformed evidence was reused")
             for told in ("FAIL", "NOT RUN", "REUSED"):
                 verify.write_evidence({key: gate | {"verdict": told, "scope": scope}})
                 if verify.reuse_evidence([gate], "tree"):

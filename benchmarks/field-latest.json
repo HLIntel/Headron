@@ -1,74 +1,138 @@
 {
-  "events": 4585,
+  "events": 4788,
   "broken_chains": 1,
-  "broken_chain_details": [
-    {
-      "stream": "2026-10-legacy.jsonl.gz",
-      "first_problem": "event 696: sequence says 695 \u2014 an event was removed"
-    }
-  ],
-  "refusals": 1194,
-  "gate_refusals": 165,
+  "refusals": 1202,
+  "gate_refusals": 176,
   "refusal_shapes": 38,
-  "refires": 682,
+  "refires": 685,
   "refusals_by_control": {
-    "audit": 81,
-    "unattributed": 1113
+    "unattributed": 1113,
+    "audit": 89
   },
   "refires_by_control": {
     "unattributed": 656,
-    "audit": 26
+    "audit": 29
   },
-  "refusals_without_session": 142,
-  "verify_runs": 1155,
-  "verify_pass": 209,
-  "verify_fail": 946,
+  "refusals_without_session": 146,
+  "verify_runs": 1185,
+  "verify_pass": 218,
+  "verify_fail": 967,
   "verify_exit_codes": {
-    "0": 209,
-    "1": 660,
-    "2": 286
+    "0": 218,
+    "1": 680,
+    "2": 287
   },
-  "verify_other_nonzero": 286,
+  "verify_other_nonzero": 287,
   "verify_check_verdicts": {
-    "PASS": 10618,
-    "REUSED": 1273,
-    "FAIL": 1511,
-    "NOT RUN": 8666
+    "PASS": 10933,
+    "REUSED": 1300,
+    "FAIL": 1550,
+    "NOT RUN": 8788
   },
-  "verify_gaps_held": 286,
+  "verify_measurements": {
+    "wall_seconds": {
+      "runs": 323,
+      "total": 64106.52
+    },
+    "spared_seconds": {
+      "runs": 1,
+      "total": 0
+    },
+    "duplicate_checks_avoided": {
+      "runs": 1,
+      "total": 0
+    }
+  },
+  "verify_runs_with_split_gate_lists": 318,
+  "verify_failed_gates": {
+    "unpushed_bound": 69,
+    "contract": 60,
+    "compiler_or_typechecker": 47,
+    "unit_tests": 46,
+    "formatter": 45,
+    "planted_suite": 33,
+    "typecheck": 18,
+    "input_stability": 18,
+    "own_enforcement": 13,
+    "format": 7,
+    "other": 6,
+    "lint": 4
+  },
+  "verify_not_run_gates": {
+    "secret_scan": 70,
+    "unit_tests": 52,
+    "planted_suite": 52,
+    "agent_controls": 51,
+    "artifacts_tests": 51,
+    "cidrift": 51,
+    "cli_smoke": 51,
+    "code_shape": 51,
+    "context_cost": 51,
+    "examples": 51,
+    "format": 51,
+    "index_check": 51
+  },
+  "verify_chronic_not_run": [
+    "secret_scan",
+    "unit_tests",
+    "planted_suite",
+    "agent_controls",
+    "artifacts_tests",
+    "cidrift",
+    "cli_smoke",
+    "code_shape",
+    "context_cost",
+    "examples",
+    "format",
+    "index_check",
+    "invariants",
+    "lint",
+    "markdown",
+    "own_enforcement",
+    "privacy_guard",
+    "privacy_guard_test",
+    "typecheck",
+    "workflow_audit",
+    "workflow_lint",
+    "formatter",
+    "compiler_or_typechecker",
+    "changed_files",
+    "other"
+  ],
+  "verify_gaps_held": 287,
   "verify_clean_with_gap": 0,
-  "sessions_failed": 49,
-  "sessions_recovered": 19,
-  "lessons_served": 931,
-  "lessons_shown": 1373,
+  "sessions_failed": 51,
+  "sessions_recovered": 20,
+  "lessons_served": 947,
+  "lessons_shown": 1397,
   "lesson_shapes": 101,
-  "lands": 613,
-  "lands_armed": 429,
-  "lands_not_armed": 184,
-  "landing_retries": 63,
+  "lands": 681,
+  "lands_armed": 451,
+  "lands_not_armed": 230,
+  "landing_retries": 70,
   "lands_refused_by_reason": {
     "unrecorded": 59,
-    "replay": 38,
-    "rebase": 2,
-    "gate": 17,
+    "replay": 67,
+    "rebase": 3,
+    "gate": 28,
     "merge": 1,
     "diverged": 1
   },
-  "sessions_ended": 527,
-  "events_without_session": 1586,
-  "events_without_task": 4585,
-  "months": 3,
-  "current_months": 2,
+  "sessions_ended": 597,
+  "events_without_session": 1660,
+  "events_without_task": 4788,
+  "months": 4,
+  "current_months": 3,
   "archived_months": 1,
   "reporting_window": "all readable field streams (current and archived)",
   "measured_at": "3.64.0",
   "headline": {
-    "verifications": 1155,
-    "clean_verifications": 209,
-    "refusals": 1194,
-    "landings": 613,
-    "lessons": 931,
-    "sessions": 527
+    "verifications": 1185,
+    "clean_verifications": 218,
+    "refusals": 1202,
+    "landings": 681,
+    "lessons": 947,
+    "sessions": 597
   },
   "headline_dropped": {},
   "accepted_broken_chains": 1,

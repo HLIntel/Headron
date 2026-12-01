@@ -21,11 +21,13 @@ not an audit, it is a receipt for having logged.
 from __future__ import annotations
 
 import fcntl
+import gzip
 import hashlib
 import json
+import zlib
 from pathlib import Path
 
-from atlascore import ROOT, atlas, text_of
+from atlascore import ROOT, atlas
 
 GENESIS = "0" * 64
 
@@ -64,19 +66,23 @@ def read_events(path: Path) -> list[dict]:
     a verifier that says nothing about the tampering. A broken line is now an event of its own,
     so it breaks the chain at its sequence number and is named there, which is the point.
     """
-    if not path.exists():
-        return []
-    try:
-        if path.suffix == ".gz":
-            import gzip  # noqa: PLC0415
+    return read_stream(path)[0]
 
-            text = gzip.decompress(path.read_bytes()).decode("utf-8", errors="replace")
-        else:
-            text = text_of(path, errors="replace")
-    except OSError:
-        # A corrupt archive is evidence of one unreadable event; the verifier must report it
-        # instead of treating an archived month as empty historical coverage.
-        return [{"seq": 0, "event": "unparseable", "prev": "", "hash": "", "body": {}}]
+
+def read_stream(path: Path) -> tuple[list[dict], str]:
+    """Read at most the stream budget and fingerprint the same uncompressed bytes being judged."""
+    limit = int(_rules()["max_stream_bytes"])
+    try:
+        opener = gzip.open if path.suffix == ".gz" else open
+        with opener(path, "rb") as handle:
+            raw = handle.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("stream exceeds its byte budget")
+    except FileNotFoundError:
+        return [], ""
+    except (EOFError, OSError, ValueError, zlib.error):
+        return [{"seq": 0, "event": "unreadable", "prev": "", "hash": "", "body": {}}], ""
+    text = raw.decode("utf-8", errors="replace")
     events: list[dict] = []
     for index, line in enumerate(text.splitlines()):
         if not line.strip():
@@ -87,15 +93,21 @@ def read_events(path: Path) -> list[dict]:
             parsed = None
         events.append(
             parsed
-            if isinstance(parsed, dict)
+            if isinstance(parsed, dict) and isinstance(parsed.get("body"), dict)
             else {"seq": index, "event": "unparseable", "prev": "", "hash": "", "body": {}}
         )
-    return events
+    return events, hashlib.sha256(raw).hexdigest()
 
 
 def head(path: Path) -> str:
     events = read_events(path)
     return str(events[-1]["hash"]) if events else GENESIS
+
+
+def _line(index: int, previous: str, kind: str, body: dict) -> tuple[dict, str]:
+    event = {"seq": index, "event": kind, "prev": previous, "body": body}
+    event["hash"] = _seal(previous, event)
+    return event, json.dumps(event, sort_keys=True, separators=(",", ":"), default=str) + "\n"
 
 
 def append(path: Path, kind: str, body: dict) -> dict:
@@ -118,24 +130,36 @@ def append(path: Path, kind: str, body: dict) -> dict:
         fcntl.flock(handle, fcntl.LOCK_EX)
         events = read_events(path)
         size = path.stat().st_size
-        if limit and size >= limit and kind != "audit_capped":
-            # THE REFUSAL IS WRITTEN ONCE: re-recording it on every dropped event grew a capped stream
-            # without limit, one refusal line per event, which made the cap a rate and not a bound.
-            if events and events[-1].get("event") == "audit_capped":
-                return events[-1]
-            kind, body = "audit_capped", {"bytes": size, "cap": limit, "dropped_kind": kind}
+        if events and events[-1].get("event") == "audit_capped":
+            return events[-1]
         previous = str(events[-1]["hash"]) if events else GENESIS
-        event = {"seq": len(events), "event": kind, "prev": previous, "body": body}
-        event["hash"] = _seal(previous, event)
-        handle.write(json.dumps(event, sort_keys=True, separators=(",", ":"), default=str) + "\n")
+        event, line = _line(len(events), previous, kind, body)
+        if limit:
+            # Reserve space for the next terminal record. JSON uses ASCII escapes, so len(line) is bytes.
+            longest = max([*kinds, "audit_capped"], key=len)
+            _, reserve = _line(
+                len(events) + 1, GENESIS, "audit_capped", {"bytes": limit, "cap": limit, "dropped_kind": longest}
+            )
+            if size + len(line) + len(reserve) > limit:
+                event, line = _line(
+                    len(events), previous, "audit_capped", {"bytes": size, "cap": limit, "dropped_kind": kind}
+                )
+                if size + len(line) > limit:
+                    raise ValueError("audit stream has no space for its cap marker")
+        handle.write(line)
     return event
 
 
 def verify(path: Path) -> list[str]:
     """Recompute every link. The FIRST break is what matters; the rest are its consequence."""
+    return verify_events(read_events(path))
+
+
+def verify_events(events: list[dict]) -> list[str]:
+    """Check the same event sequence the caller will summarize."""
     problems: list[str] = []
     previous = GENESIS
-    for index, event in enumerate(read_events(path)):
+    for index, event in enumerate(events):
         body = {k: v for k, v in event.items() if k != "hash"}
         if event.get("seq") != index:
             problems.append(f"event {index}: sequence says {event.get('seq')} — an event was removed")

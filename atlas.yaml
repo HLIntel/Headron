@@ -416,6 +416,7 @@ instrument_roster:
     artifact_edges_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     gatetools_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     upstream_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    fieldstats.py: 'aggregate verification outcomes and savings from local event streams; agents_test.py exercises missing measurements, coverage and joins'
     impact.py: 'the test-impact map testgroups.py records and verify --changed reads; impact_test.py plants it, and the full planted suite in the done set is its closer'
     impact_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     claims_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
@@ -1324,8 +1325,8 @@ code_shape:
   # THE IMPORT SHAPE, PINNED EXACTLY (the Core compaction lane). Measured by importgraph.import_shape
   # over non-test modules, lazy imports included. A rise is refused, and so is slack under a pin, so
   # every fall lowers the pin in the change that earned it and names what was removed.
-  import_cycle_modules: 46         # largest set of modules that all import each other; TARGET 6
-  lazy_imports: 294                # sibling imports written inside a function; TARGET under 100
+  import_cycle_modules: 45         # largest set of modules that all import each other; TARGET 6
+  lazy_imports: 292                # sibling imports written inside a function; TARGET under 100
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record moved to
                                    # obligations and the treeformat wrappers left; held at 0
 
@@ -5636,7 +5637,7 @@ agent_policy:
       field_refused: {shape: null, control: null, command: null}
       field_gate_refused: {gate: null, route: routes, state: null}
       field_verify: {exit: null, tally: null, failed: null, not_run: null, input_digest: null,
-                     wall_seconds: null}
+                     wall_seconds: null, spared_seconds: null, duplicate_checks_avoided: null}
       field_lesson: {route: routes, failures: null}
       field_landed: {armed: [true, false], result_code: null, attempts: null, reason: land_reasons,
                      gate: null}

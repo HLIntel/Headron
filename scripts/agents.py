@@ -36,16 +36,14 @@ import json
 import os
 import sys
 import time
-from collections import Counter
 from pathlib import Path
 from typing import TextIO
 
 import atomicfile
+from fieldstats import field_summary, land_reasons
 
 LIVE_SECONDS = 600  # a session unseen this long is idle, not running
 KEEP_SECONDS = 7 * 86400  # a record older than this is removed when the registry is listed
-FIELD_GATE_TOP = 12  # the summary names the most-frequent failing / not-run gates, never the whole log
-FIELD_GATE_CHRONIC = 3  # a gate not run in at least this many runs is a chronic coverage gap, not a host skip
 SOURCES = ("hook", "mcp")
 
 # CONTEXT LIFECYCLE (3.60.0). Track token consumption per session to prevent context degradation.
@@ -161,12 +159,6 @@ def field_stream(now: float | None = None) -> Path:
 ENVELOPE = ("ts", "session", "task", "agent", "runtime")  # what `field` stamps on every event; a body may override
 
 
-def _land_reasons() -> set[object]:
-    import cilocal  # noqa: PLC0415
-
-    return {*cilocal.LAND_REFUSALS, cilocal.LAND_UNATTRIBUTED}
-
-
 def _routes() -> set[object]:
     from atlascore import route_targets  # noqa: PLC0415
 
@@ -174,7 +166,7 @@ def _routes() -> set[object]:
 
 
 # THE NAMED SETS a role in atlas.yaml/agent_policy.audit.fields may draw on, each read from its one home.
-FIELD_SETS = {"routes": _routes, "land_reasons": _land_reasons, "sources": lambda: set(SOURCES)}
+FIELD_SETS = {"routes": _routes, "land_reasons": land_reasons, "sources": lambda: set(SOURCES)}
 
 
 def field_refusal(kind: str, body: dict) -> None:
@@ -515,132 +507,6 @@ def archive_months(folder: Path) -> list[Path]:
     return moved
 
 
-def field_summary(streams: list[Path]) -> dict:
-    """The field ledger as aggregates only: counts and rates, never a path, a command or a session id.
-
-    THE JOINS ARE PER SESSION. A refusal whose shape already fired in the same session is a RE-FIRE (the
-    reason did not land); a session whose verify failed and later passed RECOVERED. An event with no session
-    id is counted but joins nothing, and the uncounted share is printed, never folded in.
-    """
-    import agentaudit
-
-    events = [e for path in streams for e in agentaudit.read_events(path)]
-    # Preserve the first invalid link's location.  A count alone tells an operator that a
-    # ledger is suspect, but not which monthly stream or event must be quarantined and restored.
-    broken = [
-        {"stream": path.name, "first_problem": problems[0]} for path in streams if (problems := agentaudit.verify(path))
-    ]
-    by = {
-        k: [e["body"] for e in events if e.get("event") == k]
-        for k in (
-            "field_refused",
-            "field_gate_refused",
-            "field_verify",
-            "field_lesson",
-            "field_landed",
-            "session_ended",
-        )
-    }
-    seen, refires, refires_by_control = set(), 0, {}
-    for body in by["field_refused"]:
-        key = (body.get("session"), body.get("shape"))
-        refired = bool(body.get("session")) and key in seen
-        refires += refired
-        if refired:
-            control = str(body.get("control") or "unattributed")
-            refires_by_control[control] = refires_by_control.get(control, 0) + 1
-        seen.add(key)
-    runs: dict[str, list[int]] = {}
-    for body in by["field_verify"]:
-        if body.get("session"):
-            runs.setdefault(body["session"], []).append(body.get("exit"))
-    # `verify.py` uses 1 for a decided failure and 2 for an incomplete run.  Both are
-    # non-successful outcomes; treating only 1 as a failure made incomplete evidence look current.
-    failed = [codes for codes in runs.values() if any(code != 0 for code in codes)]
-    recovered = sum(0 in codes[next(i for i, code in enumerate(codes) if code != 0) :] for codes in failed)
-    verify_codes = {
-        str(code): sum(body.get("exit") == code for body in by["field_verify"])
-        for code in sorted({body.get("exit") for body in by["field_verify"]}, key=str)
-    }
-
-    def attempts(body: dict) -> int:
-        """A corrupt ledger value must remain visible, not crash the aggregate report."""
-        try:
-            return max(1, int(body.get("attempts") or 1))
-        except (TypeError, ValueError):
-            return 1
-
-    def checks(body: dict, verdict: str) -> int:
-        """One run's count for one verdict; a corrupt count is left out, not allowed to crash the report."""
-        tally = body.get("tally")
-        count = tally.get(verdict) if isinstance(tally, dict) else None
-        return count if isinstance(count, int) else 0
-
-    verifies = by["field_verify"]
-    # WHICH GATES FAIL, AND WHICH NEVER RUN — the generalizable shape a verify already records per run
-    # (`failed`/`not_run` gate ids), surfaced so a chronic gap is visible without reading a private log. A
-    # gate id is a declared word, never a path or a command, so this stays shareable.
-    failed_gates: Counter[str] = Counter()
-    not_run_gates: Counter[str] = Counter()
-    for body in verifies:
-        # A run names a gate per target (`unit_tests:pkg/x.py`); the generalizable shape is the gate, so the
-        # summary counts the word before the first ':', never the file — a per-file row is the private detail.
-        failed_gates.update(str(g).split(":", 1)[0] for g in (body.get("failed") or []))
-        not_run_gates.update(str(g).split(":", 1)[0] for g in (body.get("not_run") or []))
-    return {
-        "events": len(events),
-        "broken_chains": len(broken),
-        "broken_chain_details": broken,
-        "refusals": len(by["field_refused"]),
-        "gate_refusals": len(by["field_gate_refused"]),
-        "refusal_shapes": len({b.get("shape") for b in by["field_refused"]}),
-        "refires": refires,
-        "refusals_by_control": {
-            control: sum(str(body.get("control") or "unattributed") == control for body in by["field_refused"])
-            for control in sorted({str(body.get("control") or "unattributed") for body in by["field_refused"]})
-        },
-        "refires_by_control": refires_by_control,
-        "refusals_without_session": sum(not b.get("session") for b in by["field_refused"]),
-        "verify_runs": len(by["field_verify"]),
-        "verify_pass": sum(b.get("exit") == 0 for b in by["field_verify"]),
-        "verify_fail": sum(b.get("exit") != 0 for b in by["field_verify"]),
-        "verify_exit_codes": verify_codes,
-        "verify_other_nonzero": sum(b.get("exit") not in (0, 1) for b in by["field_verify"]),
-        "verify_check_verdicts": {
-            v: sum(checks(b, v) for b in verifies) for v in ("PASS", "REUSED", "FAIL", "NOT RUN")
-        },
-        # The gates a run named, by frequency: the failing shapes to write a rule for, and the ones that
-        # never run (a coverage gap a clean exit hides). Capped so the summary stays an index, not a log.
-        "verify_failed_gates": dict(failed_gates.most_common(FIELD_GATE_TOP)),
-        "verify_not_run_gates": dict(not_run_gates.most_common(FIELD_GATE_TOP)),
-        "verify_chronic_not_run": [g for g, n in not_run_gates.most_common() if n >= FIELD_GATE_CHRONIC],
-        # The two sides of "NOT RUN is not a pass": a run with no failure and a check that never ran, held
-        # non-clean; and a clean exit carrying a failed or unrun check, which must stay zero.
-        "verify_gaps_held": sum(
-            b.get("exit") != 0 and not checks(b, "FAIL") and checks(b, "NOT RUN") > 0 for b in verifies
-        ),
-        "verify_clean_with_gap": sum(
-            b.get("exit") == 0 and (checks(b, "FAIL") > 0 or checks(b, "NOT RUN") > 0) for b in verifies
-        ),
-        "sessions_failed": len(failed),
-        "sessions_recovered": recovered,
-        "lessons_served": len(by["field_lesson"]),
-        "lessons_shown": sum(len(b.get("failures") or []) for b in by["field_lesson"]),
-        "lesson_shapes": len({f for b in by["field_lesson"] for f in b.get("failures") or []}),
-        "lands": len(by["field_landed"]),
-        "lands_armed": sum(bool(b.get("armed")) for b in by["field_landed"]),
-        "lands_not_armed": sum(not bool(b.get("armed")) for b in by["field_landed"]),
-        "landing_retries": sum(attempts(b) - 1 for b in by["field_landed"]),
-        # the 65s by declared cause (branchstate.LAND_REFUSALS); "unrecorded" is an event from before the field
-        "lands_refused_by_reason": dict(
-            Counter(str(b.get("reason") or "unrecorded") for b in by["field_landed"] if b.get("result_code") == 65)
-        ),
-        "sessions_ended": len(by["session_ended"]),
-        "events_without_session": sum(not e.get("body", {}).get("session") for e in events),
-        "events_without_task": sum(not e.get("body", {}).get("task") for e in events),
-    }
-
-
 def from_hook(agent: str, stream: TextIO, ended: bool = False) -> Path:
     """One agent hook's stdin payload -> one beat (or the end). Its `session_id` is required, `cwd` optional."""
     try:
@@ -733,7 +599,14 @@ def _read_mark(path: Path) -> dict:
     if not path.exists():
         return {"high": {}, "accepted_breaks": []}
     mark = json.loads(path.read_text(encoding="utf-8"))
-    return {"high": dict(mark.get("high") or {}), "accepted_breaks": list(mark.get("accepted_breaks") or [])}
+    if not isinstance(mark, dict):
+        raise ValueError("headline mark must be an object")
+    high, breaks = mark.get("high", {}), mark.get("accepted_breaks", [])
+    if not isinstance(high, dict) or any(type(v) is not int or v < 0 for v in high.values()):
+        raise ValueError("invalid headline counts")
+    if not isinstance(breaks, list) or any(not isinstance(b, dict) for b in breaks):
+        raise ValueError("invalid accepted break records")
+    return {"high": high, "accepted_breaks": breaks}
 
 
 def _write_mark(path: Path, mark: dict) -> None:
@@ -742,8 +615,12 @@ def _write_mark(path: Path, mark: dict) -> None:
     atomicfile.write_text(path, json.dumps(mark, indent=2, sort_keys=True) + "\n")
 
 
-def _break_id(broken: dict) -> tuple[str, str]:
-    return str(broken.get("stream", "")).removesuffix(".gz"), str(broken.get("first_problem", ""))
+def _break_id(broken: dict) -> tuple[str, str, str]:
+    return (
+        str(broken.get("stream", "")).removesuffix(".gz"),
+        str(broken.get("first_problem", "")),
+        str(broken.get("sha256", "")),
+    )
 
 
 def accept_breaks() -> int:
@@ -760,6 +637,9 @@ def accept_breaks() -> int:
         print(f"field: NOT RUN — headline mark {path} unreadable ({exc}); restore it, never delete it", file=sys.stderr)
         return 2
     breaks = field_summary([*archived_streams, *current])["broken_chain_details"]
+    if any(not b["sha256"] for b in breaks):
+        print("field: unreadable or oversized streams cannot be pinned", file=sys.stderr)
+        return 2
     _write_mark(path, mark | {"accepted_breaks": breaks})
     for broken in breaks:
         print(f"accepted: {broken['stream']}: {broken['first_problem']}")
@@ -781,7 +661,8 @@ def _record_snapshot(summary: dict, target: Path | None = None) -> int:
     if fell:
         print(f"field: NOT RECORDED — the snapshot would fall: {', '.join(fell)}", file=sys.stderr)
         return HEADLINE_DROPPED
-    target.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    public = {k: v for k, v in summary.items() if k != "broken_chain_details"}
+    atomicfile.write_text(target, json.dumps(public, indent=2) + "\n")
     return 0
 
 
@@ -815,7 +696,7 @@ def _field_report(record: bool) -> int:
         if now < int(mark["high"].get(name) or 0)
     }
     # A month gzipped into archive/ keeps its identity: `archive_months` renames 2026-10.jsonl to .jsonl.gz.
-    pinned = {_break_id(b) for b in mark["accepted_breaks"]}
+    pinned = {_break_id(b) for b in mark["accepted_breaks"] if b.get("sha256")}
     new_breaks = [b for b in summary["broken_chain_details"] if _break_id(b) not in pinned]
     summary |= {
         "headline_dropped": dropped,
@@ -831,11 +712,13 @@ def _field_report(record: bool) -> int:
                 file=sys.stderr,
             )
         return HEADLINE_DROPPED
-    high = {name: max(now, int(mark["high"].get(name) or 0)) for name, now in summary["headline"].items()}
-    _write_mark(path, mark | {"high": high})
+    if new_breaks:
+        return 1
     if record and _record_snapshot(summary):
         return HEADLINE_DROPPED
-    return 1 if new_breaks else 0
+    high = {name: max(now, int(mark["high"].get(name) or 0)) for name, now in summary["headline"].items()}
+    _write_mark(path, mark | {"high": high})
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

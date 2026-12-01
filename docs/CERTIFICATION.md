@@ -96,6 +96,11 @@ the MIT License, and the product boundary is explained in [CONSUMING](CONSUMING.
 
 Read every figure on the landing page narrowly. Each is true of the run that produced it and no wider:
 
+- **Verification in the field.** `headron agents --field` reads the local ledger. Its [published totals](../benchmarks/field-latest.json)
+  count recorded runs and check verdicts. REUSED means a prior passing check covered the current inputs.
+  `duplicate_checks_avoided` counts repeat checks sharing a command and project within a consumer run.
+  `spared_seconds` sums the earlier durations of reused checks. Parallel execution affects elapsed time.
+  Each measurement reports how many runs supplied it. A null total means the ledger has no observations.
 - **Routing and context, not task success.** `bench.py` and `abtest.py` measure whether a model picks the right
   command and what it read; whether an agent then completes a real change is not measured here, and the arms
   that would need a real agent print NOT RUN rather than a simulated number.
