@@ -159,4 +159,4 @@ This repository is the open core; hosted surfaces build on it and none is needed
 Version tracks the **contract**, not content ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). Contributions pass `headron verify`. [MIT License](LICENSE).
 
-Updated: contract v3.64.0
+Updated: contract v3.64.1

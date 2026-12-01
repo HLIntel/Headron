@@ -1,6 +1,6 @@
 # MODEL.md
 
-**Control plane version: 3.64.0**
+**Control plane version: 3.64.1**
 
 Canonical model-aware operating layer. Runtime roster:
 

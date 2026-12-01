@@ -297,6 +297,11 @@ _FEATURED_CASES = (
         ["failures", "--for", "scripts/headron_mcp.py", "--limit", "2", "--json"],
     ),
     ("successes", {"id": "gate_on_the_unpiped_exit_code"}, ["successes", "gate_on_the_unpiped_exit_code", "--json"]),
+    (
+        "proof",
+        {"path": "scripts/headron_mcp.py", "modifier": ["additive_endpoint", "auth_boundary"]},
+        ["proof", "scripts/headron_mcp.py", "--modifier", "additive_endpoint", "--modifier", "auth_boundary", "--json"],
+    ),
     ("proof", {"path": "scripts/headron_mcp.py"}, ["proof", "scripts/headron_mcp.py", "--json"]),
 )
 _FEATURED_REFUSALS = (
@@ -304,6 +309,7 @@ _FEATURED_REFUSALS = (
     ("route", {"path": "no/such/file_zz.py"}, "no such path"),
     ("failures", {}, "needs one of"),
     ("successes", {"id": "x", "fix": True}, "takes no argument"),
+    ("proof", {"path": "x", "modifier": ["--verify"]}, "starting with"),
     ("proof", {"path": ["a.py", "b.py"]}, "one value"),
     ("port", {"lens": "wide", "target": "x"}, "takes no argument"),
 )
@@ -314,6 +320,9 @@ def _featured_problems(headron_mcp: ModuleType) -> list[str]:
     The table names one file relative to the repository; it is passed absolute, so the check reads the same from any cwd."""
     here = str(ROOT / "scripts" / "headron_mcp.py")
     problems = []
+    modifier = headron_mcp._featured_schema("proof")["properties"].get("modifier", {})
+    if modifier.get("type") != "array":
+        problems.append("proof must advertise repeatable risk modifiers")
     for name, arguments, want in _FEATURED_CASES:
         arguments = {k: here if v == "scripts/headron_mcp.py" else v for k, v in arguments.items()}
         want = [here if w == "scripts/headron_mcp.py" else w for w in want]
@@ -601,6 +610,9 @@ def _check_tools_list(proc: subprocess.Popen) -> None:
     for t in tools:
         if not t.get("description"):
             raise SystemExit(f"FAIL tool '{t['name']}' has an empty description")
+        network_capable = t["name"] == "headron" or t["name"].startswith("mind_")
+        if t.get("annotations", {}).get("openWorldHint") is not network_capable:
+            raise SystemExit(f"FAIL network access hint for {t['name']}")
         schema = t.get("inputSchema", {})
         if schema.get("type") != "object" or schema.get("additionalProperties") is not False:
             raise SystemExit(f"FAIL tool '{t['name']}' inputSchema is not strict object: {schema}")

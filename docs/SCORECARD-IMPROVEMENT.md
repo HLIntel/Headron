@@ -1,6 +1,6 @@
 # OpenSSF Scorecard
 
-**Repository contract: v3.64.0**
+**Repository contract: v3.64.1**
 
 Scorecard is an external signal, not proof that a repository is secure. Its results and the
 repository's settings can change independently of this page.
