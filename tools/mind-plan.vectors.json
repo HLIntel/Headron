@@ -1,0 +1,1982 @@
+{
+ "schema": "headron-mind-plan-vectors/1",
+ "classes": [
+  "api_change",
+  "concurrency_change",
+  "dependency_change",
+  "performance_change",
+  "retrieval_change",
+  "security_sensitive",
+  "source_change"
+ ],
+ "modifiers": [
+  "additive_endpoint",
+  "auth_boundary",
+  "breaking_endpoint",
+  "credential_handling",
+  "cryptography",
+  "hot_path",
+  "public_schema",
+  "rate_limit",
+  "schema_migration",
+  "shared_mutable_state",
+  "webhook"
+ ],
+ "cases": [
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "schema_validation",
+    "contract_tests",
+    "endpoint_tests",
+    "compatibility_check",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "concurrency_change",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "race_detection",
+    "cancellation_tests",
+    "timeout_tests",
+    "stress_test",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "dependency_change",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "dependency_graph",
+    "dependency_review",
+    "vulnerability_scan",
+    "tests",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "performance_change",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "benchmark",
+    "profiler",
+    "representative_workload",
+    "regression_threshold",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "retrieval_change",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "chunk_boundary_test",
+    "freshness_stamp",
+    "hybrid_recall_check",
+    "citation_check",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "authorization_tests",
+    "session_invalidation_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "security_sensitive",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "codeql",
+    "secret_scan",
+    "static_analysis",
+    "tests",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": []
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "additive_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "deprecation_policy_check"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "auth_boundary"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "breaking_endpoint"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "credential_handling"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "cryptography"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "hot_path"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "allocation_profile",
+    "cache_behaviour_note"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "public_schema"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "consumer_impact_review",
+    "version_bump",
+    "generated_client_regeneration"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "rate_limit"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "load_test",
+    "quota_accounting_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "schema_migration"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "forward_compatibility_test",
+    "rollback_rehearsal"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "shared_mutable_state"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "invariant_property_test",
+    "lock_order_review"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "source_change",
+    "risk_modifiers": [
+     "additive_endpoint",
+     "auth_boundary",
+     "breaking_endpoint",
+     "credential_handling",
+     "cryptography",
+     "hot_path",
+     "public_schema",
+     "rate_limit",
+     "schema_migration",
+     "shared_mutable_state",
+     "webhook"
+    ]
+   },
+   "required_gates": [
+    "formatter",
+    "compiler_or_typechecker",
+    "unit_tests",
+    "deprecation_policy_check",
+    "authorization_tests",
+    "session_invalidation_test",
+    "codeql",
+    "secret_scan",
+    "consumer_impact_review",
+    "migration_path",
+    "version_bump",
+    "deprecation_window",
+    "rotation_test",
+    "no_plaintext_at_rest_check",
+    "revocation_path_test",
+    "known_answer_tests",
+    "parameter_review",
+    "side_channel_note",
+    "allocation_profile",
+    "cache_behaviour_note",
+    "generated_client_regeneration",
+    "load_test",
+    "quota_accounting_test",
+    "forward_compatibility_test",
+    "rollback_rehearsal",
+    "invariant_property_test",
+    "lock_order_review",
+    "signature_verification_test",
+    "replay_protection_test",
+    "delivery_retry_test"
+   ]
+  },
+  {
+   "input": {
+    "change_class": "no_such_class",
+    "risk_modifiers": []
+   },
+   "refused": true
+  },
+  {
+   "input": {
+    "change_class": "api_change",
+    "risk_modifiers": [
+     "no_such_modifier"
+    ]
+   },
+   "refused": true
+  }
+ ]
+}

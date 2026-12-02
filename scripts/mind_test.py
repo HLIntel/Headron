@@ -732,10 +732,54 @@ def test_diagnose_matches_failure_ledger_signature():
     print("✓ test_diagnose_matches_failure_ledger_signature")
 
 
+VECTORS = HERE.parent / "tools" / "mind-plan.vectors.json"
+
+
+def plan_vectors() -> dict:
+    """Every declared class alone, with each modifier, with all modifiers; plus the two refusals.
+
+    The data a second runtime (headron.tech's JS Mind) replays to prove it plans the same gates.
+    Derived from `agentpolicy.required_gates`, never hand-written: the file is its output, pinned.
+    """
+    from agentpolicy import required_gates
+
+    profiles = sorted((atlas().get("verification_policy") or {}).get("profiles") or {})
+    modifiers = sorted(atlas().get("risk_modifiers") or {})
+    cases = []
+    for name in profiles:
+        for mods in [[], *([m] for m in modifiers), modifiers]:
+            contract = {"change_class": name, "risk_modifiers": list(mods)}
+            cases.append({"input": contract, "required_gates": required_gates(contract)})
+    for contract in (
+        {"change_class": "no_such_class", "risk_modifiers": []},
+        {"change_class": profiles[0], "risk_modifiers": ["no_such_modifier"]},
+    ):
+        try:
+            required_gates(contract)
+        except SystemExit:
+            cases.append({"input": contract, "refused": True})
+        else:
+            raise AssertionError(f"{contract} was not refused")
+    return {"schema": "headron-mind-plan-vectors/1", "classes": profiles, "modifiers": modifiers, "cases": cases}
+
+
+def test_plan_vectors_match_policy():
+    """The published vectors are what the policy plans today, and cover every class and modifier."""
+    want = plan_vectors()
+    have = json.loads(VECTORS.read_text(encoding="utf-8"))
+    assert have == want, f"{VECTORS.name} drifted from atlas.yaml: run `python3 scripts/mind_test.py --write-vectors`"
+    planned = {c["input"]["change_class"] for c in have["cases"] if not c.get("refused")}
+    modded = {m for c in have["cases"] if not c.get("refused") for m in c["input"]["risk_modifiers"]}
+    assert planned == set(have["classes"]) and modded == set(have["modifiers"])
+    assert sum(1 for c in have["cases"] if c.get("refused")) == 2
+    print("✓ test_plan_vectors_match_policy")
+
+
 def run_all_tests():
     """Run all tests and report results."""
     tests = [
         test_classification_structure,
+        test_plan_vectors_match_policy,
         test_classify_unknown_change,
         test_classify_source_change,
         test_classify_infers_class_from_declared_signals,
@@ -790,5 +834,8 @@ def run_all_tests():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--write-vectors"]:
+        VECTORS.write_text(json.dumps(plan_vectors(), indent=1) + "\n", encoding="utf-8")
+        sys.exit(0)
     success = run_all_tests()
     sys.exit(0 if success else 1)
