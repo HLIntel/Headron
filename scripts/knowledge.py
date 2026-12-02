@@ -575,15 +575,16 @@ def successes(name: str | None, as_json: bool, for_: str | None = None, limit: i
 
 
 def proof_flow_block() -> str:
-    """The core protocol as a left-to-right flow, drawn as an SVG asset.
+    """The core protocol as a top-down flow, drawn as an SVG asset.
 
-    The SVG draws its own navy card so its cyan/white text keeps contrast on light and dark pages.
+    The SVG draws its own navy card so its blue/white text keeps contrast on light and dark pages.
     The asset is the drawing; this block places it.
     NO RUNTIME NAMES: any agent, chat or model reaches the core through the same doors.
     """
     return ('<p align="center">\n'
             '  <img src="docs/media/headron-proof-flow.svg" width="900"\n'
-            '       alt="Headron routes, context, contracts, checks, receipts and an illustrative Harness view.">\n'
+            '       alt="CLI, MCP, Mind API and Harness reach one verification layer: contract, named check outcomes, '
+            'weakening guard, then an evidence receipt a consumer re-verifies.">\n'
             '</p>')
 
 
