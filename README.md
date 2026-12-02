@@ -3,14 +3,25 @@
 <!-- mcp-name: io.github.HLIntel/headron -->
 <div align="center">
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
-       alt="Headron: From task to evidence — task, route, checks, results, receipt"
+       alt="Headron Software: beyond model intelligence. CLI, MCP, Mind API and Harness feed one verification layer (contracts, checks, proof) that ends in an evidence receipt."
        width="992">
   <h1>Headron Software</h1>
   <p>
     <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Headron MCP server – quality and maintenance score on Glama"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI: headron-software"></a>
   </p>
-  <p><strong>The trust layer for agentic work: contract verification and receipts for autonomous agents</strong></p>
+  <p><strong>The trust layer for agentic software work.</strong></p>
+  <p>Contracts, checks, proof and receipts for AI-assisted code changes.</p>
+  <p>
+    <a href="#quickstart">Quickstart</a> ·
+    <a href="docs/INDEX.md">Docs</a> ·
+    <a href="#agent-entry-points">Agents</a> ·
+    <a href="docs/CONSUMING.md#any-mcp-client">MCP</a> ·
+    <a href="docs/VERIFY.md">Receipts</a> ·
+    <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
+    <a href="https://headron.tech/harness.html">Harness</a> ·
+    <a href="llms.txt">llms.txt</a>
+  </p>
 </div>
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
@@ -18,6 +29,8 @@
 **Contract 3.64.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
 
 <!-- END generated: badges -->
+
+## What Headron is, and is not
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
@@ -32,20 +45,21 @@ Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). [Evidence](#recorded-re
 
 ## How it works
 
-`headron port <file>` tells an agent what a file owes before it edits; [`atlas.yaml`](atlas.yaml) holds
-the checks. The hook and `headron verify` report `PASS`, `FAIL`, `SKIP` or `NOT RUN`: a skipped
-check is never a pass, whoever wrote the change. `headron ci` runs CI locally.
-
-[Task-to-evidence map](docs/INDEX.md#task-to-evidence).
-
 <!-- BEGIN generated: proof-flow (python scripts/atlas.py index --write) -->
 
 <p align="center">
   <img src="docs/media/headron-proof-flow.svg" width="900"
-       alt="Headron routes, context, contracts, checks, receipts and an illustrative Harness view.">
+       alt="CLI, MCP, Mind API and Harness reach one verification layer: contract, named check outcomes, weakening guard, then an evidence receipt a consumer re-verifies.">
 </p>
 
 <!-- END generated: proof-flow -->
+
+1. **Declare obligations:** `headron port <file>` names what a file owes before the edit.
+2. **Run checks:** `headron verify` reports `PASS`, `FAIL`, `SKIP`, `NOT RUN` or `REUSED`; an unrun check is never a pass.
+3. **Record results:** `--receipt verify.json` binds each check to a digest of its evidence. A diff that weakens
+   enforcement is judged by the base commit's rules ([`weakening.py`](scripts/weakening.py)).
+4. **Carry proof forward:** seal a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle);
+   `headron mind --micro ron.verify` acts only on a verified `ok`. [Task-to-evidence map](docs/INDEX.md#task-to-evidence).
 
 <!-- BEGIN generated: gate-example (python scripts/atlas.py index --write) -->
 
@@ -57,16 +71,6 @@ $ headron gate scripts/doctor.py
 ```
 
 <!-- END generated: gate-example -->
-
-## From task to proof
-
-1. **Owe:** `obligations.py extract <task> <contract>` binds requirements to checks.
-2. **Check:** `headron verify --receipt verify.json` writes tree-bound receipts.
-3. **Seal:** `ronbundle.py pack <task> out.ron --receipt verify.json` writes digest [`.ron` bundles](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle).
-4. **Trust:** `headron mind --micro ron.verify out.ron`: acts only on verified `ok`.
-
-Tasks checkpoint on git refs: `headron task compile|run|resume|inspect`.
-Steps 1 and 3 run `python scripts/…` in a clone.
 
 ## Quickstart
 
@@ -85,10 +89,37 @@ In your repository:
 
 ```bash
 cd path/to/your-repo && headron init   # finds checks, wires agents, installs hook, runs once (--dry-run previews)
-headron verify && headron proof <file> --verify   # after a change: verdicts, then a file's proof
+headron verify && headron proof <file> --verify   # verdicts, then what a file owes and its evidence
 ```
 
-`headron verify --changed` checks only modified files (`--change <class>` narrows it); plain `headron verify` is the final verdict.
+`headron verify --changed` checks only modified files; `headron ci` runs CI locally.
+
+## Choose your path
+
+- **Developer:** CLI and local MCP, offline, no account; [CI and Actions](docs/CONSUMING.md).
+- **Agent:** [agent entry points](#agent-entry-points); route one file at a time.
+- **Evaluator:** [recorded results](#recorded-results), [open-core boundary](docs/PRODUCT-STRATEGY.md), [product surfaces](#product-surfaces).
+
+## Agent entry points
+
+- [`llms.txt`](llms.txt) project map · [`CHAT.md`](CHAT.md) assistants without a shell
+- [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) repository rules · [runtime adapters](models/README.md)
+- [`.agent/bootstrap.json`](.agent/bootstrap.json) entry JSON · [`.headron` language](docs/HEADRON-LANGUAGE.md) proof model
+
+<!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
+
+```console
+$ headron port scripts/doctor.py --line
+◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
+$ headron port scripts --line
+◎ scripts │ ⠟255 │ ⌂scripts │ → headron brainstorm
+$ headron port . --line
+○ . │ ⠟281 ⠿3 │ → headron check
+```
+
+<!-- END generated: port-example -->
+
+More verbs: `headron find`, `task`, `mind`, `revise`, `landed`; report via the [`headron` skill](skills/headron/SKILL.md).
 
 ## Recorded results
 
@@ -110,46 +141,18 @@ Entry context: ~1,652 tokens. Each experiment uses its own contract and task set
 
 <!-- END generated: measured-benefits -->
 
-## Where it fits
+## Product surfaces
 
-- **Agents & runtimes:** [adapters](models/README.md) describe integrations; local MCP is read-only.
-- **Machines:** [bootstrap](.agent/bootstrap.json) (entry JSON) · [facts](.agent/facts.json).
-- **Boundaries:** [product strategy](docs/PRODUCT-STRATEGY.md) covers capabilities, boundaries, and keyless onboarding.
-- **Adoption:** `headron init` configures repositories; [CONSUMING](docs/CONSUMING.md) covers CI, Actions, and MCP.
-- **Languages:** [routes](languages/ATLAS.md) declare toolchains and checks per file pattern.
+This repository is the open core; hosted surfaces build on it and none is needed here.
 
-## Agent contract
-
-<!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
-
-```console
-$ headron port scripts/doctor.py --line
-◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
-$ headron port scripts --line
-◎ scripts │ ⠟255 │ ⌂scripts │ → headron brainstorm
-$ headron port . --line
-○ . │ ⠟281 ⠿3 │ → headron check
-```
-
-<!-- END generated: port-example -->
-
-- **Discover:** `headron find <query>` searches paths and symbols; `headron sweep` maps topology.
-- **Route:** `headron port <file>` or parse [.agent/bootstrap.json](.agent/bootstrap.json).
-- **Tasks & processes:** `headron task compile|run|resume|inspect --json`; `headron process [<id>] --json`.
-- **Mind:** `headron mind --route <file>` routes; `--receipts` summarizes verification records.
-- **Microprograms:** `headron mind --micro list` names [programs](docs/COMPUTATION.md) (status, evidence, receipt).
-- **Beliefs & shell:** `headron revise` audits claims; `headron shell --json "<cmd>"` executes bounded.
-- **Land:** `python scripts/branchstate.py --land`; check `headron landed <branch>` before prune.
-- **Reporting:** [judgment rungs](docs/systems/AGENT-HARNESS.md#judgment-rungs); report via [`headron` skill](skills/headron/SKILL.md).
+- **Harness:** start in a chat, choose an agent, verify with Headron; conversation, task and evidence stay put as agents change.
+- **Mind API:** optional hosted verification planning.
+- **Trust · Pro · Team:** assurance, connected workflows, shared governance. [Plans and status](https://headron.tech/#plans).
 
 ## Find your way
 
-- **All documents:** [docs index](docs/INDEX.md) · [wiki](docs/wiki/README.md)
-- **Languages:** [atlas](languages/ATLAS.md) · [routing](docs/wiki/CODE-ROUTING.md) · [verification](docs/VERIFY.md)
-- **Agents:** [harness](docs/systems/AGENT-HARNESS.md) · [`.headron`](docs/HEADRON-LANGUAGE.md) · [runtimes](models/README.md)
-- **Why a rule:** `headron why` · `headron failures` · [instruments](docs/INSTRUMENTS.md)
-- **Companion products:** [desktop, web, enterprise](docs/CONSUMING.md#optional-hlintel-services)
-- **Security:** [policy](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [contributing](CONTRIBUTING.md)
+[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [agent harness](docs/systems/AGENT-HARNESS.md) ·
+[instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [contributing](CONTRIBUTING.md)
 
 ## Project
 

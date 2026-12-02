@@ -1,79 +1,93 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="590" viewBox="0 0 1200 590" role="img" aria-labelledby="title desc">
-  <title id="title">Headron verification architecture</title>
-  <desc id="desc">A task is routed with context and a contract, checked through focused or full verification, and reported with results and an optional receipt. An illustrative desktop and phone show a possible Harness view.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
+  <title id="title">Headron: from task to evidence</title>
+  <desc id="desc">Four doors (CLI, MCP, Mind API, Harness) reach one verification layer. A contract names what a file owes, checks report PASS, FAIL, SKIP, NOT RUN or REUSED, and a weakening guard judges any diff that removes enforcement against the base. The result is a receipt binding each check to its evidence by digest, which a consumer re-verifies before acting.</desc>
   <defs>
-    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07111f"/><stop offset="1" stop-color="#0b1b35"/></linearGradient>
-    <linearGradient id="card" x2="0" y2="1"><stop stop-color="#142b4a"/><stop offset="1" stop-color="#0c1c34"/></linearGradient>
-    <linearGradient id="glow"><stop stop-color="#39d7f0"/><stop offset="1" stop-color="#7796ff"/></linearGradient>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#55c9e9"/></marker>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#070b1a"/><stop offset="1" stop-color="#0b1430"/></linearGradient>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 9 4.5 0 9Z" fill="#8fa6c8"/></marker>
     <style>
-      text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif} .title{fill:#f3f8ff;font-size:25px;font-weight:700;letter-spacing:.3px} .sub{fill:#a9bfd6;font-size:14px} .tag{fill:#69d7f1;font-size:11px;font-weight:700;letter-spacing:1.1px} .heading{fill:#f4f8ff;font-size:17px;font-weight:700} .body{fill:#b7c8db;font-size:13px} .small{fill:#9eb3ca;font-size:11px} .ui{fill:#cad9e9;font-size:10px} .card{fill:url(#card);stroke:#294c70;stroke-width:1.2}
+      text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
+      .title{fill:#ffffff;font-size:28px;font-weight:700}
+      .sub{fill:#a8b6cc;font-size:15px}
+      .door{fill:#0c1328;stroke:#5a6b8a;stroke-width:1.5}
+      .doorname{fill:#ffffff;font-size:18px;font-weight:600}
+      .doorcmd{fill:#93a4bf;font-size:12px}
+      .layer{fill:#0b1533;stroke:#6aa0f5;stroke-width:2.5}
+      .tag{fill:#6aa0f5;font-size:12px;font-weight:700;letter-spacing:1.4px}
+      .h{fill:#ffffff;font-size:18px;font-weight:700}
+      .b{fill:#b9c6da;font-size:13.5px}
+      .code{fill:#d7e3f7;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+      .pill{font-size:11.5px;font-weight:700;letter-spacing:.6px}
+      .line{stroke:#8fa6c8;stroke-width:1.8;fill:none}
+      .foot{fill:#8b9ab3;font-size:13px}
     </style>
   </defs>
-  <rect x="1" y="1" width="1198" height="588" rx="22" fill="url(#bg)" stroke="#244765" stroke-width="2"/>
-  <circle cx="1090" cy="48" r="100" fill="#1f7dab" opacity=".06"/>
-  <path d="M32 33h28v28H32z" fill="none" stroke="#62d9f4" stroke-width="2" transform="rotate(45 46 47)"/>
-  <text class="title" x="78" y="47">From task to evidence</text>
-  <text class="sub" x="78" y="71">A clear route for agents · checks with named outcomes · evidence you can inspect</text>
-  <path d="M32 92H1168" stroke="#264762"/>
+  <rect x="1" y="1" width="1198" height="658" rx="22" fill="url(#bg)" stroke="#26314f" stroke-width="2"/>
 
-  <g transform="translate(32 116)">
-    <text class="tag" x="0" y="0">REASONING AND ROUTING</text>
-    <rect class="card" x="0" y="19" width="210" height="155" rx="14"/>
-    <text class="tag" x="18" y="44">SYSTEM 1</text>
-    <text class="heading" x="18" y="70">Fast route</text>
-    <text class="body" x="18" y="95">Focused work and</text><text class="body" x="18" y="114">bounded context</text>
-    <rect x="18" y="132" width="91" height="23" rx="7" fill="#123d52"/><text class="small" x="28" y="148">Task + scope</text>
-    <rect class="card" x="236" y="19" width="210" height="155" rx="14"/>
-    <text class="tag" x="254" y="44">SHARED FOUNDATION</text>
-    <text class="heading" x="254" y="70">Context + contract</text>
-    <text class="body" x="254" y="95">Relevant routes, rules</text><text class="body" x="254" y="114">and required checks</text>
-    <rect x="254" y="132" width="111" height="23" rx="7" fill="#163b55"/><text class="small" x="264" y="148">Defined boundaries</text>
-    <rect class="card" x="472" y="19" width="210" height="155" rx="14"/>
-    <text class="tag" x="490" y="44">SYSTEM 2</text>
-    <text class="heading" x="490" y="70">Deliberate route</text>
-    <text class="body" x="490" y="95">Broader or higher-risk</text><text class="body" x="490" y="114">work calls for planning</text>
-    <rect x="490" y="132" width="96" height="23" rx="7" fill="#25355c"/><text class="small" x="500" y="148">Risk + plan</text>
-    <path d="M232 96h-22M446 96h22" stroke="#55c9e9" stroke-width="2" marker-end="url(#arrow)"/>
+  <text class="title" x="48" y="62">From task to evidence</text>
+  <text class="sub" x="48" y="88">Any agent, any door: one contract, named outcomes, and a receipt anyone can recheck.</text>
+
+  <!-- four doors -->
+  <g>
+    <rect class="door" x="48" y="118" width="252" height="74" rx="12"/>
+    <text class="doorname" x="70" y="150">CLI</text><text class="doorcmd" x="70" y="174">headron gate · verify · proof</text>
+    <rect class="door" x="330" y="118" width="252" height="74" rx="12"/>
+    <text class="doorname" x="352" y="150">MCP</text><text class="doorcmd" x="352" y="174">local, read-only tools for agents</text>
+    <rect class="door" x="618" y="118" width="252" height="74" rx="12"/>
+    <text class="doorname" x="640" y="150">Mind API</text><text class="doorcmd" x="640" y="174">optional hosted verifier</text>
+    <rect class="door" x="900" y="118" width="252" height="74" rx="12"/>
+    <text class="doorname" x="922" y="150">Harness</text><text class="doorcmd" x="922" y="174">workspace on the public core</text>
+  </g>
+  <path class="line" d="M174 192v22q0 12 12 12H588q12 0 12 12v14" marker-end="url(#arrow)"/>
+  <path class="line" d="M456 192v34"/>
+  <path class="line" d="M744 192v34"/>
+  <path class="line" d="M1026 192v22q0 12-12 12H612q-12 0-12 12"/>
+
+  <!-- verification layer -->
+  <rect class="layer" x="48" y="262" width="1104" height="228" rx="16"/>
+  <text class="tag" x="72" y="292">VERIFICATION LAYER</text>
+
+  <g transform="translate(72 330)">
+    <text class="tag" x="0" y="0">1 · CONTRACT</text>
+    <text class="h" x="0" y="28">What a file owes</text>
+    <text class="b" x="0" y="54">Route, toolchain and required</text>
+    <text class="b" x="0" y="74">checks, known before the edit.</text>
+    <text class="code" x="0" y="114">headron port &lt;file&gt;</text>
+  </g>
+  <path d="M424 318v156" stroke="#2c3b5e"/>
+  <g transform="translate(446 330)">
+    <text class="tag" x="0" y="0">2 · CHECKS</text>
+    <text class="h" x="0" y="28">Named outcomes</text>
+    <rect x="0" y="42" width="52" height="22" rx="6" fill="#123a2a"/><text class="pill" x="9" y="57" fill="#6fdc9c">PASS</text>
+    <rect x="58" y="42" width="48" height="22" rx="6" fill="#3d1720"/><text class="pill" x="67" y="57" fill="#ff8a9a">FAIL</text>
+    <rect x="112" y="42" width="48" height="22" rx="6" fill="#33301a"/><text class="pill" x="121" y="57" fill="#f2cf6b">SKIP</text>
+    <rect x="166" y="42" width="76" height="22" rx="6" fill="#33301a"/><text class="pill" x="175" y="57" fill="#f2cf6b">NOT RUN</text>
+    <rect x="248" y="42" width="72" height="22" rx="6" fill="#16264a"/><text class="pill" x="257" y="57" fill="#8fb6ff">REUSED</text>
+    <text class="b" x="0" y="90">An unrun check is never a pass,</text>
+    <text class="b" x="0" y="110">whoever wrote the change.</text>
+  </g>
+  <path d="M790 318v156" stroke="#2c3b5e"/>
+  <g transform="translate(812 330)">
+    <text class="tag" x="0" y="0">3 · WEAKENING GUARD</text>
+    <text class="h" x="0" y="28">No quiet downgrades</text>
+    <text class="b" x="0" y="54">A diff that removes a check,</text>
+    <text class="b" x="0" y="74">rule or gate is judged against</text>
+    <text class="b" x="0" y="94">the base's copy, fail closed.</text>
+    <text class="code" x="0" y="124">weakening.py --base &lt;ref&gt;</text>
   </g>
 
-  <g transform="translate(32 326)">
-    <text class="tag" x="0" y="0">VERIFICATION AND EVIDENCE</text>
-    <rect class="card" x="0" y="18" width="327" height="152" rx="14"/>
-    <text class="heading" x="18" y="50">Checks</text>
-    <text class="body" x="18" y="75">Focused gates or the full done set</text>
-    <text class="body" x="18" y="96">Run results keep their actual status</text>
-    <text class="small" x="18" y="132" fill="#7edebc">PASS</text><text class="small" x="73" y="132">FAIL</text><text class="small" x="119" y="132">SKIP</text><text class="small" x="170" y="132">NOT RUN</text>
-    <rect class="card" x="355" y="18" width="327" height="152" rx="14"/>
-    <text class="heading" x="373" y="50">Results + receipt</text>
-    <text class="body" x="373" y="75">Inspect outcomes and their limits</text>
-    <text class="body" x="373" y="96">Write a tree-bound receipt when requested</text>
-    <text class="small" x="373" y="132">Evidence supports review and landing</text>
-    <path d="M327 94h24" stroke="#55c9e9" stroke-width="2" marker-end="url(#arrow)"/>
-  </g>
-  <path d="M373 293v23" stroke="#55c9e9" stroke-width="2" marker-end="url(#arrow)"/>
+  <path class="line" d="M600 490v30" marker-end="url(#arrow)"/>
 
-  <g transform="translate(750 116)">
-    <text class="tag" x="0" y="0">HARNESS SURFACE · ILLUSTRATIVE</text>
-    <text class="sub" x="0" y="24">A view of tasks, context and evidence</text>
-    <rect x="0" y="46" width="408" height="254" rx="14" fill="#081321" stroke="#477492" stroke-width="2"/>
-    <rect x="1" y="47" width="406" height="28" rx="12" fill="#142b43"/>
-    <circle cx="16" cy="61" r="3" fill="#62a8c8"/><circle cx="28" cy="61" r="3" fill="#62a8c8"/><circle cx="40" cy="61" r="3" fill="#62a8c8"/>
-    <text class="ui" x="58" y="65">HEADRON HARNESS</text>
-    <path d="M102 75v225" stroke="#24415b"/>
-    <text class="ui" x="16" y="101">Overview</text><text class="ui" x="16" y="125">Tasks</text><text class="ui" x="16" y="149">Context</text><text class="ui" x="16" y="173">Evidence</text>
-    <text class="heading" x="120" y="109">Task overview</text>
-    <rect x="120" y="125" width="263" height="48" rx="8" fill="#112a42" stroke="#294e6b"/>
-    <text class="ui" x="134" y="145">Contract + context</text><text class="small" x="134" y="162">Scope · routes · checks</text>
-    <rect x="120" y="185" width="263" height="48" rx="8" fill="#112a42" stroke="#294e6b"/>
-    <text class="ui" x="134" y="205">Verification results</text><text class="small" x="134" y="222">Outcomes · optional receipt</text>
-    <path d="M165 300v13h82v-13M129 313h154" stroke="#477492" stroke-width="3" stroke-linecap="round"/>
-    <rect x="301" y="177" width="94" height="166" rx="15" fill="#081321" stroke="#78a6c1" stroke-width="2"/>
-    <rect x="332" y="183" width="32" height="4" rx="2" fill="#78a6c1"/>
-    <text class="ui" x="314" y="210">TASK</text><rect x="313" y="219" width="69" height="35" rx="6" fill="#14334b"/><text class="small" x="320" y="240">Context</text>
-    <rect x="313" y="263" width="69" height="35" rx="6" fill="#14334b"/><text class="small" x="320" y="284">Results</text>
-    <text class="small" x="0" y="360">Device layouts are a concept, not a live product claim.</text>
-  </g>
-  <path d="M32 538H1168" stroke="#264762"/>
-  <text class="sub" x="32" y="565">Contracts guide work. Verification reports what ran. Receipts preserve the result.</text>
+  <!-- receipt and trust -->
+  <rect class="door" x="250" y="528" width="420" height="88" rx="14" stroke="#6aa0f5"/>
+  <text class="tag" x="274" y="556">EVIDENCE RECEIPT</text>
+  <text class="b" x="274" y="580">Each check bound to its evidence by a recomputed digest.</text>
+  <text class="code" x="274" y="602">headron verify --receipt verify.json</text>
+  <path class="line" d="M670 572h50" marker-end="url(#arrow)"/>
+  <rect class="door" x="730" y="528" width="420" height="88" rx="14"/>
+  <text class="tag" x="754" y="556">TRUST</text>
+  <text class="b" x="754" y="580">A consumer re-verifies and acts only on ok.</text>
+  <text class="code" x="754" y="602">headron mind --micro ron.verify</text>
+
+  <text class="foot" x="48" y="580">CLI and local MCP:</text>
+  <text class="foot" x="48" y="600">offline, free, no key.</text>
 </svg>

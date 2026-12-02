@@ -20,7 +20,7 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 |---|---|
 | install, then wire a repository | [README quickstart](../README.md#quickstart) |
 | using this atlas from another repository | [CONSUMING.md](CONSUMING.md) |
-| verification: gates, verdicts, receipts | [VERIFY.md](VERIFY.md) · [task to proof](../README.md#from-task-to-proof) |
+| verification: gates, verdicts, receipts | [VERIFY.md](VERIFY.md) · [task to proof](../README.md#how-it-works) |
 | what each instrument proves | [instruments table](INSTRUMENTS.md) · [certification, per check](CERTIFICATION.md) |
 | how the code fits | [module map](MODULES.md) · [pointers](POINTERS.md) · [computation](COMPUTATION.md) |
 | reported measurements | [recorded results](../README.md#recorded-results), [polyglot benchmark](BENCHMARK-POLYGLOT.md) |
