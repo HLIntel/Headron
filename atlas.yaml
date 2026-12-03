@@ -5388,6 +5388,21 @@ agent_policy:
       reason: 'macOS privacy control denies listing the Trash to most processes; with stderr discarded the "Operation not permitted" vanishes and the empty output reads as absence. Drop the redirect, or probe the exact path with `[ -d <path> ]`'
       refuses: ["ls -lt ~/.Trash 2>/dev/null | head -5", "find $HOME/.Trash -maxdepth 1 -name 'stub-*' 2>/dev/null"]
       allows: ["ls -lt ~/.Trash", "[ -d ~/.Trash/stub-x ] && echo found"]
+    # WORD-SPLIT FILE LISTS (measured here): `find | xargs` and `ls | xargs`
+    # split on whitespace, so `a b.bak` becomes two arguments and `rm`/`mv` act on paths that never existed.
+    - pattern: '(?:^|[;&|(\n]\s*)(?:find|ls)\s[^;&\n]*\|\s*xargs\b(?![^;&|\n]*\s(?:-[A-Za-z]*0|--null|-d\s*\S))'
+      reason: '`find`/`ls` piped to `xargs` splits every name on whitespace, so `a b.bak` is read as `a` and `b.bak` and the command acts on the wrong paths — pair `find -print0` with `xargs -0`, or use `find -exec ... {} +`'
+      refuses: ["find . -name '*.bak' | xargs rm", "ls | xargs wc -l"]
+      allows: ["find . -name '*.bak' -print0 | xargs -0 rm", "find . -name '*.bak' -exec rm {} +", "git ls-files | xargs wc -l"]
+    # `-print 0` (space) is a typo for `-print0` is a common typo: find reads `0` as a start path.
+    - pattern: '(?:^|[;&|(\n]\s*)find\s[^;&|\n]*-print\s+0\b'
+      reason: '`-print 0` is two tokens: find prints names NEWLINE-separated and treats `0` as a path, so the downstream `xargs -0` splits on the wrong delimiter — write `-print0`'
+      refuses: ["find . -name '*.bak' -print 0 | xargs -0 rm"]
+      allows: ["find . -name '*.bak' -print0 | xargs -0 rm"]
+    - pattern: '\bfor\s+\w+\s+in\s+(?:\$\(\s*ls\b|`\s*ls\b)'
+      reason: '`for x in $(ls)` word-splits and globs the listing, so a name with a space becomes two iterations — loop over the glob itself (`for x in *.txt`) or read `find -print0` with `read -r -d`'
+      refuses: ["for f in $(ls *.txt); do wc -l $f; done"]
+      allows: ["for f in *.txt; do wc -l \"$f\"; done"]
   schema: tools/agent-task.schema.json
   # THE AUTHORED FORM IS THE ONE THAT RUNS (3.48.0). The .json beside it is the compiler's oracle
   # (the .headron must compile to it by contract hash), never a second contract anyone writes.
