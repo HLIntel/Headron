@@ -794,7 +794,7 @@ def handle(message: dict) -> dict | None:
     elif method == "tools/call":
         _beat()
         result = call(str(params.get("name")), params.get("arguments") or {})
-    elif method in ("resources/list", "resources/read", "prompts/list", "prompts/get"):
+    elif method in ("resources/list", "resources/templates/list", "resources/read", "prompts/list", "prompts/get"):
         try:
             result = CONTEXT[method](params)
         except KeyError as missing:
@@ -822,6 +822,11 @@ PROMPT_ARGUMENTS = {
 
 def _resources(_params: dict) -> dict:
     return _list_resources(offered)
+
+
+def _templates(_params: dict) -> dict:
+    """No URI templates: every resource is a fixed uri. Answered, not -32601, so a client that probes it stays quiet."""
+    return {"resourceTemplates": []}
 
 
 def _read(params: dict) -> dict:
@@ -859,7 +864,13 @@ def _prompt(params: dict) -> dict:
     return {"description": PROMPTS[name][0], "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
 
 
-CONTEXT = {"resources/list": _resources, "resources/read": _read, "prompts/list": _prompts, "prompts/get": _prompt}
+CONTEXT = {
+    "resources/list": _resources,
+    "resources/templates/list": _templates,
+    "resources/read": _read,
+    "prompts/list": _prompts,
+    "prompts/get": _prompt,
+}
 
 
 def _guarded(handler: Callable[[dict], dict | None], message: object) -> dict | None:
@@ -927,6 +938,7 @@ def self_check() -> int:
             ),
         ),
         ("resources/list", {}, lambda r: bool(r["result"]["resources"])),
+        ("resources/templates/list", {}, lambda r: r["result"]["resourceTemplates"] == []),
     ]
     failed = 0
     for number, (method, params, holds) in enumerate(probes, 1):

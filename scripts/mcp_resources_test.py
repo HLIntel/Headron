@@ -25,6 +25,9 @@ def run(module: ModuleType) -> None:
     listed = cast(Any, headron_mcp.handle({"id": 21, "method": "resources/list"}))["result"]["resources"]
     if uri not in {row["uri"] for row in listed}:
         raise SystemExit("FAIL resources/list omits the Core inventory")
+    templates = cast(Any, headron_mcp.handle({"id": 24, "method": "resources/templates/list"}))
+    if templates.get("result") != {"resourceTemplates": []}:
+        raise SystemExit("FAIL resources/templates/list is not answered with an empty list")
     read = cast(Any, headron_mcp.handle({"id": 22, "method": "resources/read", "params": {"uri": uri}}))["result"]
     record = json.loads(read["contents"][0]["text"])
     cli = subprocess.run(
