@@ -364,7 +364,7 @@ def landing_reason_cases() -> None:
             real = {name: getattr(branchstate, name) for name in fakes}
             for name, value in fakes.items():
                 setattr(branchstate, name, value)
-            cilocal.refusal.clear()
+            cilocal.refusal.clear(), cilocal.REPLAY.clear()
             try:
                 return branchstate._land_once("lane"), dict(cilocal.refusal)
             finally:
@@ -384,8 +384,8 @@ def landing_reason_cases() -> None:
         ),
         (
             {("git", "show-ref"): 1},
-            {"_is_atlas": lambda: True, "replay_local_ci": lambda *a: False},
-            {"reason": "replay"},
+            {"_is_atlas": lambda: True, "replay_local_ci": lambda *a: cilocal.REPLAY.update(exit="2") or False},
+            {"reason": "replay", "exit": "2"},
         ),
         (
             {("git", "show-ref"): 1},
@@ -397,6 +397,9 @@ def landing_reason_cases() -> None:
         got = refused(codes, **stubs)
         if got != (65, want):
             raise SystemExit(f"FAIL a landing refused by {codes} {sorted(stubs)} recorded {got}, want (65, {want})")
+    timed_out = lambda *a: cilocal.REPLAY.update(not_run="TimeoutExpired") or False  # noqa: E731
+    if refused({("git", "show-ref"): 1}, _is_atlas=lambda: True, replay_local_ci=timed_out) != (75, {}):
+        raise SystemExit("FAIL a replay that never finished was refused as a failing commit (65), not NOT RUN")
     if {want["reason"] for *_, want in table} != set(cilocal.LAND_REFUSALS):
         raise SystemExit(f"FAIL a declared refusal reason has no landing path proving it: {cilocal.LAND_REFUSALS}")
     try:

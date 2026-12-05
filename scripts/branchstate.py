@@ -629,8 +629,8 @@ def _land_once(branch: str) -> int:
         return 75 if busy else refuse("gate", refused)  # it fails again on a retry: the commit
     is_atlas = _is_atlas()
     if is_atlas and not cilocal.replay_once(_tree(), head, _git, (_pass_key, _passed, _record_pass), replay_local_ci):
-        print(f"land: the full replay of {head[:12]} failed — REFUSING to push; nothing was published")
-        return refuse("replay")
+        print(f"land: the full replay of {head[:12]} did not pass ({cilocal.REPLAY}) — REFUSING to push")
+        return cilocal.replay_refusal()
     gate = [str(_tree() / ".github" / "ci-local.sh"), "fast"]
     steps = [gate] if not is_atlas and Path(gate[0]).is_file() else []
     steps.append(["git", "push", "-u", "origin", f"{head}:refs/heads/{branch}"])
