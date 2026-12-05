@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-88 modules that at most one other module imports: 31 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+90 modules that at most one other module imports: 31 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -32,8 +32,10 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [githubreceipt](../scripts/githubreceipt.py) | Receipt loading, validation, and PR comment rendering for the Headron GitHub App | 1 | githubapp, receipt, receiptsign | [githubapp_test](../scripts/githubapp_test.py) |
 | [help_cap_auth](../scripts/help_cap_auth.py) | Headron capability authorization matrix and idempotency engine (contract v1) | 1 | capability_catalog | [help_cap_auth_test](../scripts/help_cap_auth_test.py) |
 | [help_intent](../scripts/help_intent.py) | Headron Help model-free intent compiler and slot resolver (contract v1) | 1 | capability_catalog | [help_intent_test](../scripts/help_intent_test.py) |
+| [help_protocol](../scripts/help_protocol.py) | Versioned Help output transport; input length has no declared ceiling | 1 |  | [help_protocol_test](../scripts/help_protocol_test.py) |
 | [help_provenance](../scripts/help_provenance.py) | Headron Help answer provenance and freshness evaluator (contract v1) | 1 |  | [help_provenance_test](../scripts/help_provenance_test.py) |
 | [help_redact](../scripts/help_redact.py) | Headron Help sensitive result redactor (contract v1) | 1 |  | [help_intent_test](../scripts/help_intent_test.py) |
+| [help_tests](../scripts/help_tests.py) | Read-only applicable checks, derived from the existing policy and impact map | 1 | agentpolicy, atlas, impact | [help_tests_test](../scripts/help_tests_test.py) |
 | [hostshape](../scripts/hostshape.py) | Shapes that break on the operator's HOST, checked from the records the host hands in | 1 |  | [schedtargets_test](../scripts/schedtargets_test.py) |
 | [i18n](../scripts/i18n.py) | Localized entry points with canonical, generated command references | 1 |  |  |
 | [identity](../scripts/identity.py) | Who owns this tree, compared against the declaration — and the rename, as one operation | 1 |  | [identity_test](../scripts/identity_test.py) |
@@ -76,7 +78,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [freshness](../scripts/freshness.py) | Which parts of this tree have not been re-examined lately — measured in CONTRACT VERSIONS | 0 |  | [handoff_test](../scripts/handoff_test.py) |
 | [handoff](../scripts/handoff.py) | A bounded, artifact-specific handoff — route evidence instead of a repository dump | 0 | agentpolicy, atlas | [handoff_test](../scripts/handoff_test.py) |
 | [headron_edit](../scripts/headron_edit.py) | The MCP route that may EDIT — separate, opt-in, and bounded by the task contract it is started… | 0 | agentaudit, agentpolicy, headron_mcp, safeedit | [atlas_guards_test](../scripts/atlas_guards_test.py), [edit_version_test](../scripts/edit_version_test.py) |
-| [help_dispatch](../scripts/help_dispatch.py) | Headron Help unified query dispatcher (contract v1) | 0 | capability_catalog, help_cap_auth, help_intent, help_provenance, help_redact, polyglot, polyglot_boundary, polyglot_plan | [help_dispatch_test](../scripts/help_dispatch_test.py) |
+| [help_dispatch](../scripts/help_dispatch.py) | Headron Help unified query dispatcher (contract v1) | 0 | capability_catalog, help_cap_auth, help_intent, help_protocol, help_provenance, help_redact, help_tests, polyglot, polyglot_boundary, polyglot_plan | [help_dispatch_test](../scripts/help_dispatch_test.py) |
 | [installcheck](../scripts/installcheck.py) | Run the install command the documents give, in a clean home, and judge `headron doctor` by… | 0 |  | [cli_test](../scripts/cli_test.py) |
 | [judge](../scripts/judge.py) | `headron judge` — a small decision asked as a closed question, acted on only above a declared… | 0 | boundedinput, knowledge, model | [judge_test](../scripts/judge_test.py), [model_test](../scripts/model_test.py) |
 | [links](../scripts/links.py) | `headron links`: where this release is, and what each companion reads from it | 0 | commands |  |

@@ -6,184 +6,139 @@ readiness, constructs fallback chains, and plans cross-language contract verific
 
 from __future__ import annotations
 
+import shlex
 import shutil
 from pathlib import Path
 from typing import Any
 
+from agentpolicy import gate_resolution
+from atlascore import ROOT, resolved_once, route_for, route_targets
 from capability_catalog import ANALYZE_SECURITY, COMPILE_OR_TYPECHECK, EXECUTE_TESTS, FORMAT_CODE, TRACE_BOUNDARY
-from polyglot_boundary import detect_cross_language_contracts
+from gateplace import placement
+from polyglot_boundary import detect_cross_language_contracts, project_languages
 
-# Manifest candidate mapping for fallback route detection
-_MANIFEST_ROUTES: tuple[tuple[str, str], ...] = (
-    ("pyproject.toml", "python"),
-    ("Cargo.toml", "rust"),
-    ("package.json", "typescript"),
-    ("go.mod", "go"),
-)
-
-# Tool candidate matrix by route and capability
-# Structure: (route, capability_id): tuple[tuple[tool_binary, command_template], ...]
-_CANDIDATE_MATRIX: dict[tuple[str, int], tuple[tuple[str, str], ...]] = {
-    ("python", COMPILE_OR_TYPECHECK): (
-        ("basedpyright", "basedpyright ."),
-        ("pyright", "pyright ."),
-        ("mypy", "mypy ."),
-        ("python3", "python3 -m py_compile"),
-    ),
-    ("python", FORMAT_CODE): (("ruff", "ruff format --check ."), ("black", "black --check .")),
-    ("python", EXECUTE_TESTS): (("pytest", "pytest"), ("python3", "python3 -m unittest discover")),
-    ("python", ANALYZE_SECURITY): (("bandit", "bandit -r ."), ("ruff", "ruff check --select S .")),
-    ("typescript", COMPILE_OR_TYPECHECK): (("tsc", "tsc --noEmit"), ("npm", "npm run build")),
-    ("typescript", FORMAT_CODE): (("biome", "biome check ."), ("prettier", "prettier --check .")),
-    ("typescript", EXECUTE_TESTS): (("vitest", "vitest run"), ("jest", "jest"), ("npm", "npm test")),
-    ("typescript", ANALYZE_SECURITY): (("npm", "npm audit"), ("pnpm", "pnpm audit")),
-    ("rust", COMPILE_OR_TYPECHECK): (("cargo", "cargo check"), ("rustc", "rustc")),
-    ("rust", FORMAT_CODE): (("cargo", "cargo fmt --check"), ("rustfmt", "rustfmt --check")),
-    ("rust", EXECUTE_TESTS): (("cargo", "cargo test"),),
-    ("rust", ANALYZE_SECURITY): (("cargo-audit", "cargo audit"),),
-    ("go", COMPILE_OR_TYPECHECK): (("go", "go vet ./..."),),
-    ("go", FORMAT_CODE): (("gofmt", "gofmt -l ."), ("goimports", "goimports -l .")),
-    ("go", EXECUTE_TESTS): (("go", "go test ./..."),),
-    ("go", ANALYZE_SECURITY): (("govulncheck", "govulncheck ./..."),),
+# Capability-to-gate mapping; gate commands remain owned by Atlas and language packs.
+_CAPABILITY_GATES = {
+    COMPILE_OR_TYPECHECK: "compiler_or_typechecker",
+    FORMAT_CODE: "formatter",
+    EXECUTE_TESTS: "unit_tests",
+    ANALYZE_SECURITY: "security",
 }
 
 
-def negotiate_capability(capability_id: int, project_root: Path, route: str | None = None) -> dict[str, Any]:
-    """Negotiate toolchain execution readiness and fallback chain for a capability."""
+def negotiate_capability(
+    capability_id: int, project_root: Path, route: str | None = None, target_file: Path | None = None
+) -> dict[str, Any]:
+    """Describe evidence for a gate; never claim the unexecuted gate is verified."""
     root = project_root.resolve()
-    target_route = route
-    if not target_route:
-        for manifest_name, candidate_route in _MANIFEST_ROUTES:
-            if (root / manifest_name).is_file():
-                target_route = candidate_route
-                break
-        target_route = target_route or "python"
-
-    candidates = _CANDIDATE_MATRIX.get((target_route, capability_id), ())
-    if not candidates:
-        return {
-            "capability": capability_id,
-            "route": target_route,
-            "status": "unsupported",
-            "selected_tool": None,
-            "command": None,
-            "fallback_chain": [],
-            "reason": f"No native tool candidates defined for route '{target_route}' and capability {capability_id}.",
-        }
-
-    # Evaluate candidate availability
-    available_tools: list[dict[str, str]] = []
-    fallback_chain: list[str] = []
-    for tool_bin, cmd in candidates:
-        if shutil.which(tool_bin):
-            available_tools.append({"tool": tool_bin, "command": cmd})
-        else:
-            fallback_chain.append(f"Install native runner '{tool_bin}' or configure script.")
-
-    if available_tools:
-        selected = available_tools[0]
-        return {
-            "capability": capability_id,
-            "route": target_route,
-            "status": "ready",
-            "selected_tool": selected["tool"],
-            "command": selected["command"],
-            "fallback_chain": fallback_chain,
-            "reason": f"Tool '{selected['tool']}' is installed and ready for execution.",
-        }
-
-    return {
+    gate = _CAPABILITY_GATES.get(capability_id)
+    result: dict[str, Any] = {
         "capability": capability_id,
-        "route": target_route,
-        "status": "unavailable",
+        "route": route,
+        "status": "unsupported",
         "selected_tool": None,
-        "command": candidates[0][1],
-        "fallback_chain": fallback_chain,
-        "reason": f"Required native toolchain for route '{target_route}' is not installed on this machine.",
+        "command": None,
+        "fallback_chain": [],
+    }
+    if not root.is_dir():
+        return result | {"reason": "Project root must be an existing directory."}
+    if gate is None:
+        return result | {"reason": "No gate is mapped to this capability."}
+    target = None
+    if target_file is not None:
+        target = (root / target_file).resolve() if not target_file.is_absolute() else target_file.resolve()
+        if not target.is_file() or not target.is_relative_to(root):
+            return result | {"reason": "Target must be an existing file within the project root."}
+        detected = route_for(str(target))
+        if route and route != detected:
+            return result | {"reason": "Requested route does not match the target's Atlas route."}
+        route = detected
+    elif route is None:
+        languages = project_languages(root)
+        route = languages[0] if len(languages) == 1 else None
+    result["route"] = route
+    if not route or route not in route_targets():
+        return result | {"reason": "A single known language route is required."}
+    try:
+        resolution = gate_resolution(route, gate)
+    except (OSError, ValueError, SystemExit) as error:
+        return result | {"reason": f"Gate declaration is unavailable: {error}"}
+    argv = resolution.get("argv")
+    if not argv:
+        return result | {"reason": resolution.get("why", "Gate has no declared command.")}
+    tool = argv[0]
+    result.update(selected_tool=tool, status="declared", reason="Gate command is declared; installation is unproven.")
+    if not shutil.which(tool):
+        return result
+    result.update(
+        status="installed", reason="Gate binary is installed; project configuration and execution are unproven."
+    )
+    if target is None:
+        return result
+    if root != resolved_once(ROOT):
+        return result | {"reason": "Gate placement for an external project is unproven."}
+    placed = placement(str(target), gate, argv)
+    if placed.get("why"):
+        return result | {"reason": str(placed["why"])}
+    placed_argv = placed.get("argv")
+    if not placed_argv:
+        return result | {"reason": "Gate placement did not produce a command."}
+    cwd = (Path.cwd() / placed.get("cwd", ".")).resolve()
+    if not cwd.is_relative_to(root):
+        return result | {"reason": "Gate placement is outside the project root."}
+    return result | {
+        "status": "installed",
+        "command": shlex.join(placed_argv),
+        "cwd": str(cwd),
+        "reason": "Gate placement is known; project configuration, dependencies and execution remain unproven.",
     }
 
 
 def plan_cross_language_verification(target_file: Path, project_root: Path) -> dict[str, Any]:
     """Plan verification sequence when a file intersects cross-language contract boundaries."""
     root = project_root.resolve()
-    target = target_file.resolve()
+    target = (root / target_file).resolve() if not target_file.is_absolute() else target_file.resolve()
     try:
         rel_target = target.relative_to(root).as_posix()
     except ValueError:
         rel_target = target.as_posix()
 
+    if not target.is_relative_to(root) or not target.is_file():
+        return {
+            "target": rel_target,
+            "is_cross_language": None,
+            "affected_contracts": [],
+            "plan_steps": [],
+            "status": "unknown",
+            "reason": "Target must be an existing file within the project root.",
+        }
     contracts = detect_cross_language_contracts(root)
-    affected_contracts: list[dict[str, Any]] = []
-
-    # Check which contracts encompass or match the target file
-    for c in contracts:
-        cdict = c.to_dict()
-        evidence_path = cdict.get("evidence_path", "")
-        if (
-            rel_target.startswith(evidence_path)
-            or evidence_path.startswith(rel_target)
-            or target.suffix in (".proto", ".graphql", ".sql")
-        ):
-            affected_contracts.append(cdict)
-
-    verification_steps: list[dict[str, Any]] = []
-    if affected_contracts:
-        verification_steps.append(
+    affected_contracts = []
+    for contract in contracts:
+        evidence = Path(contract.evidence_path)
+        if Path(rel_target) == evidence or (root / evidence).is_dir() and evidence in Path(rel_target).parents:
+            affected_contracts.append(contract.to_dict())
+    # A discovered schema does not identify producer/consumer components or compatible tests.
+    steps = (
+        [
             {
                 "step": 1,
                 "capability": TRACE_BOUNDARY,
-                "action": "validate_contract_schemas",
+                "action": "inspect_contract",
                 "targets": [c["evidence_path"] for c in affected_contracts],
-                "description": "Verify contract schema integrity across participating language routes.",
+                "description": "Inspect the discovered contract; relationships and compatibility are unproven.",
             }
-        )
-        routes = sorted(
-            {c["source_route"] for c in affected_contracts} | {c["target_route"] for c in affected_contracts}
-        )
-        verification_steps.append(
-            {
-                "step": 2,
-                "capability": COMPILE_OR_TYPECHECK,
-                "action": "typecheck_producers_and_consumers",
-                "targets": routes,
-                "description": "Compile both producer stubs and consumer applications across language boundaries.",
-            }
-        )
-        verification_steps.append(
-            {
-                "step": 3,
-                "capability": EXECUTE_TESTS,
-                "action": "run_integration_and_boundary_tests",
-                "targets": [c["evidence_path"] for c in affected_contracts],
-                "description": "Execute cross-language contract and compatibility tests.",
-            }
-        )
-    else:
-        # Standard single-route verification
-        verification_steps.append(
-            {
-                "step": 1,
-                "capability": COMPILE_OR_TYPECHECK,
-                "action": "compile_or_typecheck",
-                "targets": [rel_target],
-                "description": "Typecheck target file within its home project boundary.",
-            }
-        )
-        verification_steps.append(
-            {
-                "step": 2,
-                "capability": EXECUTE_TESTS,
-                "action": "execute_tests",
-                "targets": [rel_target],
-                "description": "Run unit and behavioral tests for target file.",
-            }
-        )
-
+        ]
+        if affected_contracts
+        else []
+    )
     return {
         "target": rel_target,
-        "is_cross_language": bool(affected_contracts),
+        "is_cross_language": None,
         "affected_contracts": affected_contracts,
-        "plan_steps": verification_steps,
+        "plan_steps": steps,
+        "status": "unknown",
+        "reason": "Discovery alone does not establish cross-language relationships or required tests.",
     }
 
 
@@ -203,24 +158,48 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.target.isdigit():
         cap_id = int(args.target)
-        res = negotiate_capability(cap_id, root, route=args.route)
+        try:
+            res = negotiate_capability(cap_id, root, route=args.route)
+        except OSError as error:
+            res = {
+                "capability": cap_id,
+                "route": args.route,
+                "status": "unknown",
+                "reason": f"scan_incomplete: {error}",
+            }
         if args.json:
             print(json.dumps(res, indent=2))
         else:
             print(f"Capability {cap_id} [{res['route']}]: {res['status'].upper()} ({res['reason']})")
             if res.get("command"):
                 print(f"Command: {res['command']}")
-        return 0 if res["status"] in ("ready", "unsupported") else 1
+        return 0 if res["status"] in ("declared", "installed") else 1
 
-    plan = plan_cross_language_verification(Path(args.target), root)
+    try:
+        plan = plan_cross_language_verification(Path(args.target), root)
+    except OSError as error:
+        plan = {
+            "target": args.target,
+            "is_cross_language": None,
+            "affected_contracts": [],
+            "plan_steps": [],
+            "status": "unknown",
+            "reason": f"scan_incomplete: {error}",
+        }
     if args.json:
         print(json.dumps(plan, indent=2))
     else:
-        boundary_label = "CROSS-LANGUAGE" if plan["is_cross_language"] else "LOCAL"
+        boundary_label = (
+            "UNKNOWN"
+            if plan["is_cross_language"] is None
+            else "CROSS-LANGUAGE"
+            if plan["is_cross_language"]
+            else "LOCAL"
+        )
         print(f"Target: {plan['target']} [{boundary_label}] | Steps: {len(plan['plan_steps'])}")
         for step in plan["plan_steps"]:
             print(f"  Step {step['step']}: {step['action']} (cap: {step['capability']})")
-    return 0
+    return 0 if plan["status"] == "verified" else 1
 
 
 if __name__ == "__main__":

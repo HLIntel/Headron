@@ -397,7 +397,7 @@ class PolyglotMicro:
 
     name = "polyglot"
     version = "1"
-    declared = effects.Declared({"read", "write"})
+    declared = effects.Declared({"read", "write", "spawn"}, {"git"})  # git rev-parse names the base revision
     timeout_s = 15.0
 
     def run(self, context: Mapping[str, Any]) -> MicroResult:

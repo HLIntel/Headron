@@ -6,11 +6,14 @@ IDs are permanent, unique, and never recycled.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import json
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Final
 
-from atlascore import ROOT, route_targets
+from atlascore import ROOT, route_targets, text_of
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,7 @@ IDENTIFY_DIALECT: Final[int] = 120
 COMPILE_OR_TYPECHECK: Final[int] = 200
 FORMAT_CODE: Final[int] = 210
 EXECUTE_TESTS: Final[int] = 220
+TESTS_FOR_FILE: Final[int] = 225
 ANALYZE_SECURITY: Final[int] = 230
 EXECUTE_FUZZ: Final[int] = 240
 RESOLVE_DEPS: Final[int] = 300
@@ -86,6 +90,14 @@ CAPABILITY_REGISTRY: Final[dict[int, CapabilityDefinition]] = {
         description="Execute applicable test suites using discovered native test runners.",
         requires=("project_boundary", "native_test_runner", "execution_authorization"),
         result_schema="headron.operation-result/1",
+    ),
+    TESTS_FOR_FILE: CapabilityDefinition(
+        capability=TESTS_FOR_FILE,
+        name="tests.for_file",
+        contract_version=1,
+        description="Plan required checks and report measured test dependencies for a file.",
+        requires=("file_path", "project_boundary"),
+        result_schema="headron.tests-for-file/1",
     ),
     ANALYZE_SECURITY: CapabilityDefinition(
         capability=ANALYZE_SECURITY,
@@ -186,3 +198,38 @@ def core_inventory(roster: dict, microprograms: list[dict]) -> dict:
         "schema_files": [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "tools").glob("*.schema.json"))],
         "language_routes": route_targets(),
     }
+
+
+def catalog_schema(schema: dict) -> dict:
+    """Derive allowed capability identity pairs from the permanent registry."""
+    generated = deepcopy(schema)
+    generated["properties"]["capability"].pop("enum", None)
+    generated["properties"]["name"].pop("enum", None)
+    generated["oneOf"] = [
+        {"properties": {"capability": {"const": cap.capability}, "name": {"const": cap.name}}}
+        for cap in list_capabilities()
+    ]
+    return generated
+
+
+def main() -> int:
+    """Update or check the catalog-derived portion of the published schema."""
+    parser = argparse.ArgumentParser(description="Generate or check catalog schema identities")
+    parser.add_argument("--write", action="store_true", help="Write generated schema identities")
+    args = parser.parse_args()
+    path = ROOT / "tools" / "capabilities.schema.json"
+    existing = json.loads(text_of(path))
+    generated = catalog_schema(existing)
+    if args.write:
+        path.write_text(json.dumps(generated, indent=2) + "\n", encoding="utf-8")
+        print("capability schema updated")
+        return 0
+    if existing != generated:
+        print("capability schema drift: run capability_catalog.py --write")
+        return 1
+    print("capability schema matches catalog")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

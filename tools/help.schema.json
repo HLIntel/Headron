@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/HLIntel/Headron/tools/help.schema.json",
+  "title": "Headron Help transport envelope",
+  "description": "The result object is owned by the dispatcher. Serialized output is limited by the declared agent output budget; no input length limit is declared.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["version", "status", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"const": "headron.help/1"},
+        "status": {"const": "ok"},
+        "result": {"type": "object"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["version", "status", "error"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"const": "headron.help/1"},
+        "status": {"const": "error"},
+        "error": {"enum": ["unsupported_version", "output_overflow", "invalid_result"]}
+      }
+    }
+  ]
+}

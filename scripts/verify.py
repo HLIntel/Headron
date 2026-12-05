@@ -184,11 +184,7 @@ def _evidence_path():
 
 
 def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool = True) -> dict[str, dict]:
-    """The recorded PASS rows whose proof scope is still this one, by gate_key; any other gate re-runs.
-
-    A row is reused when its scope matches: its declared inputs unchanged, or, for an undeclared gate, the
-    whole tree byte-identical. A row from a later edit to an input it does not name is still a fact here.
-    """
+    """Return PASS rows matching scoped inputs, or the whole measured tree for a landing."""
     try:
         saved = json.loads(text_of(_evidence_path()))
     except (OSError, json.JSONDecodeError):
@@ -204,7 +200,10 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
         and isinstance(r, dict)
         and r.get("verdict") == "PASS"
         and r.get("argv") == keys[k].get("argv")
-        and r.get("scope") == proof_scope(keys[k], tree, root, scoped)
+        and (
+            r.get("scope") == proof_scope(keys[k], tree, root, scoped)
+            or (not scoped and r.get("measured_tree") == tree)
+        )
     }
 
 
@@ -833,7 +832,7 @@ def main(argv: list[str]) -> int:
     jobs = _jobs(argv)
     rows: list[dict[str, Any]] = run_declared_gates(gates, tree_root, jobs, reused, on_row=on_row)
     proven = {
-        k: g | r | {"scope": proof_scope(g, tree)}
+        k: g | r | {"scope": proof_scope(g, tree), "measured_tree": tree}
         for k, g, r in zip(keys, gates, rows, strict=True)
         if r["verdict"] == "PASS"
     }

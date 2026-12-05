@@ -8,99 +8,48 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
+import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
-from capability_catalog import (
-    ANALYZE_SECURITY,
-    COMPILE_OR_TYPECHECK,
-    EXECUTE_FUZZ,
-    EXECUTE_TESTS,
-    EXPLAIN_RESULT,
-    FORMAT_CODE,
-    IDENTIFY_DIALECT,
-    IDENTIFY_LANGUAGE,
-    IDENTIFY_PROJECT_BOUNDARY,
-    PRODUCE_EVIDENCE,
-    RESOLVE_DEPS,
-    TRACE_BOUNDARY,
-    VALIDATE_PROOF,
-    get_capability,
-    list_capabilities,
-)
-from polyglot_boundary import detect_cross_language_contracts, discover_boundaries
+from capability_catalog import IDENTIFY_LANGUAGE, IDENTIFY_PROJECT_BOUNDARY, get_capability, list_capabilities
+from polyglot_boundary import detect_boundaries, detect_cross_language_contracts, discover_boundaries
 from polyglot_plan import negotiate_capability
 
-# Manifest to route and build system mapping
-MANIFEST_ROUTES: tuple[tuple[str, str, str], ...] = (
-    ("pyproject.toml", "python", "uv"),
-    ("Cargo.toml", "rust", "cargo"),
-    ("go.mod", "go", "go"),
-    ("package.json", "typescript", "npm/pnpm"),
-    ("pom.xml", "java", "maven"),
-    ("build.gradle", "java", "gradle"),
-    ("Package.swift", "swift", "swiftpm"),
-    ("CMakeLists.txt", "cpp", "cmake"),
-)
 
-
-def _detect_boundaries(root: Path) -> list[dict[str, str]]:
-    """Detect project and module boundaries by manifest presence."""
-    boundaries: list[dict[str, str]] = []
-    for manifest_name, route, _ in MANIFEST_ROUTES:
-        for manifest_path in root.glob(f"**/{manifest_name}"):
-            if any(
-                part.startswith(".") or part in ("build", "dist", "node_modules", "vendor")
-                for part in manifest_path.parts
-            ):
-                continue
-            rel_root = manifest_path.parent.relative_to(root).as_posix()
-            boundaries.append(
-                {
-                    "root": rel_root if rel_root else ".",
-                    "route": route,
-                    "manifest": manifest_path.relative_to(root).as_posix(),
-                }
-            )
-    return sorted(boundaries, key=lambda b: (b["root"], b["route"]))
+def _revision(root: Path) -> str:
+    """Identify the base commit; worktree contents can differ from this commit."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-toplevel", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=2,
+            # A git hook exports GIT_DIR/GIT_INDEX_FILE; inherited, they name the hook's repo, not `root`.
+            env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+        )
+        lines = result.stdout.splitlines()
+        if len(lines) == 2 and Path(lines[0]).resolve() == root.resolve():
+            return f"base:{lines[1]}"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "unknown"
 
 
 def inspect(project_root: Path) -> dict[str, Any]:
     """Compute project language fingerprint and boundaries (schema: headron.polyglot/1)."""
-    boundaries = _detect_boundaries(project_root)
-    languages = sorted({b["route"] for b in boundaries})
+    boundaries = detect_boundaries(project_root)
+    languages = sorted({b["route"] for b in boundaries if b["route"] != "unknown"})
+    # Manifest presence does not establish an adopted build tool or execution readiness.
     primary_build = "unknown"
-    for manifest_name, _, build_sys in MANIFEST_ROUTES:
-        if (project_root / manifest_name).exists():
-            primary_build = build_sys
-            break
-
-    # Resolve available operations
-    available: list[int] = [
-        IDENTIFY_LANGUAGE,
-        IDENTIFY_PROJECT_BOUNDARY,
-        IDENTIFY_DIALECT,
-        RESOLVE_DEPS,
-        TRACE_BOUNDARY,
-        PRODUCE_EVIDENCE,
-        VALIDATE_PROOF,
-        EXPLAIN_RESULT,
-    ]
-    unavailable: list[int] = []
-
-    # Probing execution-capable operations based on discovered routes & native tools
-    has_runner = bool(shutil.which("pytest") or shutil.which("cargo") or shutil.which("go") or shutil.which("npm"))
-    if has_runner and boundaries:
-        available.extend([COMPILE_OR_TYPECHECK, FORMAT_CODE, EXECUTE_TESTS, ANALYZE_SECURITY])
-    else:
-        unavailable.extend([COMPILE_OR_TYPECHECK, FORMAT_CODE, EXECUTE_TESTS, ANALYZE_SECURITY])
-
-    # Fuzzing requires dedicated harness
-    if (project_root / "fuzz").exists() or (project_root / "tests/fuzz").exists():
-        available.append(EXECUTE_FUZZ)
-    else:
-        unavailable.append(EXECUTE_FUZZ)
+    available = []
+    if languages:
+        available.append(IDENTIFY_LANGUAGE)
+    if boundaries:
+        available.append(IDENTIFY_PROJECT_BOUNDARY)
+    unavailable = [cap.capability for cap in list_capabilities() if cap.capability not in available]
 
     contracts = [c.to_dict() for c in detect_cross_language_contracts(project_root)]
 
@@ -109,14 +58,14 @@ def inspect(project_root: Path) -> dict[str, Any]:
         "schema": 1,
         "kind": "headron.polyglot",
         "project_id": project_root.name or "project",
-        "revision": "HEAD",
-        "languages": languages if languages else ["polyglot"],
+        "revision": _revision(project_root),
+        "languages": languages,
         "primary_build_system": primary_build,
         "boundaries": boundaries,
         "capabilities_available": sorted(available),
         "capabilities_unavailable": sorted(unavailable),
         "cross_language_contracts": contracts,
-        "status": "resolved" if boundaries else "partial",
+        "status": "resolved" if boundaries and all(b["route"] != "unknown" for b in boundaries) else "partial",
     }
 
 
@@ -164,9 +113,9 @@ def explain(fingerprint: dict[str, Any], capability_id: int) -> dict[str, Any]:
         "capability": capability_id,
         "name": cap.name,
         "status": "unavailable",
-        "explanation": f"Operation {cap.name} ({capability_id}) lacks required runtime or manifest prerequisites.",
+        "explanation": f"Availability of operation {cap.name} ({capability_id}) has not been established.",
         "prerequisites_needed": list(cap.requires),
-        "next_action": "Install required toolchain or configure project manifest",
+        "next_action": "Establish the required implementation and project prerequisites",
     }
 
 
@@ -236,8 +185,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     root = Path(args.path).resolve()
-    fp = inspect(root)
+    try:
+        return _dispatch(args, root)
+    except OSError:
+        result = {"status": "unknown", "error": "scan_incomplete"}
+        print(json.dumps(result) if args.json else "Project inspection could not complete.")
+        return 1
 
+
+def _dispatch(args: argparse.Namespace, root: Path) -> int:
+    fp = inspect(root)
     if args.explain:
         return _emit_explain(fp, args.explain, args.json)
     if args.boundaries:
