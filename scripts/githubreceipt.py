@@ -86,7 +86,7 @@ def comment_markdown(report: dict) -> str:
         lines.append(f"- … and {len(files) - 50} more")
     lines += ["", "### Required gates"]
     lines += [f"- `{g}`" for g in gates] or ["- _(none declared)_"]
-    lines += ["", f"_Contract v{atlas().get('version')} · posted by the Headron GitHub App._"]
+    lines += ["", f"_Contract v{atlas().get('version')} · posted by Headron CI._"]
     return "\n".join(lines) + "\n"
 
 
