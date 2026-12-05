@@ -144,10 +144,11 @@ def run_gates(
 
     rows: list[dict] = []
     for gate in agentpolicy.required_gates(contract):
+        argv, why = agentpolicy.gate_command(str(contract.get("route")), gate)
         if execute and (cached_nodes or incremental):
             c_hash = agentpolicy.contract_hash(contract)
             prev = (cached_nodes or {}).get(gate) or (
-                crosscache.get_cached_node(c_hash, gate, obligations.tree(ROOT)) if incremental else None
+                crosscache.get_cached_node(c_hash, gate, obligations.tree(ROOT), command=argv) if incremental else None
             )
             if prev and (prev.get("state") == "PASS" or prev.get("exit_code") == 0):
                 row = {"gate": gate, "ran": True, "exit_code": 0, "reused": True, "command": str(gate)}
@@ -155,7 +156,6 @@ def run_gates(
                 agentaudit.append(stream, "gate_result", {k: row[k] for k in ("gate", "ran", "exit_code")})
                 rows.append(row)
                 continue
-        argv, why = agentpolicy.gate_command(str(contract.get("route")), gate)
         row: dict[str, object] = {"gate": gate, "ran": False, "exit_code": -1}
         if argv is None:
             row["command"] = f"unrunnable: {why}"
@@ -195,7 +195,7 @@ def run_gates(
                     )
                     if done.returncode == 0:
                         crosscache.put_cached_node(
-                            agentpolicy.contract_hash(contract), gate, obligations.tree(ROOT), row
+                            agentpolicy.contract_hash(contract), gate, obligations.tree(ROOT), row, command=argv
                         )
                 except isolation.CapabilityViolation as err:
                     row["command"] = f"refused: {err}"

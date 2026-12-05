@@ -1,20 +1,27 @@
 """Planted tests for crosscache (scripts/crosscache.py).
 
-proves: cross-session cache returns passing node results when contract and tree match;
-  dag_invalidation_set invalidates all nodes when contract hash moves;
+proves: cross-session cache returns passing node results when contract, tree, toolchain and
+  environment match; dag_invalidation_set invalidates all nodes when contract hash moves;
   dag_invalidation_set preserves passing nodes when tree is unchanged;
   dag_invalidation_set invalidates nodes when the tree moves;
-  cache is stored in untracked git metadata
+  the cache resolves git metadata through a linked worktree's `.git` pointer and refuses a path
+  without any git metadata instead of inventing one; concurrent writers serialize on the sidecar
+  lock rather than lose each other's entries; a cache written under the previous schema is not
+  read as valid, and a node minted under one toolchain or interpreter is not retrieved under another
 does_not_prove: concurrency locks across separate machines
 closed_by: crosscache_test.py
 """
 
 from __future__ import annotations
 
+import json
+import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import crosscache
+from localtools_test import _git
 
 
 def test_crosscache_node_key() -> None:
@@ -109,9 +116,105 @@ def test_cache_prune_and_stats() -> None:
         assert crosscache.cache_stats(repo=repo)["entries"] == 4
 
 
+def test_cache_path_linked_worktree() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        main = base / "main"
+        main.mkdir()
+        _git(main, "init")
+        (main / "tracked.txt").write_text("seed\n")
+        _git(main, "add", "tracked.txt")
+        _git(
+            main,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-m",
+            "seed",
+        )
+        worktree = base / "wt"
+        _git(main, "worktree", "add", str(worktree))
+        assert (worktree / ".git").is_file()  # a linked worktree POINTS at its gitdir, it is not one
+
+        path = crosscache.cache_path(worktree)
+        assert path.parent == (main / ".git" / "worktrees" / "wt").resolve()
+        crosscache.put_cached_node("c", "g", "t", {"ran": True, "exit_code": 0}, repo=worktree)
+        assert crosscache.get_cached_node("c", "g", "t", repo=worktree) is not None
+        assert path.is_file()
+
+        # A path without git metadata is refused, never handed an invented cache location
+        plain = base / "plain"
+        plain.mkdir()
+        refused = False
+        try:
+            crosscache.cache_path(plain)
+        except FileNotFoundError:
+            refused = True
+        assert refused
+
+
+def test_cache_lock_excludes_writer() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        (repo / ".git").mkdir()
+        done = threading.Event()
+
+        def writer() -> None:
+            crosscache.put_cached_node("c", "g", "t", {"ran": True, "exit_code": 0}, repo=repo)
+            done.set()
+
+        with crosscache._locked(repo):  # noqa: SLF001
+            thread = threading.Thread(target=writer)
+            thread.start()
+            assert not done.wait(0.3)  # serialized against the held lock, not interleaved into it
+        thread.join(30)
+        assert done.is_set()
+        assert crosscache.get_cached_node("c", "g", "t", repo=repo) is not None
+
+
+def test_cache_identity_provenance() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        (repo / ".git").mkdir()
+        one = [sys.executable, "-c", "pass"]
+        two = [sys.executable, "-c", "import sys"]
+        key_one = crosscache.compute_node_key("h", "g", "t", command=one)
+        assert key_one == crosscache.compute_node_key("h", "g", "t", command=one)
+        assert key_one != crosscache.compute_node_key("h", "g", "t", command=two)
+        assert key_one != crosscache.compute_node_key("h", "g", "t")
+        assert crosscache.toolchain_identity(None) == "undeclared"
+
+        crosscache.put_cached_node("h", "g", "t", {"ran": True, "exit_code": 0, "command": "x"}, repo=repo, command=one)
+        entry = crosscache.get_cached_node("h", "g", "t", repo=repo, command=one)
+        assert entry is not None
+        assert entry["toolchain"] == crosscache.toolchain_identity(one)
+        assert entry["environment"] == crosscache.environment_digest()
+        # The identity is not a post-hoc check: the same gate under another toolchain is another node
+        assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=two) is None
+        # ...and the same gate under another interpreter or platform is another node too
+        minted_under = crosscache.environment_digest
+        crosscache.environment_digest = lambda: "another-interpreter"
+        try:
+            assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
+        finally:
+            crosscache.environment_digest = minted_under
+
+        # A cache minted under the previous schema is not read as valid
+        stale = {"schema": 1, "entries": {key_one: {"gate": "g", "exit_code": 0, "ran": True}}}
+        crosscache.cache_path(repo).write_text(json.dumps(stale))
+        assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
+
+
 if __name__ == "__main__":
     test_crosscache_node_key()
     test_crosscache_put_and_get()
     test_dag_invalidation()
     test_cache_prune_and_stats()
+    test_cache_path_linked_worktree()
+    test_cache_lock_excludes_writer()
+    test_cache_identity_provenance()
     print("crosscache_test: PASS")
