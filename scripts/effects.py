@@ -18,7 +18,8 @@ proves: a program cannot write a file, start a process or open a connection it d
 does_not_prove: anything about "read" (every lazy import reads files, so it is declared for later cache keys,
   not blocked); work on threads or processes the program starts (the hook sees only its own thread, and a
   started process runs outside the interpreter); that a "deterministic" program is (the tests run each one
-  twice); writes through a C extension that raises no audit event
+  twice); writes through a C extension that raises no audit event; writes a program itself names like
+  importlib's bytecode cache, whose exempted shape _pycache pins
 closed_by: scripts/effects_test.py, which plants an undeclared write, spawn, connect, a swallowed violation,
   an executable outside the capabilities and each inconsistent declaration
 """
@@ -27,6 +28,8 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
+import subprocess
 import sys
 import threading
 from collections.abc import Iterator
@@ -130,6 +133,10 @@ class _Scope:
     enforce: bool
     observed: list[tuple[str, str]] = field(default_factory=list)
     violations: list[str] = field(default_factory=list)
+    # The run's spawn ledger, armed by the caller that will end those children at its own stop condition
+    # (microprogram's thread fallback): the audit event carries (executable, argv, cwd, env), never the
+    # Popen object, so the hook captures the object from the spawning frame instead (_capture_popen).
+    spawned: list[subprocess.Popen[Any]] | None = None
 
 
 class _Active(local):
@@ -150,6 +157,22 @@ def _exempt(path: object) -> bool:
     return text == os.devnull
 
 
+_PYC_NAME = re.compile(r"\.pyc(\.\d+)?$")
+
+
+def _pycache(path: object) -> bool:
+    """importlib's own bytecode cache: a directory named __pycache__, or a file shaped like a compiled
+    module (or its temp form, name.pyc.<digits>) inside one. A cold import writes these before any
+    program code runs; counting them as the program's write refused every lazily importing program on a
+    cold tree (MEASURED: finance.evaluate on a checkout with no cached finance_capital). A program that
+    names its own files this way is beneath the gate's resolution, like the admitted C-extension hole."""
+    text = os.fsdecode(path) if isinstance(path, (str, bytes, os.PathLike)) else ""
+    if not text:
+        return False
+    base, parent = os.path.basename(os.path.normpath(text)), os.path.basename(os.path.dirname(os.path.normpath(text)))
+    return base == "__pycache__" or (parent == "__pycache__" and bool(_PYC_NAME.search(base)))
+
+
 def classify(event: str, args: tuple[Any, ...]) -> tuple[str, str, str] | None:
     """(effect, executable or "", detail) for an audit event that is a write, spawn or network effect; else None."""
     if event == "open":
@@ -157,15 +180,22 @@ def classify(event: str, args: tuple[Any, ...]) -> tuple[str, str, str] | None:
         writes = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
             isinstance(flags, int) and bool(flags & _WRITE_BITS)
         )
-        if writes and isinstance(path, (str, bytes, os.PathLike)) and not _exempt(path):
+        if writes and isinstance(path, (str, bytes, os.PathLike)) and not _exempt(path) and not _pycache(path):
             return "write", "", f"open {os.fsdecode(path)} {mode or flags}"
         return None
     if event in _WRITE_EVENTS:
         target = args[0] if args else ""
         if _exempt(target) or (event == "os.rename" and len(args) > 1 and _exempt(args[1])):
             return None
+        if event == "os.rename" and len(args) > 1 and _pycache(target) and _pycache(args[1]):
+            return None  # the temp .pyc landing under its final name
+        if _pycache(target):
+            return None
         return "write", "", f"{event} {target}"
     if event == "subprocess.Popen":
+        # An executable is a PATH, and a path may hold spaces: splitting it on whitespace once refused a
+        # declared `python` at `/opt/space dir/bin/python` (the gate read executable `space`), and a crafted
+        # parent directory named like a capability let the same split pass an undeclared executable.
         executable, argv = args[0], args[1]
         if executable:
             exe = os.path.basename(os.fsdecode(executable))
@@ -188,6 +218,24 @@ def classify(event: str, args: tuple[Any, ...]) -> tuple[str, str, str] | None:
     return None
 
 
+def _capture_popen(tracked: list[subprocess.Popen[Any]]) -> None:
+    """The Popen under construction, into the run's spawn ledger — with no patch of the stdlib involved.
+
+    The `subprocess.Popen` audit event fires inside Popen._execute_child BEFORE the fork, carrying
+    (executable, argv, cwd, env) and no reference to the object being made. From this helper the frame
+    chain is 0 this helper, 1 the audit hook, 2 the _execute_child frame whose `self` IS that object;
+    its pid is filled in only after the fork, so the ledger holds the object and a later kill reads the
+    pid then. A missing frame chain (a C-level audit point) leaves the child untracked, never refused,
+    and anything that is not a Popen is ignored — the gate is the type, not the frame's name.
+    """
+    try:
+        popen = sys._getframe(2).f_locals.get("self")
+    except ValueError:
+        return
+    if isinstance(popen, subprocess.Popen):
+        tracked.append(popen)
+
+
 def _hook(event: str, args: tuple[Any, ...]) -> None:
     scope = _ACTIVE.scope
     if scope is None:
@@ -201,6 +249,8 @@ def _hook(event: str, args: tuple[Any, ...]) -> None:
         return
     allowed = effect in scope.declared.effects and (effect != "spawn" or exe in scope.declared.capabilities)
     if allowed:
+        if scope.spawned is not None and event == "subprocess.Popen":
+            _capture_popen(scope.spawned)
         return
     why = (
         f"{scope.program} may start only {sorted(scope.declared.capabilities)}; refused {detail}"
@@ -221,13 +271,20 @@ def install() -> None:
 
 
 @contextlib.contextmanager
-def scope(program: object, enforce: bool = True) -> Iterator[_Scope]:
+def scope(
+    program: object, enforce: bool = True, spawned: list[subprocess.Popen[Any]] | None = None
+) -> Iterator[_Scope]:
     """Hold the current thread to the program's declared effects until the block ends.
 
     With enforce=False it only records what the program did (scope.observed), for measuring a declaration.
+    `spawned`, when armed, collects the Popen object of each subprocess the program starts on this thread:
+    the hook sees the spawn, but only the caller knows when the run is over, so the caller that must end
+    those children at its stop condition hands the ledger in and reads it at its answer.
     """
     install()
-    current = _Scope(str(getattr(program, "name", type(program).__name__)), declared_of(program), enforce)
+    current = _Scope(
+        str(getattr(program, "name", type(program).__name__)), declared_of(program), enforce, spawned=spawned
+    )
     outer = _ACTIVE.scope
     _ACTIVE.scope = current
     try:

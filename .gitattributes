@@ -122,6 +122,7 @@ examples/swift/** linguist-detectable=false
 /docs/INDEX.md merge=headron-blocks
 /docs/INSTRUMENTS.md merge=headron-blocks
 /docs/LANGUAGE-SPEC.md merge=headron-blocks
+/docs/MODULES-DIAGRAM.md merge=headron-blocks
 /docs/MODULES-LEAVES.md merge=headron-blocks
 /docs/MODULES.md merge=headron-blocks
 /docs/OPENSSF.md merge=headron-blocks

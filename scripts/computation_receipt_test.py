@@ -11,7 +11,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest import mock
 
+import atlasindex
 import microprogram
 import receipt
 from calculation import Calculation
@@ -29,11 +31,12 @@ def test_build_and_verify_intact() -> None:
         checks=[{"id": "finance.variance.contract", "state": "PASS"}],
         evidence_refs=("knowledge.py",),
     )
-    assert comp["schema"] == 1
+    assert comp["schema"] == 2
     assert comp["kind"] == "headron.computation_receipt"
     assert comp["program"] == "finance.variance"
     assert comp["version"] == "1"
     assert comp["status"] == "ok"
+    assert comp["provenance"] == "fresh"
     assert len(comp["receipt_id"]) == 64
     assert len(comp["input_digest"]) == 64
     assert len(comp["output_digest"]) == 64
@@ -41,6 +44,52 @@ def test_build_and_verify_intact() -> None:
     data = receipt.canonical(comp)
     findings = receipt.verify_bytes(data)
     assert not findings, f"expected no findings, got: {findings}"
+
+
+def test_provenance_is_stamped_and_tamper_evident() -> None:
+    """Schema 2 says whether a record executed or was replayed, and lies about it do not verify."""
+    fresh = receipt.build_computation_receipt(program="p", version="1", inputs={"x": 1}, outputs={"y": 2}, status="ok")
+    reused = receipt.build_computation_receipt(
+        program="p", version="1", inputs={"x": 1}, outputs={"y": 2}, status="ok", provenance="reused"
+    )
+    assert reused["provenance"] == "reused" and reused["receipt_id"] != fresh["receipt_id"]
+    assert reused["input_digest"] == fresh["input_digest"] and reused["output_digest"] == fresh["output_digest"]
+    assert not receipt.verify_bytes(receipt.canonical(reused)), "a reused record must verify clean"
+
+    relabelled = dict(reused)
+    relabelled["provenance"] = "fresh"  # a replay re-stamped as an execution
+    assert any("receipt_id does not match" in f for f in receipt.verify_bytes(receipt.canonical(relabelled))), (
+        "provenance is outside receipt_id"
+    )
+
+    stripped = {k: v for k, v in reused.items() if k != "provenance"}
+    stripped["receipt_id"] = receipt.digest({k: v for k, v in stripped.items() if k != "receipt_id"})
+    assert any("fields do not match schema 2" in f for f in receipt.verify_bytes(receipt.canonical(stripped))), (
+        "schema 2 without provenance is an incomplete record"
+    )
+
+    invented = dict(reused)
+    invented["provenance"] = "invented"
+    invented["receipt_id"] = receipt.digest({k: v for k, v in invented.items() if k != "receipt_id"})
+    assert any("provenance is invalid" in f for f in receipt.verify_bytes(receipt.canonical(invented))), (
+        "an unknown provenance must be refused"
+    )
+
+    rekinded = dict(reused)
+    rekinded["kind"] = "headron.receipt"  # a direct caller hands in a record of another kind
+    rekinded["receipt_id"] = receipt.digest({k: v for k, v in rekinded.items() if k != "receipt_id"})
+    assert receipt.verify_computation_receipt(rekinded) == ["computation receipt schema or kind is invalid"], (
+        "schema 2 must check kind as schema 1 does"
+    )
+
+    try:
+        receipt.build_computation_receipt(
+            program="p", version="1", inputs={}, outputs=None, status="unknown", provenance="maybe"
+        )
+    except ValueError as exc:
+        assert "not one of" in str(exc), exc
+    else:
+        raise AssertionError("a producer must refuse an unknown provenance, not write it")
 
 
 def test_tamper_detection() -> None:
@@ -75,14 +124,38 @@ def test_tamper_detection() -> None:
 
 
 def test_microprogram_execution_receipt() -> None:
-    res = microprogram.run("mind.search", {"query": "proof", "limit": 2})
+    """The REGISTERED search program, run through the process boundary its declaration requires,
+    produces a receipt that verifies — the registry name is `search`; `mind.search` was the refusal
+    path, and a refusal proved no boundary execution."""
+    # A fresh checkout's first search builds the store inside the boundary: 11 s idle, past the 30 s budget
+    # under the enforce pool's load. This proves the receipt, not a cold build, so it reads a current store.
+    if atlasindex.verify():
+        atlasindex.build()
+    res = microprogram.run("search", {"query": "proof", "limit": 2})
     assert res.receipt is not None, "microprogram run must produce a receipt"
     findings = receipt.verify_bytes(receipt.canonical(res.receipt))
     assert not findings, f"microprogram receipt failed verification: {findings}"
-    assert res.receipt["program"] == "mind.search"
+    assert res.receipt["program"] == "search"
+    assert res.status == "ok", f"the registered search program answered {res.status}: {res.to_dict()}"
     assert res.receipt["status"] == res.status
     assert (res.status == "ok") == (res.receipt["verification"]["verdict"] == "PASS")
     assert res.to_dict().get("receipt") == res.receipt
+
+
+def test_boundary_execution_receipt() -> None:
+    """A registered effectful run that crossed the process boundary still stamps a fresh schema-2
+    receipt that verifies from its bytes; the planted program is module-level in microboundary_test,
+    so it pickles across and the boundary really carries it."""
+    import microboundary_test
+
+    program = microboundary_test._ReceiptThroughBoundary()
+    with mock.patch.dict(microprogram.REGISTRY, {program.name: program}):
+        res = microprogram.run(program.name)
+    assert res.status == "ok", res.to_dict()
+    assert res.receipt is not None, "a boundary run must produce a receipt"
+    assert res.receipt["provenance"] == "fresh", res.receipt
+    findings = receipt.verify_bytes(receipt.canonical(res.receipt))
+    assert not findings, f"boundary receipt failed verification: {findings}"
 
 
 def test_calculation_receipt() -> None:
@@ -178,10 +251,14 @@ def test_cli_verification() -> None:
 def run_cases() -> None:
     test_build_and_verify_intact()
     print("  ok    computation receipt build and verify intact")
+    test_provenance_is_stamped_and_tamper_evident()
+    print("  ok    computation provenance says fresh or reused, and lies do not verify")
     test_tamper_detection()
     print("  ok    computation receipt tamper detection")
     test_microprogram_execution_receipt()
-    print("  ok    microprogram execution produces verifiable receipt")
+    print("  ok    the registered search program produces a verifiable receipt")
+    test_boundary_execution_receipt()
+    print("  ok    a run that crossed the boundary stamps a fresh receipt that verifies clean")
     test_calculation_receipt()
     print("  ok    calculation execution binds inputs, outputs and receipt")
     test_cli_verification()

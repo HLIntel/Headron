@@ -112,9 +112,9 @@ headron verify && headron proof <file> --verify   # verdicts, then what a file o
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟255 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟256 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟281 ⠿3 │ → headron check
+○ . │ ⠟282 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -130,7 +130,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- prettier-ignore -->
 | Instrument | Recorded result |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **917** declared planted cases |
+| Enforcement | 31/31 breaks refused across 20 toolchains; **921** declared planted cases |
 | Verification outcomes | 22,571 checks: 10,933 PASS, 1,300 REUSED, 1,550 FAIL, 8,788 NOT RUN. Of 1,185 runs, 218 were clean, 680 failed, and 287 were incomplete. 287 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |

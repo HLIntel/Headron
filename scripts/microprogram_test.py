@@ -7,10 +7,15 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
+import subprocess
 import threading
 import time
+from pathlib import Path
 from types import ModuleType
 from unittest import mock
+
+import microprogram
 
 
 def result_contract_cases(module: ModuleType) -> None:
@@ -94,19 +99,19 @@ def wrapper_cases(module: ModuleType) -> None:
     """Each wrapper calls the existing function and maps its own failure to a declared status."""
     import graph
     import microprogram
+    import mind
 
+    mind.search("edge domain")  # warm the derived index first: the case measures the wrapper, not the
+    # first index build a fresh checkout pays inside the wrapper's own timeout
     unclassified = microprogram.run("classify", {"files": []})
     classified = microprogram.run("classify", {"files": ["scripts/mind.py"]})
     if unclassified.status != "unknown" or classified.status != "ok" or classified.output["category"] == "unknown":
         raise SystemExit(f"FAIL micro classify: empty {unclassified.status}, mind.py {classified.to_dict()}")
 
     empty = microprogram.run("search", {"query": "  "})
-    with mock.patch("mind.search", return_value=[{"path": "scripts/graph.py"}]) as search:
-        found = microprogram.run("search", {"query": "edge domain"})
-    if empty.status != "refused" or found.status != "ok" or found.evidence_refs != ("scripts/graph.py",):
+    found = microprogram.run("search", {"query": "edge domain"})
+    if empty.status != "refused" or found.status != "ok" or found.evidence_refs[0] != "scripts/graph.py":
         raise SystemExit(f"FAIL micro search: blank {empty.status}, query {found.to_dict()}")
-    if search.call_args.args != ("edge domain",):
-        raise SystemExit(f"FAIL micro search: mind.search was called with {search.call_args}")
 
     bad = graph.Graph()
     bad.add_node(graph.Node("claim:x", graph.NodeType.CLAIM))
@@ -367,7 +372,6 @@ def credit_cases(module: ModuleType) -> None:
     """context.credit scores each item by the verdict it changed, refuses an unpaired item, and reads an
     errored run as unknown, never as unsolved."""
     import json
-    import os
     import tempfile
     from pathlib import Path
 
@@ -423,7 +427,6 @@ def obligation_cases(module: ModuleType) -> None:
     """task.obligations is ok only when every obligation is proven on the tree read; stale evidence is unknown, an
     open one is refused with its procedure, and the ledger outlives the process that wrote it."""
     import json
-    import os
     import subprocess
     import sys
     import tempfile
@@ -517,7 +520,6 @@ def extract_cases(module: ModuleType) -> None:
     """A task contract's obligations are derived from the files it changed, not typed by the agent: extraction is
     idempotent, and coverage refuses a dropped obligation, a newly changed file, an unrouted file and a drift."""
     import json
-    import os
     import subprocess
     import tempfile
     from pathlib import Path
@@ -614,7 +616,6 @@ def extract_cases(module: ModuleType) -> None:
 def memory_cases(module: ModuleType) -> None:
     """memory.validate serves a claim only while it can be shown to hold: a changed scope, an unreadable commit,
     broken evidence, a reported-only label or a corrupt record is unknown; a refuted claim is refused."""
-    import subprocess
     import tempfile
     from pathlib import Path
 
@@ -763,6 +764,15 @@ def timeout_cases(module: ModuleType) -> None:
     print("  ok    micro run stops a hung step at its timeout")
 
 
+def boundary_cases(module: ModuleType) -> None:
+    """The process boundary around effectful steps, planted in microboundary_test.py so this file keeps
+    its shape: an overrun is killed with its whole group, a worker that dies answers error, an answer the
+    boundary cannot carry is never ok, and the stdlib is never patched in place."""
+    import microboundary_test
+
+    microboundary_test.run_cases(module)
+
+
 def elapsed_cases(module: ModuleType) -> None:
     """run() stamps elapsed_ms on every answer; a program's own value is replaced, never trusted."""
     import microprogram
@@ -830,7 +840,6 @@ def stats_cases(module: ModuleType) -> None:
 def ron_cases(module: ModuleType) -> None:
     """ron.verify is ok only for an intact bundle whose obligations are all proven on the tree read: a finding or
     an open obligation is refused, evidence on another tree is unknown, and no bundle named is refused."""
-    import os
     import shutil
     import tempfile
     from pathlib import Path
@@ -915,6 +924,7 @@ def run(module: ModuleType) -> None:
         cli_cases,
         next_step_cases,
         timeout_cases,
+        boundary_cases,
         elapsed_cases,
         stats_cases,
         credit_cases,

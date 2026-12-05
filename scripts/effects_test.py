@@ -107,6 +107,10 @@ def spawn_cases() -> None:
         found = effects.classify("subprocess.Popen", args)
         if not found or found[1] != "git":
             _fail(f"a spawn of {args[:2]} classified as {found}, not git")
+    # A parent directory cannot impersonate a capability: the binary is the last path part.
+    decoy = effects.classify("subprocess.Popen", ("/opt/decoy python/python3", []))
+    if not decoy or decoy[1] != "python3":
+        _fail(f"a spawn under a spaced decoy directory classified as {decoy}, not python3")
 
 
 def net_cases() -> None:
@@ -222,12 +226,57 @@ def list_cases() -> None:
         _fail(f"`micro list` rows carry no declaration for {missing}")
 
 
+def import_cases() -> None:
+    """A cold import's bytecode-cache writes are the interpreter's bookkeeping, not the program's effect:
+    a program with an empty declaration that lazily imports a module on a cold tree answers ok, and a
+    pycache-shaped name cannot walk out of its directory."""
+    import tempfile
+
+    name = f"cold_lazy_{os.getpid()}"
+    with tempfile.TemporaryDirectory() as cold:
+        source = Path(cold) / f"{name}.py"
+        source.write_text("VALUE = 1\n", encoding="utf-8")
+
+        def lazy_import() -> None:
+            sys.path.insert(0, cold)
+            try:
+                __import__(name)
+            finally:
+                sys.path.remove(cold)
+
+        saved = sys.dont_write_bytecode  # the suite pins PYTHONDONTWRITEBYTECODE=1 (verify.py), and this
+        # case's evidence IS the pyc the interpreter writes: the policy is pinned, never assumed
+        sys.dont_write_bytecode = False
+        try:
+            cold_run = _run(effects.Declared(), lazy_import)
+        finally:
+            sys.dont_write_bytecode = saved
+            sys.modules.pop(name, None)
+        cached = sorted((Path(cold) / "__pycache__").glob(f"{name}*.pyc"))
+        if cold_run.status != "ok" or not cached:
+            _fail("a cold lazy import under an empty declaration was refused or did not compile", cold_run)
+
+        walk = Path(cold) / "__pycache__" / ".." / f"{name}.pyc.walk"
+        found = effects.classify("open", (walk, "w", 0))
+        if not found or found[0] != "write":
+            _fail(f"a pycache-shaped traversal ({walk}) was not classified as a write: {found!r}", None)
+        inside = Path(cold) / "__pycache__" / f"{name}.cpython-313.pyc"
+        for event_args in (
+            ("os.mkdir", (Path(cold) / "__pycache__",)),
+            ("open", (Path(cold) / "__pycache__" / f"{name}.cpython-313.pyc.4324196544", None, 16779777)),
+            ("os.rename", (Path(cold) / "__pycache__" / f"{name}.cpython-313.pyc.4324196544", inside)),
+        ):
+            if effects.classify(*event_args) is not None:
+                _fail(f"the interpreter's own bytecode-cache event was classified: {event_args!r}", None)
+
+
 def run_cases() -> None:
     with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HEADRON_HOME": home}):
         write_cases(Path(home))
         spawn_cases()
         net_cases()
         validate_cases()
+        import_cases()
         deterministic_cases()
         list_cases()
 

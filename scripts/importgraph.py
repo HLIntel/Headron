@@ -212,21 +212,35 @@ def _measured(root: Path) -> tuple[dict[str, set[str]], dict[str, set[str]], lis
 
 
 def map_block(root: Path = ROOT) -> str:
-    """docs/MODULES.md: the hub diagram and one row per shared module, derived from the imports."""
+    """docs/MODULES.md: one row per shared module, derived from the imports. The diagram moved to its own
+    page (3.64.x): this note sat at its byte cap with none to spare, and every new tester of a shared
+    module grows a row here — the cap's own remedy, split into linked files, keeps the map navigable."""
     graph, users, shared, leaves = _measured(root)
     edges = sum(len(graph[name]) for name in (*shared, *leaves))
     return "\n".join(
         [
             f"{len(shared) + len(leaves)} modules and {edges} imports between them, read from the source; "
-            f"{len(graph) - len(shared) - len(leaves)} test modules are left out of the rows. In the diagram an "
-            f"arrow is an import and the number is how many modules use that hub. `{UNIVERSAL}` is left out of "
-            f"the diagram and the imports column, because {len(users[UNIVERSAL])} modules use it. These "
-            f"{len(shared)} rows are the modules at least {SHARED_IMPORTERS} others use; the other {len(leaves)}, "
-            f"entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).",
-            "",
-            _diagram(users, graph),
+            f"{len(graph) - len(shared) - len(leaves)} test modules are left out of the rows. "
+            f"`{UNIVERSAL}` is left out of the imports column, because {len(users[UNIVERSAL])} modules use it. "
+            f"The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These {len(shared)} rows are the "
+            f"modules at least {SHARED_IMPORTERS} others use; the other {len(leaves)}, entry points and "
+            f"single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).",
             "",
             *_table(shared, users, graph, root, limit=45),
+        ]
+    )
+
+
+def diagram_block(root: Path = ROOT) -> str:
+    """docs/MODULES-DIAGRAM.md: the hub diagram, split out of MODULES.md at its byte cap."""
+    graph, users, shared, _leaves = _measured(root)
+    return "\n".join(
+        [
+            f"`{UNIVERSAL}` is left out of the diagram, because {len(users[UNIVERSAL])} modules use it. "
+            f"An arrow is an import and the number is how many modules use that hub. The shared-module rows "
+            f"are in [MODULES.md](MODULES.md).",
+            "",
+            _diagram(users, graph),
         ]
     )
 
@@ -237,9 +251,22 @@ def leaves_block(root: Path = ROOT) -> str:
     return "\n".join(
         [
             f"{len(leaves)} modules that at most one other module imports: {sum(not users[n] for n in leaves)} "
-            f"entry points that nothing imports, and single-use helpers. The shared ones and the diagram are in "
-            f"[MODULES.md](MODULES.md).",
+            f"entry points that nothing imports, and single-use helpers. The shared ones are in "
+            f"[MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).",
             "",
             *_table(leaves, users, graph, root),
         ]
     )
+
+
+# The pages atlasgen writes from the imports. The diagram was SPLIT OUT of MODULES.md at its byte cap: it
+# has no row budget to respect, so it gets the page of its own the cap prescribes, linked both ways.
+# atlasgen BLOCKS entries; the renderer is looked up by name at call time, so a patched one is what renders.
+DOC_BLOCKS = {
+    name: ((path,), lambda function=function: globals()[function]())
+    for name, (path, function) in {
+        "module-map": ("docs/MODULES.md", "map_block"),
+        "module-leaves": ("docs/MODULES-LEAVES.md", "leaves_block"),
+        "module-diagram": ("docs/MODULES-DIAGRAM.md", "diagram_block"),
+    }.items()
+}

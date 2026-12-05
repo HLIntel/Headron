@@ -45,6 +45,7 @@ the routed documents — read when something names one, never breadth-first
 - [JSON.md](JSON.md)
 - [LANGUAGE-SPEC.md](LANGUAGE-SPEC.md)
 - [MODEL.md](MODEL.md)
+- [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md)
 - [MODULES-LEAVES.md](MODULES-LEAVES.md)
 - [MODULES.md](MODULES.md)
 - [OPENSSF.md](OPENSSF.md)
