@@ -259,7 +259,18 @@ def refuse(reason: str, refused: str = "") -> int:
         raise ValueError(f"land: undeclared refusal reason {reason!r}; declare it in LAND_REFUSALS")
     refusal.clear()
     refusal.update({"reason": reason, **({"gate": gate_name(refused)} if reason == "gate" else {})})
+    refusal.update({"exit": refused} if reason == "replay" and refused else {})
     return 65
+
+
+REPLAY: dict[str, str] = {}  # the last full replay: its exit, or why it never finished
+
+
+def replay_refusal() -> int:
+    """A replay that never finished (timeout, no program) is NOT RUN, 75: a retry may run it. One that ran
+    and failed is the commit, 65, with its exit on the field row. MEASURED 2026-12: 74 replay refusals,
+    none saying which, so a timeout read as a failing commit that needs a hand."""
+    return 75 if "not_run" in REPLAY else refuse("replay", REPLAY.get("exit", ""))
 
 
 def gate_name(refused: str) -> str:
@@ -338,13 +349,16 @@ def replay_local_ci(tree: Path, sha: str) -> bool:
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(clean), sha], cwd=tree, check=True, timeout=600)
         try:
             env = {**os.environ, "CI_LOCAL_JOBS": ""}
+            REPLAY.clear()
             try:
                 result = subprocess.run(
                     [str(clean / ".github" / "ci-local.sh")], cwd=clean, env=env, check=False, timeout=7200
                 )
             except (OSError, subprocess.TimeoutExpired) as exc:
                 print(f"land: local-ci NOT RUN or incomplete: {exc}")
+                REPLAY["not_run"] = type(exc).__name__
                 return False
+            REPLAY["exit"] = str(result.returncode)
             if result.returncode:
                 print(f"land: local-ci did not pass on {sha[:12]} (exit {result.returncode})")
             return result.returncode == 0
