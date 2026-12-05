@@ -33,74 +33,16 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Protocol
 
 import effects
 import resilience
+from microresult import ACTIONABLE, STATUSES, MicroResult
 
-# THE STATUSES, AND WHAT A CALLER MAY DO WITH EACH. Only "ok" may be acted on; the other three
-# fail closed. "unknown" (could not decide) is kept apart from "refused" (decided no): reading
-# one as the other is the trap enforce.py already records for pytest's exit 5.
-STATUSES: dict[str, str] = {
-    "ok": "answered; the output may be acted on",
-    "unknown": "ran but could not decide; act as if refused and ask a stronger step",
-    "refused": "decided no: the input or the checked state breaks the contract; evidence says why",
-    "error": "the program raised; evidence names the exception, output is None",
-}
-ACTIONABLE = "ok"
 # A program that declares no timeout_s gets this stop condition; none runs unbounded.
 DEFAULT_TIMEOUT_S = 30.0
-
-
-@dataclass(frozen=True)
-class MicroResult:
-    """One program's answer. Construction refuses an undeclared status, a confidence outside [0, 1], or a
-    result that may not be acted on but names no next step."""
-
-    program: str
-    version: str
-    status: str
-    output: Any = None
-    # None means the program measures no probability; a wrapper never invents one.
-    confidence: float | None = None
-    evidence_refs: tuple[str, ...] = field(default_factory=tuple)
-    # What to try next. REQUIRED when status is not ok: a refusal that does not say what to do is a dead end.
-    next: str | None = None
-    # Wall-clock latency in milliseconds. Stamped by run(), never by the program: a value set here is replaced.
-    elapsed_ms: float | None = None
-    # Computation receipt binding inputs, version, outputs, and verification results.
-    receipt: dict[str, Any] | None = None
-
-    def __post_init__(self) -> None:
-        if self.status not in STATUSES:
-            raise ValueError(f"undeclared status {self.status!r}; declared: {sorted(STATUSES)}")
-        if self.confidence is not None and not 0.0 <= self.confidence <= 1.0:
-            raise ValueError(f"confidence {self.confidence!r} is outside [0, 1]")
-        if self.status != ACTIONABLE and not (self.next or "").strip():
-            raise ValueError(f"status {self.status!r} names no next step; every non-ok result says what to try next")
-        # frozen does not deep-freeze: a list passed as evidence would stay mutable.
-        object.__setattr__(self, "evidence_refs", tuple(str(ref) for ref in self.evidence_refs))
-
-    @property
-    def actionable(self) -> bool:
-        return self.status == ACTIONABLE
-
-    def to_dict(self) -> dict[str, Any]:
-        result = {
-            "program": self.program,
-            "version": self.version,
-            "status": self.status,
-            "output": self.output,
-            "confidence": self.confidence,
-            "evidence_refs": list(self.evidence_refs),
-            "next": self.next,
-            "elapsed_ms": self.elapsed_ms,
-        }
-        if self.receipt is not None:
-            result["receipt"] = self.receipt
-        return result
 
 
 class MicroProgram(Protocol):

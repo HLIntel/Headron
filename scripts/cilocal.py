@@ -40,7 +40,7 @@ import gaterunner
 import micrograph
 from atlascore import git_run, text_of
 from fieldstats import LAND_REFUSALS, LAND_UNATTRIBUTED
-from microprogram import MicroResult
+from microresult import MicroResult
 from slot import admitter, take
 
 HOOK_MARK = "# installed by .github/ci-local.sh --install-hook"
