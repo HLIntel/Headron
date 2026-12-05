@@ -4,10 +4,11 @@
   "schemas": {
     "tools/agent-task.schema.json": "83597b825645c89f",
     "tools/atlas-output.schema.json": "b0e83eb5e230fd49",
-    "tools/capabilities.schema.json": "5d2de99fad67b404",
+    "tools/capabilities.schema.json": "7d12e6dc67ba9bbd",
     "tools/codexbrief.schema.json": "d90b333e00341d11",
     "tools/headron-commands.schema.json": "56f3386c40024220",
     "tools/headron-core-inventory.schema.json": "4359daf3bf10081b",
+    "tools/help.schema.json": "9c409a4ffe2e5671",
     "tools/polyglot.schema.json": "626d3a49260270fd",
     "tools/receipt.schema.json": "69e20262f7823843",
     "tools/tools.schema.json": "0953fa7a57f53600"
@@ -58,7 +59,7 @@
     "host_shapes": "7f67347de672e978",
     "identity": "d877c2f2f0093123",
     "install_commands": "a165d7b3c78cc831",
-    "instrument_roster": "2c42c1947ff8ecee",
+    "instrument_roster": "77604c10923a90ce",
     "instruments": "90a48521b53d0ae2",
     "intents": "bdc178b851e1ea46",
     "issue_route_terms": "1eb7ea6cabea5e64",

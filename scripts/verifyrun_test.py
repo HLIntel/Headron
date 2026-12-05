@@ -373,6 +373,102 @@ def history_never_decides_case(module: ModuleType | SimpleNamespace) -> None:
     print("  ok    only a PASS on this scope is reused, and lessons never change a verdict")
 
 
+def landing_scoped_proof_case(module: ModuleType | SimpleNamespace) -> None:
+    """A scoped PASS may cover landing only for the entire tree actually measured."""
+    import verify
+
+    gate = {"id": "lint", "argv": ["lint"], "inputs": ["*.py"]}
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        source, other, store = root / "a.py", root / "other.txt", root / "evidence.json"
+        source.write_text("original", encoding="utf-8")
+        other.write_text("original", encoding="utf-8")
+        names = [b"a.py", b"other.txt"]
+        real_store, real_names = verify._evidence_path, verify._input_names
+        verify._evidence_path, verify._input_names = lambda: store, lambda _root: names
+        try:
+            tree = verify._digest(root, names)
+            key = verify.gate_key(gate, root)
+            row = gate | {"verdict": "PASS", "scope": verify.proof_scope(gate, tree, root), "measured_tree": tree}
+            verify.write_evidence({key: row})
+            if key not in verify.reuse_evidence([gate], tree, root, scoped=False):
+                raise SystemExit("FAIL landing rejected a PASS on its measured whole tree")
+            other.write_text("changed", encoding="utf-8")
+            moved = verify._digest(root, names)
+            if key not in verify.reuse_evidence([gate], moved, root):
+                raise SystemExit("FAIL an unrelated edit invalidated scoped proof")
+            if verify.reuse_evidence([gate], moved, root, scoped=False):
+                raise SystemExit("FAIL scoped reuse promoted an unmeasured tree to landing proof")
+            source.write_text("changed", encoding="utf-8")
+            if verify.reuse_evidence([gate], verify._digest(root, names), root):
+                raise SystemExit("FAIL scoped proof survived a changed input")
+            verify.write_evidence({key: row | {"verdict": "FAIL"}})
+            if verify.reuse_evidence([gate], tree, root, scoped=False):
+                raise SystemExit("FAIL landing accepted a failed measurement")
+        finally:
+            verify._evidence_path, verify._input_names = real_store, real_names
+    landing_ledger_case()
+    module.CASES.append(("landing reuses only a measured whole tree", "scoped reuse promotes a different tree"))
+    print("  ok    landing requires the whole measured tree even after scoped reuse")
+
+
+def landing_ledger_case() -> None:
+    """Exercise main's mixed reused/new results and persist the original measured tree."""
+    import json
+    from unittest.mock import patch
+
+    import verify
+
+    gates = [{"id": "lint", "argv": ["lint"], "inputs": ["*.py"]}, {"id": "other", "argv": ["other"]}]
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        (root / "a.py").write_text("source", encoding="utf-8")
+        other, store = root / "other.txt", root / "evidence.json"
+        other.write_text("before", encoding="utf-8")
+        names = [b"a.py", b"other.txt"]
+        real_scope = verify.proof_scope
+        with (
+            patch.object(verify, "target_tree", return_value=root),
+            patch.object(verify, "is_atlas_checkout", return_value=True),
+            patch.object(verify, "_evidence_path", return_value=store),
+            patch.object(verify, "_input_names", return_value=names),
+            patch.object(verify, "proof_scope", side_effect=lambda g, t, *_a: real_scope(g, t, root, *_a[1:])),
+            patch.object(verify, "input_digest", side_effect=lambda *_: verify._digest(root, names)),
+            patch.object(verify, "atlas", return_value={"verification_policy": {"done_set": gates}}),
+            patch.object(verify, "unpushed_row", return_value={}),
+            patch.object(verify, "upstream_row", return_value={}),
+            patch.object(verify, "hooks_row", return_value={}),
+            patch.object(verify, "changed_paths", return_value=[]),  # the scratch root is no git checkout
+            patch.object(verify, "learn", return_value=[]),
+            patch.object(verify, "report", return_value=0),
+            patch("safeedit._git_path", return_value=root / "last.json"),
+        ):
+            original = verify.input_digest()
+            key = verify.gate_key(gates[0])
+            row = gates[0] | {
+                "verdict": "PASS",
+                "scope": verify.proof_scope(gates[0], original),
+                "measured_tree": original,
+            }
+            verify.write_evidence({key: row})
+            other.write_text("after", encoding="utf-8")
+            current = verify.input_digest()
+
+            def run(_gates: list[dict], _root: Path, _jobs: int, reused: dict, **_kwargs: object) -> list[dict]:
+                if "lint" not in reused:
+                    raise SystemExit("FAIL main did not reuse the scoped PASS")
+                return [reused["lint"], gates[1] | {"verdict": "PASS"}]
+
+            with patch.object(verify, "run_declared_gates", side_effect=run):
+                if verify.main(["--json"]) != 0:
+                    raise SystemExit("FAIL main did not complete mixed verification")
+            saved = json.loads(store.read_text(encoding="utf-8"))["rows"]
+            if saved[key].get("measured_tree") != original or len(saved) != 2:
+                raise SystemExit("FAIL main rewrote old provenance or omitted the fresh PASS")
+            if verify.reuse_evidence([gates[0]], current, root, scoped=False):
+                raise SystemExit("FAIL main promoted a scoped reuse to a whole-tree PASS")
+
+
 def key_sees_declared_env_case(module: ModuleType | SimpleNamespace) -> None:
     """A declared variable re-measures; the session id and suite pid differ every run, so reading them
     would end reuse. ATLAS_SHARD runs half the suite, and half's PASS must not stand for the whole."""
@@ -507,6 +603,7 @@ def run(module: ModuleType | SimpleNamespace) -> None:
         proof_scope_case,
         resume_binding_case,
         history_never_decides_case,
+        landing_scoped_proof_case,
         key_sees_declared_env_case,
         key_names_running_interpreter_case,
     ]:

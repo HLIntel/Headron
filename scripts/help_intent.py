@@ -21,6 +21,7 @@ from capability_catalog import (
     IDENTIFY_PROJECT_BOUNDARY,
     PRODUCE_EVIDENCE,
     RESOLVE_DEPS,
+    TESTS_FOR_FILE,
     TRACE_BOUNDARY,
     VALIDATE_PROOF,
 )
@@ -108,6 +109,18 @@ def compile_intent(query: str, slots: dict[str, Any] | None = None) -> ResolvedI
     """Compile raw user query and slots into an exact capability ID."""
     active_slots = slots or {}
     text = query.strip()
+
+    # A file-plan query has a narrow, explicit grammar; never infer a path from prose.
+    if re.match(r"^(?:tests\.for_file\b|(?:which|what) tests apply\b)", text, re.IGNORECASE):
+        match = re.fullmatch(
+            r"(?:tests\.for_file\s+|(?:which|what) tests apply (?:to|for)\s+)([^\s?]+)\??", text, re.IGNORECASE
+        )
+        return ResolvedIntent(
+            capability=TESTS_FOR_FILE,
+            confidence="confirmed" if match else "unproven",
+            operation_name="tests.for_file",
+            arguments={"path": match.group(1)} if match else {},
+        )
 
     # Slot recall: "show previous", "run it again"
     if re.search(r"\b(previous|again|last one|re-run)\b", text, re.IGNORECASE):

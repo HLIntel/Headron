@@ -22,6 +22,7 @@ from capability_catalog import (
     IDENTIFY_PROJECT_BOUNDARY,
     PRODUCE_EVIDENCE,
     RESOLVE_DEPS,
+    TESTS_FOR_FILE,
     TRACE_BOUNDARY,
     VALIDATE_PROOF,
 )
@@ -34,6 +35,7 @@ _TRUST_PERMITTED: frozenset[int] = frozenset(
         IDENTIFY_PROJECT_BOUNDARY,
         IDENTIFY_DIALECT,
         RESOLVE_DEPS,
+        TESTS_FOR_FILE,
         TRACE_BOUNDARY,
         PRODUCE_EVIDENCE,
         VALIDATE_PROOF,
@@ -53,6 +55,7 @@ _PRO_PERMITTED: frozenset[int] = frozenset(
         ANALYZE_SECURITY,
         EXECUTE_FUZZ,
         RESOLVE_DEPS,
+        TESTS_FOR_FILE,
         TRACE_BOUNDARY,
         PRODUCE_EVIDENCE,
         VALIDATE_PROOF,
@@ -62,15 +65,31 @@ _PRO_PERMITTED: frozenset[int] = frozenset(
 
 
 def authorize_capability(capability_id: int, plan: str, runtime: str) -> dict[str, Any]:
-    """Evaluate whether an operation is authorized for the given plan and runtime."""
+    """Evaluate local eligibility; caller-supplied strings cannot prove authorization."""
     plan_clean = plan.strip().lower()
     runtime_clean = runtime.strip().lower()
+
+    if plan_clean not in {"trust", "pro", "team"} or runtime_clean not in {
+        "offline",
+        "browser",
+        "local_driver",
+        "hosted_worker",
+    }:
+        return {
+            "authorized": False,
+            "eligible": False,
+            "capability": capability_id,
+            "plan": plan_clean,
+            "runtime": runtime_clean,
+            "reason": "Unknown plan or runtime; no capability grant can be established.",
+        }
 
     allowed = _PRO_PERMITTED if plan_clean in ("pro", "team") else _TRUST_PERMITTED
 
     if capability_id not in allowed:
         return {
             "authorized": False,
+            "eligible": False,
             "capability": capability_id,
             "plan": plan_clean,
             "runtime": runtime_clean,
@@ -82,6 +101,7 @@ def authorize_capability(capability_id: int, plan: str, runtime: str) -> dict[st
     if capability_id in local_exec_caps and runtime_clean == "browser":
         return {
             "authorized": False,
+            "eligible": False,
             "capability": capability_id,
             "plan": plan_clean,
             "runtime": runtime_clean,
@@ -89,11 +109,12 @@ def authorize_capability(capability_id: int, plan: str, runtime: str) -> dict[st
         }
 
     return {
-        "authorized": True,
+        "authorized": False,
+        "eligible": True,
         "capability": capability_id,
         "plan": plan_clean,
         "runtime": runtime_clean,
-        "reason": "Operation authorized under current grants.",
+        "reason": "Eligible under supplied plan and runtime; identity, entitlement and resource scope are not verified.",
     }
 
 
@@ -132,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="Headron Help capability authorization engine")
     parser.add_argument("capability", type=int, help="Capability ID (e.g. 100, 200, 220)")
-    parser.add_argument("--plan", default="trust", help="Plan level (trust, standard, team, enterprise)")
+    parser.add_argument("--plan", default="trust", help="Plan level (trust, pro, team)")
     parser.add_argument(
         "--runtime", default="offline", help="Runtime mode (offline, browser, local_driver, hosted_worker)"
     )
@@ -163,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(res, indent=2))
     else:
-        status = "AUTHORIZED" if res.get("authorized") else "DENIED"
+        status = "ELIGIBLE (authorization unverified)" if res.get("eligible") else "DENIED"
         print(f"Capability {args.capability}: {status} ({res.get('reason')})")
     return 0 if res.get("authorized") else 1
 
