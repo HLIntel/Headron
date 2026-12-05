@@ -471,6 +471,20 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: small, code, judge, cheap and deep all served codestral after their first choices returned 400, and scored 0.861 to 0.877 in one external run
 - do instead: an external record refuses a freeroute-* lane that names no resolved_model
 
+## a_task_one_arm_could_not_see
+
+- shape: an A/B task needs an input only one arm was given (the repository's policy file), and its score is pooled into the accuracy difference, so the total measures the missing file
+- looks like: a large accuracy lift across every model
+- tell: blind 0 of 8 and headron 7 of 8 on the gate-policy task moved a four-task total from 40.8% to 59.2%, while the three code tasks moved by 2 of 41
+- do instead: a paired external record marks such a task blind_input absent and its code_only sum must equal the tasks the blind arm was given the input for
+
+## a_defective_task_carrying_the_difference
+
+- shape: one task cannot be answered from what either arm was shown, guesses split unevenly, and that one task carries the whole difference between the arms
+- looks like: a small, real-looking code-only lift
+- tell: a slice ended before the function the answer needs; 3 of 20 against 5 of 20 there was all of a 20-to-22-of-41 lift, and the two sound tasks were 17 of 21 in both arms
+- do instead: a paired external record keeps a defective task in excluded with its cause and no counts, and refuses a lift key without the discordant pairs that would test it
+
 ## a_named_mechanism_that_does_not_exist
 
 - shape: policy prose sends work to a job, file or workflow that nothing implements

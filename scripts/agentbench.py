@@ -203,7 +203,9 @@ def record_errors(doc: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     if doc.get("obtained_by") != "reported_external" or not doc.get("raw_records"):
         errors.append("an external record declares obtained_by: reported_external and where its raw records are")
-    if not doc.get("arm"):
+    if "runs" in doc:
+        errors.extend(paired_record_errors(doc))
+    elif not doc.get("arm"):
         errors.append("an external record declares its arm: blind numbers rank models, not Headron's effect")
     blob = json.dumps(doc).lower()
     for word in ("winner", "champion"):
@@ -222,6 +224,68 @@ def record_errors(doc: dict[str, Any]) -> list[str]:
                 errors.append(f"{where}: {errs} errored records and no error_policy, so a 0 may be a non-answer")
             if lane.startswith("freeroute-") and not got.get("resolved_model"):
                 errors.append(f"{where}: a router-chain lane names no resolved_model, so its score has no model")
+    return errors
+
+
+_PAIRED_COUNTS = ("pairs", "blind", "headron")
+
+
+def _keys(node: object) -> set[str]:
+    """Every dict key in a JSON document, lowercased: a claim is a key, never words inside a reading."""
+    if isinstance(node, dict):
+        return {str(k).lower() for k in node} | {k for v in node.values() for k in _keys(v)}
+    if isinstance(node, list):
+        return {k for v in node for k in _keys(v)}
+    return set()
+
+
+def paired_record_errors(doc: dict[str, Any]) -> list[str]:
+    """What an external PAIRED blind-vs-headron record must hold (the first freebench A/B run, two runs, 4 tasks):
+    what each arm was shown, since a prompt-token saving is set by that and not measured; when a pair is dropped;
+    whether each count was reported or inferred from reported totals; a task the blind arm was never given the
+    input for kept out of the code-only sum; a defective task excluded with its cause and no counts; and no lift
+    without the discordant pairs that would test it."""
+    errors: list[str] = []
+    arms = doc.get("arms") or {}
+    for arm in ("blind", "headron"):
+        if not (arms.get(arm) or {}).get("context"):
+            errors.append(f"arms/{arm}: no context: a paired record says what each arm was shown")
+    if not doc.get("pairing"):
+        errors.append("no pairing policy: a paired record declares when a pair is dropped")
+    keys = _keys(doc)
+    if any("lift" in k for k in keys) and not any("discordant" in k for k in keys):
+        errors.append("a key names a lift and no discordant pairs: without them no difference is tested")
+    runs = doc.get("runs") or {}
+    if not runs:
+        errors.append("a paired record holds no run: it would prove nothing")
+    for name, run in runs.items():
+        tasks, excluded = run.get("tasks") or {}, run.get("excluded") or {}
+        if not tasks:
+            errors.append(f"{name}: no scored task")
+        code_only = dict.fromkeys(_PAIRED_COUNTS, 0)
+        for task, row in tasks.items():
+            where = f"{name}/{task}"
+            n, b, h = (row.get(k) for k in _PAIRED_COUNTS)
+            if not (all(isinstance(v, int) for v in (n, b, h)) and n > 0 and 0 <= b <= n and 0 <= h <= n):
+                errors.append(f"{where}: blind {b} and headron {h} must each be counted over its {n} pairs")
+                continue
+            if row.get("basis") not in ("reported", "inferred"):
+                errors.append(f"{where}: no basis: each count is reported, or inferred from reported totals")
+            if task in excluded:
+                errors.append(f"{where}: both scored and excluded")
+            if row.get("blind_input") != "absent":
+                for k, v in zip(_PAIRED_COUNTS, (n, b, h)):
+                    code_only[k] += v
+        if (run.get("code_only") or {}) != code_only:
+            errors.append(
+                f"{name}: code_only {run.get('code_only')} is not {code_only}, the sum of its tasks the blind arm"
+                " was given the input for"
+            )
+        for task, row in excluded.items():
+            if not row.get("cause"):
+                errors.append(f"{name}/{task}: excluded with no cause")
+            if any(k in row for k in _PAIRED_COUNTS):
+                errors.append(f"{name}/{task}: an excluded task carries no number")
     return errors
 
 
