@@ -1,9 +1,12 @@
 """Capability-enforced worker isolation for task and gate execution.
 
 proves: execution subprocesses run inside bounded capability profiles; sensitive credentials and
-  ambient tokens are stripped from the worker environment; network isolation is enforced when
-  prohibited; commands exceeding granted worker capabilities are refused before launch
-does_not_prove: hardware or kernel-level container virtualization
+  ambient tokens are stripped from the worker environment; with network denied, every proxy
+  spelling points at a dead port and a known network client (curl, wget, ssh, scp, nc), by bare
+  name or by path, is refused before launch
+does_not_prove: network isolation: a program that ignores proxy variables (raw sockets, a
+  language runtime's own HTTP client, an unlisted binary, a client behind a wrapper such as
+  `sh -c` or `env`) still reaches the network; hardware or kernel-level container virtualization
 closed_by: isolation_test.py
 """
 
@@ -88,7 +91,7 @@ def verify_command_capabilities(argv: list[str], capabilities: WorkerCapabilitie
     """Check whether the command respects capability boundaries."""
     if not argv:
         return "empty command"
-    program = argv[0].lower()
+    program = Path(argv[0]).name.lower()  # /usr/bin/curl is curl
     if not capabilities.allow_network and program in ("curl", "wget", "ssh", "scp", "nc"):
         return f"network access disabled: command {program!r} refused by capability policy"
     return None

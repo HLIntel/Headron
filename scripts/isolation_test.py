@@ -1,8 +1,9 @@
 """Tests for worker capability isolation (scripts/isolation.py).
 
 proves: sensitive ambient keys are removed from the worker environment; safe execution variables
-  are preserved; network commands are refused under default isolation; commands within capabilities run
-does_not_prove: host OS kernel isolation guarantees
+  are preserved; known network clients are refused under default isolation, by bare name or by path;
+  commands within capabilities run
+does_not_prove: that a proxy-ignoring program is kept off the network; host OS kernel isolation
 closed_by: isolation_test.py
 """
 
@@ -65,6 +66,7 @@ def test_verify_command_capabilities() -> None:
     caps_no_net = isolation.WorkerCapabilities(allow_network=False)
     assert isolation.verify_command_capabilities(["curl", "https://example.com"], caps_no_net) is not None
     assert isolation.verify_command_capabilities(["wget", "https://example.com"], caps_no_net) is not None
+    assert isolation.verify_command_capabilities(["/usr/bin/curl", "https://example.com"], caps_no_net) is not None
     assert isolation.verify_command_capabilities(["python", "script.py"], caps_no_net) is None
 
     caps_net = isolation.WorkerCapabilities(allow_network=True)
