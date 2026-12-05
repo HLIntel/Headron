@@ -23,6 +23,7 @@ processpolicy.py (process conditions), shellsplit.py (shell parsing), packmanife
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import importlib
 import json
@@ -665,10 +666,15 @@ def gate_resolution(route: str, gate: str) -> dict:
     `absent` is a real answer. Each pack's `provenance/none_means` says so in its own words and the
     gate's `closed_by` names who covers it.
     """
-    spec = (atlas().get("gate_tools") or {}).get(str(gate))
-    if not isinstance(spec, dict):
+    tools = atlas().get("gate_tools") or {}
+    spec = tools.get(str(gate))
+    if not isinstance(spec, dict):  # NAME THE NEAREST: field 2026-12, agents asked 'test'/'unit' for 'unit_tests'
+        near = difflib.get_close_matches(str(gate), sorted(tools), 3, 0.5)
+        done = {str(g.get("id")) for g in (atlas().get("verification_policy") or {}).get("done_set") or []}
+        hint = ("; it is a done-set gate: `headron verify` runs it" if str(gate) in done else
+                f"; declared near it: {', '.join(near)}" if near else "; `headron route <file>` names this route's gates")
         return {"state": "undeclared", "argv": None, "role": None,
-                "why": f"no gate_tools entry — nothing declares what runs '{gate}'"}
+                "why": f"no gate_tools entry — nothing declares what runs '{gate}'{hint}"}
     role, closer = str(spec.get("role")), str(spec.get("closed_by") or "")
     absent = {"state": "absent", "argv": None, "role": role, "closed_by": closer}
     def with_note(reason: str) -> str:
