@@ -1,7 +1,6 @@
 name: Headron Gate Check
 
-# Reusable gate verification workflow. Runs headron verify on CI runners when local
-# receipts are absent, binds the verdict to the base commit, and uploads the signed receipt.
+# Verify the checked-out head on the CI runner and publish its receipt as an artifact.
 
 on:
   workflow_call:
@@ -33,6 +32,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -58,18 +58,14 @@ jobs:
           HEADRON_BASE: ${{ inputs.base-ref || github.event.pull_request.base.sha || 'main' }}
         run: |
           git config core.hooksPath .githooks
-          mkdir -p .tmp/receipts
-          if [ -f .tmp/receipts/verify.json ] && python3 scripts/receipt.py .tmp/receipts/verify.json 2>/dev/null; then
-            echo "Valid local receipt found; reusing receipt."
-          else
-            echo "Generating receipt for base $HEADRON_BASE..."
-            python3 scripts/verify.py --base "$HEADRON_BASE" --receipt .tmp/receipts/verify.json
-          fi
+          receipt_dir="$(mktemp -d "$RUNNER_TEMP/headron-receipt.XXXXXX")"
+          echo "receipt=$receipt_dir/verify.json" >> "$GITHUB_OUTPUT"
+          python3 scripts/verify.py --fresh --base "$HEADRON_BASE" --receipt "$receipt_dir/verify.json"
 
       - name: Upload receipt artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        if: always()
+        if: always() && steps.verify.outputs.receipt != ''
         with:
-          name: headron-receipt-${{ github.sha }}
-          path: .tmp/receipts/verify.json
+          name: headron-receipt-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ steps.verify.outputs.receipt }}
           if-no-files-found: warn

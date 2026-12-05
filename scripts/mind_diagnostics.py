@@ -7,6 +7,7 @@ were integrated, to keep both modules strictly bounded under MAX_CODE_LINES.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -80,6 +81,7 @@ def diagnose(execution_result: dict[str, Any]) -> Failure:
     Args:
         execution_result: Dict with keys:
             - exit_code: Integer exit code
+            - timed_out: Optional boolean reported by the runner
             - stdout: Standard output string
             - stderr: Standard error string
             - gate: Name of the gate that failed
@@ -103,29 +105,12 @@ def diagnose(execution_result: dict[str, Any]) -> Failure:
         )
     stderr = execution_result.get("stderr", "")
     stdout = execution_result.get("stdout", "")
-    _ = execution_result.get("gate", "unknown")
-
-    if exit_code == 0:
+    timed_out = execution_result.get("timed_out") is True
+    if exit_code == 0 and not timed_out:
         return Failure(failure_type="none", retryable=False, requires_agent=False, evidence=(), error_message="")
 
-    err_low = stderr.lower()
-    if "timeout" in err_low or exit_code == 124:
-        failure_type, retryable, requires_agent, evidence = "timeout", True, False, ["timeout", "timeout_exit_124"]
-    elif "syntax" in err_low or "parse" in err_low:
-        failure_type, retryable, requires_agent, evidence = "syntax_error", False, True, ["syntax_violation"]
-    elif any(k in err_low for k in ("import", "module not found", "modulenotfounderror")):
-        failure_type, retryable, requires_agent, evidence = "dependency_error", False, True, ["dependency_error"]
-    elif "permission" in err_low or "denied" in err_low:
-        failure_type, retryable, requires_agent, evidence = "permission_error", False, False, ["permission_denied"]
-    elif exit_code in (1, 2):
-        failure_type, retryable, requires_agent, evidence = "assertion_failure", True, False, ["test_failure"]
-    else:
-        failure_type, retryable, requires_agent, evidence = (
-            f"exit_code_{exit_code}",
-            exit_code < 10,
-            False,
-            [stderr[:200] if stderr else "no_error_output"],
-        )
+    failure_type, retryable, requires_agent, primary = _runner_failure(exit_code, timed_out, stderr, stdout)
+    evidence = [primary]
 
     # Check declared ledger failure signatures (knowledge.failure_ids)
     try:
@@ -134,18 +119,12 @@ def diagnose(execution_result: dict[str, Any]) -> Failure:
         matched_shapes = failure_ids(f"{stderr}\n{stdout}")
         if matched_shapes:
             evidence.extend(matched_shapes)
-            if failure_type in ("assertion_failure",) or failure_type.startswith("exit_code_"):
+            if failure_type == "assertion_failure" or failure_type.startswith("exit_code_"):
                 failure_type = matched_shapes[0]
                 retryable = False
                 requires_agent = True
     except Exception as exc:
-        return Failure(
-            failure_type="incomplete_evidence",
-            retryable=False,
-            requires_agent=True,
-            evidence=("ledger_lookup_error", str(exc)),
-            error_message=f"Failure ledger lookup error: {exc}",
-        )
+        evidence.extend(("ledger_lookup_error", str(exc)))
 
     return Failure(
         failure_type=failure_type,
@@ -154,6 +133,22 @@ def diagnose(execution_result: dict[str, Any]) -> Failure:
         evidence=tuple(evidence),
         error_message=stderr[:500] if stderr else stdout[:500],
     )
+
+
+def _runner_failure(exit_code: int, timed_out: bool, stderr: str, stdout: str) -> tuple[str, bool, bool, str]:
+    if timed_out or exit_code == 124:
+        return "timeout", True, False, "timeout_exit_124" if exit_code == 124 else "runner_timed_out"
+    for pattern, result in (
+        (r"^(?:SyntaxError|IndentationError|TabError):", ("syntax_error", False, True, "syntax_violation")),
+        (r"^(?:ModuleNotFoundError|ImportError):", ("dependency_error", False, True, "dependency_error")),
+        (r"^(?:PermissionError:|Permission denied(?:$|[.:]))", ("permission_error", False, False, "permission_denied")),
+        (r"^(?:E\s+)?AssertionError(?:$|:)", ("assertion_failure", True, False, "test_failure")),
+    ):
+        if re.search(pattern, stderr, re.MULTILINE):
+            return result
+    if re.search(r"^E[ \t]+AssertionError(?:$|:)", stdout, re.MULTILINE):
+        return "assertion_failure", True, False, "test_failure"
+    return f"exit_code_{exit_code}", False, True, f"runner_exit_{exit_code}"
 
 
 def recover(failure: Failure, budget: int = 3) -> RecoveryAction:

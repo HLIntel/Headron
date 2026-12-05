@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-167 modules and 518 imports between them, read from the source; 92 test modules are left out of the rows. `atlascore` is left out of the imports column, because 116 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 77 rows are the modules at least 2 others use; the other 90, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+167 modules and 517 imports between them, read from the source; 92 test modules are left out of the rows. `atlascore` is left out of the imports column, because 116 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 76 rows are the modules at least 2 others use; the other 91, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -73,7 +73,6 @@
 | [exrun](../scripts/exrun.py) | exrun — run every example this machine can,… | 2 | atomicfile, contextcost, resilience | [exrun_test](../scripts/exrun_test.py) |
 | [fieldstats](../scripts/fieldstats.py) | Aggregate the local field ledger into public… | 2 | agentaudit |  |
 | [finance](../scripts/finance.py) | On-demand, read-only financial equations… | 2 | calculation, finance_capital, finance_catalog, finance_knowledge |  |
-| [githubapp](../scripts/githubapp.py) | The Headron GitHub App, one module: every… | 2 | agentpolicy, atomicfile, branchstate, githubjob, githubreceipt, knowledge, runtime | [githubapp_test](../scripts/githubapp_test.py), [runtime_test](../scripts/runtime_test.py) |
 | [knowledgecli](../scripts/knowledgecli.py) | Knowledge commands and hooks | 2 | agentaudit, agentpolicy, agents, agreement, atlas, boundedinput, contextcost, hostshape, knowledge, port, runtime, safeedit, verify | [agents_test](../scripts/agents_test.py), [facts_test](../scripts/facts_test.py) +2 |
 | [micrograph](../scripts/micrograph.py) | A DAG of microprogram steps: run each node… | 2 | microresult | [cilocal_test](../scripts/cilocal_test.py) |
 | [microprogram](../scripts/microprogram.py) | The one microprogram contract: a named,… | 2 | claims, computation_contract, compute_compose, domain_reconcile, effects, finance, graph, microresult, mind, obligations, polyglot, polyglot_boundary, polyglot_plan, receipt, resilience, ronbundle | [computation_receipt_test](../scripts/computation_receipt_test.py), [effects_test](../scripts/effects_test.py) +3 |

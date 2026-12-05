@@ -13,6 +13,8 @@ import os
 import subprocess
 import sys
 import tempfile
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -39,12 +41,14 @@ from mind import (  # noqa: E402
     direct,
     escalate,
     gather_receipts,
+    main,
     plan,
     policy,
     reconcile,
     recover,
     refuse,
     route,
+    schedule_execution,
     search,
     search_knowledge,
     select_process,
@@ -80,6 +84,23 @@ def test_classify_unknown_change():
     assert len(result.contract_hash) == 16  # SHA256 hex truncated
 
     print("✓ test_classify_unknown_change")
+
+
+def test_plan_distinguishes_refusal_from_classifier_failure():
+    for mode in ("--plan", "--direct"):
+        output = StringIO()
+        with patch("reflex.infer_classes", return_value=()), redirect_stdout(output):
+            assert main([mode, "--json", "notes.txt"]) == 2
+        record = json.loads(output.getvalue())
+        assert record["error"] == "unclassified_change" and record["unknown"] is True
+        assert "gates_to_run" not in record
+
+    output = StringIO()
+    with patch("reflex.classify_change", side_effect=TypeError("planted classifier error")), redirect_stdout(output):
+        assert main(["--plan", "--json", "scripts/mind.py"]) == 1
+    record = json.loads(output.getvalue())
+    assert record["error"] == "classification_error" and record["unknown"] is False
+    assert "gates_to_run" not in record
 
 
 def test_classify_source_change():
@@ -239,6 +260,23 @@ def test_bounded_recovery_and_decomposition():
             "reads": ["src/common.py"],
         },
     ]
+    dependent = {**tasks[1], "depends_on": ["deps"]}
+    ordered = decompose("respect dependencies", [dependent, tasks[0]])
+    assert tuple(task["id"] for task in ordered.tasks) == ("deps", "api")
+    assert ordered.parallel_groups == ()
+    assert decompose("reject cycle", [dependent, {**tasks[0], "depends_on": ["api"]}]).status == "refused"
+    assert decompose("reject self dependency", [{**tasks[0], "depends_on": ["deps"]}]).status == "refused"
+    assert decompose("reject malformed scope", [{**tasks[0], "scope": "src"}]).status == "refused"
+    nested = {**tasks[1], "scope": ["src/nested"], "reads": []}
+    assert decompose("check nested scope", [tasks[0], nested]).parallel_groups == ()
+    assert schedule_execution([{"id": "read"}]).estimated_latency_s == 1.0
+    schedule = schedule_execution(
+        [{"id": "a"}, {"id": "b"}, {"id": "write", "mutates": True}],
+        {"a": {"latency_s": 1}, "b": {"latency_s": 2}, "write": {"latency_s": 3}},
+    )
+    assert schedule.batches == (("a", "b"), ("write",))
+    assert schedule.estimated_latency_s == 5.0
+
     shared_plan = decompose("check shared", shared_reads_tasks)
     assert shared_plan.parallel_groups == ()
     assert not reconcile(plan_result, {"deps": {"valid": True, "artifact": "map"}}).accepted
@@ -298,13 +336,19 @@ def test_diagnose_incomplete_evidence_escalates():
         assert recover(failure).action_type == "escalate"
 
 
-def test_diagnose_ledger_lookup_failure_surfaces_incomplete_evidence():
-    """Failure ledger lookup error surfaces as incomplete_evidence rather than silent fallback."""
+def test_diagnose_keeps_runner_evidence_when_ledger_lookup_fails():
+    """Optional ledger evidence cannot erase the runner's diagnosis."""
     with patch("knowledge.failure_ids", side_effect=RuntimeError("ledger error")):
-        failure = diagnose({"exit_code": 1, "stdout": "", "stderr": "some error", "gate": "unit_tests"})
-        assert failure.failure_type == "incomplete_evidence"
-        assert "ledger_lookup_error" in failure.evidence
+        failure = diagnose({"exit_code": 1, "stderr": "SyntaxError: invalid syntax"})
+        assert failure.failure_type == "syntax_error"
+        assert failure.evidence[:2] == ("syntax_violation", "ledger_lookup_error")
         assert failure.requires_agent is True
+        failure = diagnose({"exit_code": 1, "stderr": "test expected a timeout, assertion failure, or syntax error"})
+        assert failure.failure_type == "exit_code_1"
+        assert not failure.retryable
+        failure = diagnose({"exit_code": 1, "stdout": "E   AssertionError: wrong value"})
+        assert failure.failure_type == "assertion_failure"
+        assert failure.retryable
 
 
 def test_diagnose_timeout():
@@ -314,10 +358,11 @@ def test_diagnose_timeout():
     )
     assert result.failure_type == "timeout"
     assert result.retryable is True
-    # The test expects evidence to contain 'timeout' (from string matching)
-    # But our logic includes 'timeout_exit_124' which doesn't match
-    # Both evidence tokens should appear to satisfy test
-    assert "timeout" in result.evidence or "timeout_exit_124" in result.evidence
+    assert "timeout_exit_124" in result.evidence
+    signalled = diagnose({"exit_code": -9, "timed_out": True})
+    assert signalled.failure_type == "timeout"
+    assert signalled.evidence[0] == "runner_timed_out"
+    assert "timeout_exit_124" not in signalled.evidence
 
     print("✓ test_diagnose_timeout")
 
@@ -781,6 +826,7 @@ def run_all_tests():
         test_classification_structure,
         test_plan_vectors_match_policy,
         test_classify_unknown_change,
+        test_plan_distinguishes_refusal_from_classifier_failure,
         test_classify_source_change,
         test_classify_infers_class_from_declared_signals,
         test_plan_from_classification,
@@ -790,7 +836,7 @@ def run_all_tests():
         test_policy_from_classification,
         test_diagnose_success,
         test_diagnose_incomplete_evidence_escalates,
-        test_diagnose_ledger_lookup_failure_surfaces_incomplete_evidence,
+        test_diagnose_keeps_runner_evidence_when_ledger_lookup_fails,
         test_diagnose_timeout,
         test_diagnose_syntax_error,
         test_diagnose_dependency_error,

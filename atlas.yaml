@@ -1333,8 +1333,8 @@ code_shape:
   # THE IMPORT SHAPE, PINNED EXACTLY (the Core compaction lane). Measured by importgraph.import_shape
   # over non-test modules, lazy imports included. A rise is refused, and so is slack under a pin, so
   # every fall lowers the pin in the change that earned it and names what was removed.
-  import_cycle_modules: 35         # largest set of modules that all import each other; TARGET 6
-  lazy_imports: 291                # sibling imports written inside a function; TARGET under 100
+  import_cycle_modules: 34         # largest set of modules that all import each other; TARGET 6
+  lazy_imports: 290                # sibling imports written inside a function; TARGET under 100
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record moved to
                                    # obligations and the treeformat wrappers left; held at 0
 
@@ -1921,8 +1921,7 @@ verification_policy:
     scripts/bench.py: 'CI benchmark job on the runner; its timing is machine-dependent, so no local pass means anything'
     scripts/edges.py: 'CI merges the per-job edge files it wrote; needs the other jobs'' artefacts'
     scripts/freshness.py: 'CI checks generated-artefact age after the build job on a fresh checkout'
-    scripts/receipt.py: 'CI verifies existing receipt signature before re-running verification suite'
-    scripts/verify.py: 'CI harness runner that executes the done_set gates on hosted CI runners when local receipts are absent'
+    scripts/verify.py: 'CI harness runner that executes the done_set gates on hosted CI runners for the checked-out head'
   # THE DONE SET, DECLARED ONCE (3.9.0). It was typed into the generator as a bash block, so "done" was a
   # habit nobody could count. `verify.py` runs it and prints each gate's verdict from its EXIT CODE, its
   # time, and the coverage line the gate prints about itself; the entry files render the same list.
