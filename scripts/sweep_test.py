@@ -8,6 +8,7 @@ closed_by: this file
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from pathlib import Path
 
@@ -323,11 +324,42 @@ def _reference_ms() -> float:
     return best
 
 
-def test_search_speed_and_cache():
-    """Search stays under 600 ms cold and 250 ms warm, at a performance core's speed (23 and 9 reference loops)."""
+def _best_search_ms(cold: bool) -> tuple[float, list]:
+    """CPU ms of one search, best of 3 as `_reference_ms` is, cold meaning every cache emptied first.
+
+    One sample against a best-of-3 reference is asymmetric: under `enforce check --tracked`, eight test
+    files at once, one cold search measured 25.5 and 26.5 loops where the same tree idle measures 13-15
+    (3.64.1). The loop fits in cache and the search does not, so contention inflates the search alone.
+    """
     import time
     from unittest.mock import patch
 
+    best, hits = float("inf"), []
+    for _ in range(3):
+        caches = (patch.object(atlasindex, name, None) for name in ("_RECORDS_CACHE", "_IDF_CACHE", "_VECTORS_CACHE"))
+        with contextlib.ExitStack() as stack:
+            if cold:
+                for cache in caches:
+                    stack.enter_context(cache)
+            t0 = time.process_time()
+            hits = atlasindex.search("mind", limit=5)
+            best = min(best, (time.process_time() - t0) * 1000)
+    return best, hits
+
+
+def test_search_timing_takes_the_best_sample():
+    """A planted slow first sample (a neighbour's burst) must not decide the verdict; the fastest of three does."""
+    from unittest.mock import patch
+
+    clock = iter([0.0, 10.0, 10.0, 10.001, 10.001, 10.002])  # samples of 10 s, 1 ms, 1 ms
+    with patch("time.process_time", side_effect=lambda: next(clock)), patch.object(atlasindex, "search") as search:
+        search.return_value = ["hit"]
+        ms, hits = _best_search_ms(cold=False)
+    assert round(ms) == 1 and hits == ["hit"] and search.call_count == 3, (ms, search.call_count)
+
+
+def test_search_speed_and_cache():
+    """Search stays under 600 ms cold and 250 ms warm, at a performance core's speed (23 and 9 reference loops)."""
     # A stale store rebuilds on the first read (~0.9 s measured); this test times reading a current one.
     if atlasindex.verify():
         atlasindex.build()
@@ -335,20 +367,12 @@ def test_search_speed_and_cache():
     # clock counted the other gates verify runs beside this, and macOS moves a loaded process to an
     # efficiency core, where the same cold search costs 1103-1173 ms of CPU time against 285-291 ms on a
     # performance core. Timing a fixed loop before and after the search, and taking the slower, expresses
-    # the old 600/250 ms ceilings in this core's speed (600 / 26 ms per loop = 23 loops).
-    with (
-        patch.object(atlasindex, "_RECORDS_CACHE", None),  # cold means cold, whatever earlier tests loaded
-        patch.object(atlasindex, "_IDF_CACHE", None),
-        patch.object(atlasindex, "_VECTORS_CACHE", None),
-    ):
-        before = _reference_ms()
-        t0 = time.process_time()
-        hits_cold = atlasindex.search("mind", limit=5)
-        cold_ms = (time.process_time() - t0) * 1000
-        t0 = time.process_time()
-        hits_warm = atlasindex.search("mind", limit=5)
-        warm_ms = (time.process_time() - t0) * 1000
-        loop = max(before, _reference_ms())
+    # the old 600/250 ms ceilings in this core's speed (600 / 26 ms per loop = 23 loops). Both sides are
+    # best of 3, so a burst from a neighbouring test inflates neither (`_best_search_ms`).
+    before = _reference_ms()
+    cold_ms, hits_cold = _best_search_ms(cold=True)
+    warm_ms, hits_warm = _best_search_ms(cold=False)
+    loop = max(before, _reference_ms())
     assert hits_cold and hits_warm
     assert cold_ms / loop < 23, (
         f"Cold search took {cold_ms:.0f}ms = {cold_ms / loop:.1f} loops of {loop:.0f}ms, want < 23"
@@ -428,6 +452,7 @@ def main() -> int:
         test_build_replaces_store_atomically,
         test_port_sweep_integration,
         test_port_agent_frame_says_what_a_directory_proves,
+        test_search_timing_takes_the_best_sample,
         test_search_speed_and_cache,
         test_search_vector_cache,
         test_search_filters,
