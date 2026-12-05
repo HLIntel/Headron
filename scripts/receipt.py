@@ -21,6 +21,10 @@ detached signature in receiptsign.py does that, and leaves these bytes and this 
   headron receipt sign <file> --key <private key>     write <file>.sig
   headron receipt verify <file> --signed-by <identity> --trust <file> [--revoked <file>]
                                     also check who signed, and that the key is not revoked
+
+SCHEMA 2, COMPUTATION RECEIPTS. `provenance` says whether this record is an execution ("fresh") or a
+content-cache replay of one ("reused"), inside receipt_id so a reused answer cannot pass as fresh. A v1
+computation receipt predates the field and still verifies; it claims neither way.
 """
 
 from __future__ import annotations
@@ -39,9 +43,13 @@ from typing import Any, NotRequired, TypedDict
 
 RECEIPT_SCHEMA = 2
 RECEIPT_SCHEMAS = (1, 2)
-COMPUTATION_SCHEMA = 1
 KIND = "headron.receipt"
 COMPUTATION_KIND = "headron.computation_receipt"
+# Schema 2 (computation receipts only) adds `provenance`: "fresh" for a run that executed, "reused" for an
+# answer served from the content cache. A v1 computation receipt carries no provenance and still verifies
+# as v1: a record that cannot say it was reused is read as a record that does not say either way.
+COMPUTATION_SCHEMA = 2
+PROVENANCE = ("fresh", "reused")
 STATES = ("PASS", "FAIL", "NOT RUN", "SKIP")
 COMPUTATION_STATUSES = ("ok", "unknown", "refused", "error")
 
@@ -335,10 +343,15 @@ def build_computation_receipt(
     status: str,
     checks: Iterable[Mapping[str, Any]] = (),
     evidence_refs: Iterable[str] = (),
+    provenance: str = "fresh",
 ) -> dict:
     """The one computation-receipt producer. Callers pass the rows they already have (`as_check` shape); the
     verdict is derived here, never hand-mapped. No rows: the status is the one check. Raises when status and
-    verdict disagree (ok iff PASS), so a contradictory receipt is never written."""
+    verdict disagree (ok iff PASS), so a contradictory receipt is never written. `provenance` records
+    whether THIS receipt is an execution ("fresh") or a cache replay of one ("reused"); it is inside the
+    receipt_id, so a reused answer cannot be re-stamped fresh without the digest saying so."""
+    if provenance not in PROVENANCE:
+        raise ValueError(f"provenance {provenance!r} is not one of {list(PROVENANCE)}")
     rows = [as_check(row) for row in checks] or [
         as_check({"id": f"{program}.status", "state": "PASS" if status == "ok" else "FAIL", "why": f"status {status}"})
     ]
@@ -351,6 +364,7 @@ def build_computation_receipt(
         "program": str(program),
         "version": str(version),
         "status": str(status),
+        "provenance": provenance,
         "input_digest": digest(inputs),
         "output_digest": digest(outputs) if outputs is not None else None,
         "verification": {"verdict": verdict, "checks": rows},
@@ -387,13 +401,18 @@ COMPUTATION_REQUIRED = (
 
 
 def _computation_shape_error(receipt: dict) -> str | None:
-    if set(receipt) != set(COMPUTATION_REQUIRED):
-        return f"computation receipt fields do not match schema {COMPUTATION_SCHEMA}"
-    if (
-        isinstance(receipt["schema"], bool)
-        or receipt["schema"] != COMPUTATION_SCHEMA
-        or receipt["kind"] != COMPUTATION_KIND
-    ):
+    if receipt.get("kind") != COMPUTATION_KIND or isinstance(receipt.get("schema"), bool):
+        return "computation receipt schema or kind is invalid"
+    if receipt["schema"] == COMPUTATION_SCHEMA:
+        if set(receipt) != {*COMPUTATION_REQUIRED, "provenance"}:
+            return "computation receipt fields do not match schema 2"
+        if receipt["provenance"] not in PROVENANCE:
+            return "computation receipt provenance is invalid: it must say fresh or reused"
+    elif receipt["schema"] == 1:
+        # A v1 computation receipt predates provenance: it verifies, and it cannot claim either way.
+        if set(receipt) != set(COMPUTATION_REQUIRED):
+            return "computation receipt fields do not match schema 1"
+    else:
         return "computation receipt schema or kind is invalid"
     if not _is_sha_hex(receipt["receipt_id"], 64) or not _is_sha_hex(receipt["input_digest"], 64):
         return "receipt_id or input_digest is not a sha256 digest"

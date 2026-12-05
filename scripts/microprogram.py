@@ -9,30 +9,36 @@ Every result that may not be acted on names the next step to try (`next`); every
 condition (`timeout_s`, enforced by run()); and run() stamps each result's latency and counts each
 program's statuses, so a caller can see which step is slow or keeps refusing.
 
-proves: every registered program answers with a declared status within its timeout, and none of them raises
-does_not_prove: that a program's answer is right; that is the wrapped function's own instrument
+proves: every registered program answers with a declared status within its timeout, none of them raises, and
+    an effectful step that overruns is killed with its whole process group
+does_not_prove: that a program's answer is right; that is the wrapped function's own instrument; that a pure
+    step's abandoned thread ever ends (an effectful one is killed); that a descendant which detaches into a
+    session of its own dies with the group
 closed_by: microprogram_test.py, which plants an undeclared status, a raising program, each wrapper's refusal,
-    a refusal with no next step, a hung step, a self-stamped latency and the status counters
+    a refusal with no next step, a hung step, an overrun effectful step's surviving children, a worker that
+    exits before answering, a self-stamped latency and the status counters
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import pickle
 import signal
 import subprocess
+import sys
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from threading import local
 from typing import Any, Protocol
 
 import effects
+import resilience
 
 # THE STATUSES, AND WHAT A CALLER MAY DO WITH EACH. Only "ok" may be acted on; the other three
 # fail closed. "unknown" (could not decide) is kept apart from "refused" (decided no): reading
@@ -469,7 +475,9 @@ _COUNTS: dict[str, dict[str, int]] = {}
 _LATENCY_MS: dict[str, dict[str, float]] = {}
 
 
-def _record(key: str, result: MicroResult, started: float, context: Mapping[str, Any] | None = None) -> MicroResult:
+def _record(
+    key: str, result: MicroResult, started: float, context: Mapping[str, Any] | None = None, reused: bool = False
+) -> MicroResult:
     stamped = replace(result, elapsed_ms=round((time.perf_counter() - started) * 1000, 3))
     if stamped.receipt is None:
         import receipt as receipt_mod  # noqa: PLC0415
@@ -483,6 +491,10 @@ def _record(key: str, result: MicroResult, started: float, context: Mapping[str,
                 outputs=stamped.output,
                 status=stamped.status,
                 evidence_refs=stamped.evidence_refs,
+                # A cache hit carries its own receipt from the run that computed it; the caller strips that
+                # one so the receipt handed back says `reused` instead of replaying a fresh record for an
+                # answer that did not execute here (schema 2: provenance is inside receipt_id).
+                provenance="reused" if reused else "fresh",
             ),
         )
     elapsed = stamped.elapsed_ms or 0.0
@@ -578,80 +590,224 @@ def cache_clear() -> None:
         _CACHE_COUNTS.update(dict.fromkeys(_CACHE_COUNTS, 0))
 
 
-class _ProcessTracker(local):
-    def __init__(self) -> None:
-        self.procs: list[subprocess.Popen[Any]] | None = None
+# THE PROCESS BOUNDARY. A Python thread cannot be killed, so an effectful worker that overruns its timeout
+# was abandoned with its declared effects still live: it kept writing, and the children it had spawned kept
+# running (MEASURED: microprogram_test boundary_cases). A program with a write, spawn or net declaration
+# now runs in a worker interpreter of its own session, and on overrun the whole process group is SIGKILLed:
+# worker, children and grandchildren end at the answer. A program with no enforced effect keeps the
+# daemon-thread worker: the audit hook refuses every effect it might cause, so an abandoned one holds
+# nothing but memory.
+WORKER_MAGIC = b"MICROBOUND1"
+_GROUP_KILL = hasattr(os, "setsid") and hasattr(os, "killpg")
+_FINDING_CAP = 160
 
 
-_PROCESS_TRACKER = _ProcessTracker()
-_POPEN_ORIG_INIT = subprocess.Popen.__init__
+def _timeout_result(program: MicroProgram, timeout_s: float, killed: tuple[int, ...] = ()) -> MicroResult:
+    """The overrun answer. `killed` names the children the thread fallback ended with it; the boundary
+    path passes nothing because its group kill already ended every descendant."""
+    return MicroResult(
+        program.name,
+        program.version,
+        "unknown",
+        evidence_refs=(f"timeout after {timeout_s:g}s", *(f"killed spawned child pid {pid}" for pid in killed)),
+        next=f"retry with a narrower context, or raise {program.name}'s timeout_s if the step is just slow",
+    )
 
 
-def _tracked_popen_init(self: subprocess.Popen[Any], *args: Any, **kwargs: Any) -> None:
-    _POPEN_ORIG_INIT(self, *args, **kwargs)
-    procs = getattr(_PROCESS_TRACKER, "procs", None)
-    if procs is not None:
-        procs.append(self)
-
-
-subprocess.Popen.__init__ = _tracked_popen_init  # type: ignore[method-assign]
-
-
-def _kill_proc(proc: subprocess.Popen[Any]) -> None:
-    try:
-        if proc.poll() is not None:
-            return
-        if os.name == "posix":
-            try:
-                pgid = os.getpgid(proc.pid)
-                if pgid != os.getpgrp():
-                    os.killpg(pgid, signal.SIGKILL)
-                else:
-                    proc.kill()
-            except (ProcessLookupError, PermissionError, OSError):
-                proc.kill()
+def _kill_group(proc: subprocess.Popen[Any]) -> None:
+    """End the worker's whole group, then reap it bounded. start_new_session made the worker a session
+    leader, so its pid IS its group id and every descendant that did not detach dies with it; where the
+    platform has no sessions the worker alone is killed. The wait is bounded: a SIGKILLed process does not
+    need longer, and a caller is never held past it."""
+    with contextlib.suppress(OSError):
+        if _GROUP_KILL:
+            os.killpg(proc.pid, signal.SIGKILL)
         else:
             proc.kill()
-    except (ProcessLookupError, OSError):
-        pass
+    with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+        proc.wait(timeout=5)
+
+
+def _kill_spawned(spawned: list[subprocess.Popen[Any]]) -> tuple[int, ...]:
+    """End every child the run's ledger tracked, at the thread fallback's timeout answer; the pids killed.
+
+    The boundary stays the primary mechanism (its group kill ends descendants too); this restores the
+    fallback's guarantee where the boundary cannot carry the program. A child that exited before the
+    answer (poll() is not None) or never finished constructing (pid None) drops off the ledger, never
+    killed; a live one is SIGKILLed — its whole group where it made one of its own, never a group the
+    caller belongs to — then reaped bounded, so the answer leaves no zombie behind."""
+    killed: list[int] = []
+    for proc in spawned:
+        pid = getattr(proc, "pid", None)
+        if pid is None:
+            continue
+        try:
+            if proc.poll() is not None:
+                continue
+            if _GROUP_KILL:
+                try:
+                    pgid = os.getpgid(pid)
+                    if pgid != os.getpgrp():
+                        os.killpg(pgid, signal.SIGKILL)
+                    else:
+                        proc.kill()
+                except (ProcessLookupError, PermissionError, OSError):
+                    proc.kill()
+            else:
+                proc.kill()
+        except (ProcessLookupError, OSError):
+            continue  # it died in the race between poll and signal: off the ledger, not killed by us
+        killed.append(pid)
+        with contextlib.suppress(subprocess.TimeoutExpired, OSError):
+            proc.wait(timeout=5)
+    return tuple(killed)
+
+
+def _decode_answer(out: bytes, returncode: int | None, errs: bytes) -> tuple[Any, ...] | str:
+    """The worker's one framed answer as a tuple, or a diagnostic string when it died without giving one."""
+    if not out.startswith(WORKER_MAGIC) or len(out) < len(WORKER_MAGIC) + 8:
+        lines = errs.decode("utf-8", "replace").strip().splitlines()
+        tail = f"; {lines[-1][:_FINDING_CAP]}" if lines else ""
+        return f"worker exited {returncode if returncode is not None else '?'} before answering{tail}"
+    body = out[len(WORKER_MAGIC) + 8 :]
+    if int.from_bytes(out[len(WORKER_MAGIC) : len(WORKER_MAGIC) + 8], "big") != len(body):
+        return f"worker answer is truncated: frame says {len(body)} of the promised bytes"
+    try:
+        found = pickle.loads(body)  # noqa: S301 - bytes this checkout's own worker wrote on its pipe
+    except Exception as exc:  # noqa: BLE001 - a corrupt answer is a finding, never a crash
+        return f"worker answer did not unpickle: {type(exc).__name__}: {exc}"[:_FINDING_CAP]
+    return found if isinstance(found, tuple) and found else ("raisefmt", "unknown", repr(found)[:_FINDING_CAP])
+
+
+def _arm_watchdog(timeout_s: float) -> None:
+    """The worker's own enforcement of its timeout, armed before any payload is read so boot counts.
+
+    A live parent SIGKILLs the group at its own slightly earlier deadline; the watchdog is the backstop
+    for a parent that cannot — killed by a gate timeout (which ends only the gate's group), a CI cancel
+    or Ctrl-C — while this detached worker holds declared effects. The thread is a daemon, so an answer
+    that finishes in time exits the process first and the watchdog dies unfired."""
+
+    def fire() -> None:
+        # resilience owns every wait in this tree (forbidden_calls/bare_sleep); the predicate never
+        # holds because nothing in this process can cancel the deadline — the only early exit is the
+        # process leaving with its answer, which takes this daemon thread with it.
+        resilience.wait_until(lambda: False, timeout=timeout_s, interval=timeout_s)
+        with contextlib.suppress(OSError):
+            if _GROUP_KILL:
+                os.killpg(0, signal.SIGKILL)  # this process's own group: worker, children, grandchildren
+            else:
+                os.kill(os.getpid(), signal.SIGKILL)  # no sessions on this platform: never the parent's group
+
+    threading.Thread(target=fire, name="micro:watchdog", daemon=True).start()
+
+
+def _worker_env() -> dict[str, str] | None:
+    """The worker env with the caller's import path forwarded, or None to inherit unchanged.
+
+    A program registered after the caller extended sys.path at run time must resolve the same modules in
+    the worker: the spawn inherits os.environ only, so a runtime-inserted entry once answered
+    ModuleNotFoundError with next-step guidance that blamed the program's wrapped function — the wrong
+    cause. The non-default entries are prepended to the child's PYTHONPATH; the empty entry (the
+    caller's cwd) and this file's own directory are skipped, because the worker's interpreter puts that
+    directory at sys.path[0] itself, and any PYTHONPATH the environment already holds keeps its place
+    after the forwarded ones.
+    """
+    script_dir = str(Path(__file__).resolve().parent)
+    forwarded = [entry for entry in sys.path if entry and entry != script_dir]
+    if not forwarded:
+        return None
+    env = dict(os.environ)
+    if existing := env.get("PYTHONPATH"):
+        forwarded.append(existing)
+    env["PYTHONPATH"] = os.pathsep.join(forwarded)
+    return env
+
+
+def _process_bounded(program: MicroProgram, context: Mapping[str, Any], timeout_s: float) -> MicroResult | None:
+    """Run one effectful program in a killable worker process; None when the boundary cannot carry it.
+
+    The worker is this same file under `sys.executable ... worker <timeout_s>`, a session of its own: on
+    overrun the parent SIGKILLs the group, so the step ends instead of being abandoned with declared
+    effects live, and the timeout travels as argv so the worker arms its own watchdog for a parent that
+    dies first. The worker inherits the caller's import path (_worker_env forwards it), so a program
+    registered over a runtime-extended sys.path resolves its modules there too. The worker's boot counts
+    inside the declared timeout_s, because the caller's stop condition is wall-clock.
+    None — the disclosed downgrade to the thread worker in _bounded — only
+    where the platform has no sessions, or the program or context cannot be pickled across; every
+    registered program is a module-level class over a plain mapping and crosses. An answer the boundary
+    cannot carry ends as status "error", never ok: a result that does not unpickle is not silently dropped.
+    """
+    try:
+        payload = pickle.dumps((program, dict(context)), protocol=pickle.HIGHEST_PROTOCOL)
+    except Exception:  # noqa: BLE001 - the thread worker below still enforces the declaration
+        return None
+    proc = subprocess.Popen(  # noqa: S603 - the interpreter running this file, never a shell
+        [sys.executable, str(Path(__file__).resolve()), "worker", str(timeout_s)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=_GROUP_KILL,
+        env=_worker_env(),
+    )
+    try:
+        out, errs = proc.communicate(payload, timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        _kill_group(proc)
+        return _timeout_result(program, timeout_s)
+    answered = _decode_answer(out, proc.returncode, errs)
+    if isinstance(answered, str):
+        return MicroResult(
+            program.name,
+            program.version,
+            "error",
+            evidence_refs=(answered,),
+            next=f"read the worker diagnostics, fix {program.name}'s wrapped function, then rerun",
+        )
+    if answered[0] == "ok" and isinstance(answered[1], MicroResult):
+        return answered[1]  # the ONE canonical check: the worker's copy cannot judge identity, this can
+    if answered[0] == "raise":
+        error = answered[1]
+        if isinstance(error, Exception):
+            raise error
+        raise RuntimeError(f"{type(error).__name__}: {error}") from error
+    if answered[0] == "raisefmt" and len(answered) == 3:
+        raise RuntimeError(f"{answered[1]}: {answered[2]}")
+    raise RuntimeError(f"worker answered an unknown shape: {answered!r}"[:_FINDING_CAP])
 
 
 def _bounded(program: MicroProgram, context: Mapping[str, Any]) -> MicroResult:
-    """Run the program on a daemon thread and wait at most its timeout_s.
+    """Run the program inside the boundary its declaration needs, waiting at most its timeout_s.
 
-    A Python thread cannot be killed, so an overrun step is abandoned, not stopped: it is a daemon, so it
-    cannot hold the process open, and it writes only to its own holder, never to the counters. Any child
-    processes spawned by the worker are terminated on timeout. The worker is held to the program's declared
-    effects (effects.scope): an undeclared write, spawn or connection is refused before it happens and ends
-    the run as status "error".
+    A declared write, spawn or net effect puts it in the process boundary (_process_bounded): the worker
+    is killable and dies with its whole group, so an overrun ends instead of being abandoned. A program
+    with no enforced effect runs on a daemon thread: the audit hook refuses every write, spawn or connect
+    it might cause, so an overrun is abandoned holding nothing but memory, and it writes only to its own
+    holder, never to the counters. The one effectful program the boundary cannot carry (an unpicklable
+    program or context) takes that thread path too, so its declared spawns are tracked through the same
+    audit hook and every one still live is killed at the timeout answer, the killed pids in evidence.
+    Either way the worker is held to the program's declared effects (effects.scope): an undeclared write,
+    spawn or connection is refused before it happens and ends the run as status "error".
     """
     timeout_s = float(getattr(program, "timeout_s", DEFAULT_TIMEOUT_S))
+    if effects.declared_of(program).effects & effects.ENFORCED:
+        result = _process_bounded(program, context, timeout_s)
+        if result is not None:
+            return result
     holder: dict[str, Any] = {}
-    spawned_procs: list[subprocess.Popen[Any]] = []
+    spawned: list[subprocess.Popen[Any]] = []
 
     def target() -> None:
-        _PROCESS_TRACKER.procs = spawned_procs
         try:
-            with effects.scope(program):
+            with effects.scope(program, spawned=spawned):
                 holder["result"] = program.run(context)
         except BaseException as exc:  # noqa: BLE001 - carried back to the caller, raised nowhere
             holder["error"] = exc
-        finally:
-            _PROCESS_TRACKER.procs = None
 
     worker = threading.Thread(target=target, name=f"micro:{program.name}", daemon=True)
     worker.start()
     worker.join(timeout_s)
     if worker.is_alive():
-        for proc in spawned_procs:
-            _kill_proc(proc)
-        return MicroResult(
-            program.name,
-            program.version,
-            "unknown",
-            evidence_refs=(f"timeout after {timeout_s:g}s",),
-            next=f"retry with a narrower context, or raise {program.name}'s timeout_s if the step is just slow",
-        )
+        return _timeout_result(program, timeout_s, _kill_spawned(spawned))
     if "error" in holder:
         error = holder["error"]
         if isinstance(error, Exception):
@@ -668,7 +824,8 @@ def run(name: str, context: Mapping[str, Any] | None = None) -> MicroResult:
 
     proves: an unknown name is refused, a raising program becomes status "error" with its exception named, an
         overrun becomes "unknown" with `timeout after Ns`, each with a next step; every result carries elapsed_ms
-    does_not_prove: that the wrapped function's answer is right, or that an abandoned overrun thread ever ends
+    does_not_prove: that the wrapped function's answer is right, or that a pure program's abandoned overrun
+        thread ever ends; an effectful one is killed with its whole process group
     closed_by: microprogram_test.py, which plants an unknown name, a raising program, a hung step and a
         self-stamped latency
     """
@@ -687,7 +844,9 @@ def run(name: str, context: Mapping[str, Any] | None = None) -> MicroResult:
     if _cacheable(program):
         key = _cache_key(program, context or {})
         if key is not None and (hit := _cached(key, program)) is not None:
-            return _record(program.name, hit, started, context=context)
+            # Strip the hit's own fresh receipt: the record handed back must say this answer was reused,
+            # not replay the receipt of the run that computed it.
+            return _record(program.name, replace(hit, receipt=None), started, context=context, reused=True)
     try:
         result = _bounded(program, context or {})
     except Exception as exc:  # noqa: BLE001 - the contract turns every raise into a declared status
@@ -756,3 +915,54 @@ def cli(name: str, args: list[str], as_json: bool) -> int:
         if result.next:
             print(f"  next: {result.next}")
     return 0 if result.actionable else 1
+
+
+def worker(timeout_s: float) -> int:
+    """The child half of the process boundary: one pickled (program, context) pair on stdin, one framed
+    pickled answer on the reserved channel. stdout is moved onto stderr FIRST, so a wrapped engine that
+    prints can never corrupt the answer frame; the answer goes to a dup of the original stdout, written in
+    a loop because a pipe may take a large payload in pieces. Payloads are the parent process's own bytes,
+    the same objects an in-process run would have held; nothing here reads outside input. The answer is
+    not checked here: this file runs as a copy in the worker, so the ONE canonical isinstance is the
+    parent's, whose microprogram is the module every program's run() imports by name. The timeout_s the
+    parent passes is armed as this worker's own watchdog before anything is read, so a caller that dies
+    mid-run still gets its step ended.
+    """
+    _arm_watchdog(timeout_s)
+    answer_fd = os.dup(1)
+    os.dup2(2, 1)  # fd 1 mirrors stderr now: every later print is a diagnostic, never the answer
+    try:
+        program, context = pickle.load(sys.stdin.buffer)
+        with effects.scope(program):
+            result = program.run(context)
+        answer = pickle.dumps(("ok", result), protocol=pickle.HIGHEST_PROTOCOL)
+    except BaseException as exc:  # noqa: BLE001 - marshaled whole to the parent, raised nowhere here
+        try:
+            answer = pickle.dumps(("raise", exc), protocol=pickle.HIGHEST_PROTOCOL)
+        except Exception:  # noqa: BLE001 - an unpicklable exception is still named
+            answer = pickle.dumps(("raisefmt", type(exc).__name__, str(exc)))
+    frame = memoryview(WORKER_MAGIC + len(answer).to_bytes(8, "big") + answer)
+    while frame:
+        frame = frame[os.write(answer_fd, frame) :]
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    """The script door: `worker <timeout_s>` serves one boundary run; -h/--help answers usage. Anything
+    else is refused with usage, so a stray invocation cannot be read as a user-facing CLI — and a worker
+    without its timeout would hold no stop condition, which the boundary never sends."""
+    usage = "usage: microprogram.py worker <timeout_s>   (the process-boundary half of run(), not a user command)"
+    if argv[:1] in (["-h"], ["--help"]):
+        print(usage)
+        return 0
+    if argv[:1] == ["worker"] and len(argv) == 2:
+        try:
+            return worker(float(argv[1]))
+        except ValueError:
+            pass
+    print(usage, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

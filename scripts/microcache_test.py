@@ -6,10 +6,14 @@ run that did not happen.
 
 from __future__ import annotations
 
+import os
+import sys
 import threading
+import time
 from collections.abc import Mapping
 from decimal import Decimal
-from typing import Any
+from pathlib import Path
+from typing import Any, NoReturn
 from unittest import mock
 
 import effects
@@ -34,13 +38,27 @@ class _Counting:
         return microprogram.MicroResult(self.name, self.version, self.status, answer, next=nxt)
 
 
-def _fail(what: str) -> None:
+class _EffectfulRun:
+    """Declares write with a content cache policy: validate refuses the pair, so it must never be served
+    from the cache. Its answer carries the worker's pid and tick, so a fresh run in its own process is
+    told apart from a replay of the first answer — an in-process run counter cannot cross the boundary."""
+
+    name, version, timeout_s = NAME, "1", 5.0
+    declared = effects.Declared({"write"}, deterministic=True, cache_policy="content")
+
+    def run(self, context: Mapping[str, Any]) -> microprogram.MicroResult:
+        return microprogram.MicroResult(
+            self.name, self.version, "ok", {"pid": os.getpid(), "tick": time.monotonic_ns()}
+        )
+
+
+def _fail(what: str) -> NoReturn:
     raise SystemExit(f"FAIL microcache: {what}")
 
 
-def _runs(program: _Counting, *contexts: Mapping[Any, Any]) -> list[microprogram.MicroResult]:
+def _runs(program: Any, *contexts: Mapping[Any, Any]) -> list[microprogram.MicroResult]:
     with mock.patch.dict(microprogram.REGISTRY, {NAME: program}):
-        return [microprogram.run(NAME, c) for c in contexts]  # pyright: ignore[reportArgumentType]
+        return [microprogram.run(NAME, c) for c in contexts]
 
 
 def run_cases() -> None:
@@ -50,8 +68,21 @@ def run_cases() -> None:
         first, hit = _runs(pure, {"x": 1}, {"x": 1})
         if pure.runs != 1:
             _fail(f"the same context ran {pure.runs} times; a PURE program's second run was not served")
-        if {**first.to_dict(), "elapsed_ms": 0} != {**hit.to_dict(), "elapsed_ms": 0}:
+        # The ANSWER must match; the receipt must not: it is the one field that says this run was reused.
+        same_answer = {**{k: v for k, v in first.to_dict().items() if k != "receipt"}, "elapsed_ms": 0} == {
+            **{k: v for k, v in hit.to_dict().items() if k != "receipt"},
+            "elapsed_ms": 0,
+        }
+        if not same_answer:
             _fail("a hit differs from the miss it reuses")
+        if (first.receipt or {}).get("provenance") != "fresh" or (hit.receipt or {}).get("provenance") != "reused":
+            _fail("a hit's receipt replays the run that computed it instead of saying reused")
+        if not first.receipt or first.receipt["receipt_id"] == (hit.receipt or {}).get("receipt_id"):
+            _fail("a reused receipt must carry its own digest, not the fresh record's")
+        if hit.receipt is None:
+            _fail("a hit carried no receipt of its own")
+        if first.receipt["input_digest"] != hit.receipt["input_digest"]:
+            _fail("the same context answered with a different input digest")
         hit.output["rows"].append(3)
         if _runs(pure, {"x": 1})[0].output["rows"] != [1, 2]:
             _fail("changing a hit's output changed the next hit")
@@ -67,9 +98,9 @@ def run_cases() -> None:
             a, b = _runs(fresh, left, right)
             if fresh.runs != 2 or a.output == b.output:
                 _fail(f"{left!r} and {right!r} were merged into one cache entry")
-        writes = _Counting(effects.Declared({"write"}, deterministic=True, cache_policy="content"))
-        _runs(writes, {"x": 1}, {"x": 1})
-        if writes.runs != 2:
+        effectful = _EffectfulRun()
+        first_answer, second_answer = _runs(effectful, {"x": 1}, {"x": 1})
+        if first_answer.status != "ok" or first_answer.output == second_answer.output:
             _fail("a program declaring effects was served from the cache")
         for program in (_Counting(status="refused"), _Counting(sleep=0.3)):
             program.timeout_s = 0.05
@@ -85,5 +116,12 @@ def run_cases() -> None:
 
 
 if __name__ == "__main__":
-    run_cases()
+    if __package__ is None:  # run as a script: re-enter under the canonical name, or the module-level
+        # planted class pickles as __main__._EffectfulRun and the worker cannot resolve it
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import microcache_test
+
+        microcache_test.run_cases()
+    else:
+        run_cases()
     print("microcache: PASS")
