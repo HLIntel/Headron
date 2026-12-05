@@ -244,32 +244,6 @@ class Graph:
                     queue.append((target, dist + 1))
         return None
 
-    def shortest_path(self, start: str, end: str, predicate: Callable | None = None) -> list[str] | None:
-        """Shortest node sequence connecting start to end. None if unreachable."""
-        if start not in self.nodes or end not in self.nodes:
-            return None
-        if start == end:
-            return [start]
-        from collections import deque
-
-        visited = {start}
-        queue = deque([(start, [start])])
-        while queue:
-            current, path = queue.popleft()
-            for target, edge_type in self._adjacency.get(current, []):
-                if predicate and not predicate(target, edge_type):
-                    continue
-                if target == end:
-                    return path + [end]
-                if target not in visited:
-                    visited.add(target)
-                    queue.append((target, path + [target]))
-        return None
-
-    def pointers_for(self, node_id: str) -> list[Pointer]:
-        """All pointers originating from or pointing to node_id."""
-        return [p for p in self.pointers if p.from_node == node_id or p.to_node == node_id]
-
 
 def edge_violations(g: Graph) -> list[str]:
     """Each edge whose ends are missing or whose end types fall outside EDGE_DOMAINS."""
