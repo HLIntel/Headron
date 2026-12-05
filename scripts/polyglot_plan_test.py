@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from agentpolicy import gate_resolution
 from capability_catalog import EXECUTE_TESTS, FORMAT_CODE
 from polyglot_plan import negotiate_capability, plan_cross_language_verification
 
@@ -54,6 +55,13 @@ def test_negotiate_unsupported_route():
         res = negotiate_capability(9999, root, route="brainfuck")
         assert res["status"] == "unsupported"
         assert res["selected_tool"] is None
+
+
+def test_undeclared_gate_names_nearest():
+    """A refusal that only says no makes an agent retry blind: field 2026-12 asked 'unit' for 'unit_tests'."""
+    assert "unit_tests" in gate_resolution("python", "unit")["why"]
+    assert "headron verify" in gate_resolution("python", "code_shape")["why"]
+    assert "headron route" in gate_resolution("python", "zz9")["why"]
 
 
 def test_plan_single_file_verification():
@@ -110,6 +118,7 @@ def main() -> int:
         test_negotiate_python_capabilities,
         test_no_arbitrary_language_or_foreign_target,
         test_negotiate_unsupported_route,
+        test_undeclared_gate_names_nearest,
         test_plan_single_file_verification,
         test_plan_cross_language_verification,
         test_cli_unknown_and_scan_failure,
