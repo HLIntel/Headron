@@ -174,7 +174,8 @@ def record_case(module: ModuleType) -> None:
     for path in kept:
         if bad := agentbench.record_errors(json.loads(path.read_text(encoding="utf-8"))):
             raise SystemExit(f"FAIL {path.name}: {bad}")
-    base = json.loads(kept[0].read_text(encoding="utf-8"))
+    docs = [json.loads(path.read_text(encoding="utf-8")) for path in kept]
+    base = next(d for d in docs if "rounds" in d)
     rnd, lane = next(
         (r, n)
         for r, row in base["rounds"].items()
@@ -194,13 +195,54 @@ def record_case(module: ModuleType) -> None:
     for name, (change, needle) in plants.items():
         if not any(needle in e for e in planted(change)):
             raise SystemExit(f"FAIL an external record with {name} was not refused: {planted(change)}")
+
+    # The first paired A/B run pooled a task the blind arm was never given the input for into its accuracy total,
+    # and its code-only difference came from one task both arms could not answer: hold every paired record too.
+    paired = next((d for d in docs if "runs" in d), None)
+    if paired is None:
+        raise SystemExit("FAIL no paired external record is kept: the paired plants would prove nothing")
+    run = next(r for r in paired["runs"].values() if r.get("excluded"))
+    task = next(t for t, row in run["tasks"].items() if row.get("blind_input") != "absent")
+    gone = next(iter(run["excluded"]))
+    unseen = next(t for t, row in run["tasks"].items() if row.get("blind_input") == "absent")
+    planted = _planter(
+        paired, lambda d: next(r for r in d["runs"].values() if r.get("excluded")), agentbench.record_errors
+    )
+    plants = {
+        "an arm that does not say what it was shown": (
+            lambda d, r: d["arms"]["blind"].pop("context"),
+            "says what each arm was shown",
+        ),
+        "no pairing policy": (lambda d, r: d.pop("pairing"), "when a pair is dropped"),
+        "a lift with no discordant pairs": (lambda d, r: d.update(lift_pp=11.7), "no discordant pairs"),
+        "a count with no basis": (lambda d, r: r["tasks"][task].pop("basis"), "no basis"),
+        "more passes than pairs": (
+            lambda d, r: r["tasks"][task].update(headron=r["tasks"][task]["pairs"] + 1),
+            "counted over its",
+        ),
+        "a by-construction task pooled into code-only": (
+            lambda d, r: r["tasks"][unseen].pop("blind_input"),
+            "the sum of its tasks",
+        ),
+        "a code-only total typed, not summed": (
+            lambda d, r: r["code_only"].update(headron=r["code_only"]["headron"] + 1),
+            "the sum of its tasks",
+        ),
+        "an excluded task with a number": (lambda d, r: r["excluded"][gone].update(blind=3), "carries no number"),
+        "an excluded task with no cause": (lambda d, r: r["excluded"][gone].pop("cause"), "no cause"),
+    }
+    for name, (change, needle) in plants.items():
+        if not any(needle in e for e in planted(change)):
+            raise SystemExit(f"FAIL a paired external record with {name} was not refused: {planted(change)}")
     module.CASES.append(
         (
             "an external cross-model record declares its error policy and each chain lane's served model, and names no winner",
             "errored records scored 0 and one model counted as five lanes, read as a ranking",
         )
     )
-    print("  ok    an external cross-model record is refused without error policy, served model, or with a winner")
+    print(
+        "  ok    an external record is refused without error policy, served model, arm contexts or pairing, or with a winner"
+    )
 
 
 def screen_case(module: ModuleType) -> None:

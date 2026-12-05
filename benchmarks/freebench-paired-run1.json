@@ -1,0 +1,68 @@
+{
+  "_why": "Headron Bench, first external PAIRED run: the same free cloud model asked the same question twice, once with a multi-file dump (blind) and once with a scoped slice or this repository's verification policy (headron). Two runs, four tasks, deterministic grading. Kept as reported; the readings below say what each number can and cannot carry.",
+  "ingested_at": "3.64.1",
+  "obtained_by": "reported_external",
+  "raw_records": "not in this repository: the runner persisted each run to a SQLite table on its own host with a SHA-256 receipt digest (a hash, not a signature). This file holds the run's reported summary; counts marked inferred are derived from reported totals, and none is re-derivable from a record here",
+  "arms": {
+    "blind": {
+      "context": "an unpruned dump of 7 Python files (20k to 26k characters, about 5.8k to 7.5k prompt tokens): scripts/receipt.py and scripts/economic_benchmark.py fetched from this repository's main, and five modules of a private repository"
+    },
+    "headron": {
+      "context": "tasks 1 to 3: a hand-built symbol slice of the one file the answer needs (1.1k to 2.3k characters, about 580 to 960 prompt tokens), standing in for Headron's context routing and produced by no tool in this repository; task 4: atlas.yaml's workflow policy"
+    }
+  },
+  "settings": "temperature 0, max_tokens 1400, one system prompt asking for minified JSON in both arms; arm order alternated by task (even tasks blind first, odd tasks headron first)",
+  "pairing": "a (model, task) pair is kept only when BOTH arms returned HTTP 200; a timeout, 413 or 429 on either arm drops both sides, so no errored answer is scored as wrong",
+  "grading": "deterministic: each answer parsed as JSON and checked against exact constants, booleans, lists and numeric tolerances; no model judged another. Tokens are the providers' own usage fields; latency is wall clock per call",
+  "repeats": 1,
+  "tasks": {
+    "receipt_v2_source": "scripts/receipt.py: RECEIPT_SCHEMA, KIND, PROVENANCE and the verdict for [PASS, PASS, NOT RUN]",
+    "economic_rework_source": "scripts/economic_benchmark.py: DEFAULT_CI_CYCLE_SECONDS, DEFAULT_CI_RUNNER_COST_USD and arm_summary's effective seconds for 24.0 s at a 0.25 rework rate (105.0)",
+    "scoped_code_localization": "a private repository's modules: name the URL-validation function, whether http is allowed, the default Beta prior and one Beta-Bernoulli value",
+    "atlas_workflow_handoff": "atlas.yaml: the sorted union of required gates for a change that is both security_sensitive and source_change"
+  },
+  "runs": {
+    "run1": {
+      "models_paired": 24,
+      "providers": ["gemini", "groq", "kilo", "openrouter", "mistral"],
+      "tasks": {
+        "economic_rework_source": {"pairs": 13, "blind": 12, "headron": 11, "basis": "reported"},
+        "scoped_code_localization": {"pairs": 8, "blind": 5, "headron": 6, "basis": "reported"},
+        "atlas_workflow_handoff": {"pairs": 8, "blind": 0, "headron": 7, "basis": "reported", "blind_input": "absent"}
+      },
+      "code_only": {"pairs": 21, "blind": 17, "headron": 17},
+      "excluded": {
+        "receipt_v2_source": {
+          "cause": "defective in both arms: the slice of scripts/receipt.py ended before verdict_of, so the verdict had to be guessed from a docstring. The source reported 15% blind and 25% headron over its pairs, and those 20 pairs carried the whole of run 1's reported code-only difference (48.8% to 53.7% of 41)"
+        }
+      },
+      "prompt_tokens": {"blind": 303971, "headron": 38654, "basis": "reported, all four tasks including the excluded one"},
+      "total_tokens": {"blind": 328838, "headron": 61170, "basis": "reported, all four tasks including the excluded one"},
+      "latency_p50_ms": {"blind": 3045, "headron": 1787, "basis": "reported"}
+    },
+    "run2": {
+      "models_paired": 13,
+      "providers": "the models that answered while two free gateways cooled down: a subset of run 1, not a sample of it",
+      "tasks": {
+        "receipt_v2_source": {"pairs": 12, "blind": 11, "headron": 12, "basis": "reported"},
+        "economic_rework_source+scoped_code_localization": {"pairs": 5, "blind": 2, "headron": 3, "basis": "inferred", "why": "the source reported the code-only total and receipt_v2_source alone; the split between these two tasks was not reported"},
+        "atlas_workflow_handoff": {"pairs": 3, "blind": 0, "headron": 2, "basis": "inferred", "blind_input": "absent"}
+      },
+      "code_only": {"pairs": 17, "blind": 13, "headron": 15},
+      "prompt_tokens": {"blind": 101525, "headron": 11586, "basis": "reported, all tasks"},
+      "total_tokens": {"blind": 105359, "headron": 14839, "basis": "reported, all tasks"},
+      "latency_p50_ms": {"blind": 1033, "headron": 655, "basis": "reported"}
+    }
+  },
+  "omitted": {
+    "effective_time": "the source's rework-adjusted time is latency plus (1 - pass rate) times (latency + an ASSUMED 300 s CI cycle): with call latency near one second it restates the pass rate in seconds, so it adds no measurement",
+    "per_model_rows": "one or two pairs per model: a per-model difference is one answer"
+  },
+  "reading": [
+    "tokens: the prompt-token difference (about 87% fewer in both runs) is the size of what each arm was handed, fixed when the arms were built. It shows what a scoped context costs to send; it does not show that Headron finds that scope, because the slice was cut by hand",
+    "accuracy, code-only: run 1's valid tasks are 17 of 21 in both arms; run 2's are 13 of 17 blind and 15 of 17 headron. Discordant pairs were not reported, so neither difference is tested, and run 2 is a self-selected subset that is not pooled with run 1",
+    "atlas_workflow_handoff: the blind arm was never given atlas.yaml, so its 0 measures the missing file, not a model. It is the same finding as ab-latest.json (a model without the contract cannot name its gates) and it is kept out of every code-only sum",
+    "throughput: the source reports that most dropped pairs were 413 or 429 on the larger blind prompt. Dropping both sides keeps accuracy fair, and it also means the kept pairs over-represent models with room for the larger prompt",
+    "latency: one call per arm on free gateways under throttling; the medians describe that night's queues as much as the prompt size"
+  ]
+}
