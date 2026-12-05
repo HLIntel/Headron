@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-164 modules and 505 imports between them, read from the source; 89 test modules are left out of the rows. In the diagram an arrow is an import and the number is how many modules use that hub. `atlascore` is left out of the diagram and the imports column, because 113 modules use it. These 76 rows are the modules at least 2 others use; the other 88, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+164 modules and 506 imports between them, read from the source; 89 test modules are left out of the rows. In the diagram an arrow is an import and the number is how many modules use that hub. `atlascore` is left out of the diagram and the imports column, because 113 modules use it. These 76 rows are the modules at least 2 others use; the other 88, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 ```mermaid
 flowchart LR
@@ -16,6 +16,7 @@ flowchart LR
   m_headronlang["headronlang (8)"]
   m_knowledge["knowledge (15)"]
   m_receipt["receipt (9)"]
+  m_resilience["resilience (8)"]
   m_safeedit["safeedit (9)"]
   m_verify["verify (10)"]
   m_agentpolicy --> m_dirscope
@@ -36,6 +37,7 @@ flowchart LR
   m_verify --> m_agentpolicy
   m_verify --> m_atlas
   m_verify --> m_receipt
+  m_verify --> m_resilience
   m_verify --> m_safeedit
 ```
 
@@ -53,9 +55,9 @@ flowchart LR
 | [contextcost](../scripts/contextcost.py) | What this repository HANDS OVER before it is… | 8 | importgraph, intake | [deps_test](../scripts/deps_test.py) |
 | [dirscope](../scripts/dirscope.py) | Directory scopes: what a PLACE in this… | 8 | knowledge | [atlas_rules_test](../scripts/atlas_rules_test.py), [cli_test](../scripts/cli_test.py) +1 |
 | [headronlang](../scripts/headronlang.py) | The surface notation: a `.headron` program… | 8 | agenteffects, agentpolicy, dirscope, knowledge | [agent_test](../scripts/agent_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
+| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 8 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +5 |
 | [importgraph](../scripts/importgraph.py) | One reading of what a Python module imports,… | 7 |  | [importgraph_test](../scripts/importgraph_test.py) |
 | [packmanifest](../scripts/packmanifest.py) | The language tool manifest contract — ONE… | 7 | agentpolicy | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +1 |
-| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 7 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +5 |
 | [capability_catalog](../scripts/capability_catalog.py) | Headron permanent numerical capability… | 6 |  | [help_cap_auth_test](../scripts/help_cap_auth_test.py), [help_intent_test](../scripts/help_intent_test.py) +2 |
 | [obligations](../scripts/obligations.py) | Task Obligation Ledger: a task's… | 6 | agentpolicy, atlas, headronlang, verify | [microprogram_test](../scripts/microprogram_test.py), [receiptsign_test](../scripts/receiptsign_test.py) +2 |
 | [runtime](../scripts/runtime.py) | Which agent runtime produced a change —… | 6 |  | [runtime_test](../scripts/runtime_test.py) |
@@ -96,7 +98,7 @@ flowchart LR
 | [callshape](../scripts/callshape.py) | forbidden_calls_are_refused: "no module… | 2 | agentpolicy | [atlas_rules_test](../scripts/atlas_rules_test.py), [atomicfile_test](../scripts/atomicfile_test.py) +1 |
 | [computation_contract](../scripts/computation_contract.py) | Machine-readable and enforced outer… | 2 | calculation, compute_compose | [computation_contract_test](../scripts/computation_contract_test.py) |
 | [compute_compose](../scripts/compute_compose.py) | Bounded computation graph for variance… | 2 | calculation, domain_reconcile, finance | [compute_compose_test](../scripts/compute_compose_test.py) |
-| [crosscache](../scripts/crosscache.py) | Cross-session execution cache and task DAG… | 2 | agentpolicy, atomicfile, safeedit | [crosscache_test](../scripts/crosscache_test.py) |
+| [crosscache](../scripts/crosscache.py) | Cross-session execution cache and task DAG… | 2 | agentpolicy, atomicfile, resilience, safeedit | [crosscache_test](../scripts/crosscache_test.py) |
 | [declcheck](../scripts/declcheck.py) | declarations_are_read: a block in atlas.yaml… | 2 | abtest, agentpolicy, commands, delegate, knowledge, workflowbench | [agent_test](../scripts/agent_test.py), [timeout_test](../scripts/timeout_test.py) +2 |
 | [doctor](../scripts/doctor.py) | doctor — can THIS machine run each… | 2 | agentpolicy, agreement, atlas_cli, githubapp | [atlas_test](../scripts/atlas_test.py), [bounds_test](../scripts/bounds_test.py) |
 | [domain_reconcile](../scripts/domain_reconcile.py) | Compare caller-supplied records by declared… | 2 | calculation |  |
