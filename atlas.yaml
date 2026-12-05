@@ -6374,7 +6374,7 @@ companions:
     consumes: ["links --json", "check --json"]
   github_app:
     what: posts the "Headron verify" check run on each pull request, with a HEADRON REPORT comment and a metrics record
-    where: https://github.com/apps/headron-software/installations/new
+    where: https://github.com/apps/headron-ci/installations/new
     available_to: HLIntel
     # verify is what the App runs over the PR diff; scripts/githubapp.py is the whole App: verdict, webhook
     # (signature first), queue + refusal timeline, and the runner that checks out each head and posts the run.
