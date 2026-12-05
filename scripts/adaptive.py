@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from graphlib import CycleError, TopologicalSorter
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -121,16 +123,15 @@ def schedule_execution(
 
     batches: list[tuple[str, ...]] = []
     current_read_only: list[str] = []
-    total_latency = 0.0
+    latencies = {item[1]: item[3] for item in scored}
     total_tokens = sum(item[4] for item in scored)
 
-    for _, gid, mutates, lat, _ in scored:
+    for _, gid, mutates, _, _ in scored:
         if mutates:
             if current_read_only:
                 batches.append(tuple(current_read_only))
                 current_read_only = []
             batches.append((gid,))
-            total_latency += lat
         else:
             current_read_only.append(gid)
             if len(current_read_only) >= max_parallel:
@@ -140,11 +141,7 @@ def schedule_execution(
     if current_read_only:
         batches.append(tuple(current_read_only))
 
-    # Add parallel batch latencies assuming maximum gate latency in batch dominates
-    for batch in batches:
-        if len(batch) > 1:
-            batch_lat = max(float(costs.get(g, {}).get("latency_s") or 1.0) for g in batch)
-            total_latency += batch_lat
+    total_latency = sum(max(latencies[gate] for gate in batch) for batch in batches)
 
     return AdaptiveSchedule(
         batches=tuple(batches),
@@ -211,39 +208,63 @@ def decompose(
         errors.append("missing_objective")
     if type(depth) is not int or depth < 1 or depth > max_depth:
         errors.append("depth_out_of_bounds")
-    identifiers: set[str] = set()
+    by_id: dict[str, dict] = {}
     for task in rows:
-        task_id = str(task.get("id") or "").strip()
-        if not task_id or task_id in identifiers:
+        task_id = task.get("id")
+        if not isinstance(task_id, str) or not task_id or task_id != task_id.strip() or task_id in by_id:
             errors.append("duplicate_or_missing_task_id")
-        identifiers.add(task_id)
+            continue
+        by_id[task_id] = task
         for field in required:
             value = task.get(field)
-            if value is None or value == "" or value == []:
-                errors.append(f"{task_id or 'task'}_missing_{field}")
-        for dependency in task.get("depends_on") or ():
-            if str(dependency) not in identifiers and str(dependency) not in {
-                str(other.get("id") or "") for other in rows
-            }:
-                errors.append(f"{task_id}_unknown_dependency")
+            if value is None or value == "" or value in ([], ()):
+                errors.append(f"{task_id}_missing_{field}")
+        for field in ("scope", "reads", "inputs", "writes", "depends_on"):
+            if field in task and not _valid_task_list(task[field], paths=field != "depends_on"):
+                errors.append(f"{task_id}_invalid_{field}")
     if errors:
         return DecompositionPlan(objective, rows, (), tuple(dict.fromkeys(errors)), "refused")
-    groups: list[tuple[str, ...]] = []
-    # Enforce parallel_only_when policy conditions: independent_inputs, no_shared_mutation, no_dependency_ordering
-    candidate_tasks = [t for t in rows if not t.get("depends_on") and not t.get("writes")]
+
+    dependencies = {task_id: tuple(task.get("depends_on", ())) for task_id, task in by_id.items()}
+    unknown = tuple(
+        f"{task_id}_unknown_dependency" for task_id, deps in dependencies.items() if set(deps) - by_id.keys()
+    )
+    if unknown:
+        return DecompositionPlan(objective, rows, (), unknown, "refused")
+    try:
+        ordered = tuple(by_id[task_id] for task_id in TopologicalSorter(dependencies).static_order())
+    except CycleError:
+        return DecompositionPlan(objective, rows, (), ("dependency_cycle",), "refused")
+    return DecompositionPlan(objective, ordered, _independent_group(ordered))
+
+
+def _valid_task_list(values: object, *, paths: bool) -> bool:
+    return isinstance(values, (list, tuple)) and all(
+        isinstance(value, str)
+        and bool(value.strip())
+        and (not paths or ".." not in PurePosixPath(value.replace("\\", "/")).parts)
+        for value in values
+    )
+
+
+def _independent_group(tasks: tuple[dict, ...]) -> tuple[tuple[str, ...], ...]:
     parallel_group: list[str] = []
-    seen_reads: set[str] = set()
-    for task in candidate_tasks:
-        task_reads = {str(x) for x in (task.get("reads") or task.get("inputs") or ()) if x}
-        if not task_reads:
-            task_reads = {str(x) for x in (task.get("scope") or (task.get("id"),)) if x}
-        if task_reads & seen_reads:
+    seen_paths: set[PurePosixPath] = set()
+    for task in tasks:
+        if task.get("depends_on") or task.get("writes"):
             continue
-        seen_reads.update(task_reads)
-        parallel_group.append(str(task["id"]))
-    if len(parallel_group) > 1:
-        groups.append(tuple(parallel_group))
-    return DecompositionPlan(objective, rows, tuple(groups))
+        paths = {
+            PurePosixPath(path.replace("\\", "/"))
+            for field in ("scope", "reads", "inputs")
+            for path in task.get(field, ())
+        }
+        if any(path.is_absolute() or PureWindowsPath(str(path)).drive for path in paths):
+            continue
+        if any(path.is_relative_to(seen) or seen.is_relative_to(path) for path in paths for seen in seen_paths):
+            continue
+        seen_paths.update(paths)
+        parallel_group.append(task["id"])
+    return (tuple(parallel_group),) if len(parallel_group) > 1 else ()
 
 
 def reconcile(plan: DecompositionPlan, results: dict[str, Any]) -> ReconciliationResult:

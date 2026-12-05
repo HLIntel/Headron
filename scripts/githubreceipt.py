@@ -6,10 +6,12 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections import Counter
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from atlascore import atlas
+from atlascore import atlas, strict_yaml, text_of
+from yaml import YAMLError
 
 RECEIPT_CANDIDATES = (
     Path("receipts/verify.json"),
@@ -66,6 +68,41 @@ def load_receipt(tree: Path, head_sha: str, base_sha: str | None) -> tuple[dict 
     return None, None
 
 
+def done_gate_ids(path: Path) -> tuple[str, ...]:
+    try:
+        policy = strict_yaml(text_of(path), "atlas.yaml")["verification_policy"]
+        ids = tuple(gate["id"] for gate in policy["done_set"])
+    except (OSError, KeyError, TypeError, ValueError, YAMLError):
+        return ()
+    if any(not isinstance(gate_id, str) or not gate_id.strip() for gate_id in ids):
+        return ()
+    if len(set(ids)) != len(ids) or not ids:
+        return ()
+    return (*ids, "unpushed_bound", "upstream_bound", "hooks_active")
+
+
+def complete_rows(verify: dict, expected: tuple[str, ...] | None) -> bool:
+    rows = verify.get("rows")
+    if not isinstance(rows, list) or not rows:
+        return False
+    ids: set[str] = set()
+    counts: Counter[str] = Counter()
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        gate_id, verdict = row.get("id"), row.get("verdict")
+        if not isinstance(gate_id, str) or not gate_id.strip() or gate_id in ids or verdict not in ("PASS", "REUSED"):
+            return False
+        ids.add(gate_id)
+        counts[verdict] += 1
+    tally = verify["tally"]
+    return (
+        (expected is None or ids == set(expected))
+        and counts["PASS"] == tally.get("PASS", 0)
+        and counts["REUSED"] == tally.get("REUSED", 0)
+    )
+
+
 def comment_markdown(report: dict) -> str:
     """HEADRON REPORT body for the pull request."""
     files = report.get("changed_files") or []
@@ -90,7 +127,7 @@ def comment_markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def post_pr_comment(transport: Callable, token: str, work: Mapping, report: dict) -> None:
+def post_pr_comment(call: Callable, work: Mapping, report: dict) -> None:
     """Post or update the HEADRON REPORT receipt summary comment on the pull request."""
     pr_number = work.get("pr")
     if not pr_number:
@@ -98,18 +135,16 @@ def post_pr_comment(transport: Callable, token: str, work: Mapping, report: dict
     body = report.get("comment_markdown") or ""
     if not body:
         return
-    from githubapp import call
-
     try:
-        comments = call(transport, token, "GET", f"/repos/{work['repo']}/issues/{pr_number}/comments")
+        comments = call("GET", f"/repos/{work['repo']}/issues/{pr_number}/comments")
         existing = next(
             (c for c in (comments if isinstance(comments, list) else []) if REPORT_HEADING in (c.get("body") or "")),
             None,
         )
         if existing and existing.get("id"):
-            call(transport, token, "PATCH", f"/repos/{work['repo']}/issues/comments/{existing['id']}", {"body": body})
+            call("PATCH", f"/repos/{work['repo']}/issues/comments/{existing['id']}", {"body": body})
         else:
-            call(transport, token, "POST", f"/repos/{work['repo']}/issues/{pr_number}/comments", {"body": body})
+            call("POST", f"/repos/{work['repo']}/issues/{pr_number}/comments", {"body": body})
     except Exception as exc:
         sys.stderr.write(f"githubreceipt: comment post failed: {exc}\n")
 

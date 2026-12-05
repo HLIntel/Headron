@@ -187,6 +187,26 @@ def conclusion_cases(module: ModuleType) -> None:
         raise SystemExit("FAIL a FAIL -> success mapping passed the conclusion case")
     CASES.append(("MUTATION: FAIL mapped to success is caught", "a decorative conclusion case"))
 
+    a = {"id": "first", "verdict": "PASS"}
+    b = {"id": "second", "verdict": "REUSED"}
+    for rows, tally, expected in (
+        ([a, b], {"PASS": 1, "REUSED": 1}, "PASS"),
+        ([a], {"PASS": 1, "REUSED": 1}, "NOT RUN"),
+        ([a], {"PASS": 1}, "NOT RUN"),
+        ([a, a], {"PASS": 2}, "NOT RUN"),
+    ):
+        report = githubapp._assemble(
+            None,
+            "HEAD",
+            "a" * 40,
+            [],
+            {"exit": 0, "expected_gate_ids": ("first", "second"), "verify": {"rows": rows, "tally": tally}},
+        )
+        if report["verdict"] != expected or report["merge_allowed"] != (expected == "PASS"):
+            raise SystemExit(f"FAIL incomplete report conclusion: {rows}, {report['verdict']} expected {expected}")
+        if report["check_run"]["conclusion"] != report["conclusion"]:
+            raise SystemExit("FAIL check run disagrees with its report")
+
 
 def event_case() -> None:
     """Which deliveries ask for a verdict, and whose code the host will execute."""
@@ -248,7 +268,9 @@ def run_verify_tree_case(work: Path) -> None:
 
     tree = work / "verify-tree"
     (tree / "scripts").mkdir(parents=True)
-    (tree / "atlas.yaml").write_text("version: fixture\n", encoding="utf-8")
+    (tree / "atlas.yaml").write_text(
+        "version: fixture\nverification_policy:\n  done_set: [{id: fixture}]\n", encoding="utf-8"
+    )
     (tree / "scripts" / "verify.py").write_text("raise SystemExit('the fixture is not executed')\n", encoding="utf-8")
     seen: dict = {}
     saved = githubapp.subprocess.run
@@ -276,6 +298,7 @@ def run_verify_tree_case(work: Path) -> None:
         githubapp.os.environ.update(saved_env)
     if (
         Path(own["argv"][1]) != tree / "scripts" / "verify.py"
+        or result.get("expected_gate_ids") != ("fixture", "unpushed_bound", "upstream_bound", "hooks_active")
         or "--changed" in own["argv"]
         or own["env"].get("HEADRON_ROOT") != str(tree)
         or own["env"].get("HEADRON_BASE") != "b" * 40

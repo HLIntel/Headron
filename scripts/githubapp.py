@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING
 import atomicfile
 from atlascore import ROOT, atlas, diff_names, git_run, text_of
 from githubreceipt import REPORT_HEADING as REPORT_HEADING
-from githubreceipt import comment_markdown, load_receipt, metrics_record, post_pr_comment
+from githubreceipt import comment_markdown, complete_rows, done_gate_ids, load_receipt, metrics_record, post_pr_comment
 from runtime import resolve
 
 CHECK_NAME = "Headron verify"
@@ -142,12 +142,17 @@ def run_verify(base: str | None, tree: Path | None = None) -> dict:
             payload = json.loads(done.stdout)
         except json.JSONDecodeError:
             payload = {"raw": done.stdout[-2000:]}
-    return {"exit": done.returncode, "stderr_tail": (done.stderr or "")[-1000:], "verify": payload}
+    if not isinstance(payload, dict):
+        return not_run("verify did not emit a JSON report")
+    result = {"exit": done.returncode, "stderr_tail": (done.stderr or "")[-1000:], "verify": payload}
+    if done.returncode == 0 and own.is_file():
+        result["expected_gate_ids"] = done_gate_ids(cwd / "atlas.yaml")
+    return result
 
 
 def conclusion(exit_code: int | None, tally: Mapping) -> str:
     """Only complete, measured or reused evidence can pass; contradictory output cannot turn green."""
-    if exit_code not in (0, 2, None):
+    if exit_code is not None and (type(exit_code) is not int or exit_code not in (0, 2)):
         return "failure"
     if not isinstance(tally, Mapping) or any(
         key not in ("PASS", "REUSED", "FAIL", "NOT RUN") or type(value) is not int or value < 0
@@ -199,6 +204,10 @@ def check_run_payload(report: dict) -> CheckRunBody:
 def _assemble(base: str | None, head: str, head_sha: str, files: list[str], verify_result: dict) -> dict:
     verify = verify_result.get("verify") or {}
     concl = conclusion(verify_result.get("exit"), verify.get("tally") or {})
+    if concl == "success" and not complete_rows(verify, verify_result.get("expected_gate_ids")):
+        verify_result = not_run("verify gate rows do not account for all required evidence")
+        verify = verify_result["verify"]
+        concl = "neutral"
     report = {
         "base": base,
         "head": head,
@@ -790,7 +799,7 @@ def run_job(work: QueuedJob, queue: Queue, transport: Transport, token_for: Call
     token = token_for(int(work["installation_id"]))  # a long suite can outlive the first token's hour
     post_check_run(transport, token, work, report, notes, run_id)
     if os.environ.get("HEADRON_POST_PR_COMMENT") == "1":
-        post_pr_comment(transport, token, work, report)
+        post_pr_comment(lambda method, path, *body: call(transport, token, method, path, *body), work, report)
     result = {
         "verdict": report["verdict"],
         "conclusion": report["conclusion"],

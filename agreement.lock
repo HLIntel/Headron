@@ -31,7 +31,7 @@
     "build_order_rule": "48280774fe09a27b",
     "cadence": "c00031d1abe55678",
     "chat": "238d4627f0accd94",
-    "code_shape": "b6bfc5509bfcdd0b",
+    "code_shape": "51ddcaf8f96dda5d",
     "companions": "c575f36b7941cdf6",
     "context_policy": "ea7bdb67c1fe2b3a",
     "data_classes": "f43b42d19ee68a39",
@@ -98,7 +98,7 @@
     "tool_profiles": "04870283b3c355ed",
     "toolchain": "a59776c2571c2304",
     "topologies": "91fdccb3f35e1f72",
-    "verification_policy": "9b8551ade43b3978",
+    "verification_policy": "dc2afec6533c955d",
     "version": "331f4088f5dd52d6",
     "version_sites": "946cbb758f92d46a",
     "worktree_policy": "4189b7544a992b94"

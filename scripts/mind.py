@@ -78,6 +78,14 @@ class RiskLevel(Enum):
     CRITICAL = 4
 
 
+class UnclassifiedChange(ValueError):
+    """A plan needs a declared or inferred change class."""
+
+
+class ClassificationError(RuntimeError):
+    """An internal policy evaluation failed while classifying a change."""
+
+
 @dataclass(frozen=True)
 class Classification:
     """Result of mind.classify() — categorizes a change with risk assessment.
@@ -255,8 +263,8 @@ def classify(change: dict[str, Any]) -> Classification:
     if category != "unknown" and files:
         try:
             risk_level = _verdict_to_risk(classify_change(category, files, metadata))
-        except Exception:
-            risk_level, category, classes = RiskLevel.MEDIUM, "unknown", ()
+        except Exception as exc:
+            raise ClassificationError("Change classification failed during policy evaluation") from exc
     else:
         risk_level = RiskLevel.MEDIUM
 
@@ -290,9 +298,13 @@ def plan(classification: Classification, process: str | None = None) -> Plan:
 
     # GATES ARE THE CLASS'S DECLARED PROFILE, NOT A RISK TABLE (verification_policy.profiles). The table this
     # replaced handed `lint, typecheck` to every change whatever atlas required, so an api_change planned no
-    # contract test. Several classes plan the union; an unknown change plans none and is refused upstream.
-    names = classification.classes or (() if classification.category == "unknown" else (classification.category,))
+    # contract test. Several classes plan the union.
+    if classification.unknown or classification.category == "unknown":
+        raise UnclassifiedChange("No change class inferred from the supplied files")
+    names = classification.classes or (classification.category,)
     gates_list = [g for n in names for g in required_gates({"change_class": n})]
+    if not gates_list:
+        raise ClassificationError("The inferred change class declares no verification gates")
 
     profile_context = None
     if process:
@@ -874,6 +886,16 @@ def _cli_pipeline(args: argparse.Namespace, files: list[str], as_json: bool) -> 
     return 0
 
 
+def _cli_classification_error(error: ValueError | RuntimeError, as_json: bool) -> int:
+    unknown = isinstance(error, UnclassifiedChange)
+    code = "unclassified_change" if unknown else "classification_error"
+    if as_json:
+        print(json.dumps({"command": "mind", "error": code, "message": str(error), "unknown": unknown}))
+    else:
+        print(f"Mind: {error}")
+    return 2 if unknown else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for `headron mind` — classify, plan, route, receipts, health.
 
@@ -911,16 +933,19 @@ def main(argv: list[str] | None = None) -> int:
         return microprogram.cli(args.micro, args.files or [], as_json)
     if args.search:
         return _cli_search(args.search, as_json)
-    if args.direct:
-        return _cli_direct(args.files or [], as_json)
-    if args.receipts:
+    if args.receipts and not args.direct:
         return _cli_receipts(as_json, args.limit if args.limit is not None else 20)
-    if args.health:
+    if args.health and not args.direct:
         return _cli_health(as_json)
-    if not (args.classify or args.plan or args.route):
+    if not (args.classify or args.plan or args.route or args.direct):
         parser.print_help()
         return 0
-    return _cli_pipeline(args, args.files or [], as_json)
+    try:
+        if args.direct:
+            return _cli_direct(args.files or [], as_json)
+        return _cli_pipeline(args, args.files or [], as_json)
+    except (UnclassifiedChange, ClassificationError) as error:
+        return _cli_classification_error(error, as_json)
 
 
 if __name__ == "__main__":
