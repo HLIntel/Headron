@@ -18,7 +18,7 @@ import cipipeline
 import micrograph
 from cipipeline import Job, Step
 from micrograph import Node
-from microprogram import MicroResult
+from microresult import MicroResult
 from seats_test import _case
 
 ROOT = Path(__file__).resolve().parents[1]

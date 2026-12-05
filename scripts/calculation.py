@@ -7,6 +7,7 @@ from decimal import DecimalException
 from typing import Any
 
 from effects import PURE
+from microresult import MicroResult
 
 
 class Calculation:
@@ -42,7 +43,6 @@ class Calculation:
         refs: tuple[str, ...],
         **extra: Any,
     ) -> Any:
-        from microprogram import MicroResult  # noqa: PLC0415
         from receipt import build_computation_receipt  # noqa: PLC0415
 
         receipt = build_computation_receipt(

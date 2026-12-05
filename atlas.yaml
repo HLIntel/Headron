@@ -452,6 +452,7 @@ instrument_roster:
     microboundary_test.py: 'process-boundary cases (group kill, dead worker, uncrossable answer, thread downgrade), run by microprogram_test.py'
     computation_receipt_test.py: 'case module for computation receipts (execution-to-evidence chain); run by its own cases and microprogram_test.py'
     calculation.py: 'shared calculation result and refusal handling; its proof is microprogram_test.py'
+    microresult.py: 'the MicroResult leaf every step answers with, re-exported by microprogram; its proof is microprogram_test.py'
     obligations.py: 'the Task Obligation Ledger: a task''s requirements kept on disk under HEADRON_HOME, each bound to its procedure and to the tree its evidence covers; read by the task.obligations microprogram; its proof is microprogram_test.py (obligation_cases)'
     microprogram_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     taskimage.py: 'task images on refs/headron/tasks/<id>: the compiled contract, its gate nodes, outcome, receipt and obligation ledger as one git commit, never a tracked file; dispatched as `headron task`; its proof is taskimage_test.py'
@@ -1332,8 +1333,8 @@ code_shape:
   # THE IMPORT SHAPE, PINNED EXACTLY (the Core compaction lane). Measured by importgraph.import_shape
   # over non-test modules, lazy imports included. A rise is refused, and so is slack under a pin, so
   # every fall lowers the pin in the change that earned it and names what was removed.
-  import_cycle_modules: 45         # largest set of modules that all import each other; TARGET 6
-  lazy_imports: 292                # sibling imports written inside a function; TARGET under 100
+  import_cycle_modules: 35         # largest set of modules that all import each other; TARGET 6
+  lazy_imports: 291                # sibling imports written inside a function; TARGET under 100
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record moved to
                                    # obligations and the treeformat wrappers left; held at 0
 

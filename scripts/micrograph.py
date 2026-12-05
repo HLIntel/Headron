@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Protocol
 
-from microprogram import MicroResult
+from microresult import MicroResult
 
 
 @dataclass(frozen=True)
