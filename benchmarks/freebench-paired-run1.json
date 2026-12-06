@@ -5,7 +5,7 @@
   "raw_records": "not in this repository: the runner persisted each run to a SQLite table on its own host with a SHA-256 receipt digest (a hash, not a signature). This file holds the run's reported summary; counts marked inferred are derived from reported totals, and none is re-derivable from a record here",
   "arms": {
     "blind": {
-      "context": "an unpruned dump of 7 Python files (20k to 26k characters, about 5.8k to 7.5k prompt tokens): scripts/receipt.py and scripts/economic_benchmark.py fetched from this repository's main, and five modules of a private repository"
+      "context": "an unpruned dump of 7 Python files (20k to 26k characters, about 5.8k to 7.5k prompt tokens): scripts/receipt.py and scripts/economic_benchmark.py fetched from this repository's main, and five modules from outside it, kept undescribed"
     },
     "headron": {
       "context": "tasks 1 to 3: a hand-built symbol slice of the one file the answer needs (1.1k to 2.3k characters, about 580 to 960 prompt tokens), standing in for Headron's context routing and produced by no tool in this repository; task 4: atlas.yaml's workflow policy"
@@ -18,7 +18,7 @@
   "tasks": {
     "receipt_v2_source": "scripts/receipt.py: RECEIPT_SCHEMA, KIND, PROVENANCE and the verdict for [PASS, PASS, NOT RUN]",
     "economic_rework_source": "scripts/economic_benchmark.py: DEFAULT_CI_CYCLE_SECONDS, DEFAULT_CI_RUNNER_COST_USD and arm_summary's effective seconds for 24.0 s at a 0.25 rework rate (105.0)",
-    "scoped_code_localization": "a private repository's modules: name the URL-validation function, whether http is allowed, the default Beta prior and one Beta-Bernoulli value",
+    "scoped_code_localization": "modules from outside this repository, kept undescribed: name one function and three facts it fixes; graded the same deterministic way",
     "atlas_workflow_handoff": "atlas.yaml: the sorted union of required gates for a change that is both security_sensitive and source_change"
   },
   "runs": {
@@ -64,5 +64,6 @@
     "atlas_workflow_handoff: the blind arm was never given atlas.yaml, so its 0 measures the missing file, not a model. It is the same finding as ab-latest.json (a model without the contract cannot name its gates) and it is kept out of every code-only sum",
     "throughput: the source reports that most dropped pairs were 413 or 429 on the larger blind prompt. Dropping both sides keeps accuracy fair, and it also means the kept pairs over-represent models with room for the larger prompt",
     "latency: one call per arm on free gateways under throttling; the medians describe that night's queues as much as the prompt size"
-  ]
+  ],
+  "since": "the scoped arm's slice is now a tool, `headron slice <file> <symbol>...` (scripts/symslice.py): whole statements closed over every same-file name they read, exit 1 on a symbol the file does not define. symslice_test.py runs the receipt task from its slice alone and kills the no-closure plant, so the hand-cut defect that excluded receipt_v2_source cannot recur there. A re-run with the tool's slices is what would measure it; this file's counts are unchanged"
 }

@@ -460,6 +460,8 @@ instrument_roster:
     knowledgecli.py: 'the `headron` commands, hooks and generated blocks over the knowledge records, dispatched from atlas.py; its proof is agents_test.py and shell_test.py'
     sweep.py: 'the fast semantic sweep engine (tiers, shards, pointers, tunnels); dispatched through knowledgecli.py as ; its proof is sweep_test.py'
     sweep_test.py: 'a case module for the sweep engine; its proof and limits are that instrument''s'
+    symslice.py: 'the smallest whole-statement slice of a Python file for named symbols, closed over what they read; dispatched through knowledgecli.py as `headron slice`; its proof is symslice_test.py'
+    symslice_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     timeout_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     slot_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     own_checkout_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
@@ -1558,7 +1560,7 @@ port:
     backend: blue, database: yellow, gate: green, lesson: red}
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
-    code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find]
+    code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice]
     codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, pipeline, sweep, task, polyglot]
   hooks:
     shell: 'headron shell --json "<cmd>"'

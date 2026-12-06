@@ -369,6 +369,15 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         (_arg("query", nargs="+"), _arg("--limit", type=int, default=5)),
     ),
     (
+        "slice",
+        "the smallest whole-statement slice of a Python file that answers for named symbols",
+        "emit the slice record as JSON",
+        (
+            _arg("path", help="a Python file"),
+            _arg("symbols", nargs="+", help="top-level names the slice must answer for; closure brings what they read"),
+        ),
+    ),
+    (
         "find",
         "search: embeddings, prefixes, pointers",
         "emit hits as JSON",
