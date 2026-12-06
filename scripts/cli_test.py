@@ -765,6 +765,7 @@ def cli_record_cases() -> None:
         "decide-engine": [["decide-engine", here, "--json"]],
         "pipeline": [["pipeline", here, "--json"]],
         "mind": [["mind", "--classify", "--json", here]],
+        "slice": [["slice", "scripts/receipt.py", "verdict_of", "--json"]],
         "find": [["find", "mind", "--json"]],
         "sweep": [["sweep", "--json"]],
         "revise": [["revise", *a, "--json"] for a in ([], ["editorconfig_adopts_no_formatter"], ["ghost"])]

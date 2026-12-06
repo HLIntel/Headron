@@ -94,10 +94,19 @@ def slice_text(text: str, symbols: list[str]) -> dict:
     }
 
 
+def _refuse(head: dict, why: str, as_json: bool) -> int:
+    """Exit 2 with the reason: JSON on stdout for a machine, a line on stderr for a person."""
+    if as_json:
+        print(json.dumps({**head, "error": why}))
+    else:
+        print(f"slice: {why}", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse  # noqa: PLC0415
 
-    parser = argparse.ArgumentParser(prog="headron slice", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog="headron slice", description=(__doc__ or "").split("\n", 1)[0])
     parser.add_argument("path", help="a Python file")
     parser.add_argument("symbols", nargs="+", help="top-level names the slice must answer for")
     parser.add_argument("--json", action="store_true", help="emit the slice record as JSON")
@@ -106,15 +115,14 @@ def main(argv: list[str] | None = None) -> int:
     target = path if path.is_absolute() or path.exists() else ROOT / path
     head = {"schema": SCHEMA, "command": "slice", "path": args.path}
     if target.suffix != ".py" or not target.is_file():
-        why = f"no slicer for {target.suffix or 'this path'}: slices an existing .py file only"
-        print(json.dumps({**head, "error": why}) if args.json else f"slice: {why}", file=sys.stdout if args.json else sys.stderr)
-        return 2
+        return _refuse(
+            head, f"no slicer for {target.suffix or 'this path'}: slices an existing .py file only", args.json
+        )
     try:
         record = {**head, **slice_text(text_of(target), args.symbols)}
     except SyntaxError as exc:
         why = f"{target.name} does not parse ({exc.msg}): `python -m py_compile {args.path}` names the line"
-        print(json.dumps({**head, "error": why}) if args.json else f"slice: {why}", file=sys.stdout if args.json else sys.stderr)
-        return 2
+        return _refuse(head, why, args.json)
     if args.json:
         print(json.dumps(record, indent=2))
     else:
