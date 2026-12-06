@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-93 modules that at most one other module imports: 32 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+95 modules that at most one other module imports: 33 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -46,6 +46,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [leaks](../scripts/leaks.py) | The public-repository rule, ENFORCED: no private path, address, internal host or runtime store… | 1 | importgraph | [agents_test](../scripts/agents_test.py), [cli_test](../scripts/cli_test.py) +2 |
 | [linkcheck](../scripts/linkcheck.py) | Offline local Markdown link and anchor checks | 1 |  | [shell_test](../scripts/shell_test.py) |
 | [mcp_apps](../scripts/mcp_apps.py) | Connected Harness apps offered as MCP tools, read through this machine's paired Connect device | 1 | mind_verifier | [mcp_apps_test](../scripts/mcp_apps_test.py) |
+| [mcp_bridge](../scripts/mcp_bridge.py) | The interaction bridge's MCP tools: discover, retrieve and read, each a typed schema over… | 1 |  |  |
 | [mcp_resources](../scripts/mcp_resources.py) | MCP resources served on demand: atlas sections and the installed Core inventory | 1 |  |  |
 | [mergegen](../scripts/mergegen.py) | Merge generated text by regenerating it, never by hand | 1 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [microcode](../scripts/microcode.py) | In-memory micro-code intermediate representation (IR) evaluator and streaming telemetry | 1 |  | [microcode_test](../scripts/microcode_test.py) |
@@ -72,6 +73,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [atlasci](../scripts/atlasci.py) | What a consuming repository's pull request requires, resolved against a pinned atlas | 0 | agentpolicy |  |
 | [bench](../scripts/bench.py) | Does using the atlas actually help? Measured where it can be, and REFUSED where it cannot | 0 | agentpolicy | [atlas_test](../scripts/atlas_test.py) |
 | [brainstorm](../scripts/brainstorm.py) | brainstorm — a strategic brainstorm as a record a program can refuse: diverge, pre-mortem,… | 0 |  | [atlas_rules_test](../scripts/atlas_rules_test.py) |
+| [bridge](../scripts/bridge.py) | The interaction bridge: keyless public sources, one declarative manifest each, one engine for… | 0 | atomicfile, mind_verifier, packmanifest, resilience | [bridge_test](../scripts/bridge_test.py) |
 | [cadence](../scripts/cadence.py) | The time-boxed session, declared once and printed as a clock — `headron cadence [--minutes N]` | 0 |  | [atlas_guards_test](../scripts/atlas_guards_test.py) |
 | [ci](../scripts/ci.py) | `headron ci`: run THIS checkout's CI, the jobs its own scripts/cipipeline.py declares | 0 |  | [cilocal_test](../scripts/cilocal_test.py) |
 | [claude_hook](../scripts/claude_hook.py) | Claude Code PreToolUse adapter: refuses the pushes and bypasses the repository forbids, before… | 0 | boundedinput, gitobject | [claude_hook_test](../scripts/claude_hook_test.py) |

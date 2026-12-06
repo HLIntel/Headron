@@ -474,7 +474,7 @@ def _mcp_problems() -> list[str]:
                 f"initialize asked for declared revision {key} and answered another, which the client refuses"
             )
     listed = replies.get(2, {}).get("result", {}).get("tools", [])
-    if [t["name"] for t in listed] != ["headron", *headron_mcp.FEATURED, *headron_mcp.MIND_API, *headron_mcp.BRIDGE_API] or set(
+    if [t["name"] for t in listed] != ["headron", *headron_mcp.TYPED] or set(
         listed[0]["inputSchema"]["properties"]
     ) != {"argv", "batch", "parallel"}:
         problems.append("tools/list is not the `headron {argv}` tool and the typed tools, in order")
@@ -617,36 +617,7 @@ def cli_and_mcp_cases() -> None:
     print(
         "  ok    headron-mcp: initialize, the headron tool and typed tools over the CLI, tools/call returns records, writes refused"
     )
-    with mutated(
-        "scripts/headron_mcp.py",
-        lambda s: s.replace(
-            'MUTATING = {"--write", "--run", "--fix", "--shown"}', 'MUTATING = {"--write", "--run", "--shown"}', 1
-        ),
-    ):
-        planted = _mcp_problems()
-    if not any("fix" in p for p in planted):
-        raise SystemExit("FAIL the MCP probe did not notice a write flag planted back into the read-only route")
-    CASES.append(
-        ("a write flag planted into the MCP route is caught", "a probe that passes whatever the server offers")
-    )
-    print("  ok    headron-mcp: a planted write flag is caught by the probe")
-    measured_proof_case()
-    with mutated(
-        "scripts/headron_mcp.py",
-        lambda s: s.replace(
-            "return asked if isinstance(asked, str) and asked in supported else declared", "return declared", 1
-        ),
-    ):
-        planted = _mcp_problems()
-    if not any("declared revision" in p for p in planted):
-        raise SystemExit("FAIL the MCP probe did not notice a route answering every client with the fallback revision")
-    CASES.append(
-        (
-            "a route answering every declared revision with the fallback is caught",
-            "a handshake probed only with a revision the server already treats as unknown",
-        )
-    )
-    print("  ok    headron-mcp: a route that ignores the client's declared revision is caught")
+    _planted_mcp_cases()
     for needle, mutant, sign in (
         ("reply = _guarded(handler, message)", "reply = handler(message)", "answered ids"),
         ('"exit": done.returncode,', "", "structuredContent"),
@@ -677,24 +648,51 @@ def cli_and_mcp_cases() -> None:
     print("  ok    headron-mcp: an unguarded loop, a dropped structured verdict and a dropped enum are each caught")
 
 
-def measured_proof_case() -> None:
-    """The read-only MCP route refuses proof modes that run declared verification."""
-    with mutated(
-        "scripts/headron_mcp.py",
-        lambda s: s.replace(
-            '"proof": {"--verify": "it runs declared verification; use the CLI, not read-only MCP"}', "", 1
-        ),
-    ):
-        planted = _mcp_problems()
-    if not any("proof --verify" in problem for problem in planted):
-        raise SystemExit("FAIL the MCP probe did not notice measured proof admitted to the read-only route")
-    CASES.append(
+# Each row plants one weakening into headron_mcp.py: needle, mutant, the sign the probe must report, the
+# failure, the CASES row (proves, catches) and the ok line.
+MCP_PLANTED = (
+    (
+        'MUTATING = {"--write", "--run", "--fix", "--shown"}',
+        'MUTATING = {"--write", "--run", "--shown"}',
+        "fix",
+        "the MCP probe did not notice a write flag planted back into the read-only route",
+        ("a write flag planted into the MCP route is caught", "a probe that passes whatever the server offers"),
+        "a planted write flag is caught by the probe",
+    ),
+    (
+        '"proof": {"--verify": "it runs declared verification; use the CLI, not read-only MCP"}',
+        "",
+        "proof --verify",
+        "the MCP probe did not notice measured proof admitted to the read-only route",
         (
             "measured proof is refused by the MCP route; a planted admission is caught",
             "a read-only MCP client running verifier gates and recording their side effects",
-        )
-    )
-    print("  ok    headron-mcp: measured proof is refused and a planted admission is caught")
+        ),
+        "measured proof is refused and a planted admission is caught",
+    ),
+    (
+        "return asked if isinstance(asked, str) and asked in supported else declared",
+        "return declared",
+        "declared revision",
+        "the MCP probe did not notice a route answering every client with the fallback revision",
+        (
+            "a route answering every declared revision with the fallback is caught",
+            "a handshake probed only with a revision the server already treats as unknown",
+        ),
+        "a route that ignores the client's declared revision is caught",
+    ),
+)
+
+
+def _planted_mcp_cases() -> None:
+    """Each MCP_PLANTED weakening, planted on disk, is named by the probe."""
+    for needle, mutant, sign, fail, case, ok in MCP_PLANTED:
+        with mutated("scripts/headron_mcp.py", lambda s, n=needle, m=mutant: s.replace(n, m, 1)):
+            planted = _mcp_problems()
+        if not any(sign in p for p in planted):
+            raise SystemExit(f"FAIL {fail}")
+        CASES.append(case)
+        print(f"  ok    headron-mcp: {ok}")
 
 
 def cli_record_cases() -> None:
