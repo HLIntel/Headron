@@ -406,6 +406,7 @@ COMMANDS = {
             *a.query,
         ]
     ),
+    "slice": lambda a: __import__("symslice").main([a.path, *a.symbols, *(["--json"] if a.json else [])]),
     "sweep": lambda a: __import__("sweep").main(
         [*(["--line"] if a.line else []), *(["--json"] if a.json else []), *([a.target] if a.target else [])]
     ),

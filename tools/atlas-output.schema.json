@@ -8,6 +8,9 @@
       "$ref": "#/$defs/route"
     },
     {
+      "$ref": "#/$defs/slice"
+    },
+    {
       "$ref": "#/$defs/plan"
     },
     {
@@ -117,6 +120,25 @@
     }
   ],
   "$defs": {
+    "slice": {
+      "type": "object",
+      "description": "`headron slice <path> <symbol>... --json`: the closed slice, or `error` when the path is not a parsable Python file.",
+      "required": ["schema", "command", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": 1},
+        "command": {"const": "slice"},
+        "path": {"type": "string"},
+        "error": {"type": "string"},
+        "requested": {"type": "array", "items": {"type": "string"}},
+        "missing": {"type": "array", "items": {"type": "string"}},
+        "included": {"type": "array", "items": {"type": "string"}},
+        "spans": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}},
+        "chars": {"type": "integer", "minimum": 0},
+        "file_chars": {"type": "integer", "minimum": 0},
+        "source": {"type": "string"}
+      }
+    },
     "task": {
       "type": "object",
       "description": "`headron task compile|run|resume|inspect --json`: a task image read from refs/headron/tasks/<id>: the contract hash it binds, the tree it ran on, and each gate node PASS, FAIL, REUSED, REFUSED or NOT RUN. A refusal carries `refused` and no state.",
