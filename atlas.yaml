@@ -431,6 +431,9 @@ instrument_roster:
     mind.py: 'the Mind API orchestration layer (classify, plan, route, policy, diagnose, recover); dispatched through knowledgecli.py as `headron mind`; its proof is mind_test.py'
     mind_diagnostics.py: 'Mind API diagnostics and failure recovery logic split from mind.py to keep code bounded; exercised by mind_test.py'
     mind_test.py: 'a case module for the Mind API; its proof and limits are that instrument''s'
+    bridge.py: 'the interaction bridge engine (discover, retrieve, read over keyless public sources declared in integrations/bridge); dispatched through knowledgecli.py as `headron bridge`; its proof is bridge_test.py'
+    bridge_test.py: 'a case module for the interaction bridge; run by its own cases'
+    mcp_bridge.py: 'the interaction bridge MCP tools (discover, retrieve, read): typed schemas over `headron bridge`; imported by headron_mcp.py, proven by mcp_test.py'
     mind_verifier.py: 'optional key entitlement verification used by the MCP route, and the key activation step action.yml runs; exercised by mcp_test.py and mind_action_test.py'
     mind_action_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     cipipeline.py: 'Headron''s CI jobs declared once in Python; cilocal.py refuses to run a declaration its problems() names (a cycle, an undeclared need, an empty job, a step longer than its job, a $ in an env value); its proof is cilocal_test.py'
@@ -1562,7 +1565,7 @@ port:
     backend: blue, database: yellow, gate: green, lesson: red}
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
-    code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice]
+    code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice, bridge]
     codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, pipeline, sweep, task, polyglot]
   hooks:
     shell: 'headron shell --json "<cmd>"'
@@ -6360,7 +6363,7 @@ public_surface:
   # THE PRIVACY PROMISE, ENFORCED: Headron's records stay on the machine that ran them. Only these modules may
   # import a network library, each run by its own command with the user's own keys or remote (leaks.py).
   # atlas_cli.py opens one: a bare index install fetches its own release tarball, sha256-checked (3.53.0).
-  network_modules: [scripts/abtest.py, scripts/atlas_cli.py, scripts/exrun.py, scripts/ghaudit.py, scripts/githubapp.py, scripts/headron_mcp.py, scripts/mind_verifier.py, scripts/providers.py, scripts/resilience.py]
+  network_modules: [scripts/abtest.py, scripts/atlas_cli.py, scripts/bridge.py, scripts/exrun.py, scripts/ghaudit.py, scripts/githubapp.py, scripts/headron_mcp.py, scripts/mind_verifier.py, scripts/providers.py, scripts/resilience.py]
 
 # THE INSTALL THE DOCUMENTS GIVE, DECLARED ONCE (3.52.0). Rendered into README.md and docs/CONSUMING.md as the
 # `install` block and executed by scripts/installcheck.py in CI. `{repo}` and `{tag}` are filled per source; a

@@ -1,0 +1,67 @@
+spec: headron-bridge/1
+id: deps-dev
+title: deps.dev package insights
+category: packages
+description: Google's Open Source Insights. Versions of a package across ecosystems, and for one version its licenses, advisories and links.
+keywords: [deps.dev, dependencies, package, versions, license, licenses, advisories, npm, pypi, go, cargo, maven, nuget]
+policy:
+  read_only: true
+  allowed_hosts: [api.deps.dev]
+  cache_ttl_seconds: 3600
+  max_bytes: 4194304
+  token_cap: 4000
+default_operation: package
+operations:
+  package:
+    description: Every published version of one package and which is the default.
+    transport: json
+    url: https://api.deps.dev/v3/systems/{system}/packages/{name}
+    query_param: name
+    params:
+      system:
+        description: The ecosystem, one of npm, pypi, go, cargo, maven, nuget.
+        pattern: ^(npm|pypi|go|cargo|maven|nuget)$
+        default: pypi
+      name:
+        description: The package name; scoped and slashed names are escaped whole.
+        pattern: ^[A-Za-z0-9@/._:+-]{1,214}$
+        required: true
+    summary:
+      package: packageKey
+      versions: versions
+    sections:
+      versions: versions
+    doctor:
+      params: {system: npm, name: express}
+      expect: [packageKey.name, versions.0.versionKey]
+  version:
+    description: One version of one package, with its licenses, advisories and links.
+    transport: json
+    url: https://api.deps.dev/v3/systems/{system}/packages/{name}/versions/{version}
+    query_param: name
+    params:
+      system:
+        description: The ecosystem, one of npm, pypi, go, cargo, maven, nuget.
+        pattern: ^(npm|pypi|go|cargo|maven|nuget)$
+        default: pypi
+      name:
+        description: The package name; scoped and slashed names are escaped whole.
+        pattern: ^[A-Za-z0-9@/._:+-]{1,214}$
+        required: true
+      version:
+        description: The version string as the ecosystem publishes it.
+        pattern: ^[A-Za-z0-9._+~-]{1,64}$
+        required: true
+    summary:
+      version: versionKey
+      published: publishedAt
+      licenses: licenses
+      advisories: advisoryKeys
+      links: links
+    sections:
+      licenses: licenses
+      advisories: advisoryKeys
+      links: links
+    doctor:
+      params: {system: npm, name: express, version: 4.18.2}
+      expect: [versionKey.version, licenses]

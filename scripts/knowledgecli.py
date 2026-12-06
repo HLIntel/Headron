@@ -410,6 +410,7 @@ COMMANDS = {
     "sweep": lambda a: __import__("sweep").main(
         [*(["--line"] if a.line else []), *(["--json"] if a.json else []), *([a.target] if a.target else [])]
     ),
+    "bridge": lambda a: __import__("bridge").main(__import__("commands").forwarded_argv(a, "bridge")),
     "polyglot": lambda a: __import__("polyglot").main(
         [
             *([a.path] if getattr(a, "path", None) else []),

@@ -1,0 +1,73 @@
+spec: headron-bridge/1
+id: go
+title: Go module proxy and vulnerability database
+category: packages
+description: The Go module mirror and the Go vulnerability database. A module's latest version or every version, and one Go advisory by id.
+keywords: [go, golang, module, modules, proxy, versions, vulnerability, govulncheck, advisory]
+policy:
+  read_only: true
+  allowed_hosts: [proxy.golang.org, vuln.go.dev]
+  cache_ttl_seconds: 3600
+  max_bytes: 1048576
+  token_cap: 3000
+default_operation: latest
+operations:
+  latest:
+    description: The module's latest version and when it was published.
+    transport: json
+    url: https://proxy.golang.org/{module}/@latest
+    query_param: module
+    params:
+      module:
+        description: The module path, such as golang.org/x/net.
+        pattern: ^[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$
+        required: true
+        encode: gomodule
+    summary:
+      version: Version
+      time: Time
+      origin: Origin
+    doctor:
+      params: {module: golang.org/x/net}
+      expect: [Version, Time]
+  versions:
+    description: Every tagged version the proxy knows for the module, one per line.
+    transport: text
+    url: https://proxy.golang.org/{module}/@v/list
+    query_param: module
+    params:
+      module:
+        description: The module path, such as golang.org/x/net.
+        pattern: ^[A-Za-z0-9][A-Za-z0-9._~/-]{0,254}$
+        required: true
+        encode: gomodule
+    summary:
+      versions: lines
+    sections:
+      versions: lines
+    doctor:
+      params: {module: golang.org/x/net}
+      expect: [lines.0]
+  vuln:
+    description: One Go vulnerability database entry by its GO id.
+    transport: json
+    url: https://vuln.go.dev/ID/{id}.json
+    query_param: id
+    params:
+      id:
+        description: The advisory id, such as GO-2022-0969.
+        pattern: ^GO-[0-9]{4}-[0-9]{4,6}$
+        required: true
+    summary:
+      id: id
+      summary: summary
+      aliases: aliases
+      published: published
+      modified: modified
+    sections:
+      details: details
+      affected: affected
+      references: references
+    doctor:
+      params: {id: GO-2022-0969}
+      expect: [id, affected.0.package.name]

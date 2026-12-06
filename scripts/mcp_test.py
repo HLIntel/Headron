@@ -541,22 +541,10 @@ def _rpc_exchange(proc: subprocess.Popen, method: str, params: dict, req_id: int
     return json.loads(line)
 
 
-EXPECTED_TOOL_NAMES = [
-    "headron",
-    "port",
-    "route",
-    "gate",
-    "steps",
-    "failures",
-    "successes",
-    "proof",
-    "mind_classify",
-    "mind_plan",
-    "mind_route",
-    "mind_health",
-    "mind_receipts",
-    "mind_search",
-]
+EXPECTED_TOOL_NAMES = (
+    "headron port route gate steps failures successes proof "
+    "mind_classify mind_plan mind_route mind_health mind_receipts mind_search discover retrieve read"
+).split()
 
 TOOL_TEST_CALLS = {
     "headron": {"argv": ["route", "scripts/headron_mcp.py", "--json"]},
@@ -573,6 +561,7 @@ TOOL_TEST_CALLS = {
     "mind_health": {},
     "mind_receipts": {"limit": 5},
     "mind_search": {"query": "classify_change"},
+    "discover": {"query": "vulnerability", "category": "vulnerabilities"},
 }
 
 
@@ -608,7 +597,7 @@ def _check_tools_list(proc: subprocess.Popen) -> None:
     for t in tools:
         if not t.get("description"):
             raise SystemExit(f"FAIL tool '{t['name']}' has an empty description")
-        network_capable = t["name"] == "headron" or t["name"].startswith("mind_")
+        network_capable = t["name"] in ("headron", "retrieve") or t["name"].startswith("mind_")
         if t.get("annotations", {}).get("openWorldHint") is not network_capable:
             raise SystemExit(f"FAIL network access hint for {t['name']}")
         schema = t.get("inputSchema", {})

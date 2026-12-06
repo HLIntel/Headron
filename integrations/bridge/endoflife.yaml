@@ -1,0 +1,31 @@
+spec: headron-bridge/1
+id: endoflife
+title: endoflife.date release lifecycles
+category: lifecycle
+description: Release cycles of languages, runtimes, frameworks and operating systems, with their latest patch, support and end-of-life dates.
+keywords: [eol, end-of-life, lifecycle, support, lts, release, runtime, upgrade, python, node, ubuntu, postgresql]
+policy:
+  read_only: true
+  allowed_hosts: [endoflife.date]
+  cache_ttl_seconds: 86400
+  max_bytes: 1048576
+  token_cap: 3000
+default_operation: cycles
+operations:
+  cycles:
+    description: Every release cycle of one product, newest first.
+    transport: json
+    url: https://endoflife.date/api/{product}.json
+    query_param: product
+    params:
+      product:
+        description: The product slug, such as python, nodejs, ubuntu or postgresql.
+        pattern: ^[a-z0-9][a-z0-9._-]{0,63}$
+        required: true
+    summary:
+      newest_cycle: "0.cycle"
+      newest_latest: "0.latest"
+      newest_eol: "0.eol"
+    doctor:
+      params: {product: python}
+      expect: [0.cycle, 0.latest]

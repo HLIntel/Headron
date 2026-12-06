@@ -474,7 +474,7 @@ def _mcp_problems() -> list[str]:
                 f"initialize asked for declared revision {key} and answered another, which the client refuses"
             )
     listed = replies.get(2, {}).get("result", {}).get("tools", [])
-    if [t["name"] for t in listed] != ["headron", *headron_mcp.FEATURED, *headron_mcp.MIND_API] or set(
+    if [t["name"] for t in listed] != ["headron", *headron_mcp.FEATURED, *headron_mcp.MIND_API, *headron_mcp.BRIDGE_API] or set(
         listed[0]["inputSchema"]["properties"]
     ) != {"argv", "batch", "parallel"}:
         problems.append("tools/list is not the `headron {argv}` tool and the typed tools, in order")
@@ -773,6 +773,7 @@ def cli_record_cases() -> None:
         "process": [["process", "--json"]],
         "propose": [["propose", "--json"], ["propose", "--check", "no-such-draft.json", "--json"]],
         "polyglot": [["polyglot", "--json"], ["polyglot", "--capabilities", "--json"]],
+        "bridge": [["bridge", "--check", "--json"], ["bridge", "--discover", "--query", "vulnerability", "--json"]],
         "ask": [["ask", "what does this repo do", "--json"]],
     }  # swept above, by producer
     takes_json = {

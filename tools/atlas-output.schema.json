@@ -117,6 +117,9 @@
     },
     {
       "$ref": "#/$defs/ask"
+    },
+    {
+      "$ref": "#/$defs/bridge"
     }
   ],
   "$defs": {
@@ -3125,6 +3128,33 @@
       "properties": {
         "command": {
           "const": "polyglot"
+        }
+      }
+    },
+    "bridge": {
+      "type": "object",
+      "description": "`headron bridge --json`: keyless public sources through one engine; mode is discover, retrieve, read, check, doctor or refused.",
+      "required": [
+        "command",
+        "schema",
+        "mode"
+      ],
+      "properties": {
+        "command": {
+          "const": "bridge"
+        },
+        "schema": {
+          "const": 1
+        },
+        "mode": {
+          "enum": [
+            "discover",
+            "retrieve",
+            "read",
+            "check",
+            "doctor",
+            "refused"
+          ]
         }
       }
     },

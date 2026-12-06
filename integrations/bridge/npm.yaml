@@ -1,0 +1,44 @@
+spec: headron-bridge/1
+id: npm
+title: npm registry
+category: packages
+description: The public npm registry. The manifest of a package's latest or tagged version, with its dependencies, engines and repository.
+keywords: [npm, node, javascript, typescript, package, registry, dependencies]
+policy:
+  read_only: true
+  allowed_hosts: [registry.npmjs.org]
+  cache_ttl_seconds: 3600
+  max_bytes: 2097152
+  token_cap: 4000
+default_operation: version
+operations:
+  version:
+    description: One version's package manifest, the latest unless a tag or version is given.
+    transport: json
+    url: https://registry.npmjs.org/{name}/{tag}
+    query_param: name
+    params:
+      name:
+        description: The package name; a scoped name is escaped whole.
+        pattern: ^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]{0,213}$
+        required: true
+      tag:
+        description: A dist-tag such as latest or next, or an exact version.
+        pattern: ^[A-Za-z0-9._+-]{1,64}$
+        default: latest
+    summary:
+      name: name
+      version: version
+      description: description
+      license: license
+      dependencies: dependencies
+      engines: engines
+      repository: repository
+    sections:
+      dependencies: dependencies
+      peer_dependencies: peerDependencies
+      dist: dist
+      scripts: scripts
+    doctor:
+      params: {name: express}
+      expect: [name, version, dist.tarball]
