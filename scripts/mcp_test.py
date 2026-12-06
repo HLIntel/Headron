@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import builtins
 import http.server
+import importlib
 import io
 import json
 import os
@@ -36,9 +37,8 @@ def run(module: ModuleType) -> None:
     scope_cases()
     batch_cases()
     prompt_cases()
-    import mcp_resources_test
-
-    mcp_resources_test.run(module)
+    for part in ("mcp_resources_test", "mcp_apps_test"):
+        importlib.import_module(part).run(module)
     featured_cases()
     portability_cases()
     stdio_case()
@@ -194,7 +194,6 @@ def scope_cases() -> None:
 
 def batch_cases() -> None:
     """A batch validates wholly before it starts and parallel replies retain request order."""
-    import importlib
 
     sys.path.insert(0, str(ROOT / "scripts"))
     headron_mcp = importlib.reload(importlib.import_module("headron_mcp"))
@@ -361,7 +360,6 @@ def _featured_problems(headron_mcp: ModuleType) -> list[str]:
 def featured_cases() -> None:
     """Each typed tool builds one exact argv, forced to --json; its paths are checked and echoed; a planted drop is caught."""
     sys.path.insert(0, str(ROOT / "scripts"))
-    import importlib
 
     import headron_mcp
 

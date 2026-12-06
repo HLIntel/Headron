@@ -468,6 +468,8 @@ instrument_roster:
     agentbench_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     clihelp_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     mcp_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
+    mcp_apps.py: 'connected Harness apps as MCP tools: a paired device''s app-shaped remote tools appended to tools/list and their calls forwarded, the local list kept on any failure; imported by headron_mcp.py, proven by mcp_apps_test.py'
+    mcp_apps_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
     mcp_resources.py: 'the MCP resource handlers: atlas sections and the installed Core inventory, read through the server call so the verb grant holds; imported by headron_mcp.py, proven by mcp_resources_test.py'
     mcp_resources_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
     verifyrun_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'

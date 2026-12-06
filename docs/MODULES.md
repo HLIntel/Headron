@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-168 modules and 518 imports between them, read from the source; 93 test modules are left out of the rows. `atlascore` is left out of the imports column, because 117 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 76 rows are the modules at least 2 others use; the other 92, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+169 modules and 520 imports between them, read from the source; 94 test modules are left out of the rows. `atlascore` is left out of the imports column, because 117 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 76 rows are the modules at least 2 others use; the other 93, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -49,9 +49,10 @@
 | [gateplace](../scripts/gateplace.py) | Where one gate runs for one file, and… | 3 |  | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) |
 | [gaterunner](../scripts/gaterunner.py) | Bounded process capture shared by… | 3 |  | [gaterunner_test](../scripts/gaterunner_test.py), [readiness_test](../scripts/readiness_test.py) |
 | [gitobject](../scripts/gitobject.py) | Git's object identity, computed in this… | 3 |  | [gitobject_test](../scripts/gitobject_test.py) |
-| [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 3 | agents, atlas, commands, mcp_resources, mind_verifier | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +4 |
+| [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 3 | agents, atlas, commands, mcp_apps, mcp_resources, mind_verifier | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +5 |
 | [impact](../scripts/impact.py) | The runtime test-impact map: which… | 3 | atomicfile, importgraph, safeedit, testgroups, verify | [atlas_rules_test](../scripts/atlas_rules_test.py), [impact_test](../scripts/impact_test.py) |
 | [mind](../scripts/mind.py) | Headron Mind API — unified orchestration… | 3 | adaptive, agentpolicy, atlasindex, decide, graph, knowledge, microprogram, mind_diagnostics, port, receipt, reflex, safeedit, slot, sweep, verify | [mcp_test](../scripts/mcp_test.py), [microprogram_test](../scripts/microprogram_test.py) +1 |
+| [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 3 | receipt, resilience | [mcp_apps_test](../scripts/mcp_apps_test.py), [mind_action_test](../scripts/mind_action_test.py) +1 |
 | [polyglot_plan](../scripts/polyglot_plan.py) | Headron polyglot capability negotiation and… | 3 | agentpolicy, capability_catalog, gateplace, polyglot_boundary | [polyglot_plan_test](../scripts/polyglot_plan_test.py) |
 | [providers](../scripts/providers.py) | Where a measurement may send a prompt:… | 3 | atomicfile, resilience | [agent_test](../scripts/agent_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
 | [reflex](../scripts/reflex.py) | Command classification primitives —… | 3 | branchstate, callshape, decide, importgraph, port | [reflex_test](../scripts/reflex_test.py) |
@@ -77,7 +78,6 @@
 | [micrograph](../scripts/micrograph.py) | A DAG of microprogram steps: run each node… | 2 | microresult | [cilocal_test](../scripts/cilocal_test.py) |
 | [microprogram](../scripts/microprogram.py) | The one microprogram contract: a named,… | 2 | claims, computation_contract, compute_compose, domain_reconcile, effects, finance, graph, microresult, mind, obligations, polyglot, polyglot_boundary, polyglot_plan, receipt, resilience, ronbundle | [computation_receipt_test](../scripts/computation_receipt_test.py), [effects_test](../scripts/effects_test.py) +3 |
 | [mind_diagnostics](../scripts/mind_diagnostics.py) | Headron Mind API Diagnostics & Recovery —… | 2 | adaptive, knowledge, mind |  |
-| [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 2 | receipt, resilience | [mind_action_test](../scripts/mind_action_test.py), [receipt_test](../scripts/receipt_test.py) |
 | [onboard](../scripts/onboard.py) | `headron init`: the first five minutes in a… | 2 | branchstate, consumergates, enforce, localtools, verify |  |
 | [polyglot](../scripts/polyglot.py) | Headron polyglot capability resolver facade… | 2 | capability_catalog, polyglot_boundary, polyglot_plan | [polyglot_test](../scripts/polyglot_test.py) |
 | [slot](../scripts/slot.py) | A few heavy suites per MACHINE, across every… | 2 | resilience | [microboundary_test](../scripts/microboundary_test.py), [slot_test](../scripts/slot_test.py) |

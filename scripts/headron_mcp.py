@@ -44,6 +44,7 @@ from collections.abc import Callable
 from typing import Any
 
 import agents
+import mcp_apps
 from atlascore import ROOT, atlas
 from commands import command_table
 from mcp_resources import read as _read_resource
@@ -53,8 +54,9 @@ from mind_verifier import hosted_config as _hosted_mind_config
 from mind_verifier import url_refusal as _url_refusal
 from mind_verifier import verify_key as _verify_mind_key
 
-# THE ONE WRITE THIS ROUTE MAKES (3.51.0) is outside the tree: a heartbeat in the agent registry, so a
-# client that runs only this server is still counted. It fails open: a missed beat never fails a call.
+# THE WRITES THIS ROUTE MAKES (3.51.0) are outside the tree: a heartbeat in the agent registry, so a
+# client that runs only this server is still counted, and a paired device's renewed token (mcp_apps.py).
+# Both fail open: a missed beat or a refused renewal never fails a local call.
 CLIENT: dict[str, str | None] = {"name": None}
 _OMIT_ENV = ("HEADRON_MIND_KEY", "HEADRON_MIND_TOKEN")
 
@@ -633,6 +635,8 @@ def call(name: str, arguments: dict) -> dict:
     """`headron {argv}`, typed `FEATURED` tools, and Mind API tools are the listed tools."""
     arguments = arguments or {}
     if name != TOOL and name not in FEATURED and name not in MIND_API:
+        if mcp_apps.routes(name):
+            return mcp_apps.call(name, arguments)
         return {"content": [{"type": "text", "text": f"no tool '{name}'; tools/list names every one"}], "isError": True}
     try:
         if name == TOOL and "batch" in arguments:
@@ -790,7 +794,7 @@ def handle(message: dict) -> dict | None:
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": tools()}
+        result = {"tools": mcp_apps.listed(tools())}
     elif method == "tools/call":
         _beat()
         result = call(str(params.get("name")), params.get("arguments") or {})
@@ -894,9 +898,14 @@ def _guarded(handler: Callable[[dict], dict | None], message: object) -> dict | 
 
 def self_check() -> int:
     """`--check`: initialize, list, call and refuse once, in process; prints one line per probe."""
+    _app = lambda tool: mcp_apps.APP_TOOL.fullmatch(tool["name"])  # noqa: E731 — paired apps are not probed
     probes = [
         ("initialize", {"protocolVersion": "0"}, lambda r: r["result"]["serverInfo"]["name"] == "Headron MCP"),
-        ("tools/list", {}, lambda r: [t["name"] for t in r["result"]["tools"]] == [TOOL, *FEATURED, *MIND_API]),
+        (
+            "tools/list",
+            {},
+            lambda r: [t["name"] for t in r["result"]["tools"] if not _app(t)] == [TOOL, *FEATURED, *MIND_API],
+        ),
         (
             "tools/call",
             {"name": TOOL, "arguments": {"argv": ["route", "x.py", "--json"]}},

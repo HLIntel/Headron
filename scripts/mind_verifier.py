@@ -33,6 +33,15 @@ PLAN_BATCH = 8  # classes per hosted plan request: the service refuses a longer 
 NAME = re.compile(r"[A-Za-z0-9_.-]{1,128}")
 COMMIT = re.compile(r"[0-9a-f]{40,64}")
 UNREACHABLE = (OSError, http.client.HTTPException)
+CONNECT_SCOPES = ("receipt_verification", "mind_api")
+# OPT-IN, NEVER DEFAULT: apps_read comes with Pro and Team only, and approval refuses the WHOLE pairing when the plan
+# lacks any requested scope. The refusal reaches the approving browser; the device's poll only waits out its code.
+APPS_SCOPE = "apps_read"
+APPS_REFUSED = (
+    "If approval said your plan does not include connected apps (scope_exceeds_plan), "
+    "run connect again without --apps, or upgrade to Pro or Team."
+)
+REPLY_LIMIT = 65536  # bytes of a JSON reply read before it counts as unreadable
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -271,6 +280,19 @@ def _device_path() -> Path:
     return base / "device.json"
 
 
+def paired_device() -> dict[str, Any] | None:
+    """This machine's paired Connect device record, or None when it never paired or the record is unreadable."""
+    path = _device_path()
+    if not path.is_file():
+        return None
+    try:
+        device = json.loads(_read_text(path))
+    except (OSError, ValueError):
+        return None
+    complete = isinstance(device, dict) and device.get("device_id") and device.get("private_pem") and device.get("jwk")
+    return device if complete else None
+
+
 def _save_device(record: dict[str, Any]) -> None:
     path = _device_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -359,6 +381,7 @@ def _json_request(
     method: str = "POST",
     headers: dict[str, str] | None = None,
     timeout: int = 15,
+    limit: int = REPLY_LIMIT,
 ) -> tuple[int, dict[str, Any] | None]:
     req_headers = {"Accept": "application/json", **(headers or {})}
     body = None
@@ -368,11 +391,11 @@ def _json_request(
     req = urllib.request.Request(url, data=body, headers=req_headers, method=method)
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=timeout) as resp:
-            status, raw = resp.status, resp.read(65537)
+            status, raw = resp.status, resp.read(limit + 1)
     except urllib.error.HTTPError as err:
         with err:
-            status, raw = err.code, err.read(65537)
-    if len(raw) > 65536:
+            status, raw = err.code, err.read(limit + 1)
+    if len(raw) > limit:
         return status, None
     try:
         parsed = json.loads(raw)
@@ -381,12 +404,14 @@ def _json_request(
     return status, parsed if isinstance(parsed, dict) else None
 
 
-def _ensure_dpop_token(device: dict[str, Any], origin: str) -> dict[str, Any] | None:
+def _ensure_dpop_token(device: dict[str, Any], origin: str, timeout: int = 15) -> dict[str, Any] | None:
     if device.get("access_token") and time.time() < float(device.get("exp") or 0) - 30:
         return device
     token_url = f"{origin}/api/connect/token"
     proof = _dpop_proof(device["private_pem"], device["jwk"], "POST", token_url)
-    status, data = _json_request(token_url, {"device_id": device["device_id"]}, headers={"DPoP": proof})
+    status, data = _json_request(
+        token_url, {"device_id": device["device_id"]}, headers={"DPoP": proof}, timeout=timeout
+    )
     if status != 200 or not data or not data.get("access_token"):
         return None
     updated = {
@@ -396,6 +421,35 @@ def _ensure_dpop_token(device: dict[str, Any], origin: str) -> dict[str, Any] | 
     }
     _save_device(updated)
     return updated
+
+
+def device_mcp(rpc: dict[str, Any], *, timeout: int, limit: int) -> dict[str, Any] | None:
+    """One JSON-RPC message to the paired device's hosted /mcp under its DPoP-bound token (RFC 9449); the reply or None.
+
+    None is every failure: never paired, a refused origin, renewal refused, unreachable, not 200, an unreadable or
+    over-`limit` body. Each request signs a fresh proof for POST {origin}/mcp: a proof is spent on first use."""
+    device = paired_device()
+    if device is None:
+        return None
+    parsed = urllib.parse.urlsplit(str(device.get("url") or SITE_ORIGIN).strip())
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    if url_refusal(origin):
+        return None
+    try:
+        fresh = _ensure_dpop_token(device, origin, timeout=timeout)
+        if not fresh:
+            return None
+        target = f"{origin}/mcp"
+        proof = _dpop_proof(fresh["private_pem"], fresh["jwk"], "POST", target, fresh["access_token"])
+        headers = {
+            "Authorization": f"DPoP {fresh['access_token']}",
+            "DPoP": proof,
+            "Accept": "application/json, text/event-stream",
+        }
+        status, data = _json_request(target, rpc, headers=headers, timeout=timeout, limit=limit)
+    except (*UNREACHABLE, ValueError, KeyError, subprocess.SubprocessError):
+        return None
+    return data if status == 200 else None
 
 
 def policy_of(text: str) -> object:
@@ -449,27 +503,21 @@ def upload_receipt(
     base_origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else origin
     if refusal := url_refusal(base_origin):
         return False, f"upload url {refusal}"
-    device_file = _device_path()
-    if device_file.is_file():
-        try:
-            device = json.loads(_read_text(device_file))
-        except (OSError, ValueError):
-            device = None
-        if isinstance(device, dict) and device.get("device_id") and device.get("private_pem") and device.get("jwk"):
-            fresh = _ensure_dpop_token(device, base_origin)
-            if not fresh:
-                return False, "paired device token renewal failed; run `headron` connect again"
-            target = f"{base_origin}/api/trust/receipts"
-            proof = _dpop_proof(fresh["private_pem"], fresh["jwk"], "POST", target, fresh["access_token"])
-            body = {"receipt": receipt_data, **extra}
-            status, data = _json_request(
-                target, body, headers={"Authorization": f"DPoP {fresh['access_token']}", "DPoP": proof}
-            )
-            if status == 200 and data:
-                kind = "already recorded" if data.get("duplicate") else "recorded"
-                return True, f"uploaded via paired device ({kind}: {str(data.get('id') or '')[:12]})"
-            err = (data or {}).get("error_description") or (data or {}).get("error") or f"HTTP {status}"
-            return False, f"device upload refused: {err}"
+    if device := paired_device():
+        fresh = _ensure_dpop_token(device, base_origin)
+        if not fresh:
+            return False, "paired device token renewal failed; run `headron` connect again"
+        target = f"{base_origin}/api/trust/receipts"
+        proof = _dpop_proof(fresh["private_pem"], fresh["jwk"], "POST", target, fresh["access_token"])
+        body = {"receipt": receipt_data, **extra}
+        status, data = _json_request(
+            target, body, headers={"Authorization": f"DPoP {fresh['access_token']}", "DPoP": proof}
+        )
+        if status == 200 and data:
+            kind = "already recorded" if data.get("duplicate") else "recorded"
+            return True, f"uploaded via paired device ({kind}: {str(data.get('id') or '')[:12]})"
+        err = (data or {}).get("error_description") or (data or {}).get("error") or f"HTTP {status}"
+        return False, f"device upload refused: {err}"
     key = (os.environ.get("HEADRON_MIND_TOKEN") or os.environ.get("HEADRON_MIND_KEY") or "").strip()
     if key:
         mcp_url = f"{base_origin}/mcp"
@@ -529,9 +577,8 @@ def _connect(args: argparse.Namespace) -> int:
         return 1
     pem, jwk = _generate_p256_key()
     name = (args.name or socket.gethostname() or "headron-cli")[:64]
-    status, start = _json_request(
-        f"{origin}/api/connect/start", {"jwk": jwk, "name": name, "scopes": ["receipt_verification", "mind_api"]}
-    )
+    scopes = [*CONNECT_SCOPES, *([APPS_SCOPE] if args.apps else [])]
+    status, start = _json_request(f"{origin}/api/connect/start", {"jwk": jwk, "name": name, "scopes": scopes})
     if status != 200 or not start or not start.get("device_code"):
         print(f"connect start failed (HTTP {status})", file=sys.stderr)
         return 1
@@ -560,6 +607,9 @@ def _connect(args: argparse.Namespace) -> int:
             outcome["code"] = 0
             return True
         err = (tok or {}).get("error")
+        if err == "scope_exceeds_plan":
+            print(APPS_REFUSED, file=sys.stderr)
+            return True
         if err not in (None, "authorization_pending", "slow_down"):
             print(f"Pairing refused: {err}", file=sys.stderr)
             outcome["code"] = 1
@@ -568,6 +618,8 @@ def _connect(args: argparse.Namespace) -> int:
 
     if not wait_until(_poll, timeout=timeout, interval=interval):
         print("Pairing timed out", file=sys.stderr)
+        if args.apps:
+            print(APPS_REFUSED, file=sys.stderr)
     return int(outcome["code"])
 
 
@@ -614,6 +666,9 @@ def main(argv: list[str] | None = None) -> int:
     connect = commands.add_parser("connect", help="pair this device via RFC 8628 + DPoP with headron.tech")
     connect.add_argument("--url", default=SITE_ORIGIN, help="hosted Headron origin")
     connect.add_argument("--name", default="", help="device label (default hostname)")
+    connect.add_argument(
+        "--apps", action="store_true", help="also let paired agents read your connected Harness apps (Pro/Team)"
+    )
     push = commands.add_parser("push", help="upload a receipt JSON file to hosted Headron workspace")
     push.add_argument("file", help="path to verify.json receipt")
     push.add_argument("--url", default="", help="hosted Headron origin override")
