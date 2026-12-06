@@ -1,0 +1,69 @@
+spec: headron-bridge/1
+id: pypi
+title: PyPI package index
+category: packages
+description: The Python Package Index JSON API. Metadata for a project's latest release or for one version, with its files and requirements.
+keywords: [pypi, python, package, pip, wheel, release, requirements, metadata]
+policy:
+  read_only: true
+  allowed_hosts: [pypi.org]
+  cache_ttl_seconds: 3600
+  max_bytes: 8388608
+  token_cap: 4000
+default_operation: project
+operations:
+  project:
+    description: The latest release's metadata and every released version.
+    transport: json
+    url: https://pypi.org/pypi/{name}/json
+    query_param: name
+    params:
+      name:
+        description: The project name; spelling variants normalise to one.
+        pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$
+        required: true
+        encode: pypi
+    summary:
+      name: info.name
+      version: info.version
+      summary: info.summary
+      requires_python: info.requires_python
+      requires: info.requires_dist
+      license: info.license
+      home: info.project_urls
+    sections:
+      info: info
+      releases: releases
+      urls: urls
+      vulnerabilities: vulnerabilities
+    doctor:
+      params: {name: requests}
+      expect: [info.name, info.version, releases]
+  release:
+    description: One version's metadata, files and known vulnerabilities.
+    transport: json
+    url: https://pypi.org/pypi/{name}/{version}/json
+    query_param: name
+    params:
+      name:
+        description: The project name; spelling variants normalise to one.
+        pattern: ^[A-Za-z0-9]([A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$
+        required: true
+        encode: pypi
+      version:
+        description: The release version.
+        pattern: ^[A-Za-z0-9._+!-]{1,64}$
+        required: true
+    summary:
+      name: info.name
+      version: info.version
+      requires_python: info.requires_python
+      requires: info.requires_dist
+      vulnerabilities: vulnerabilities
+    sections:
+      info: info
+      urls: urls
+      vulnerabilities: vulnerabilities
+    doctor:
+      params: {name: requests, version: 2.31.0}
+      expect: [info.version, urls.0.filename]

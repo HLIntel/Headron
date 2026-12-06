@@ -47,6 +47,10 @@ import agents
 import mcp_apps
 from atlascore import ROOT, atlas
 from commands import command_table
+from mcp_bridge import BRIDGE_API
+from mcp_bridge import bridge_argv as _bridge_argv
+from mcp_bridge import bridge_schema as _bridge_schema
+from mcp_bridge import bridge_tools as _bridge_tools
 from mcp_resources import read as _read_resource
 from mcp_resources import resources as _list_resources
 from mind_verifier import NoRedirect as _NoRedirect
@@ -213,6 +217,7 @@ def tools() -> list[dict]:
         },
         *typed,
         *mind_tools,
+        *(_bridge_tools(ANNOTATIONS) if "bridge" in granted else []),
     ]
 
 
@@ -634,7 +639,7 @@ def _call_hosted_mind_api(name: str, arguments: dict, url: str, key: str | None,
 def call(name: str, arguments: dict) -> dict:
     """`headron {argv}`, typed `FEATURED` tools, and Mind API tools are the listed tools."""
     arguments = arguments or {}
-    if name != TOOL and name not in FEATURED and name not in MIND_API:
+    if name != TOOL and name not in FEATURED and name not in MIND_API and name not in BRIDGE_API:
         if mcp_apps.routes(name):
             return mcp_apps.call(name, arguments)
         return {"content": [{"type": "text", "text": f"no tool '{name}'; tools/list names every one"}], "isError": True}
@@ -669,6 +674,8 @@ def call(name: str, arguments: dict) -> dict:
                 raise ValueError(f"'{TOOL}' takes only 'argv' or 'batch'")
         elif name in MIND_API:
             argv, resolved = _mind_api_argv(name, arguments)
+        elif name in BRIDGE_API:
+            argv = _bridge_argv(name, arguments)
         else:
             argv, resolved = _featured(name, arguments)
     except ValueError as refused:
@@ -678,6 +685,8 @@ def call(name: str, arguments: dict) -> dict:
             if name in FEATURED
             else _mind_api_schema(name)
             if name in MIND_API
+            else _bridge_schema(name)
+            if name in BRIDGE_API
             else _generic_schema()
         )
         return {
@@ -899,12 +908,13 @@ def _guarded(handler: Callable[[dict], dict | None], message: object) -> dict | 
 def self_check() -> int:
     """`--check`: initialize, list, call and refuse once, in process; prints one line per probe."""
     _app = lambda tool: mcp_apps.APP_TOOL.fullmatch(tool["name"])  # noqa: E731 — paired apps are not probed
+    listed = [TOOL, *FEATURED, *MIND_API, *BRIDGE_API]
     probes = [
         ("initialize", {"protocolVersion": "0"}, lambda r: r["result"]["serverInfo"]["name"] == "Headron MCP"),
         (
             "tools/list",
             {},
-            lambda r: [t["name"] for t in r["result"]["tools"] if not _app(t)] == [TOOL, *FEATURED, *MIND_API],
+            lambda r: [t["name"] for t in r["result"]["tools"] if not _app(t)] == listed,
         ),
         (
             "tools/call",

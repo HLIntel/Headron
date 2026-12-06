@@ -85,19 +85,26 @@ def missing(payload: object, paths: tuple[str, ...]) -> list[str]:
     """
     absent: list[str] = []
     for path in paths:
-        node: object = payload
-        for segment in path.split("."):
-            if isinstance(node, dict):
-                node = node.get(segment)
-            elif isinstance(node, (list, tuple)) and segment.isdigit() and int(segment) < len(node):
-                node = node[int(segment)]
-            else:
-                node = None
-            if node is None:
-                break
+        node = at(payload, path)
         if node is None or (isinstance(node, (str, list, tuple, dict)) and len(node) == 0):
             absent.append(path)
     return absent
+
+
+def at(payload: object, path: str) -> object:
+    """The value a dotted path names in a payload, or None. ONE WALKER: `missing` and the interaction
+    bridge's summaries read a path the same way, so a path a doctor probe accepts is one a summary can read."""
+    node: object = payload
+    for segment in path.split("."):
+        if isinstance(node, dict):
+            node = node.get(segment)
+        elif isinstance(node, (list, tuple)) and segment.isdigit() and int(segment) < len(node):
+            node = node[int(segment)]
+        else:
+            return None
+        if node is None:
+            return None
+    return node
 
 
 def answer_or_refuse(who: str, payload: object, paths: tuple[str, ...]) -> None:

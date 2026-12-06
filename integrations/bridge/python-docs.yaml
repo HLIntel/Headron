@@ -1,0 +1,32 @@
+spec: headron-bridge/1
+id: python-docs
+title: Python documentation index
+category: docs
+description: The Sphinx object inventory of the Python standard library documentation. Find where a module, class, function or term is documented and get its URL.
+keywords: [python, docs, documentation, stdlib, standard-library, reference, sphinx, objects.inv, api]
+policy:
+  read_only: true
+  allowed_hosts: [docs.python.org]
+  cache_ttl_seconds: 86400
+  max_bytes: 1048576
+  token_cap: 3000
+default_operation: lookup
+operations:
+  lookup:
+    description: Inventory entries whose name contains the query, exact name first.
+    transport: sphinx_inventory
+    url: https://docs.python.org/{version}/objects.inv
+    query_param: name
+    params:
+      name:
+        description: Part of a documented name, such as pathlib.Path.read_text or asyncio.TaskGroup.
+        pattern: ^[A-Za-z0-9_.:-]{2,120}$
+        required: true
+      version:
+        description: The documentation version, such as 3 or 3.12.
+        pattern: ^3(\.[0-9]{1,2})?$
+        default: "3"
+    filter: {param: name, field: name, limit: 12}
+    doctor:
+      params: {name: pathlib.Path}
+      expect: [0.name, 0.uri]
