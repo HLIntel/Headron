@@ -1,6 +1,6 @@
 # Repository Versioning
 
-Current version: 3.64.1
+Current version: 3.65.0
 
 Version tracks the behavioral and tooling contract — **not the content**. Adding a paragraph to a
 guide is not a version change; changing what the harness enforces, what a route resolves to, or
@@ -152,3 +152,4 @@ commit message carries the detail; this file carries the sentence.
 3.63.0 `headron data calc` recomputes Excel formulas, a GitHub Action runs agentic code verification with hosted Mind planning, Cline and Windsurf adapters ship, a PASS receipt must name its base commit, and `headron-mcp` refuses a bad root inside the `initialize` handshake.
 3.64.0 a SKIP makes the verdict incomplete, receipts refuse mixed PASS/SKIP states, the open-core boundary separates open verification from hosted intelligence, five capability packages organize agent infrastructure, and keyless progressive onboarding eliminates raw credentials.
 3.64.1 repairs repeatable proof modifiers, declares network-capable Mind calls and supports registry startup with the release atlas.
+3.65.0 `headron slice` cuts closed whole-statement slices, effectful microprogram steps run in a killable process boundary, receipts stamp fresh-vs-reused provenance, the Help protocol and test planner land, MCP serves connected Harness apps as read-only tools for a paired device, undeclared gates name their nearest declared gates, and gate reuse keys on toolchain and interpreter identity.
