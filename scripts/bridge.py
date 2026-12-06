@@ -594,7 +594,7 @@ def doctor(provider: str | None = None) -> dict:
 
 
 def _parse(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="headron bridge", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="headron bridge", description=(__doc__ or "").split("\n\n")[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--discover", action="store_true", help="rank providers against --query and --category")
     mode.add_argument("--retrieve", metavar="PROVIDER", help="fetch one operation of a provider")
