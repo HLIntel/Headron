@@ -34,24 +34,24 @@ in [MODEL.md](../MODEL.md). See [ROUTING.md](ROUTING.md) for task and host routi
 | runtime | loads by itself | ~tokens |
 |---|---|---|
 | Claude Code | `CLAUDE.md` | 166 |
-| Codex | `AGENTS.md` | 905 |
-| Cursor | `AGENTS.md` | 905 |
-| opencode | `AGENTS.md` | 905 |
+| Codex | `AGENTS.md` | 951 |
+| Cursor | `AGENTS.md` | 951 |
+| opencode | `AGENTS.md` | 951 |
 | Hermes | `.agent/bootstrap.json` | 693 |
 | any model given a link | `llms.txt` | 959 |
 | any chat assistant | `CHAT.md` | 3,189 |
 | Headron Desktop | `llms.txt` | 959 |
-| Junie | `AGENTS.md` | 905 |
-| Google Antigravity | `AGENTS.md` | 905 |
-| Muse | `AGENTS.md` | 905 |
-| Gemini CLI | `AGENTS.md` | 905 |
-| goose | `AGENTS.md` | 905 |
-| Zed | `AGENTS.md` | 905 |
-| Aider | `AGENTS.md` | 905 |
-| Devin CLI | `AGENTS.md` | 905 |
-| Cline | `AGENTS.md` | 905 |
-| Windsurf | `AGENTS.md` | 905 |
-| Kilo | `AGENTS.md` | 905 |
+| Junie | `AGENTS.md` | 951 |
+| Google Antigravity | `AGENTS.md` | 951 |
+| Muse | `AGENTS.md` | 951 |
+| Gemini CLI | `AGENTS.md` | 951 |
+| goose | `AGENTS.md` | 951 |
+| Zed | `AGENTS.md` | 951 |
+| Aider | `AGENTS.md` | 951 |
+| Devin CLI | `AGENTS.md` | 951 |
+| Cline | `AGENTS.md` | 951 |
+| Windsurf | `AGENTS.md` | 951 |
+| Kilo | `AGENTS.md` | 951 |
 | GitHub Copilot | `.github/copilot-instructions.md` | 406 |
 
 Measured from each file on every build.
