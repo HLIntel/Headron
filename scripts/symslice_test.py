@@ -33,7 +33,7 @@ def _receipt_answer() -> str | None:
     return None
 
 
-def receipt_task_case() -> None:
+def receipt_task_case() -> tuple[str, str]:
     why = _receipt_answer()
     if why:
         raise SystemExit(f"FAIL {why}")
@@ -41,10 +41,10 @@ def receipt_task_case() -> None:
     with mock.patch.object(symslice, "_reads", lambda node: set()):
         if _receipt_answer() is None:
             raise SystemExit("FAIL a slice with no closure still answered: the case cannot see a missing callee")
-    print("  ok    the receipt task's slice runs alone and answers; without closure it cannot")
+    return "the receipt task's slice runs alone and answers; without closure it cannot", "a slice with no closure"
 
 
-def shape_case() -> None:
+def shape_case() -> tuple[str, str]:
     text = (
         "import os\nimport json as j\n\nLIMIT = 3\nUNUSED = 9\n\n"
         "def deco(f):\n    return f\n\n"
@@ -59,10 +59,10 @@ def shape_case() -> None:
         raise SystemExit(f"FAIL the slice lost file order or a decorator:\n{record['source']}")
     if "UNUSED" in record["source"] or "unrelated" in record["source"]:
         raise SystemExit("FAIL the slice carried a statement nothing it answers for reads")
-    print("  ok    closure takes decorators, defaults and imports in file order, and leaves the rest")
+    return "closure takes decorators, defaults and imports in file order, and leaves the rest", "a reordered slice"
 
 
-def exit_case(directory: Path) -> None:
+def exit_case(directory: Path) -> tuple[str, str]:
     (directory / "a.py").write_text("X = 1\n", encoding="utf-8")
     (directory / "bad.py").write_text("def (:\n", encoding="utf-8")
     (directory / "a.yaml").write_text("x: 1\n", encoding="utf-8")
@@ -73,14 +73,16 @@ def exit_case(directory: Path) -> None:
     want = {("a.py", "X"): 0, ("a.py", "Y"): 1, ("bad.py", "X"): 2, ("a.yaml", "x"): 2}
     if got != want:
         raise SystemExit(f"FAIL exits {got}, want {want}: a short or refused slice must not exit 0")
-    print("  ok    found 0, a name not defined 1, unparsable or not Python 2")
+    return "found 0, a name not defined 1, unparsable or not Python 2", "a short slice exiting 0"
 
 
 def run(module: ModuleType | None) -> None:
-    receipt_task_case()
-    shape_case()
     with tempfile.TemporaryDirectory(prefix="symslice-") as directory:
-        exit_case(Path(directory))
+        for proved in (receipt_task_case, shape_case, lambda: exit_case(Path(directory))):
+            name, kills = proved()
+            print(f"  ok    {name}")
+            if module is not None:
+                module.CASES.append((name, kills))
 
 
 if __name__ == "__main__":
