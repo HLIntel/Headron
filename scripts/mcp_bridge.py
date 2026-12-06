@@ -78,8 +78,8 @@ def bridge_schema(name: str) -> dict:
     return {"type": "object", "properties": props, "required": spec["required"], "additionalProperties": False}
 
 
-def bridge_argv(name: str, arguments: dict) -> list[str]:
-    """`bridge <mode>` with each value as `--flag=value`, so no value is ever read as an option."""
+def bridge_argv(name: str, arguments: dict) -> tuple[list[str], dict]:
+    """`bridge <mode>` with each value as `--flag=value`, so no value is ever read as an option; it resolves no path."""
     spec = BRIDGE_API[name]
     if unknown := sorted(set(arguments) - set(spec["props"])):
         raise ValueError(f"'{name}' takes no argument(s) {unknown}")
@@ -107,7 +107,7 @@ def bridge_argv(name: str, arguments: dict) -> list[str]:
         argv.append(f"{flag or spec['mode']}={value}")
     if not any(t.split("=", 1)[0] == spec["mode"] for t in argv):
         argv.append(spec["mode"])
-    return argv + ["--json"]
+    return argv + ["--json"], {}
 
 
 def bridge_tools(annotations: dict) -> list[dict]:

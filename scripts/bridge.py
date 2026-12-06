@@ -31,7 +31,7 @@ again just before the request.
 THE HOST GUARD IS EXACT. A URL is fetched only over https, with no userinfo, no port and no other
 spelling of its host, and only when that host is listed verbatim in the manifest's allowed_hosts. A
 suffix match would admit api.osv.dev.attacker.example; bridge_test.py plants that mutant and others
-(scripts/bridge_mutants.tsv) and each must fail a named case.
+(MUTANTS in that file) and each must fail a named case.
 
 WHAT IT DOES NOT PROVE. That a source is right — only what it said, when, and the hash of the bytes.
 That a cached object is still current past its TTL: a stale entry is refetched, never served.
@@ -108,7 +108,9 @@ def _operation_errors(name: str, op: dict, allowed: list[str], where: str) -> li
         errors.append(f"{where}.url: {reason}")
     in_url = PLACEHOLDER.findall(url)
     in_body = PLACEHOLDER.findall(json.dumps(op.get("body", {})))
-    errors += [f"{where}: placeholder {{{p}}} is not a declared param" for p in sorted(set(in_url + in_body) - set(params))]
+    errors += [
+        f"{where}: placeholder {{{p}}} is not a declared param" for p in sorted(set(in_url + in_body) - set(params))
+    ]
     errors += [
         f"{where}.params.{p}: a URL placeholder must be required or carry a default"
         for p in sorted(set(in_url) & set(params))
@@ -337,7 +339,9 @@ def _prune(objects: Path) -> None:
         return
 
 
-def obtain(manifest: dict, operation: str, url: str, body: bytes | None, *, refresh: bool = False) -> tuple[object, dict]:
+def obtain(
+    manifest: dict, operation: str, url: str, body: bytes | None, *, refresh: bool = False
+) -> tuple[object, dict]:
     """(document, evidence) for one request: from the store while its TTL holds, else fetched and stored."""
     op, policy = manifest["operations"][operation], manifest["policy"]
     method = op.get("method", "GET")
@@ -623,7 +627,10 @@ def _run(args: argparse.Namespace) -> tuple[dict, int]:
             raise Refused(f"--params is not JSON: {exc}") from None
         if not isinstance(params, dict):
             raise Refused("--params is a JSON object")
-        return {"mode": "retrieve", **retrieve(args.retrieve, args.query, params, args.operation, refresh=args.refresh)}, 0
+        return {
+            "mode": "retrieve",
+            **retrieve(args.retrieve, args.query, params, args.operation, refresh=args.refresh),
+        }, 0
     if args.read:
         return {"mode": "read", **read(args.read, args.section, args.offset)}, 0
     return {"mode": "discover", **discover(args.query or "", args.category)}, 0
@@ -639,7 +646,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(record, indent=2, ensure_ascii=False))
     else:
-        print(json.dumps({k: v for k, v in record.items() if k not in ("command", "schema")}, indent=1, ensure_ascii=False))
+        print(
+            json.dumps(
+                {k: v for k, v in record.items() if k not in ("command", "schema")}, indent=1, ensure_ascii=False
+            )
+        )
     return code
 
 
