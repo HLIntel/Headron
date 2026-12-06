@@ -72,7 +72,8 @@ def test_fetch_refuses_before_any_request(module: types.ModuleType = bridge) -> 
             opened.append(request)
             raise AssertionError("a refused URL reached the network")
 
-    saved, module._OPENER = module._OPENER, Opener()
+    saved = module._OPENER
+    setattr(module, "_OPENER", Opener())  # a stub opener; the module attribute is not typed
     try:
         for url in REFUSED:
             try:
@@ -81,7 +82,7 @@ def test_fetch_refuses_before_any_request(module: types.ModuleType = bridge) -> 
                 continue
             raise AssertionError(f"fetch admitted {url}")
     finally:
-        module._OPENER = saved
+        setattr(module, "_OPENER", saved)
     assert not opened, f"{len(opened)} refused URL(s) were opened"
 
 
