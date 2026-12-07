@@ -15,7 +15,6 @@ closed_by: crosscache_test.py
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import hashlib
 import json
 import platform
@@ -27,7 +26,6 @@ from pathlib import Path
 from typing import Any
 
 import atomicfile
-import resilience
 from atlascore import ROOT, resolved_once, text_of
 from safeedit import _git_path
 
@@ -104,7 +102,7 @@ def _read_cache(repo: Path = ROOT) -> dict[str, Any]:
         return {"schema": SCHEMA, "entries": {}}
     try:
         data = json.loads(text_of(path))
-        if data.get("schema") != SCHEMA or not isinstance(data.get("entries"), dict):
+        if not isinstance(data, dict) or data.get("schema") != SCHEMA or not isinstance(data.get("entries"), dict):
             return {"schema": SCHEMA, "entries": {}}
         return data
     except (OSError, json.JSONDecodeError):
@@ -126,22 +124,11 @@ def _locked(repo: Path = ROOT) -> Iterator[None]:
     than hang a run some other writer is holding.
     """
     lock = cache_path(repo).with_name("headron-execution-cache.lock")
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    with lock.open("w") as handle:
-
-        def acquire() -> bool:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                return True
-            except BlockingIOError:
-                return False
-
-        if not resilience.wait_until(acquire, timeout=LOCK_WAIT_SECONDS, interval=0.01):
-            raise TimeoutError(f"cache write lock is held elsewhere: {lock}")
-        try:
+    try:
+        with atomicfile.locked(lock, timeout=LOCK_WAIT_SECONDS):
             yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    except TimeoutError as exc:
+        raise TimeoutError(f"cache write lock is held elsewhere: {lock}") from exc
 
 
 def _prune_to(entries: dict[str, Any], max_entries: int) -> int:

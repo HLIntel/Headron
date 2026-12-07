@@ -9,16 +9,39 @@ from pathlib import Path
 
 from atlascore import ROOT, ls_files
 
+CHUNK_BYTES = 65536
+
 
 def _input_names(root: Path) -> list[bytes]:
     names = ls_files(root, flags=("--cached", "--others", "--exclude-standard"))
     return sorted(name.encode("utf-8", "surrogateescape") for name in names)
 
 
+def _update_field(digest: hashlib._Hash, field: bytes) -> None:
+    digest.update(len(field).to_bytes(8, "big"))
+    digest.update(field)
+
+
+def _update_streamed_content(digest: hashlib._Hash, prefix: bytes, path: Path, expected_size: int) -> None:
+    digest.update((len(prefix) + expected_size).to_bytes(8, "big"))
+    if prefix:
+        digest.update(prefix)
+    read_bytes = 0
+    with path.open("rb") as handle:
+        while chunk := handle.read(CHUNK_BYTES):
+            read_bytes += len(chunk)
+            if read_bytes > expected_size:
+                raise OSError(f"verification input grew while reading: {path}")
+            digest.update(chunk)
+    if read_bytes != expected_size:
+        raise OSError(f"verification input shrank while reading: {path}")
+
+
 def _digest(root: Path, names: list[bytes]) -> str:
     digest = hashlib.sha256(b"headron-verification-inputs-v2\0")
     for raw in names:
         path = root / os.fsdecode(raw)
+        streamed: tuple[bytes, int] | None = None
         try:
             info = path.lstat()
         except FileNotFoundError:
@@ -29,20 +52,24 @@ def _digest(root: Path, names: list[bytes]) -> str:
                 kind = b"symlink"
                 target = os.fsencode(os.readlink(path))
                 if path.is_file():
-                    target_bytes = path.read_bytes()
-                    content = len(target).to_bytes(8, "big") + target + target_bytes
-                    mode = stat.S_IMODE(path.stat().st_mode)
+                    target_stat = path.stat()
+                    mode = stat.S_IMODE(target_stat.st_mode)
+                    streamed = (len(target).to_bytes(8, "big") + target, target_stat.st_size)
+                    content = b""
                 elif not path.exists():
                     content = len(target).to_bytes(8, "big") + target
                 else:
                     raise ValueError(f"unsupported verification symlink target: {path}")
             elif stat.S_ISREG(info.st_mode):
-                kind, content = b"file", path.read_bytes()
+                kind, streamed, content = b"file", (b"", info.st_size), b""
             else:
                 raise ValueError(f"unsupported verification input: {path}")
-        for field in (raw, kind, str(mode).encode(), content):
-            digest.update(len(field).to_bytes(8, "big"))
-            digest.update(field)
+        for field in (raw, kind, str(mode).encode()):
+            _update_field(digest, field)
+        if streamed is not None:
+            _update_streamed_content(digest, streamed[0], path, streamed[1])
+        else:
+            _update_field(digest, content)
     return digest.hexdigest()
 
 

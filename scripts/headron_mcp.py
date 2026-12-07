@@ -44,6 +44,7 @@ from collections.abc import Callable
 from typing import Any
 
 import agents
+import gaterunner
 import mcp_apps
 import mcp_bridge
 from atlascore import ROOT, atlas
@@ -88,9 +89,8 @@ UNOFFERED = {
     "init": "it writes agent wiring files and runs declared checks; use the CLI",
 }
 TIMEOUT = 600
-# A CALL'S OUTPUT IS BOUNDED (3.54.x): a command printing without end grew this process's memory and the
-# client's reply alike. Past the cap the rest is drained and dropped, and the text says so.
 MAX_OUTPUT = 1 << 20
+MAX_RPC_BYTES = 1 << 20
 # Hints for a client's UI only — a client must treat them as untrusted, so the guarantee stays the construction.
 ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 
@@ -514,6 +514,18 @@ def _forked(argv: list[str]) -> subprocess.CompletedProcess:
     return subprocess.CompletedProcess(argv, os.waitstatus_to_exitcode(status), *text)
 
 
+def _spawned(argv: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Spawn atlas.py in a subprocess using bounded streaming pipe capture."""
+    res = gaterunner.run(
+        [sys.executable, str(ROOT / "scripts" / "atlas.py"), *argv],
+        timeout=TIMEOUT,
+        env=env,
+        keep=MAX_OUTPUT * 4 + 4,
+        keep_head=True,
+    )
+    return subprocess.CompletedProcess(argv, res.returncode, res.stdout, res.stderr)
+
+
 def _bounded(text: str) -> str:
     """One stream as the client receives it: whole, or its first MAX_OUTPUT characters and a note saying so."""
     if len(text) <= MAX_OUTPUT:
@@ -558,6 +570,10 @@ def _mind_api_argv(name: str, arguments: dict) -> tuple[list[str], dict]:
         if resolved_files:
             resolved["files"] = resolved_files
     return argv + ["--json"], resolved
+
+
+def _hosted_error(msg: str) -> dict:
+    return {"content": [{"type": "text", "text": msg}], "structuredContent": {"exit": 1, "text": msg}, "isError": True}
 
 
 def _call_hosted_mind_api(name: str, arguments: dict, url: str, key: str | None, resolved: dict) -> dict:
@@ -612,26 +628,11 @@ def _call_hosted_mind_api(name: str, arguments: dict, url: str, key: str | None,
             }
     except urllib.error.HTTPError as err:
         err.close()
-        msg = f"hosted Mind API HTTP {err.code}"
-        return {
-            "content": [{"type": "text", "text": msg}],
-            "structuredContent": {"exit": 1, "text": msg},
-            "isError": True,
-        }
+        return _hosted_error(f"hosted Mind API HTTP {err.code}")
     except urllib.error.URLError:
-        msg = "hosted Mind API connection failed"
-        return {
-            "content": [{"type": "text", "text": msg}],
-            "structuredContent": {"exit": 1, "text": msg},
-            "isError": True,
-        }
+        return _hosted_error("hosted Mind API connection failed")
     except Exception:  # noqa: BLE001
-        msg = "hosted Mind API returned an invalid or unavailable response"
-        return {
-            "content": [{"type": "text", "text": msg}],
-            "structuredContent": {"exit": 1, "text": msg},
-            "isError": True,
-        }
+        return _hosted_error("hosted Mind API returned an invalid or unavailable response")
 
 
 def call(name: str, arguments: dict) -> dict:
@@ -704,15 +705,8 @@ def call(name: str, arguments: dict) -> dict:
         except ValueError as refused:
             return {"content": [{"type": "text", "text": str(refused)}], "isError": True}
         if argv[0] not in granted:
-            return {
-                "content": [
-                    {
-                        "type": "text",
-                        "text": f"'{argv[0]}' is not granted to this agent; HEADRON_MCP_VERBS narrows the verbs it is offered",
-                    }
-                ],
-                "isError": True,
-            }
+            msg = f"'{argv[0]}' is not granted to this agent; HEADRON_MCP_VERBS narrows the verbs it is offered"
+            return {"content": [{"type": "text", "text": msg}], "isError": True}
     if argv[0] == "mind":
         try:
             _verify_mind_key()
@@ -731,14 +725,8 @@ def call(name: str, arguments: dict) -> dict:
             # fork() from a ThreadPoolExecutor worker can inherit a locked interpreter state.
             # Batch workers take the portable subprocess path; main-thread calls retain the warm fast path.
             if _forkable() and threading.current_thread() is threading.main_thread()
-            else subprocess.run(
-                [sys.executable, str(ROOT / "scripts" / "atlas.py"), *argv],
-                env={k: v for k, v in os.environ.items() if k not in _OMIT_ENV} | {"HEADRON_READ_ONLY": "1"},  # noqa: S603
-                stdin=subprocess.DEVNULL,  # the client's JSON-RPC stream is ours: a `--hook` child read it and hung the session
-                capture_output=True,
-                text=True,
-                timeout=TIMEOUT,
-                check=False,
+            else _spawned(
+                argv, env={k: v for k, v in os.environ.items() if k not in _OMIT_ENV} | {"HEADRON_READ_ONLY": "1"}
             )
         )
     except subprocess.TimeoutExpired:
@@ -979,7 +967,15 @@ def serve(handler: Callable[[dict], dict | None] | None = None) -> int:
         except OSError as exc:
             print(f"headron-mcp: HEADRON_CLIENT_DIR '{base}' is not a usable directory: {exc}", file=sys.stderr)
             return 2
-    for line in sys.stdin:
+    while line := sys.stdin.readline(MAX_RPC_BYTES + 1):
+        if len(line) > MAX_RPC_BYTES:
+            if not line.endswith("\n"):
+                while (tail := sys.stdin.readline(MAX_RPC_BYTES + 1)) and not tail.endswith("\n"):
+                    pass
+            reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "request exceeds maximum size"}}
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+            continue
         if not line.strip():
             continue
         try:

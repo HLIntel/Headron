@@ -20,7 +20,17 @@ from __future__ import annotations
 import contextlib
 import os
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
+
+import resilience
+
+fcntl: Any
+try:
+    import fcntl
+except ImportError:  # pragma: no cover — Windows lacks fcntl; advisory POSIX locking only
+    fcntl = None
 
 
 def _sync_directory(directory: Path) -> None:
@@ -58,3 +68,28 @@ def move(source: Path | str, target: Path | str) -> None:
     """Rename `source` onto `target`, durably. A missing source raises FileNotFoundError: a lost claim race says so."""
     os.replace(source, target)
     _sync_directory(Path(target).parent)
+
+
+@contextlib.contextmanager
+def locked(lock_path: Path | str, timeout: float = 10.0) -> Iterator[None]:
+    """Serialize one read-modify-write cycle on a sidecar lock file (POSIX flock)."""
+    lock = Path(lock_path)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("w") as handle:
+        if fcntl is None:
+            yield
+            return
+
+        def acquire() -> bool:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except BlockingIOError:
+                return False
+
+        if not resilience.wait_until(acquire, timeout=timeout, interval=0.01):
+            raise TimeoutError(f"write lock is held elsewhere: {lock}")
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)

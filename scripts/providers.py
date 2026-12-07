@@ -14,7 +14,7 @@ gets through means the declared pace is too high — lower it here; never answer
 A 402 means the window's budget is gone, and resilience latches the breaker for the run.
 
 WHAT IT DOES NOT PROVE. That siblings on the same credential back off: a vendor sees the SUM of every
-process on a key. Prefer a key no other job holds; the NVIDIA entry skips the first key for that reason.
+process on a key. Prefer a key no other job holds.
 """
 
 from __future__ import annotations
@@ -63,8 +63,7 @@ _CLI_SYSTEM = "You have no tools and cannot read files. Answer only from the tex
 PROVIDERS: dict[str, dict] = {
     # ANY LOCAL OPENAI-COMPATIBLE ROUTER, at the address its owner sets — Headron names no particular one.
     "router": {
-        "url": os.environ.get("HEADRON_ROUTER_URL", "http://127.0.0.1:8799/v1/chat/completions"),
-        "headers": {"X-Client": "antigravity"},
+        "url": os.environ.get("HEADRON_ROUTER_URL", "http://127.0.0.1:8000/v1/chat/completions"),
         "keys": [],
         "rpm": 120,
     },
@@ -78,11 +77,7 @@ PROVIDERS: dict[str, dict] = {
         "keys": ["OPENROUTER_API_KEY", "OPENROUTER_API_KEY_FREE", "OPENROUTER_API_KEY_PRIMARY"],
         "rpm": 6,
     },
-    "nvidia": {
-        "url": "https://integrate.api.nvidia.com/v1/chat/completions",
-        "keys": ["NVIDIA_API_KEY_4", "NVIDIA_API_KEY_2", "NVIDIA_API_KEY_3"],
-        "rpm": 30,
-    },
+    "nvidia": {"url": "https://integrate.api.nvidia.com/v1/chat/completions", "keys": ["NVIDIA_API_KEY"], "rpm": 30},
     "groq": {"url": "https://api.groq.com/openai/v1/chat/completions", "keys": ["GROQ_API_KEY"], "rpm": 25},
     "cerebras": {"url": "https://api.cerebras.ai/v1/chat/completions", "keys": ["CEREBRAS_API_KEY"], "rpm": 25},
     "sambanova": {"url": "https://api.sambanova.ai/v1/chat/completions", "keys": ["SAMBANOVA_API_KEY"], "rpm": 15},

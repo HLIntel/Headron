@@ -605,6 +605,8 @@ def run(module: ModuleType) -> None:
                 and not _refused(numeric_receipt)
                 and not receipt.verify_bytes(json.dumps(numeric_receipt).encode())
                 and bool(receipt.verify_bytes(("[" * 2000 + "]" * 2000).encode()))
+                and bool(receipt.verify_bytes(b'{"schema":2,"kind":"headron.receipt","verdict":NaN}'))
+                and bool(receipt.verify_bytes(b" " * (receipt.MAX_RECEIPT_BYTES + 1)))
                 and all(_refused(item) and receipt.verify_bytes(json.dumps(item).encode()) for item in malformed),
                 (schema_ok, schema_refuses),
             ),

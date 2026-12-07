@@ -31,6 +31,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import IO, Any
 
+import atomicfile
 import receipt
 import resilience
 from atlascore import ROOT, atlas, changed_paths, diff_names, resolved_once, text_of
@@ -209,9 +210,9 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
 
 def write_evidence(passed: dict[str, dict]) -> None:
     """The PASS rows, each carrying its proof scope; bounded by the done set, never by runs. A FAIL never becomes proof."""
-    _evidence_path().write_text(
-        json.dumps({"schema": EVIDENCE_SCHEMA, "rows": passed}, indent=1) + "\n", encoding="utf-8"
-    )
+    target = _evidence_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    atomicfile.write_text(target, json.dumps({"schema": EVIDENCE_SCHEMA, "rows": passed}, indent=1) + "\n")
 
 
 def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
@@ -669,19 +670,27 @@ def learn(rows: list[dict]) -> list[str]:
     from safeedit import _git_path  # noqa: PLC0415
 
     store = _git_path("headron-lessons.json")
-    try:
-        lessons = json.loads(text_of(store)) if store.is_file() else {}
-    except (OSError, json.JSONDecodeError):
-        # A killed run's truncated write resets the count, never the run: a crash here loses the verdict (3.56.0).
-        lessons = {}
     # ONE COUNT PER CAUSE PER RUN: twelve files failing one gate for one reason is one lesson; a new number is no new cause.
     failed = [r for r in rows if r["verdict"] == "FAIL"]
     seen = {f"{r['id'].split(':')[0]} :: {re.sub(r'[0-9]+', 'N', r.get('why', ''))[:90]}" for r in failed}
-    for key in seen:
-        lessons[key] = lessons.get(key, 0) + 1
-    lessons = dict(sorted(lessons.items(), key=lambda kv: -kv[1])[:LESSONS_CAP])
+
+    def _update_lessons() -> dict[str, int]:
+        try:
+            raw_lessons = json.loads(text_of(store)) if store.is_file() else {}
+            data = raw_lessons if isinstance(raw_lessons, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            # A killed run's truncated write resets the count, never the run: a crash here loses the verdict (3.56.0).
+            data = {}
+        for key in seen:
+            data[key] = data.get(key, 0) + 1
+        return dict(sorted(data.items(), key=lambda kv: -kv[1])[:LESSONS_CAP])
+
     if not os.environ.get("HEADRON_READ_ONLY"):  # the MCP route reads; a NOT RUN suite must not count as a lesson
-        store.write_text(json.dumps(lessons, indent=1), encoding="utf-8")
+        with atomicfile.locked(store.with_name(store.name + ".lock")):
+            lessons = _update_lessons()
+            atomicfile.write_text(store, json.dumps(lessons, indent=1))
+    else:
+        lessons = _update_lessons()
     return [k for k in seen if lessons[k] >= 2]
 
 
@@ -944,9 +953,10 @@ def report(
     # THE LAST VERDICT OUTLIVES THE PROCESS (3.19.0): `headron resume` reads it, so an agent picking up a lane
     # knows which gate failed without re-running everything. A runtime store inside .git, never tracked.
     if not os.environ.get("HEADRON_READ_ONLY"):  # an MCP verify's exit 2 overwrote the lane's real PASS
-        marker.write_text(
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        atomicfile.write_text(
+            marker,
             json.dumps({"exit": code, "rows": rows, "measured": measured, "telemetry": telemetry} | (binding or {})),
-            encoding="utf-8",
         )
         import agents  # noqa: PLC0415
 

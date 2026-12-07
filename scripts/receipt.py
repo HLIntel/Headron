@@ -103,6 +103,11 @@ CHECK_KEYS_V2 = CHECK_KEYS | {"evidence_digest"}
 EVIDENCE_EXCLUDES = frozenset(("duration_ms", "evidence_digest"))
 FILE_TOUCHED_KEYS = frozenset(("path", "change_class", "lines_added", "lines_removed"))
 FINDING_WHY_CAP = 200
+MAX_RECEIPT_BYTES = 4 << 20
+
+
+def _reject_nonfinite(token: str) -> Any:
+    raise ValueError(f"non-finite JSON number {token!r}")
 
 
 def _non_bool_int(value: object) -> bool:
@@ -213,7 +218,7 @@ def verdict_of(states: list[str]) -> str:
 
 
 def canonical(obj: object) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False).encode("utf-8")
 
 
 def digest(obj: object) -> str:
@@ -447,8 +452,10 @@ def verify_computation_receipt(receipt: dict) -> list[str]:
 
 def verify_bytes(data: bytes) -> list[str]:
     """Each finding against a receipt's own bytes; an empty list means intact. Reads no repository."""
+    if len(data) > MAX_RECEIPT_BYTES:
+        return [f"receipt exceeds {MAX_RECEIPT_BYTES} bytes"]
     try:
-        receipt = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_pairs)
+        receipt = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_pairs, parse_constant=_reject_nonfinite)
     except (UnicodeDecodeError, ValueError, RecursionError) as error:
         return [f"not a JSON receipt: {error}"]
     if not isinstance(receipt, dict):

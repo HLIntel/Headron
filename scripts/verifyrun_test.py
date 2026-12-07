@@ -566,6 +566,7 @@ def input_stability_case(module: ModuleType | SimpleNamespace) -> None:
 def input_identity_case(module: ModuleType | SimpleNamespace) -> None:
     """Ambiguous byte boundaries, modes and symlink targets must not reuse evidence."""
     import verify
+    import verifyinputs
 
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
@@ -585,7 +586,16 @@ def input_identity_case(module: ModuleType | SimpleNamespace) -> None:
         a.unlink()
         a.write_bytes(b"y")
         regular = verify._digest(root, [b"a"])
-    if joined == split or ordinary == executable or link == regular:
+        large = root / "large"
+        large.write_bytes(b"0123456789abcdef" * 10000)
+        whole_large = verify._digest(root, [b"large"])
+        saved_chunk = verifyinputs.CHUNK_BYTES
+        verifyinputs.CHUNK_BYTES = 1024
+        try:
+            chunked_large = verify._digest(root, [b"large"])
+        finally:
+            verifyinputs.CHUNK_BYTES = saved_chunk
+    if joined == split or ordinary == executable or link == regular or whole_large != chunked_large:
         raise SystemExit("FAIL distinct repository states shared a verification input identity")
     module.CASES.append(("input identity binds boundaries, modes and symlinks", "different trees share cached proof"))
     print("  ok    input identity distinguishes boundaries, modes and symlinks")
