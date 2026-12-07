@@ -69,7 +69,7 @@ def workers() -> int:
 def slot_count() -> int:
     raw = os.environ.get("HEADRON_SLOTS", "")
     if not raw:
-        return max(1, (os.cpu_count() or 1) // (2 * workers()))
+        return min(MAX_SLOTS, max(1, (os.cpu_count() or 1) // (2 * workers())))
     if not raw.isascii() or not raw.isdigit() or not 1 <= int(raw) <= MAX_SLOTS:
         raise SystemExit(f"slot: HEADRON_SLOTS={raw!r} is not an integer in 1..{MAX_SLOTS}; refusing to guess")
     return int(raw)
@@ -127,8 +127,8 @@ def idle_floor() -> float:
         value = float(raw) if raw else IDLE_FLOOR
     except ValueError:
         raise SystemExit(f"slot: HEADRON_SLOT_IDLE={raw!r} is not a number; refusing to guess a floor") from None
-    if not math.isfinite(value):
-        raise SystemExit(f"slot: HEADRON_SLOT_IDLE={raw!r} must be finite; refusing to guess a floor")
+    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise SystemExit(f"slot: HEADRON_SLOT_IDLE={raw!r} must be in [0, 1]; refusing to guess a floor")
     return value
 
 
@@ -139,6 +139,8 @@ def spare_cores(
     floor = idle_floor()
     if floor <= 0:
         return True  # the operator's (or a test's) explicit "do not measure"
+    if floor >= 1.0:
+        return False  # a 100% idle floor leaves zero headroom for an additional slot
     share = idle_share(read, wait)
     return share is not None and share >= floor
 
