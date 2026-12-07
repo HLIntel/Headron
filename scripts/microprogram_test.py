@@ -40,6 +40,13 @@ def result_contract_cases(module: ModuleType) -> None:
     serialized["output"]["items"].append(3)
     if isolated.output != {"items": [1]} or isolated.receipt != {"tags": ["a"]}:
         raise SystemExit(f"FAIL micro result: shared mutable output/receipt leaked: {isolated.to_dict()}")
+    try:
+        assert isolated.receipt is not None
+        isolated.receipt["tags"].append("mut")
+    except TypeError:
+        pass
+    else:
+        raise SystemExit("FAIL micro result: evidence-bearing receipt remained mutable")
     held = microprogram.MicroResult("p", "1", "ok", confidence=None, evidence_refs=["a.py"])  # pyright: ignore[reportArgumentType] - a list must be frozen
     if held.evidence_refs != ("a.py",) or not held.actionable:
         raise SystemExit(f"FAIL micro result: evidence {held.evidence_refs!r} not frozen, or ok not actionable")

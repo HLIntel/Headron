@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any
 
 # THE STATUSES, AND WHAT A CALLER MAY DO WITH EACH. Only "ok" may be acted on; the other three
@@ -26,6 +27,75 @@ STATUSES: dict[str, str] = {
     "error": "the program raised; evidence names the exception, output is None",
 }
 ACTIONABLE = "ok"
+
+
+class _FrozenContainer:
+    """Shared read-only guard and pickle reconstruction for evidence-bearing containers."""
+
+    _thaw_type: type[Any]
+
+    def _readonly(self, *_args: object, **_kwargs: object) -> Any:
+        raise TypeError("evidence structure is immutable")
+
+    def __reduce__(self) -> tuple[Any, tuple[Any]]:
+        return (self.__class__, (self._thaw_type(self),))
+
+
+class _FrozenDict(_FrozenContainer, dict):
+    """JSON-serializable read-only dict wrapper for evidence-bearing receipt structures."""
+
+    _thaw_type = dict
+    __setitem__ = __delitem__ = pop = popitem = clear = update = setdefault = _FrozenContainer._readonly  # type: ignore[assignment]
+
+
+class _FrozenList(_FrozenContainer, list):
+    """JSON-serializable read-only list wrapper preserving list equality semantics."""
+
+    _thaw_type = list
+    __setitem__ = __delitem__ = append = extend = insert = pop = remove = clear = sort = reverse = (
+        _FrozenContainer._readonly
+    )  # type: ignore[assignment]
+
+
+_ATOMIC = (str, int, float, bool, bytes, Decimal, type(None), tuple, frozenset, _FrozenDict, _FrozenList)
+
+
+def _freeze_evidence(value: Any) -> Any:
+    """Recursively freeze evidence dicts/lists without deepcopy overhead on immutable scalars."""
+    if isinstance(value, _ATOMIC):
+        return value
+    if isinstance(value, dict):
+        frozen = _FrozenDict()
+        setitem = dict.__setitem__
+        for k, v in value.items():
+            setitem(frozen, k, _freeze_evidence(v))
+        return frozen
+    if isinstance(value, list):
+        return _FrozenList(_freeze_evidence(v) for v in value)
+    if isinstance(value, set):
+        return frozenset(_freeze_evidence(v) for v in value)
+    try:
+        return copy.deepcopy(value)
+    except TypeError:
+        return value
+
+
+def _clone_output(value: Any) -> Any:
+    """Selectively copy mutable output containers while skipping immutable primitives and non-copyables."""
+    if isinstance(value, (str, int, float, bool, bytes, Decimal, type(None), frozenset, _FrozenDict, _FrozenList)):
+        return value
+    if isinstance(value, dict):
+        return {k: _clone_output(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clone_output(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_clone_output(v) for v in value)
+    if isinstance(value, set):
+        return {_clone_output(v) for v in value}
+    try:
+        return copy.deepcopy(value)
+    except TypeError:
+        return value
 
 
 @dataclass(frozen=True)
@@ -56,12 +126,11 @@ class MicroResult:
             raise ValueError(f"confidence {self.confidence!r} is outside [0, 1]")
         if self.status != ACTIONABLE and not (self.next or "").strip():
             raise ValueError(f"status {self.status!r} names no next step; every non-ok result says what to try next")
-        # frozen does not deep-freeze: a list passed as evidence or mutable dicts would stay mutable.
         object.__setattr__(self, "evidence_refs", tuple(str(ref) for ref in self.evidence_refs))
         if self.output is not None:
-            object.__setattr__(self, "output", copy.deepcopy(self.output))
+            object.__setattr__(self, "output", _clone_output(self.output))
         if self.receipt is not None:
-            object.__setattr__(self, "receipt", copy.deepcopy(self.receipt))
+            object.__setattr__(self, "receipt", _freeze_evidence(self.receipt))
 
     @property
     def actionable(self) -> bool:
@@ -72,12 +141,12 @@ class MicroResult:
             "program": self.program,
             "version": self.version,
             "status": self.status,
-            "output": copy.deepcopy(self.output),
+            "output": _clone_output(self.output),
             "confidence": self.confidence,
             "evidence_refs": list(self.evidence_refs),
             "next": self.next,
             "elapsed_ms": self.elapsed_ms,
         }
         if self.receipt is not None:
-            result["receipt"] = copy.deepcopy(self.receipt)
+            result["receipt"] = self.receipt
         return result

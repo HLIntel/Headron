@@ -1,80 +1,79 @@
 {
-  "events": 4788,
+  "events": 5263,
   "broken_chains": 1,
-  "refusals": 1202,
-  "gate_refusals": 176,
+  "refusals": 1235,
+  "gate_refusals": 217,
   "refusal_shapes": 38,
-  "refires": 685,
+  "refires": 695,
   "refusals_by_control": {
     "unattributed": 1113,
-    "audit": 89
+    "audit": 122
   },
   "refires_by_control": {
     "unattributed": 656,
-    "audit": 29
+    "audit": 39
   },
-  "refusals_without_session": 146,
-  "verify_runs": 1185,
-  "verify_pass": 218,
-  "verify_fail": 967,
+  "refusals_without_session": 164,
+  "verify_runs": 1217,
+  "verify_pass": 220,
+  "verify_fail": 997,
   "verify_exit_codes": {
-    "0": 218,
-    "1": 680,
-    "2": 287
+    "0": 220,
+    "1": 708,
+    "2": 289
   },
-  "verify_other_nonzero": 287,
+  "verify_other_nonzero": 289,
   "verify_check_verdicts": {
-    "PASS": 10933,
-    "REUSED": 1300,
-    "FAIL": 1550,
-    "NOT RUN": 8788
+    "PASS": 11385,
+    "REUSED": 1321,
+    "FAIL": 1608,
+    "NOT RUN": 8953
   },
   "verify_measurements": {
     "wall_seconds": {
-      "runs": 323,
-      "total": 64106.52
+      "runs": 355,
+      "total": 74152.1
     },
     "spared_seconds": {
-      "runs": 1,
-      "total": 0
+      "runs": 33,
+      "total": 455.9
     },
     "duplicate_checks_avoided": {
-      "runs": 1,
-      "total": 0
+      "runs": 33,
+      "total": 2
     }
   },
-  "verify_runs_with_split_gate_lists": 318,
+  "verify_runs_with_split_gate_lists": 350,
   "verify_failed_gates": {
-    "unpushed_bound": 69,
-    "contract": 60,
+    "unpushed_bound": 94,
+    "contract": 70,
     "compiler_or_typechecker": 47,
     "unit_tests": 46,
     "formatter": 45,
-    "planted_suite": 33,
-    "typecheck": 18,
-    "input_stability": 18,
+    "planted_suite": 40,
+    "input_stability": 21,
+    "typecheck": 19,
     "own_enforcement": 13,
-    "format": 7,
-    "other": 6,
-    "lint": 4
+    "format": 9,
+    "other": 8,
+    "lint": 6
   },
   "verify_not_run_gates": {
-    "secret_scan": 70,
-    "unit_tests": 52,
-    "planted_suite": 52,
-    "agent_controls": 51,
-    "artifacts_tests": 51,
-    "cidrift": 51,
-    "cli_smoke": 51,
-    "code_shape": 51,
-    "context_cost": 51,
-    "examples": 51,
-    "format": 51,
-    "index_check": 51
+    "secret_scan": 78,
+    "planted_suite": 60,
+    "agent_controls": 59,
+    "artifacts_tests": 59,
+    "cidrift": 59,
+    "cli_smoke": 59,
+    "code_shape": 59,
+    "context_cost": 59,
+    "examples": 59,
+    "format": 59,
+    "index_check": 59,
+    "invariants": 59
   },
   "verify_chronic_not_run": [
     "secret_scan",
-    "unit_tests",
     "planted_suite",
     "agent_controls",
     "artifacts_tests",
@@ -94,45 +93,46 @@
     "typecheck",
     "workflow_audit",
     "workflow_lint",
+    "unit_tests",
     "formatter",
     "compiler_or_typechecker",
     "changed_files",
     "other"
   ],
-  "verify_gaps_held": 287,
+  "verify_gaps_held": 289,
   "verify_clean_with_gap": 0,
-  "sessions_failed": 51,
-  "sessions_recovered": 20,
-  "lessons_served": 947,
-  "lessons_shown": 1397,
-  "lesson_shapes": 101,
-  "lands": 681,
-  "lands_armed": 451,
-  "lands_not_armed": 230,
-  "landing_retries": 70,
+  "sessions_failed": 60,
+  "sessions_recovered": 21,
+  "lessons_served": 1016,
+  "lessons_shown": 1503,
+  "lesson_shapes": 103,
+  "lands": 720,
+  "lands_armed": 481,
+  "lands_not_armed": 239,
+  "landing_retries": 75,
   "lands_refused_by_reason": {
     "unrecorded": 59,
-    "replay": 67,
+    "replay": 74,
     "rebase": 3,
-    "gate": 28,
+    "gate": 29,
     "merge": 1,
     "diverged": 1
   },
-  "sessions_ended": 597,
-  "events_without_session": 1660,
-  "events_without_task": 4788,
+  "sessions_ended": 858,
+  "events_without_session": 1957,
+  "events_without_task": 5263,
   "months": 4,
   "current_months": 3,
   "archived_months": 1,
   "reporting_window": "all readable field streams (current and archived)",
-  "measured_at": "3.64.0",
+  "measured_at": "3.65.0",
   "headline": {
-    "verifications": 1185,
-    "clean_verifications": 218,
-    "refusals": 1202,
-    "landings": 681,
-    "lessons": 947,
-    "sessions": 597
+    "verifications": 1217,
+    "clean_verifications": 220,
+    "refusals": 1235,
+    "landings": 720,
+    "lessons": 1016,
+    "sessions": 858
   },
   "headline_dropped": {},
   "accepted_broken_chains": 1,

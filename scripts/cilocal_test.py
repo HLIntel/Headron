@@ -405,7 +405,7 @@ def run_cases(module: ModuleType, base: Path) -> None:
         serial.returncode == 0 and "::: started" not in serial.stdout,
     )
     repo, shared = _repo(base, "loaded", ALONE)
-    loaded = _ci(repo, shared, HEADRON_SLOT_IDLE="2")
+    loaded = _ci(repo, shared, HEADRON_SLOT_IDLE="1")
     _case(
         module,
         "on a machine with no spare cores, units run one at a time and still pass",

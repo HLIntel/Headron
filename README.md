@@ -147,7 +147,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 | Instrument | Recorded result |
 | :--- | :--- |
 | Enforcement | 31/31 breaks refused across 20 toolchains; **937** declared planted cases |
-| Verification outcomes | 22,571 checks: 10,933 PASS, 1,300 REUSED, 1,550 FAIL, 8,788 NOT RUN. Of 1,185 runs, 218 were clean, 680 failed, and 287 were incomplete. 287 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
+| Verification outcomes | 23,267 checks: 11,385 PASS, 1,321 REUSED, 1,608 FAIL, 8,953 NOT RUN. Of 1,217 runs, 220 were clean, 708 failed, and 289 were incomplete. 289 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | Free-model screen, 18 lanes answered (contract 3.63.0, 22 tasks) | on the 138 tasks both arms answered: with Headron 115/138; blind 58/138 |

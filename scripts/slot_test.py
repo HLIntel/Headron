@@ -10,7 +10,9 @@ import sys
 import tempfile
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
+import slot
 from resilience import wait_until
 
 SLOT = str(Path(__file__).resolve().parent / "slot.py")
@@ -142,8 +144,8 @@ def second_slot_case() -> None:
         try:
             if not wait_until(lambda: lock.exists() and lock.read_text().startswith("pid"), timeout=20, interval=0.2):
                 raise SystemExit("FAIL the first holder never took slot 1")
-            # PLANTED: slot 2 is free, but an idle floor of 2 (200% of the cores) can never be met
-            loaded = _run({**env, "HEADRON_SLOT_IDLE": "2"}, "--wait", "0", "--", "true")
+            # PLANTED: slot 2 is free, but a 100% idle floor leaves zero headroom to grant another slot
+            loaded = _run({**env, "HEADRON_SLOT_IDLE": "1"}, "--wait", "0", "--", "true")
             if loaded.returncode != 75 or "withheld" not in loaded.stderr:
                 raise SystemExit(
                     f"FAIL a loaded machine handed out a second slot: {loaded.returncode} {loaded.stderr!r}"
@@ -176,7 +178,14 @@ def second_slot_case() -> None:
         no_slots = {k: v for k, v in env.items() if k != "HEADRON_SLOTS"}
         if _run({**no_slots, "HEADRON_SLOT_WORKERS": "0"}, "--status").returncode == 0:
             raise SystemExit("FAIL HEADRON_SLOT_WORKERS=0 was accepted instead of refused")
-        sized = max(1, (os.cpu_count() or 1) // 2)  # cores / (2 x 1 worker): never the old fixed 2 on 8 cores
+        sized = min(slot.MAX_SLOTS, max(1, (os.cpu_count() or 1) // 2))  # capped at MAX_SLOTS even on huge hosts
+        with (
+            mock.patch.object(slot.os, "cpu_count", return_value=512),
+            mock.patch.dict(os.environ, {"HEADRON_SLOT_WORKERS": "1"}, clear=False),
+        ):
+            os.environ.pop("HEADRON_SLOTS", None)
+            if slot.slot_count() != slot.MAX_SLOTS:
+                raise SystemExit(f"FAIL slot_count exceeded MAX_SLOTS ({slot.slot_count()} > {slot.MAX_SLOTS})")
         unset = {**no_slots, "HEADRON_SLOT_WORKERS": "1"}
         if f"free ({sized} slots)" not in _run(unset, "--status").stdout:
             raise SystemExit(f"FAIL an unset HEADRON_SLOTS was not sized by the cores ({sized})")
@@ -271,13 +280,14 @@ def idle_gate_case() -> None:
             raise SystemExit("FAIL the admitter granted a suite the cores had no room for")
         if slot.cpu_ticks() is None and sys.platform in ("darwin", "linux"):
             raise SystemExit(f"FAIL this {sys.platform} host has a tick reader and it returned nothing")
-        os.environ["HEADRON_SLOT_IDLE"] = "nan"
-        try:
-            slot.idle_floor()
-        except SystemExit:
-            pass
-        else:
-            raise SystemExit("FAIL HEADRON_SLOT_IDLE=nan was accepted instead of refused")
+        for bad_idle in ("nan", "-0.1", "2"):
+            os.environ["HEADRON_SLOT_IDLE"] = bad_idle
+            try:
+                slot.idle_floor()
+            except SystemExit:
+                pass
+            else:
+                raise SystemExit(f"FAIL HEADRON_SLOT_IDLE={bad_idle!r} was accepted instead of refused")
     finally:
         if saved is not None:
             os.environ["HEADRON_SLOT_IDLE"] = saved

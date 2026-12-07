@@ -68,8 +68,38 @@ def test_schedule_zero_cost_and_depends_on() -> None:
     assert sched.estimated_tokens == 35
 
 
+def test_schedule_refuses_cycles_and_unresolved_deps() -> None:
+    try:
+        adaptive.schedule_execution([{"id": "a", "depends_on": ["missing"]}])
+        raise AssertionError("unresolved dependency must fail")
+    except ValueError as exc:
+        assert "unresolved" in str(exc)
+
+    try:
+        adaptive.schedule_execution([{"id": "a", "depends_on": ["b"]}, {"id": "b", "depends_on": ["a"]}])
+        raise AssertionError("cyclic dependency must fail")
+    except ValueError as exc:
+        assert "cyclic" in str(exc)
+
+
+def test_schedule_resource_pressure_costs() -> None:
+    gates = [{"id": "light"}, {"id": "heavy_mem"}, {"id": "heavy_io"}]
+    costs = {
+        "light": {"latency_s": 1.0, "failure_rate": 0.2, "memory_mb": 64.0, "cpu_pressure": 0.2, "io_cost": 1.0},
+        "heavy_mem": {"latency_s": 1.0, "failure_rate": 0.2, "memory_mb": 2048.0, "cpu_pressure": 1.0, "io_cost": 5.0},
+        "heavy_io": {"latency_s": 1.0, "failure_rate": 0.2, "memory_mb": 128.0, "cpu_pressure": 0.5, "io_cost": 200.0},
+    }
+    sched = adaptive.schedule_execution(gates, costs, max_parallel=3, max_memory_mb=1024.0)
+    assert sched.fail_fast_order[0] == "light"
+    assert sched.batches == (("light", "heavy_io"), ("heavy_mem",))
+    assert sched.estimated_memory_mb == 2048.0
+    assert sched.estimated_io_cost == 206.0
+
+
 if __name__ == "__main__":
     test_schedule_execution_fail_fast()
     test_schedule_mutating_gates_isolation()
     test_schedule_zero_cost_and_depends_on()
+    test_schedule_refuses_cycles_and_unresolved_deps()
+    test_schedule_resource_pressure_costs()
     print("adaptive_scheduling_test: PASS")

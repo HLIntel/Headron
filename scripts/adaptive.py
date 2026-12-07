@@ -84,6 +84,8 @@ class AdaptiveSchedule:
     fail_fast_order: tuple[str, ...]
     estimated_latency_s: float
     estimated_tokens: int
+    estimated_memory_mb: float = 0.0
+    estimated_io_cost: float = 0.0
     status: str = "scheduled"
 
     def to_dict(self) -> dict:
@@ -92,82 +94,112 @@ class AdaptiveSchedule:
             "fail_fast_order": list(self.fail_fast_order),
             "estimated_latency_s": self.estimated_latency_s,
             "estimated_tokens": self.estimated_tokens,
+            "estimated_memory_mb": self.estimated_memory_mb,
+            "estimated_io_cost": self.estimated_io_cost,
             "status": self.status,
         }
 
 
-def schedule_execution(
-    gates: list[dict], historical_costs: dict[str, dict] | None = None, max_parallel: int = 4
-) -> AdaptiveSchedule:
-    """Schedule gate execution adaptively to minimize latency and token consumption.
+def _gate_profile(gate: dict, costs: dict[str, dict]) -> tuple[float, str, bool, float, int, float, float, float]:
+    """Score one gate from historical latency, failure probability, RAM, CPU pressure, and I/O."""
+    gid = str(gate.get("id") or gate.get("gate") or "unknown")
+    cost = costs.get(gid, {})
+    raw_lat = cost.get("latency_s")
+    raw_tok = cost.get("tokens")
+    raw_fail = cost.get("failure_rate")
+    raw_mem = cost.get("memory_mb") if "memory_mb" in cost else cost.get("ram_mb")
+    raw_cpu = cost.get("cpu_pressure") if "cpu_pressure" in cost else cost.get("cpu_cores")
+    raw_io = cost.get("io_cost") if "io_cost" in cost else cost.get("io_mb")
+    lat = 1.0 if raw_lat is None else float(raw_lat)
+    tok = 0 if raw_tok is None else int(raw_tok)
+    fail_prob = 0.1 if raw_fail is None else float(raw_fail)
+    mem_mb = 0.0 if raw_mem is None else max(0.0, float(raw_mem))
+    cpu_p = 0.0 if raw_cpu is None else max(0.0, float(raw_cpu))
+    io_c = 0.0 if raw_io is None else max(0.0, float(raw_io))
+    mutates = bool(gate.get("mutates"))
+    resource_weight = 1.0 + mem_mb / 1024.0 + 0.5 * cpu_p + io_c / 100.0
+    score = -(fail_prob / (max(0.1, lat) * resource_weight))
+    return (score, gid, mutates, lat, tok, mem_mb, cpu_p, io_c)
 
-    Cheap, high-signal checks are ordered first (fail-fast). Non-mutating gates
-    are grouped into concurrent batches; mutating gates run sequentially.
-    """
-    costs = historical_costs or {}
-    scored: list[tuple[float, str, bool, float, int]] = []
 
-    for gate in gates:
-        gid = str(gate.get("id") or gate.get("gate") or "unknown")
-        cost = costs.get(gid, {})
-        raw_lat = cost.get("latency_s")
-        raw_tok = cost.get("tokens")
-        raw_fail = cost.get("failure_rate")
-        lat = 1.0 if raw_lat is None else float(raw_lat)
-        tok = 0 if raw_tok is None else int(raw_tok)
-        fail_prob = 0.1 if raw_fail is None else float(raw_fail)
-        mutates = bool(gate.get("mutates"))
-        # Fail-fast score: prioritize gates that fail frequently and execute quickly
-        score = -(fail_prob / max(0.1, lat))
-        scored.append((score, gid, mutates, lat, tok))
-
-    scored.sort(key=lambda item: item[0])
-    deps_of = {str(g.get("id") or g.get("gate") or "unknown"): set(g.get("depends_on") or ()) for g in gates}
+def _topological_order(
+    scored: list[tuple[float, str, bool, float, int, float, float, float]], deps_of: dict[str, set[str]]
+) -> list[tuple[float, str, bool, float, int, float, float, float]]:
+    """Order gates respecting fail-fast priority and refusing cyclic or unresolved dependencies."""
     by_id = {item[1]: item for item in scored}
     pending = [item[1] for item in scored]
+    known = set(by_id)
+    unresolved = {gid: sorted(deps_of[gid] - known) for gid in pending if deps_of[gid] - known}
+    if unresolved:
+        raise ValueError(f"unresolved gate dependencies: {unresolved}")
     done: set[str] = set()
-    ordered: list[tuple[float, str, bool, float, int]] = []
+    ordered: list[tuple[float, str, bool, float, int, float, float, float]] = []
     while pending:
         ready = [gid for gid in pending if deps_of[gid] <= done]
         if not ready:
-            ordered.extend(by_id[gid] for gid in pending)
-            break
+            raise ValueError(f"cyclic gate dependencies: {sorted(pending)}")
         for gid in ready:
             ordered.append(by_id[gid])
             pending.remove(gid)
         done.update(ready)
+    return ordered
+
+
+def schedule_execution(
+    gates: list[dict],
+    historical_costs: dict[str, dict] | None = None,
+    max_parallel: int = 4,
+    max_memory_mb: float | None = None,
+    max_cpu_pressure: float | None = None,
+) -> AdaptiveSchedule:
+    """Schedule gate execution adaptively using failure signal, latency, RAM, CPU pressure, and I/O."""
+    costs = historical_costs or {}
+    scored = [_gate_profile(gate, costs) for gate in gates]
+    scored.sort(key=lambda item: item[0])
+    deps_of: dict[str, set[str]] = {
+        str(g.get("id") or g.get("gate") or "unknown"): {str(d) for d in (g.get("depends_on") or ())} for g in gates
+    }
+    ordered = _topological_order(scored, deps_of)
 
     fail_fast_order = tuple(item[1] for item in ordered)
+    metrics = {item[1]: item for item in ordered}
     batches: list[tuple[str, ...]] = []
-    current_read_only: list[str] = []
-    latencies = {item[1]: item[3] for item in ordered}
-    total_tokens = sum(item[4] for item in ordered)
+    current: list[str] = []
+    batch_mem = 0.0
+    batch_cpu = 0.0
 
-    for _, gid, mutates, _, _ in ordered:
-        if mutates or (deps_of[gid] & set(current_read_only)):
-            if current_read_only:
-                batches.append(tuple(current_read_only))
-                current_read_only = []
+    for _, gid, mutates, _, _, mem_mb, cpu_p, _ in ordered:
+        exceeds_mem = max_memory_mb is not None and current and batch_mem + mem_mb > max_memory_mb
+        exceeds_cpu = max_cpu_pressure is not None and current and batch_cpu + cpu_p > max_cpu_pressure
+        if mutates or (deps_of[gid] & set(current)) or exceeds_mem or exceeds_cpu:
+            if current:
+                batches.append(tuple(current))
+                current, batch_mem, batch_cpu = [], 0.0, 0.0
             if mutates:
                 batches.append((gid,))
-            else:
-                current_read_only.append(gid)
-        else:
-            current_read_only.append(gid)
-            if len(current_read_only) >= max_parallel:
-                batches.append(tuple(current_read_only))
-                current_read_only = []
+                continue
+        current.append(gid)
+        batch_mem += mem_mb
+        batch_cpu += cpu_p
+        if len(current) >= max_parallel:
+            batches.append(tuple(current))
+            current, batch_mem, batch_cpu = [], 0.0, 0.0
 
-    if current_read_only:
-        batches.append(tuple(current_read_only))
+    if current:
+        batches.append(tuple(current))
 
-    total_latency = sum(max(latencies[gate] for gate in batch) for batch in batches)
+    total_latency = sum(max(metrics[gate][3] for gate in batch) for batch in batches)
+    total_tokens = sum(item[4] for item in ordered)
+    peak_mem = max((sum(metrics[gate][5] for gate in batch) for batch in batches), default=0.0)
+    total_io = sum(item[7] for item in ordered)
 
     return AdaptiveSchedule(
         batches=tuple(batches),
         fail_fast_order=fail_fast_order,
         estimated_latency_s=round(total_latency, 2),
         estimated_tokens=total_tokens,
+        estimated_memory_mb=round(peak_mem, 2),
+        estimated_io_cost=round(total_io, 2),
     )
 
 
