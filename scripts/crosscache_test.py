@@ -208,6 +208,11 @@ def test_cache_identity_provenance() -> None:
         crosscache.cache_path(repo).write_text(json.dumps(stale))
         assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
 
+        # Non-object JSON (arrays, null, primitives) is treated as an empty cache, never AttributeError
+        for raw_bad in ("[]", "null", "123"):
+            crosscache.cache_path(repo).write_text(raw_bad)
+            assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
+
 
 if __name__ == "__main__":
     test_crosscache_node_key()

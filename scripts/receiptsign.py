@@ -19,6 +19,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import atomicfile
 from receipt import verify_bytes
 
 # A signature for one purpose must not verify for another, so it is bound to this name.
@@ -54,7 +55,8 @@ def sign_detached(data: bytes, key: Path, out: Path, namespace: str) -> list[str
     signature, reason = _ssh_keygen(["sign", "-f", str(key)], data, namespace)
     if signature is None:
         return [f"not signed: {reason}"]
-    out.write_bytes(signature)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    atomicfile.write_bytes(out, signature)
     return []
 
 
