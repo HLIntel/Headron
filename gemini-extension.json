@@ -3,8 +3,8 @@
   "version": "3.65.0",
   "mcpServers": {
     "headron": {
-      "command": "headron",
-      "args": ["mcp"]
+      "command": "headron-mcp",
+      "args": []
     }
   }
 }
