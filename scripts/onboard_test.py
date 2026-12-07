@@ -263,7 +263,28 @@ def _clean_env(home: Path) -> dict:
     return {k: os.environ[k] for k in keep if k in os.environ} | {"HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1"}
 
 
+def codex_config_cases() -> None:
+    import onboard
+
+    original = "# example: [mcp_servers.headron]\n[features]\nfeature = true\n"
+    updated = onboard._codex(original)
+    assert tomllib.loads(updated)["mcp_servers"]["headron"]["command"] == "headron-mcp"
+    assert onboard._codex(updated) == updated
+    owned = '[mcp_servers.headron]\ncommand = "custom"\n'
+    assert onboard._codex(owned) == owned
+    with tempfile.TemporaryDirectory() as directory:
+        tree = Path(directory)
+        config = tree / ".codex" / "config.toml"
+        config.parent.mkdir()
+        for text in ("mcp_servers = {}\n", "[broken\n"):
+            config.write_text(text)
+            result = next(row for row in onboard.wire(tree, True) if row["file"] == ".codex/config.toml")
+            assert result["result"] == "skipped" and config.read_text() == text
+    print("  ok    Codex config: comments, existing server, invalid and conflicting TOML")
+
+
 def fixture_cases() -> None:
+    codex_config_cases()
     top = Path(tempfile.mkdtemp(prefix="headron-onboard-"))
     try:
         env = _clean_env(top / "home") | {"HEADRON_ROOT": str(ROOT), "PYTHONPATH": str(ROOT / "scripts")}

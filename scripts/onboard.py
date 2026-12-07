@@ -28,6 +28,7 @@ import shlex
 import shutil
 import subprocess
 import time
+import tomllib
 from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -162,7 +163,12 @@ def _mcp(text: str, entry: dict) -> str:
 
 
 def _codex(text: str) -> str:
-    return text if CODEX_TABLE in text else (text.rstrip("\n") + "\n\n" if text.strip() else "") + CODEX_BLOCK
+    data = tomllib.loads(text)
+    if "headron" in data.get("mcp_servers", {}):
+        return text
+    result = (text.rstrip("\n") + "\n\n" if text.strip() else "") + CODEX_BLOCK
+    tomllib.loads(result)  # Refuse conflicts, including an inline mcp_servers table.
+    return result
 
 
 WIRING = {
@@ -182,8 +188,8 @@ def wire(tree: Path, write: bool) -> list[dict]:
         old = text_of(path) if path.is_file() else ""
         try:
             new = edit(old)
-        except (json.JSONDecodeError, AttributeError) as error:
-            out.append({"file": rel, "result": "skipped", "why": f"cannot read it as JSON: {error}"[:120]})
+        except (json.JSONDecodeError, tomllib.TOMLDecodeError, AttributeError, TypeError) as error:
+            out.append({"file": rel, "result": "skipped", "why": f"cannot safely update configuration: {error}"[:120]})
             continue
         result = "unchanged" if new == old else "updated" if path.is_file() else "written"
         if write and new != old:
