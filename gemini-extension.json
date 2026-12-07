@@ -1,0 +1,10 @@
+{
+  "name": "headron",
+  "version": "3.65.0",
+  "mcpServers": {
+    "headron": {
+      "command": "headron-mcp",
+      "args": []
+    }
+  }
+}
