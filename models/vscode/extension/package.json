@@ -1,0 +1,59 @@
+{
+  "name": "headron",
+  "displayName": "Headron",
+  "description": "Connect Headron's local MCP tools to your editor workspace.",
+  "version": "0.1.0",
+  "publisher": "HLIntel",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HLIntel/Headron.git"
+  },
+  "homepage": "https://headron.tech",
+  "bugs": {
+    "url": "https://github.com/HLIntel/Headron/issues"
+  },
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "headron",
+    "mcp",
+    "agents",
+    "verification"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "headron",
+        "label": "Headron"
+      }
+    ]
+  },
+  "files": [
+    "extension.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test extension.test.js"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}

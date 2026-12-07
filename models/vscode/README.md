@@ -8,6 +8,7 @@ Files in this repository, none of which is a contract:
 
 | file | what it does |
 |---|---|
+| [extension](extension/README.md) | Headron MCP server provider for editor workspaces |
 | [headron.code-workspace](../../headron.code-workspace) | multi-root Microsoft workspace with unified settings and extension recommendations |
 | [.vscode/extensions.json](../../.vscode/extensions.json) | workspace-recommended extensions (Copilot, Python, Ruff) |
 | [.vscode/mcp.json.example](../../.vscode/mcp.json.example) | MCP servers, **pinned** — copy to `mcp.json`, never `@latest` |
