@@ -27,7 +27,7 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bnpm_[A-Za-z0-9]{36}\b", re.ASCII),
     re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}\b", re.ASCII),
     re.compile(
-        r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----[\s\S]+?-----END (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"
+        r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----[\s\S]+?-----END (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY-----"
     ),
 )
 _SENSITIVE_KEYS = ("secret", "token", "password", "auth", "private_key", "api_key", "apikey", "credential")
@@ -58,4 +58,6 @@ def redact_record(record: Any) -> Any:
         return scrubbed
     if isinstance(record, list):
         return [redact_record(item) for item in record]
+    if isinstance(record, tuple):
+        return tuple(redact_record(item) for item in record)
     return record

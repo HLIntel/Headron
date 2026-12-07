@@ -137,15 +137,12 @@ def run(
             for name in [n for n in waiting if all(need in results for need in by_name[n].needs)]:
                 if len(running) >= width or (running and not admit()):
                     break
-                running[name] = (start(by_name[name], min(by_name[name].timeout_s, left)), clock())
+                started = clock()
+                running[name] = (start(by_name[name], min(by_name[name].timeout_s, left)), started)
                 waiting.remove(name)
                 moved = True
             for name, (handle, started) in list(running.items()):
-                if (answer := handle.poll()) is not None:
-                    del running[name]
-                    finish(name, answer, started)
-                    moved = True
-                elif clock() - started > by_name[name].timeout_s:
+                if clock() - started > by_name[name].timeout_s:
                     handle.stop()
                     del running[name]
                     results[name] = _unknown(
@@ -154,6 +151,10 @@ def run(
                         f"find what {name} waits on, or raise its timeout_s with a measurement",
                         clock() - started,
                     )
+                    moved = True
+                elif (answer := handle.poll()) is not None:
+                    del running[name]
+                    finish(name, answer, started)
                     moved = True
             if running and not moved:
                 wait(poll_s)

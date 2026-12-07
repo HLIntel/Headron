@@ -249,6 +249,8 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
         # NO VERDICT, NOT A FAIL: an overrun under load says nothing about the change. branchstate already
         # read it NOT RUN; FAIL here blamed the change and fed learn() a cause that was the machine's.
         return row | {"verdict": "NOT RUN", "why": f"timed out after {budget:g}s", "seconds": budget}
+    except OSError as exc:
+        return row | {"verdict": "NOT RUN", "why": f"could not start {tool}: {exc}"}
     lines = [ln for ln in text.splitlines() if ln.strip()]
     if returncode == 75:  # atlas_test.BUSY: the machine holds another suite — not run, holder named
         return row | {"verdict": "NOT RUN", "why": (lines[-1] if lines else "busy")[:200]}
@@ -876,7 +878,7 @@ def main(argv: list[str]) -> int:
         rows.append(row)
         if on_row:
             on_row(row)
-    elif len(passed) > len(saved):
+    elif passed != saved:
         write_evidence(passed)
     binding = finish_verify_receipt(receipt_to, push, live_stream, rows, pin, tree, tree_root, changed_paths(tree_root))
     return report(

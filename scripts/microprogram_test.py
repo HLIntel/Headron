@@ -22,7 +22,7 @@ def result_contract_cases(module: ModuleType) -> None:
     """A MicroResult is the contract itself: construction refuses what the contract does not declare."""
     import microprogram
 
-    for status, confidence in (("maybe", None), ("OK", None), ("ok", 1.5)):
+    for status, confidence in (("maybe", None), ("OK", None), ("ok", 1.5), ("ok", True), ("ok", float("nan"))):
         bad = {"status": status, "confidence": confidence}
         try:
             microprogram.MicroResult("p", "1", status, confidence=confidence)
@@ -31,6 +31,15 @@ def result_contract_cases(module: ModuleType) -> None:
         raise SystemExit(
             f"FAIL micro result: {bad} was admitted; the contract declares {sorted(microprogram.STATUSES)}"
         )
+    payload = {"items": [1]}
+    receipt = {"tags": ["a"]}
+    isolated = microprogram.MicroResult("p", "1", "ok", output=payload, receipt=receipt)
+    payload["items"].append(2)
+    receipt["tags"].append("b")
+    serialized = isolated.to_dict()
+    serialized["output"]["items"].append(3)
+    if isolated.output != {"items": [1]} or isolated.receipt != {"tags": ["a"]}:
+        raise SystemExit(f"FAIL micro result: shared mutable output/receipt leaked: {isolated.to_dict()}")
     held = microprogram.MicroResult("p", "1", "ok", confidence=None, evidence_refs=["a.py"])  # pyright: ignore[reportArgumentType] - a list must be frozen
     if held.evidence_refs != ("a.py",) or not held.actionable:
         raise SystemExit(f"FAIL micro result: evidence {held.evidence_refs!r} not frozen, or ok not actionable")

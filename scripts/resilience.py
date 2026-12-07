@@ -27,6 +27,7 @@ repetition is harmless, which is why this takes a function and never wraps a mut
 from __future__ import annotations
 
 import email.utils
+import math
 import random
 import socket
 import time
@@ -128,12 +129,14 @@ def retry_after(headers: object, cap: float) -> float | None:
     A server that names its own recovery time knows more than any backoff curve, so it wins.
     Both forms are read — delta-seconds and an HTTP date — and a date in the past means now.
     """
+    if not math.isfinite(cap) or cap < 0:
+        raise ValueError(f"cap must be finite and nonnegative, got {cap!r}")
     read = getattr(headers, "get", None)
     raw = read("Retry-After") if callable(read) else None
     if not raw:
         return None
     text = str(raw).strip()
-    if text.isdigit():
+    if text.isascii() and text.isdigit():
         return min(cap, float(text))
     try:
         when = email.utils.parsedate_to_datetime(text)

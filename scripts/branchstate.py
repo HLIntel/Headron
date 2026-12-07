@@ -32,6 +32,7 @@ The required checks are the gate: auto-merge waits on them, so nothing lands on 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -41,7 +42,9 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import atomicfile
 import cilocal
+import crosscache
 import yaml
 from atlascore import ROOT, atlas, git_run, resolved_once, strict_yaml, text_of, worktree
 from cilocal import close_landing, merged_head, post_local_ci, record_landing, refuse, replay_local_ci, tag_rescue
@@ -450,16 +453,12 @@ PASS_LEDGER_BYTES = 4096  # a byte cap, not a count: the ledger of passed (tree,
 
 
 def _pass_key(tree: str, gates: list[tuple[list[str], str]], clean: Path) -> str:
-    """The content a clean-checkout verdict is OF: the tree object, the exact gate argv and, off the root,
-    the directory each ran in; the throwaway checkout's path normalised out. A name (branch, PR, lane) is
-    never part of it, and a root gate keys as its bare argv, so a pass recorded before cwd existed still holds."""
-    import hashlib
-
+    """The content a clean-checkout verdict is OF: the tree object, exact gate argv, cwd, and environment."""
     keyed = []
     for g, cwd in gates:
         argv = [str(a).replace(str(clean), "<clean>") for a in g]
         keyed.append(argv if cwd == "." else {"cwd": cwd, "argv": argv})
-    return hashlib.sha256(json.dumps([tree, keyed]).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([tree, keyed, crosscache.environment_digest()]).encode()).hexdigest()
 
 
 def _pass_ledger() -> Path:
@@ -475,25 +474,22 @@ def _passed(key: str) -> bool:
 
 def _record_pass(key: str) -> None:
     path = _pass_ledger()
-    try:
-        keys = text_of(path).split()
-    except OSError:
-        keys = []
-    keys.append(key)
-    while len(" ".join(keys)) > PASS_LEDGER_BYTES:
-        keys.pop(0)
-    path.write_text("\n".join(keys) + "\n", encoding="utf-8")
+    if not path.parent.is_dir():
+        return
+    with atomicfile.locked(path.with_name(path.name + ".lock")):
+        try:
+            keys = text_of(path).split()
+        except OSError:
+            keys = []
+        keys.append(key)
+        while len(" ".join(keys)) > PASS_LEDGER_BYTES:
+            keys.pop(0)
+        atomicfile.write_text(path, "\n".join(keys) + "\n")
 
 
 def _normalize_gate(g: tuple[str, ...] | list[str]) -> tuple[str, ...]:
     argv = tuple(g)
-    if (
-        len(argv) >= 4
-        and argv[0] == "uvx"
-        and argv[1] == "--from"
-        and argv[2].startswith("ruff==")
-        and argv[3] == "ruff"
-    ):
+    if len(argv) >= 4 and argv[:2] == ("uvx", "--from") and argv[2].startswith("ruff==") and argv[3] == "ruff":
         return ("ruff", *argv[4:])
     return tuple("python" if a == sys.executable else a for a in argv)
 

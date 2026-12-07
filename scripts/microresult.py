@@ -11,6 +11,8 @@ closed_by: microprogram_test.py, which plants each refusal
 
 from __future__ import annotations
 
+import copy
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -48,12 +50,18 @@ class MicroResult:
     def __post_init__(self) -> None:
         if self.status not in STATUSES:
             raise ValueError(f"undeclared status {self.status!r}; declared: {sorted(STATUSES)}")
-        if self.confidence is not None and not 0.0 <= self.confidence <= 1.0:
+        if self.confidence is not None and (
+            isinstance(self.confidence, bool) or not math.isfinite(self.confidence) or not 0.0 <= self.confidence <= 1.0
+        ):
             raise ValueError(f"confidence {self.confidence!r} is outside [0, 1]")
         if self.status != ACTIONABLE and not (self.next or "").strip():
             raise ValueError(f"status {self.status!r} names no next step; every non-ok result says what to try next")
-        # frozen does not deep-freeze: a list passed as evidence would stay mutable.
+        # frozen does not deep-freeze: a list passed as evidence or mutable dicts would stay mutable.
         object.__setattr__(self, "evidence_refs", tuple(str(ref) for ref in self.evidence_refs))
+        if self.output is not None:
+            object.__setattr__(self, "output", copy.deepcopy(self.output))
+        if self.receipt is not None:
+            object.__setattr__(self, "receipt", copy.deepcopy(self.receipt))
 
     @property
     def actionable(self) -> bool:
@@ -64,12 +72,12 @@ class MicroResult:
             "program": self.program,
             "version": self.version,
             "status": self.status,
-            "output": self.output,
+            "output": copy.deepcopy(self.output),
             "confidence": self.confidence,
             "evidence_refs": list(self.evidence_refs),
             "next": self.next,
             "elapsed_ms": self.elapsed_ms,
         }
         if self.receipt is not None:
-            result["receipt"] = self.receipt
+            result["receipt"] = copy.deepcopy(self.receipt)
         return result

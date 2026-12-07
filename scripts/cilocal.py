@@ -116,6 +116,8 @@ def run_step(step: cipipeline.Step, unit: str, *, tree: Path, env: dict[str, str
     except OSError as exc:
         return _answer(unit, "unknown", f"{step.name}: could not start: {exc}", again)
     print(result.stdout, end="" if result.stdout.endswith("\n") or not result.stdout else "\n", flush=True)
+    if result.returncode == 75:
+        return _answer(unit, "unknown", f"{step.name}: exit 75 (busy)", again, result.stdout[-4000:])
     if result.returncode:
         return _answer(unit, "refused", f"{step.name}: exit {result.returncode}", again, result.stdout[-4000:])
     return _answer(unit, "ok", step.name, "")
@@ -245,8 +247,11 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
 
 
 def verdict(results: Iterable[MicroResult]) -> int:
-    """0 all ok; 1 when any was refused (a decided no outranks what it blocked); else 2 when any is undecided."""
-    statuses = {result.status for result in results}
+    """0 all ok; 1 when any was refused (a decided no outranks what it blocked); else 2 when empty or undecided."""
+    rows = list(results)
+    if not rows:
+        return 2
+    statuses = {result.status for result in rows}
     return 1 if "refused" in statuses else 2 if statuses - {"ok"} else 0
 
 

@@ -13,6 +13,7 @@ stop paths run; `run` wears it, and so does every entry point that holds childre
 from __future__ import annotations
 
 import contextlib
+import math
 import os
 import signal
 import subprocess
@@ -95,8 +96,8 @@ def run(
     keep_head: bool = False,
 ) -> Result:
     """Return the real exit code and bounded UTF-8 tails (or heads if keep_head); timeout never means PASS."""
-    if keep <= 0 or timeout <= 0:
-        raise ValueError("capture size and timeout must be positive")
+    if not math.isfinite(keep) or keep <= 0 or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("capture size and timeout must be finite and positive")
     child_env = dict(os.environ if env is None else env)
     # Every caller uses this runner for a check. A check that creates .pyc beside
     # source is a write, and enforcement must not manufacture its own refusal.

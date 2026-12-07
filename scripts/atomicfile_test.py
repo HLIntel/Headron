@@ -112,10 +112,18 @@ def move_case(directory: Path) -> None:
     atomicfile.move(source, target)
     if target.read_bytes() != b"claimed" or source.exists():
         raise SystemExit("FAIL move did not carry the file")
+    nested = directory / "nested"
+    nested.mkdir()
+    cross = nested / "moved.json"
+    atomicfile.move(target, cross)
+    if cross.read_bytes() != b"claimed" or target.exists():
+        raise SystemExit("FAIL cross-directory move did not carry the file")
     try:
         atomicfile.move(source, target)
     except FileNotFoundError:
-        print("  ok    move carries the file, and a lost claim race raises FileNotFoundError")
+        print(
+            "  ok    move carries the file (including across directories), and a lost claim race raises FileNotFoundError"
+        )
     else:
         raise SystemExit("FAIL moving a missing file passed: two workers would both believe they won the job")
 

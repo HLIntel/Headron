@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import fcntl
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -49,6 +50,7 @@ BUSY = 75  # EX_TEMPFAIL, the code atlas_test and verify already read as NOT RUN
 IDLE_FLOOR = 0.25  # of the cores: the idle share a slot past the first needs; the rest is the desktop's headroom
 SAMPLE_S = 1.0  # seconds between the two tick reads one verdict compares
 SETTLE_S = 10.0  # after a grant, seconds before the next is judged: a unit's worktree and install hide its load
+MAX_SLOTS = 64
 
 
 def lock_path() -> Path:
@@ -56,15 +58,20 @@ def lock_path() -> Path:
 
 
 def workers() -> int:
-    return int(os.environ.get("HEADRON_SLOT_WORKERS") or 2)
+    raw = os.environ.get("HEADRON_SLOT_WORKERS", "")
+    if not raw:
+        return 2
+    if not raw.isascii() or not raw.isdigit() or int(raw) < 1:
+        raise SystemExit(f"slot: HEADRON_SLOT_WORKERS={raw!r} is not a positive integer; refusing to guess")
+    return int(raw)
 
 
 def slot_count() -> int:
     raw = os.environ.get("HEADRON_SLOTS", "")
     if not raw:
         return max(1, (os.cpu_count() or 1) // (2 * workers()))
-    if not raw.isdigit() or int(raw) < 1:
-        raise SystemExit(f"slot: HEADRON_SLOTS={raw!r} is not a positive integer; refusing to guess a slot count")
+    if not raw.isascii() or not raw.isdigit() or not 1 <= int(raw) <= MAX_SLOTS:
+        raise SystemExit(f"slot: HEADRON_SLOTS={raw!r} is not an integer in 1..{MAX_SLOTS}; refusing to guess")
     return int(raw)
 
 
@@ -117,9 +124,12 @@ def idle_share(
 def idle_floor() -> float:
     raw = os.environ.get("HEADRON_SLOT_IDLE", "")
     try:
-        return float(raw) if raw else IDLE_FLOOR
+        value = float(raw) if raw else IDLE_FLOOR
     except ValueError:
         raise SystemExit(f"slot: HEADRON_SLOT_IDLE={raw!r} is not a number; refusing to guess a floor") from None
+    if not math.isfinite(value):
+        raise SystemExit(f"slot: HEADRON_SLOT_IDLE={raw!r} must be finite; refusing to guess a floor")
+    return value
 
 
 def spare_cores(
@@ -141,14 +151,14 @@ def admitter(
     settle_s: float = SETTLE_S, clock: Callable[[], float] = time.monotonic, room: Callable[[], bool] = spare_cores
 ) -> Callable[[], bool]:
     """spare_cores for a caller that starts a suite on each True: no second grant within settle_s of the last."""
-    granted: list[float] = []
+    last_granted: list[float | None] = [None]
 
     def admit() -> bool:
-        if idle_floor() > 0 and granted and clock() - granted[-1] < settle_s:
+        if idle_floor() > 0 and last_granted[0] is not None and clock() - last_granted[0] < settle_s:
             return False  # a floor of 0 measures nothing, so there is no load to wait for
         if not room():
             return False
-        granted.append(clock())
+        last_granted[0] = clock()
         return True
 
     return admit
