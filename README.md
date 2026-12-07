@@ -114,7 +114,7 @@ $ headron port scripts/doctor.py --line
 $ headron port scripts --line
 ◎ scripts │ ⠟268 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟294 ⠿3 │ → headron check
+○ . │ ⠟296 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
