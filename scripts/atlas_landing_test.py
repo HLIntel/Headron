@@ -354,6 +354,7 @@ def landing_reason_cases() -> None:
                 "subprocess": types.SimpleNamespace(run=fake, TimeoutExpired=subprocess.TimeoutExpired),
                 "_git": lambda *a: "1" if a[:2] == ("rev-list", "--count") else "abc" if a[0] == "rev-parse" else "",
                 "_tree": lambda: Path(tree),
+                "_pass_ledger": lambda: Path(tree) / "atlas-clean-pass",
                 "_is_atlas": lambda: False,
                 "clean_checkout_errors": lambda *a: None,
                 "_pull_request": lambda b: (None, True),

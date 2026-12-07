@@ -35,7 +35,7 @@ elif command -v uv >/dev/null 2>&1; then
     # machine holds one (downloads never). Without it, the old fallbacks stand and the pin's own
     # gate refuses, honestly.
     runner="$(UV_PYTHON_DOWNLOADS=never uv run --frozen --python 3.13 --extra crosscheck python -c 'import sys; print(sys.executable)' 2>/dev/null \
-        || uv run --frozen --extra crosscheck python -c 'import sys; print(sys.executable)' 2>/dev/null \
+        || UV_PYTHON_DOWNLOADS=never uv run --frozen --extra crosscheck python -c 'import sys; print(sys.executable)' 2>/dev/null \
         || python3 -c 'import sys; print(sys.executable)')"
 else
     runner=$(python3 -c 'import sys; print(sys.executable)')

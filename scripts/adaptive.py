@@ -110,28 +110,48 @@ def schedule_execution(
     for gate in gates:
         gid = str(gate.get("id") or gate.get("gate") or "unknown")
         cost = costs.get(gid, {})
-        lat = float(cost.get("latency_s") or 1.0)
-        tok = int(cost.get("tokens") or 0)
-        fail_prob = float(cost.get("failure_rate") or 0.1)
+        raw_lat = cost.get("latency_s")
+        raw_tok = cost.get("tokens")
+        raw_fail = cost.get("failure_rate")
+        lat = 1.0 if raw_lat is None else float(raw_lat)
+        tok = 0 if raw_tok is None else int(raw_tok)
+        fail_prob = 0.1 if raw_fail is None else float(raw_fail)
         mutates = bool(gate.get("mutates"))
         # Fail-fast score: prioritize gates that fail frequently and execute quickly
         score = -(fail_prob / max(0.1, lat))
         scored.append((score, gid, mutates, lat, tok))
 
     scored.sort(key=lambda item: item[0])
-    fail_fast_order = tuple(item[1] for item in scored)
+    deps_of = {str(g.get("id") or g.get("gate") or "unknown"): set(g.get("depends_on") or ()) for g in gates}
+    by_id = {item[1]: item for item in scored}
+    pending = [item[1] for item in scored]
+    done: set[str] = set()
+    ordered: list[tuple[float, str, bool, float, int]] = []
+    while pending:
+        ready = [gid for gid in pending if deps_of[gid] <= done]
+        if not ready:
+            ordered.extend(by_id[gid] for gid in pending)
+            break
+        for gid in ready:
+            ordered.append(by_id[gid])
+            pending.remove(gid)
+        done.update(ready)
 
+    fail_fast_order = tuple(item[1] for item in ordered)
     batches: list[tuple[str, ...]] = []
     current_read_only: list[str] = []
-    latencies = {item[1]: item[3] for item in scored}
-    total_tokens = sum(item[4] for item in scored)
+    latencies = {item[1]: item[3] for item in ordered}
+    total_tokens = sum(item[4] for item in ordered)
 
-    for _, gid, mutates, _, _ in scored:
-        if mutates:
+    for _, gid, mutates, _, _ in ordered:
+        if mutates or (deps_of[gid] & set(current_read_only)):
             if current_read_only:
                 batches.append(tuple(current_read_only))
                 current_read_only = []
-            batches.append((gid,))
+            if mutates:
+                batches.append((gid,))
+            else:
+                current_read_only.append(gid)
         else:
             current_read_only.append(gid)
             if len(current_read_only) >= max_parallel:

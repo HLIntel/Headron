@@ -56,13 +56,15 @@ def test_sensitive_text_redaction():
     fake_ant = "sk-" + "ant-" + "x" * 24
     fake_aws = "AKIA" + "0" * 16
     fake_hd = "hd_" + "sess_" + "y" * 16
-    text = f"Authorization: Bearer {fake_pat} and api_key='{fake_key}' {fake_ant} {fake_aws} {fake_hd}"
+    fake_pem = "-----BEGIN ENCRYPTED " + "PRIVATE KEY-----\n" + "A" * 32 + "\n-----END ENCRYPTED " + "PRIVATE KEY-----"
+    text = f"Authorization: Bearer {fake_pat} and api_key='{fake_key}' {fake_ant} {fake_aws} {fake_hd} {fake_pem}"
     redacted = redact_text(text)
     assert "ghp_" not in redacted
     assert fake_key not in redacted
     assert "sk-ant-" not in redacted
     assert "AKIA" not in redacted
     assert "hd_sess_" not in redacted
+    assert "PRIVATE KEY" not in redacted
     assert "[REDACTED]" in redacted
 
 
@@ -75,6 +77,7 @@ def test_sensitive_record_redaction():
         "api_key": "k" * 20,
         "credential": "c" * 12,
         "nested": {"token": fake_tok, "safe_field": "public_data"},
+        "items": ("hd_sess_" + "z" * 16, "safe"),
     }
     scrubbed = redact_record(record)
     assert scrubbed["api_secret"] == "[REDACTED]"
@@ -82,6 +85,7 @@ def test_sensitive_record_redaction():
     assert scrubbed["credential"] == "[REDACTED]"
     assert scrubbed["nested"]["token"] == "[REDACTED]"
     assert scrubbed["nested"]["safe_field"] == "public_data"
+    assert scrubbed["items"] == ("[REDACTED]", "safe")
 
 
 def test_deterministic_explanation_rendering():

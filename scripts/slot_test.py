@@ -171,8 +171,13 @@ def second_slot_case() -> None:
             first.wait(timeout=30)
         if _run({**env, "HEADRON_SLOTS": "0"}, "--status").returncode == 0:
             raise SystemExit("FAIL HEADRON_SLOTS=0 was accepted instead of refused")
+        if _run({**env, "HEADRON_SLOTS": "999"}, "--status").returncode == 0:
+            raise SystemExit("FAIL HEADRON_SLOTS=999 was accepted instead of refused")
+        no_slots = {k: v for k, v in env.items() if k != "HEADRON_SLOTS"}
+        if _run({**no_slots, "HEADRON_SLOT_WORKERS": "0"}, "--status").returncode == 0:
+            raise SystemExit("FAIL HEADRON_SLOT_WORKERS=0 was accepted instead of refused")
         sized = max(1, (os.cpu_count() or 1) // 2)  # cores / (2 x 1 worker): never the old fixed 2 on 8 cores
-        unset = {k: v for k, v in env.items() if k != "HEADRON_SLOTS"} | {"HEADRON_SLOT_WORKERS": "1"}
+        unset = {**no_slots, "HEADRON_SLOT_WORKERS": "1"}
         if f"free ({sized} slots)" not in _run(unset, "--status").stdout:
             raise SystemExit(f"FAIL an unset HEADRON_SLOTS was not sized by the cores ({sized})")
     print(
@@ -266,9 +271,18 @@ def idle_gate_case() -> None:
             raise SystemExit("FAIL the admitter granted a suite the cores had no room for")
         if slot.cpu_ticks() is None and sys.platform in ("darwin", "linux"):
             raise SystemExit(f"FAIL this {sys.platform} host has a tick reader and it returned nothing")
+        os.environ["HEADRON_SLOT_IDLE"] = "nan"
+        try:
+            slot.idle_floor()
+        except SystemExit:
+            pass
+        else:
+            raise SystemExit("FAIL HEADRON_SLOT_IDLE=nan was accepted instead of refused")
     finally:
         if saved is not None:
             os.environ["HEADRON_SLOT_IDLE"] = saved
+        else:
+            os.environ.pop("HEADRON_SLOT_IDLE", None)
     print("  ok    idle gate: ticks not load, no reader no grant, wrapped counters, one grant per settle")
 
 

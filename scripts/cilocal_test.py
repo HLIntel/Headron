@@ -194,11 +194,26 @@ def graph_cases(module: ModuleType) -> None:
     )
     _case(
         module,
-        "a refusal outranks the unknowns it blocked: the exit is 1; undecided alone is 2; all ok is 0",
-        "a run whose fast job failed reported as merely undecided, or an unknown reported as a pass",
+        "a refusal outranks the unknowns it blocked: the exit is 1; undecided and empty are 2; all ok is 0",
+        "a run whose fast job failed reported as merely undecided, or an unknown or empty verdict reported as a pass",
         cilocal.verdict([_answer("a", "refused"), _answer("b", "unknown")]) == 1
         and cilocal.verdict([_answer("a"), _answer("b", "unknown")]) == 2
+        and cilocal.verdict([]) == 2
         and cilocal.verdict([_answer("a")]) == 0,
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        busy = cilocal.run_unit(
+            Job("u", "p", 10, (Step("busy", "exit 75", 10),)),
+            "u",
+            temp=Path(tmp) / "t",
+            artifacts=Path(tmp) / "a",
+            timeout_s=10,
+        )
+    _case(
+        module,
+        "a step exiting 75 (busy) maps to unknown rather than refused",
+        "a contended host slot reported as a code refusal",
+        busy.status == "unknown" and "exit 75" in busy.evidence_refs[0],
     )
 
 

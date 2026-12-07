@@ -66,8 +66,11 @@ def write_text(path: Path | str, text: str) -> None:
 
 def move(source: Path | str, target: Path | str) -> None:
     """Rename `source` onto `target`, durably. A missing source raises FileNotFoundError: a lost claim race says so."""
+    src_dir, dst_dir = Path(source).parent, Path(target).parent
     os.replace(source, target)
-    _sync_directory(Path(target).parent)
+    _sync_directory(dst_dir)
+    if src_dir != dst_dir:
+        _sync_directory(src_dir)
 
 
 @contextlib.contextmanager

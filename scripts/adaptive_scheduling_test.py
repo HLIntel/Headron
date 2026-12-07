@@ -48,7 +48,28 @@ def test_schedule_mutating_gates_isolation() -> None:
     assert "estimated_latency_s" in d
 
 
+def test_schedule_zero_cost_and_depends_on() -> None:
+    gates = [
+        {"id": "dependent", "mutates": False, "depends_on": ["zero_fail"]},
+        {"id": "zero_fail", "mutates": False},
+        {"id": "occasional_fail", "mutates": False},
+    ]
+    costs = {
+        "zero_fail": {"latency_s": 0.0, "failure_rate": 0.0, "tokens": 0},
+        "occasional_fail": {"latency_s": 1.0, "failure_rate": 0.05, "tokens": 25},
+        "dependent": {"latency_s": 2.0, "failure_rate": 0.2, "tokens": 10},
+    }
+    sched = adaptive.schedule_execution(gates, costs, max_parallel=3)
+    # occasional_fail (score -0.05) precedes zero_fail (score 0.0, NOT fallback -0.1)
+    assert sched.fail_fast_order.index("occasional_fail") < sched.fail_fast_order.index("zero_fail")
+    assert sched.fail_fast_order.index("zero_fail") < sched.fail_fast_order.index("dependent")
+    assert sched.batches == (("occasional_fail", "zero_fail"), ("dependent",))
+    assert sched.estimated_latency_s == 3.0
+    assert sched.estimated_tokens == 35
+
+
 if __name__ == "__main__":
     test_schedule_execution_fail_fast()
     test_schedule_mutating_gates_isolation()
+    test_schedule_zero_cost_and_depends_on()
     print("adaptive_scheduling_test: PASS")

@@ -9,7 +9,7 @@
 flowchart LR
   m_agentpolicy["agentpolicy (32)"]
   m_atlas["atlas (11)"]
-  m_atomicfile["atomicfile (14)"]
+  m_atomicfile["atomicfile (15)"]
   m_commands["commands (8)"]
   m_contextcost["contextcost (8)"]
   m_dirscope["dirscope (8)"]
