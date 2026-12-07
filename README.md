@@ -94,6 +94,33 @@ headron verify && headron proof <file> --verify   # verdicts, then what a file o
 
 `headron verify --changed` checks only modified files; `headron ci` runs CI locally.
 
+## MCP server
+
+Any MCP client can run Headron as a local stdio server:
+
+```json
+{"mcpServers": {"headron": {"command": "headron", "args": ["mcp"]}}}
+```
+
+## Tools
+
+The server is read-only. It exposes one generic tool, seven typed tools, and six Mind API tools:
+
+- `headron`: run a read-only Headron CLI command (argv) when no typed tool covers the task.
+- `port`: pre-edit brief for one file: route, tier, owed gates, and relevant lessons.
+- `route`: resolve one file path to its language pack, rules, guide, and precedence.
+- `gate`: look up the command and verification state for one named gate of a file, without executing.
+- `steps`: build an ordered work plan of edit and check steps for one file, without executing.
+- `failures`: look up recurring failure patterns and anti-drift rules matching a file or an error.
+- `successes`: look up proven practices addressing recurring failure patterns.
+- `proof`: plan the verification gates owed by one changed file.
+- `mind_classify`: classify a set of changed files by category and risk, without running verification.
+- `mind_plan`: classify changed files and return planned gates and isolation needs.
+- `mind_route`: select the recommended agent and model tier for a set of changed files, from policy.
+- `mind_health`: Mind API health telemetry, cache statistics, and system status.
+- `mind_receipts`: retrieve verification receipts and validation verdicts.
+- `mind_search`: search this repository's code index for a symbol, path fragment, or phrase.
+
 ## Choose your path
 
 - **Developer:** CLI and local MCP, offline, no account; [CI and Actions](docs/CONSUMING.md).
@@ -160,3 +187,4 @@ Version tracks the **contract**, not content ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). Contributions pass `headron verify`. [MIT License](LICENSE).
 
 Updated: contract v3.65.0
+
