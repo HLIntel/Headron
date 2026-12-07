@@ -54,12 +54,10 @@ Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). [Evidence](#recorded-re
 
 <!-- END generated: proof-flow -->
 
-1. **Declare obligations:** `headron port <file>` names what a file owes before the edit.
-2. **Run checks:** `headron verify` reports `PASS`, `FAIL`, `SKIP`, `NOT RUN` or `REUSED`; an unrun check is never a pass.
-3. **Record results:** `--receipt verify.json` binds each check to a digest of its evidence. A diff that weakens
-   enforcement is judged by the base commit's rules ([`weakening.py`](scripts/weakening.py)).
-4. **Carry proof forward:** seal a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle);
-   `headron mind --micro ron.verify` acts only on a verified `ok`. [Task-to-evidence map](docs/INDEX.md#task-to-evidence).
+1. **Declare obligations:** `headron port <file>` names what a file owes before editing.
+2. **Run checks:** `headron verify` reports `PASS`, `FAIL`, `SKIP`, `NOT RUN` or `REUSED`; unrun never counts as pass.
+3. **Record results:** `--receipt verify.json` binds checks by digest; [`weakening.py`](scripts/weakening.py) checks diffs against base.
+4. **Carry proof forward:** seal a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle) (`headron mind --micro ron.verify`). [Task map](docs/INDEX.md#task-to-evidence).
 
 <!-- BEGIN generated: gate-example (python scripts/atlas.py index --write) -->
 
@@ -85,26 +83,44 @@ git clone --depth 1 --branch v3.65.0 https://github.com/HLIntel/Headron ~/headro
 
 <!-- END generated: install -->
 
-In your repository:
-
 ```bash
-cd path/to/your-repo && headron init   # finds checks, wires agents, installs hook, runs once (--dry-run previews)
-headron verify && headron proof <file> --verify   # verdicts, then what a file owes and its evidence
+cd path/to/your-repo && headron init   # wire agents, install hook, run once (--dry-run previews)
+headron verify && headron proof <file> --verify   # verdicts, then owed gates and evidence
 ```
 
-`headron verify --changed` checks only modified files; `headron ci` runs CI locally.
+`headron verify --changed` checks modified files; `headron ci` runs CI locally; [CI & Actions](docs/CONSUMING.md).
 
-## Choose your path
+## MCP server
 
-- **Developer:** CLI and local MCP, offline, no account; [CI and Actions](docs/CONSUMING.md).
-- **Agent:** [agent entry points](#agent-entry-points); route one file at a time.
-- **Evaluator:** [recorded results](#recorded-results), [open-core boundary](docs/PRODUCT-STRATEGY.md), [product surfaces](#product-surfaces).
+Run Headron as a local stdio MCP server:
+
+```json
+{"mcpServers": {"headron": {"command": "headron", "args": ["mcp"]}}}
+```
+
+## Tools
+
+Read-only MCP tools:
+
+- `headron`: run read-only CLI `argv`
+- `port`: pre-edit brief for a file
+- `route`: resolve file to language pack and rules
+- `gate`: look up gate command and state
+- `steps`: ordered edit/check plan for a file
+- `failures`: matching failure patterns (`for`/`match`)
+- `successes`: proven practices for failures
+- `proof`: plan owed gates for a file
+- `mind_classify`: classify changed files by risk
+- `mind_plan`: plan gates and isolation
+- `mind_route`: select agent and model tier
+- `mind_health`: cache and receipt telemetry
+- `mind_receipts`: read stored receipts
+- `mind_search`: search repository code index
 
 ## Agent entry points
 
-- [`llms.txt`](llms.txt) project map · [`CHAT.md`](CHAT.md) assistants without a shell
-- [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) repository rules · [runtime adapters](models/README.md)
-- [`.agent/bootstrap.json`](.agent/bootstrap.json) entry JSON · [`.headron` language](docs/HEADRON-LANGUAGE.md) proof model
+- [`llms.txt`](llms.txt) · [`CHAT.md`](CHAT.md) · [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
+- [`.agent/bootstrap.json`](.agent/bootstrap.json) · [`.headron` language](docs/HEADRON-LANGUAGE.md) · [recorded results](#recorded-results) · [surfaces](#product-surfaces)
 
 <!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
 
@@ -119,7 +135,7 @@ $ headron port . --line
 
 <!-- END generated: port-example -->
 
-More verbs: `headron find`, `task`, `mind`, `revise`, `landed`; report via the [`headron` skill](skills/headron/SKILL.md).
+More verbs: `find`, `task`, `mind`, `revise`, `landed`; skill: [`headron`](skills/headron/SKILL.md).
 
 ## Recorded results
 
@@ -143,20 +159,16 @@ Entry context: ~1,652 tokens. Each experiment uses its own contract and task set
 
 ## Product surfaces
 
-This repository is the open core; hosted surfaces build on it and none is needed here.
+Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 
-- **Harness:** start in a chat, choose an agent, verify with Headron; conversation, task and evidence stay put as agents change.
-- **Mind API:** optional hosted verification planning.
-- **Trust · Pro · Team:** assurance, connected workflows, shared governance. [Plans and status](https://headron.tech/#plans).
-
-## Find your way
-
-[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [agent harness](docs/systems/AGENT-HARNESS.md) ·
-[instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [contributing](CONTRIBUTING.md)
+- **Harness:** multi-agent workspace and verification approvals.
+- **Mind API:** optional hosted planning; **Trust · Pro · Team:** [plans](https://headron.tech/#plans).
 
 ## Project
 
-Version tracks the **contract**, not content ([versioning](docs/VERSIONING.md)).
-Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). Contributions pass `headron verify`. [MIT License](LICENSE).
+[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [contributing](CONTRIBUTING.md)
+
+Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
+Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
 
 Updated: contract v3.65.0

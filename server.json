@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.HLIntel/headron",
   "title": "Headron",
-  "description": "Headron read-only verification, typed agent tools, and Mind API.",
+  "description": "Headron is the verification layer for AI coding agents: declared checks prove a change, the build fails when checks are skipped, and every run issues a receipt. Any agent, any model, any chat.",
   "repository": {
     "url": "https://github.com/HLIntel/Headron",
     "source": "github"
