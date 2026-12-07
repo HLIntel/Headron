@@ -9,7 +9,7 @@
 flowchart LR
   m_agentpolicy["agentpolicy (32)"]
   m_atlas["atlas (11)"]
-  m_atomicfile["atomicfile (12)"]
+  m_atomicfile["atomicfile (14)"]
   m_commands["commands (8)"]
   m_contextcost["contextcost (8)"]
   m_dirscope["dirscope (8)"]
@@ -32,6 +32,7 @@ flowchart LR
   m_atlas --> m_packmanifest
   m_atlas --> m_safeedit
   m_atlas --> m_verify
+  m_atomicfile --> m_resilience
   m_dirscope --> m_knowledge
   m_headronlang --> m_agentpolicy
   m_headronlang --> m_dirscope
@@ -40,6 +41,7 @@ flowchart LR
   m_receipt --> m_safeedit
   m_verify --> m_agentpolicy
   m_verify --> m_atlas
+  m_verify --> m_atomicfile
   m_verify --> m_receipt
   m_verify --> m_resilience
   m_verify --> m_safeedit

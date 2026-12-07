@@ -15,11 +15,22 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)(api[_\-]?key\s*[:=]\s*['\"]?)[a-zA-Z0-9_\-]{16,}['\"]?", re.ASCII),
     re.compile(r"(?i)(password\s*[:=]\s*['\"]?)[^\s'\"]{6,}['\"]?", re.ASCII),
     re.compile(r"(?i)(secret\s*[:=]\s*['\"]?)[a-zA-Z0-9_\-]{16,}['\"]?", re.ASCII),
-    re.compile(r"ghp_[a-zA-Z0-9]{36}", re.ASCII),  # GitHub personal access token
-    re.compile(r"gho_[a-zA-Z0-9]{36}", re.ASCII),  # GitHub OAuth access token
-    re.compile(r"glpat-[a-zA-Z0-9_\-]{20,}", re.ASCII),  # GitLab personal access token
-    re.compile(r"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----[\s\S]+?-----END (?:RSA |EC )?PRIVATE KEY-----"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b", re.ASCII),
+    re.compile(r"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{10,}\b", re.ASCII),
+    re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b", re.ASCII),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b", re.ASCII),
+    re.compile(r"\b(?:oai-|sk-(?:proj|svcacct|admin|ant)-)[A-Za-z0-9_-]{20,}", re.ASCII),
+    re.compile(r"\b(?:ak|hd_sess)_[A-Za-z0-9_-]{12,}\b", re.ASCII),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b", re.ASCII),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{60,}\b", re.ASCII),
+    re.compile(r"\bglpat-[a-zA-Z0-9_\-]{20,}\b", re.ASCII),
+    re.compile(r"\bnpm_[A-Za-z0-9]{36}\b", re.ASCII),
+    re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}\b", re.ASCII),
+    re.compile(
+        r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----[\s\S]+?-----END (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----"
+    ),
 )
+_SENSITIVE_KEYS = ("secret", "token", "password", "auth", "private_key", "api_key", "apikey", "credential")
 
 
 def redact_text(text: str) -> str:
@@ -40,7 +51,7 @@ def redact_record(record: Any) -> Any:
         scrubbed: dict[str, Any] = {}
         for k, v in record.items():
             key_lower = str(k).lower()
-            if any(s in key_lower for s in ("secret", "token", "password", "auth", "private_key")):
+            if any(s in key_lower for s in _SENSITIVE_KEYS):
                 scrubbed[k] = "[REDACTED]"
             else:
                 scrubbed[k] = redact_record(v)

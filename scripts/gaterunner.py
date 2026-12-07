@@ -32,13 +32,19 @@ class Result:
     output_bytes: int
 
 
-def _drain(pipe: IO[bytes], tail: bytearray, count: list[int], keep: int, ended: threading.Event) -> None:
+def _drain(
+    pipe: IO[bytes], tail: bytearray, count: list[int], keep: int, ended: threading.Event, *, keep_head: bool = False
+) -> None:
     try:
         while chunk := pipe.read(65536):
             count[0] += len(chunk)
-            tail.extend(chunk)
-            if len(tail) > keep:
-                del tail[:-keep]
+            if keep_head:
+                if len(tail) < keep:
+                    tail.extend(chunk[: keep - len(tail)])
+            else:
+                tail.extend(chunk)
+                if len(tail) > keep:
+                    del tail[:-keep]
     finally:
         pipe.close()
         ended.set()
@@ -86,8 +92,9 @@ def run(
     env: Mapping[str, str] | None = None,
     keep: int = 65536,
     merge: bool = False,
+    keep_head: bool = False,
 ) -> Result:
-    """Return the real exit code and bounded UTF-8 tails; timeout never means PASS."""
+    """Return the real exit code and bounded UTF-8 tails (or heads if keep_head); timeout never means PASS."""
     if keep <= 0 or timeout <= 0:
         raise ValueError("capture size and timeout must be positive")
     child_env = dict(os.environ if env is None else env)
@@ -108,15 +115,17 @@ def run(
         ) as process,
     ):
         tails, counts, events = [], [], []
-        for pipe in (process.stdout, process.stderr):
-            if pipe is None:
-                continue
-            tail, count, ended = bytearray(), [0], threading.Event()
-            tails.append(tail)
-            counts.append(count)
-            events.append(ended)
-            threading.Thread(target=_drain, args=(pipe, tail, count, keep, ended), daemon=True).start()
         try:
+            for pipe in (process.stdout, process.stderr):
+                if pipe is None:
+                    continue
+                tail, count, ended = bytearray(), [0], threading.Event()
+                tails.append(tail)
+                counts.append(count)
+                events.append(ended)
+                threading.Thread(
+                    target=_drain, args=(pipe, tail, count, keep, ended), kwargs={"keep_head": keep_head}, daemon=True
+                ).start()
             code = process.wait(timeout=max(0.001, deadline - time.monotonic()))
             for ended in events:
                 if not ended.wait(max(0, deadline - time.monotonic())):

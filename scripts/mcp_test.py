@@ -205,13 +205,13 @@ def batch_cases() -> None:
         return subprocess.CompletedProcess(argv, 0, argv[0], "")
 
     def fake_spawn(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
-        called.append(argv[2:])
+        called.append(argv)
         return subprocess.CompletedProcess(argv, 0, argv[-1], "")
 
     with (
         mock.patch.object(headron_mcp, "_forkable", return_value=True),
         mock.patch.object(headron_mcp, "_forked", side_effect=fake_forked) as forked,
-        mock.patch.object(headron_mcp.subprocess, "run", side_effect=fake_spawn),
+        mock.patch.object(headron_mcp, "_spawned", side_effect=fake_spawn),
     ):
         reply = headron_mcp.call("headron", {"batch": [["commands"], ["check"]], "parallel": True})
     results = reply.get("structuredContent", {}).get("results")
@@ -890,7 +890,7 @@ def _check_mind_key_child_isolation() -> None:
         with (
             mock.patch.object(headron_mcp, "_forkable", return_value=False),
             mock.patch.object(
-                headron_mcp.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "{}", "")
+                headron_mcp, "_spawned", return_value=subprocess.CompletedProcess([], 0, "{}", "")
             ) as child,
         ):
             headron_mcp.call("mind_health", {})
@@ -904,7 +904,7 @@ def _check_bad_json_recovery() -> None:
     # The deep array is left UNCLOSED, measured at 3.64.0: a balanced 20000-deep array raises RecursionError on
     # 3.13.18 but PARSES on 3.14.8 and 3.15.2 (server answers -32600, not -32700). Unclosed, it raises
     # RecursionError on 3.13 and ValueError on 3.14+, so every version reaches the parse-error arm. Do not rebalance.
-    bad = ['{"id":' + "9" * 5000 + "}", "[" * 20000 + "0"]
+    bad = ['{"id":' + "9" * 5000 + "}", "[" * 20000 + "0", '{"jsonrpc":"2.0","id":1,"pad":"' + "a" * (1 << 20) + '"}']
     ping = json.dumps({"jsonrpc": "2.0", "id": 42, "method": "ping"})
     done = subprocess.run(
         [sys.executable, str(root / "scripts" / "headron_mcp.py")],
@@ -917,11 +917,14 @@ def _check_bad_json_recovery() -> None:
         check=False,
     )
     replies = [json.loads(line) for line in done.stdout.splitlines()]
-    if done.returncode != 0 or len(replies) != 3:
+    if done.returncode != 0 or len(replies) != 4:
         raise SystemExit(f"FAIL bad JSON ended the session: rc={done.returncode}, replies={len(replies)}")
-    if any(reply.get("error", {}).get("code") != -32700 for reply in replies[:2]):
-        raise SystemExit("FAIL bad JSON did not return parse errors")
-    if replies[2].get("id") != 42 or "result" not in replies[2]:
+    if (
+        any(reply.get("error", {}).get("code") != -32700 for reply in replies[:2])
+        or replies[2].get("error", {}).get("code") != -32600
+    ):
+        raise SystemExit("FAIL bad or oversized JSON did not return expected error codes")
+    if replies[3].get("id") != 42 or "result" not in replies[3]:
         raise SystemExit("FAIL valid request after bad JSON did not succeed")
     print("PASS  bad JSON is refused and the next request succeeds")
 
