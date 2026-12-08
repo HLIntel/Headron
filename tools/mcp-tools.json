@@ -1,0 +1,162 @@
+{
+  "renamed": {
+    "discover": "search_sources",
+    "failures": "search_failures",
+    "gate": "get_file_gate",
+    "mind_classify": "classify_changed_files",
+    "mind_health": "get_health",
+    "mind_plan": "plan_changed_files",
+    "mind_receipts": "list_receipts",
+    "mind_route": "recommend_agent",
+    "mind_search": "search_code",
+    "port": "brief_file",
+    "proof": "list_file_gates",
+    "read": "read_source",
+    "retrieve": "fetch_source",
+    "route": "route_context",
+    "steps": "plan_file_steps",
+    "successes": "search_practices"
+  },
+  "schema": 1,
+  "tools": {
+    "brief_file": {
+      "arguments": {
+        "runtime": "string",
+        "target": "string"
+      },
+      "required": [
+        "target"
+      ]
+    },
+    "classify_changed_files": {
+      "arguments": {
+        "files": "array"
+      },
+      "required": []
+    },
+    "fetch_source": {
+      "arguments": {
+        "operation": "string",
+        "params": "object",
+        "provider": "string",
+        "query": "string",
+        "refresh": "boolean"
+      },
+      "required": [
+        "provider"
+      ]
+    },
+    "get_file_gate": {
+      "arguments": {
+        "change": "string",
+        "gate": "string",
+        "path": "string"
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "get_health": {
+      "arguments": {},
+      "required": []
+    },
+    "headron": {
+      "arguments": {
+        "argv": "array",
+        "batch": "array",
+        "parallel": "boolean"
+      },
+      "required": []
+    },
+    "list_file_gates": {
+      "arguments": {
+        "change": "string",
+        "modifier": "array",
+        "path": "string",
+        "task": "string"
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "list_receipts": {
+      "arguments": {
+        "limit": "integer"
+      },
+      "required": []
+    },
+    "plan_changed_files": {
+      "arguments": {
+        "files": "array"
+      },
+      "required": []
+    },
+    "plan_file_steps": {
+      "arguments": {
+        "change": "string",
+        "path": "string",
+        "runtime": "string",
+        "tier": "string"
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "read_source": {
+      "arguments": {
+        "offset": "integer",
+        "resource_id": "string",
+        "section": "string"
+      },
+      "required": [
+        "resource_id"
+      ]
+    },
+    "recommend_agent": {
+      "arguments": {
+        "files": "array"
+      },
+      "required": []
+    },
+    "route_context": {
+      "arguments": {
+        "path": "string"
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "search_code": {
+      "arguments": {
+        "query": "string"
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "search_failures": {
+      "arguments": {
+        "for": "string",
+        "id": "string",
+        "limit": "integer",
+        "match": "string"
+      },
+      "required": []
+    },
+    "search_practices": {
+      "arguments": {
+        "for": "string",
+        "id": "string",
+        "limit": "integer"
+      },
+      "required": []
+    },
+    "search_sources": {
+      "arguments": {
+        "category": "string",
+        "query": "string"
+      },
+      "required": []
+    }
+  }
+}
