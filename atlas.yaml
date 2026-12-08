@@ -3737,6 +3737,14 @@ agent_failure_modes:
     sightings: 1
     prevented_by: 'on a root it cannot serve, answer initialize with a JSON-RPC error carrying the hint, then exit'
     enforced_by: [fetch_test._handshake_problems]
+  a_capped_agent_reported_running:
+    shape: 'a dispatched coding agent hits its plan''s usage cap and idles instead of exiting, while the dispatcher sent its output to the null device, so the parent reads the run as still working until the timeout; one Codex run sat capped about twelve minutes reported as running'
+    looks_like: 'a long but healthy agent run: the process is alive, the exit code is pending, no error was printed'
+    tell: 'the agent''s own session log holds a usage-limit error event while its process is still alive and the output file is empty; the rate-limit field stays null, so only the error message carries the cap'
+    sightings: 3
+    prevented_by: 'dispatching every agent through one wrapper that polls the agent''s session log for the cap event and ends the run with a distinct exit code the parent maps to the next ladder rung, never discarding the agent''s output'
+    unenforceable: 'the dispatcher and the agent''s session log live in the operator''s agent harness, outside this tree'
+    closed_by: 'a dispatch wrapper with a mutation-tested cap check (a fake agent that writes the real cap event then idles must end with the cap code within seconds) and a scan that refuses any second, unwrapped dispatch path'
 # WHAT COUNTS AS A SUCCESS (3.45.0). A success is a MOVE worth repeating, never a record that something was
 # built: "shipped X", "fixed Y" and "merged Z" are accomplishments and are refused. Each success declares
 # which kinds of benefit it carries, and each kind is checked, not claimed (knowledge.success_kind_errors).
@@ -4084,10 +4092,10 @@ agent_success_patterns:
     when: 'a probe, health check or classifier decides whether something is down, broken, empty or absent'
     verification: 'a run with the network cut prunes, retires and fails nothing; it reports a blackout'
     evidence: 'a model router retired 16 working lanes on http 000 alone; the tri-state readmitted all 16'
-    pairs: [a_silence_read_as_a_verdict, a_probe_invocation_read_as_absence]
+    pairs: [a_silence_read_as_a_verdict, a_probe_invocation_read_as_absence, a_capped_agent_reported_running]
     proven_by: [verify.undecided_exit]
     kinds: [reusable, frameworkable, ai_beneficial]
-    reused: 2
+    reused: 3
   credentials_by_name_never_by_value:
     move: 'refer to a credential by its variable name and load it from the keys file; never write the value into a command, a file or a handed-over block'
     when: 'setting up, testing or rotating any key, token or password'

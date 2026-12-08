@@ -252,7 +252,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 - move: give every probe three outcomes — answered yes, answered no, did not answer — and let only an answer move a verdict
 - when: a probe, health check or classifier decides whether something is down, broken, empty or absent
 - verify: a run with the network cut prunes, retires and fails nothing; it reports a blackout
-- answers: a_silence_read_as_a_verdict, a_probe_invocation_read_as_absence
+- answers: a_silence_read_as_a_verdict, a_probe_invocation_read_as_absence, a_capped_agent_reported_running
 
 ## credentials_by_name_never_by_value
 

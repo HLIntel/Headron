@@ -177,6 +177,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: a path in a hook command that does not exist on disk; the last line that guard ever logged predates the commit that removed its script
 - do instead: deleting a script and every hook, status line and scheduler entry that names it in the same change, and a sweep that resolves every path a hook or scheduled job executes or changes into — on the host that runs it — and fails on one that is missing; a wrapper never turns a missing target into exit zero
 
+## a_capped_agent_reported_running
+
+- shape: a dispatched coding agent hits its plan's usage cap and idles instead of exiting, while the dispatcher sent its output to the null device, so the parent reads the run as still working until the timeout; one Codex run sat capped about twelve minutes reported as running
+- looks like: a long but healthy agent run: the process is alive, the exit code is pending, no error was printed
+- tell: the agent's own session log holds a usage-limit error event while its process is still alive and the output file is empty; the rate-limit field stays null, so only the error message carries the cap
+- do instead: dispatching every agent through one wrapper that polls the agent's session log for the cap event and ends the run with a distinct exit code the parent maps to the next ladder rung, never discarding the agent's output
+
 ## a_runtime_inspection_exposes_sensitive_fields
 
 - shape: a raw service or process inspection renders inherited environment or argv into the agent transcript, turning a local status check into credential disclosure

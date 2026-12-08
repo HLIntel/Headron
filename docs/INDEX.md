@@ -1,7 +1,7 @@
 # Headron Index
 
 <!-- BEGIN generated: glance (python scripts/atlas.py index --write) -->
-**40** languages · **60** extensions · **64** gates · **20** runtimes · **135** failure shapes · **55** success moves · **53** invariants · **96** instruments · **391** agreement edges · **2** dependency
+**40** languages · **60** extensions · **64** gates · **20** runtimes · **136** failure shapes · **55** success moves · **53** invariants · **96** instruments · **391** agreement edges · **2** dependency
 <!-- END generated: glance -->
 
 ## Use it

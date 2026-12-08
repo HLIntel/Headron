@@ -27,6 +27,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_suffix_read_as_the_interpreter` (headron): every refused file shares a shebang the route never reads, and each refusal names that shell's syntax
 - `a_reader_written_once_per_caller` (any): grep the reader's call (`ast.parse(`, `ast.walk(`, `"ls-files"`) outside its owning module: more than one hit is more than one dialect
 - `a_hook_that_runs_a_deleted_script` (any): a path in a hook command that does not exist on disk
+- `a_capped_agent_reported_running` (any): the agent's own session log holds a usage-limit error event while its process is still alive and the output file is empty
 - `a_runtime_inspection_exposes_sensitive_fields` (any): `launchctl print` or an unrestricted `ps -ax` is used even though lifecycle state and process identity are available without rendering sensitive fields
 - `a_wait_that_matches_itself` (any): the job's output file already holds its final line while the wait loop keeps sleeping
 - `a_check_satisfied_by_a_rendering` (any): the navigation line names an old version, and the check passes because a generated table in the same file carries the new one
