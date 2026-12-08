@@ -17,10 +17,10 @@
   "sections": {
     "absent_input_owners": "dc1bf9aeba73ccf0",
     "adaptive_recovery": "3091ec1dc9d0a93c",
-    "agent_failure_modes": "cc1ab5010bae6ba1",
+    "agent_failure_modes": "de03398e8d5cf0e5",
     "agent_policy": "2a007735049d0686",
     "agent_roles": "59062529286c0008",
-    "agent_success_patterns": "a77728e0510c82c4",
+    "agent_success_patterns": "558b1c1e10a793ae",
     "artifact_edges": "aae311e37087b586",
     "artifact_routes": "0ef721f5dcd6b108",
     "asymmetries": "5a31ba8afb73c3d5",
