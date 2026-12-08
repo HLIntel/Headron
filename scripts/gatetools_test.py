@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Planted cases for the secret and workflow gates (3.54.0): each declared gate refuses a planted defect.
+"""Planted cases for the tool gates: each declared gate refuses a planted defect, and follows its condition.
+
+Pairs: a clean tree passes and a planted defect fails. Grid: one pivot file under four configs (two that
+refuse it, two wordings of a waiver) must flip with the condition, and under every config a clean file
+passes and an unwaived defect fails.
 
 The argv is read from verification_policy/done_set and run by verify.run_gate in a scratch tree, so a gate
 dropped or weakened in the declaration fails here. A machine without the program prints SKIP: verify reads
@@ -46,6 +50,11 @@ def run(module: ModuleType) -> None:
         ("secret_scan", {"a.txt": "nothing here\n"}, {"a.txt": BAIT + "\n"}),
         ("workflow_lint", {flow: CLEAN}, {flow: SYNTAX}),
         ("workflow_audit", {flow: CLEAN}, {flow: INJECT}),
+        # Both sides of one pair: a gate that refuses everything fails the clean side, one that passes
+        # everything fails the planted side. Only the pair separates a checker from a constant.
+        ("lint", {"a.py": "x = 1\n"}, {"a.py": "import os\n"}),
+        ("format", {"a.py": "x = 1\n"}, {"a.py": "x=1\n"}),
+        ("typecheck", {"a.py": "x: int = 1\n"}, {"a.py": 'x: int = "a"\n'}),
     ):
         good, bad = _verdict(gate_id, clean), _verdict(gate_id, planted)
         if "NOT RUN" in (good, bad):
@@ -58,4 +67,90 @@ def run(module: ModuleType) -> None:
                 "a gate that is declared but passes whatever it is given",
             )
         )
-    print("  ok    secret and workflow gates: clean passes, planted refused")
+    print("  ok    secret, workflow, lint, format and typecheck gates: clean passes, planted refused")
+    condition_grid(module)
+
+
+# Condition grid: one pivot file, byte-identical across four configurations. Two wordings refuse it (the
+# tool's default, and an explicit config that leaves the pivot's rule on); two wordings of a waiver admit it.
+# A checker that reads only the file gives all four one verdict, so it can never pass both sides of a flip.
+# Under every wording a clean file must pass and an unwaived defect must fail: that triplet catches the
+# opposite shortcut, a checker that passes whenever a waiver config is present.
+LONG = "x = [" + ", ".join(f'"{i:03d}"' for i in range(16)) + "]\n"
+UNPINNED = CLEAN.replace("      - run: echo hi\n", "      - uses: actions/checkout@v4\n")
+LEAKS = "[extend]\nuseDefault = true\n"
+FLOW = ".github/workflows/w.yml"
+GRID = (
+    # gate, (pivot, clean, other), restrictive wordings, waiver wordings
+    (
+        "lint",
+        ({"a.py": "import os\n"}, {"a.py": "x = 1\n"}, {"a.py": "print(y)\n"}),
+        ({}, {"ruff.toml": '[lint]\nextend-select = ["F401"]\n'}),
+        ({"pyproject.toml": '[tool.ruff.lint]\nignore = ["F401"]\n'}, {"ruff.toml": '[lint]\nignore = ["F401"]\n'}),
+    ),
+    (
+        "format",
+        ({"a.py": LONG}, {"a.py": "x = 1\n"}, {"a.py": "x=1\n"}),
+        ({}, {"ruff.toml": "line-length = 88\n"}),
+        ({"pyproject.toml": "[tool.ruff]\nline-length = 120\n"}, {"ruff.toml": "line-length = 120\n"}),
+    ),
+    (
+        "typecheck",
+        ({"a.py": "import os\n"}, {"a.py": "x: int = 1\n"}, {"a.py": 'x: int = "a"\n'}),
+        ({}, {"pyrightconfig.json": '{"reportUnusedImport": "error"}\n'}),
+        (
+            {"pyrightconfig.json": '{"reportUnusedImport": false}\n'},
+            {"pyproject.toml": "[tool.basedpyright]\nreportUnusedImport = false\n"},
+        ),
+    ),
+    (
+        "workflow_audit",
+        ({FLOW: INJECT}, {FLOW: CLEAN}, {FLOW: UNPINNED}),
+        ({}, {"zizmor.yml": "rules:\n  dangerous-triggers:\n    disable: true\n"}),
+        (
+            {"zizmor.yml": "rules:\n  template-injection:\n    disable: true\n"},
+            {".github/zizmor.yml": "rules:\n  template-injection:\n    ignore:\n      - w.yml\n"},
+        ),
+    ),
+    (
+        "secret_scan",
+        ({"a.txt": BAIT + "\n"}, {"a.txt": "nothing here\n"}, {"b.txt": BAIT + "\n"}),
+        ({}, {".gitleaks.toml": LEAKS + "[allowlist]\npaths = ['''z\\.txt''']\n"}),
+        (
+            {".gitleaks.toml": LEAKS + "[allowlist]\npaths = ['''a\\.txt''']\n"},
+            {".gitleaks.toml": LEAKS + "[[allowlists]]\npaths = ['''a\\.txt''']\n"},
+        ),
+    ),
+)
+
+
+def condition_grid(module: ModuleType) -> None:
+    for gate_id, (pivot, clean, other), restrict, waive in GRID:
+        got: dict[tuple[str, int, str], str] = {}
+        for side, wordings in (("restrict", restrict), ("waive", waive)):
+            for n, config in enumerate(wordings):
+                for name, files in (("pivot", pivot), ("clean", clean), ("other", other)):
+                    got[(side, n, name)] = _verdict(gate_id, {**files, **config})
+        if "NOT RUN" in got.values():
+            print(f"  SKIP  {gate_id} grid: its program is not installed here (verify reads NOT RUN)")
+            continue
+        want = {
+            key: ("FAIL" if key[2] == "other" or (key[2] == "pivot" and key[0] == "restrict") else "PASS")
+            for key in got
+        }
+        wrong = sorted(f"{s}[{n}] {c}: {got[(s, n, c)]}" for s, n, c in got if got[(s, n, c)] != want[(s, n, c)])
+        if wrong:
+            raise SystemExit(f"FAIL {gate_id} grid: verdict did not follow the condition: {'; '.join(wrong)}")
+        module.CASES.extend(
+            [
+                (
+                    f"{gate_id}: one pivot file, four configs; the verdict flips with the condition, not the wording",
+                    "a gate that reads the file and ignores the repository's declared condition",
+                ),
+                (
+                    f"{gate_id}: under every config a clean file passes and an unwaived defect fails",
+                    "a gate that passes whenever a waiver config is present",
+                ),
+            ]
+        )
+    print("  ok    condition grid: flips follow the condition, paraphrases agree, controls hold")
