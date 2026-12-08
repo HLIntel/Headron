@@ -3,9 +3,10 @@
 
 The generic tool runs the same commands as the CLI. Typed tools derive their schemas from its parser.
 
-THE TYPED TOOLS (3.60.0) are the seven questions an agent asks before it edits a file (`port`, `route`,
-`gate`, `steps`, `failures`, `successes`, `proof`), each a named tool with a schema read off its verb's
-parser (`FEATURED`). They are the same verbs with the arguments renamed to public names, `--json` forced,
+THE TYPED TOOLS (3.60.0) are the seven questions an agent asks before it edits a file (`brief_file`,
+`route_context`, `get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`;
+the verbs `port`, `route`, `gate`, `steps`, `failures`, `successes`, `proof`), each a named tool with a schema
+read off its verb's parser (`FEATURED`). Names before 3.66.0 still call (`RENAMED`). They are the same verbs with the arguments renamed to public names, `--json` forced,
 paths checked and resolved against the client's directory, and the resolution echoed back. A verb not in
 `FEATURED` is not callable by name; the `headron` tool still takes its argv.
 
@@ -51,6 +52,7 @@ from atlascore import ROOT, atlas
 from commands import command_table
 from mcp_resources import read as _read_resource
 from mcp_resources import resources as _list_resources
+from mcp_tools import FEATURED, MIND_API, RENAMED
 from mind_verifier import NoRedirect as _NoRedirect
 from mind_verifier import hosted_config as _hosted_mind_config
 from mind_verifier import url_refusal as _url_refusal
@@ -186,6 +188,8 @@ def tools() -> list[dict]:
     which takes the CLI's own argv as a fallback, the `FEATURED` tools an agent reaches for first,
     and the Mind API orchestration tools for classification, planning, and routing."""
     granted = offered()
+    # EVERY OFFERED VERB IS NAMED (cli_test guards it): argv still runs them all, for batches. Overlap with a typed
+    # tool (Glama disambiguation 3/5) is settled by the description saying the typed tools come first.
     verbs = ", ".join(granted)
     typed = [
         {
@@ -207,7 +211,8 @@ def tools() -> list[dict]:
     return [
         {
             "name": TOOL,
-            "description": f"Fallback: run read-only Headron CLI command argv when no dedicated typed tool covers the task; verbs: {verbs}. "
+            "description": f"Fallback: run a read-only Headron CLI argv that no typed tool covers; verbs: {verbs}. "
+            "Per-file, changed-set, memory and source questions have typed tools: call those instead. "
             f'{"Programs: mind --micro list. " if "mind" in granted else ""}["commands", "--json"] lists arguments; exit code is the verdict.',
             "inputSchema": _generic_schema(),
             "annotations": mind_annotations,
@@ -269,120 +274,6 @@ def _argv(command: str, arguments: dict) -> list[str]:
     return argv[:1] + tail + argv[1:]
 
 
-# THE TYPED TOOLS (3.60.0): one named tool per question an agent asks before it edits, read off the verb's parser,
-# never typed twice. `args` maps each public name to the CLI's dest (`--for` reads badly as `for_`); `required`
-# and `scope` are the refusals a verb's own parser does not make; `paths` maps each path-like argument to whether
-# it must exist (a place or task name is not a path). Every entry's verb offers --json, so the verdict is always data.
-FEATURED: dict[str, dict] = {
-    "port": {
-        "verb": "port",
-        "about": "Pre-edit brief for ONE file: route, tier, owed gates, and relevant lessons. (Use steps for plan; proof for change scope).",
-        "args": {"target": "target", "runtime": "runtime"},
-        "required": ["target"],
-        "paths": {"target": False},
-    },
-    "route": {
-        "verb": "route",
-        "about": "Resolve ONE file path to its language pack, rules, guide, and precedence. (Use port for full brief; mind_route for agent choice).",
-        "args": {"path": "path"},
-        "required": ["path"],
-        "paths": {"path": True},
-    },
-    "gate": {
-        "verb": "gate",
-        "about": "Look up command and verification state for ONE named gate of a file without executing. (Use steps for plan; proof for owed gates).",
-        "args": {"path": "path", "gate": "gate", "change": "change"},
-        "required": ["path"],
-        "paths": {"path": True},
-    },
-    "steps": {
-        "verb": "steps",
-        "about": "Build ordered work plan of edit and check steps for ONE file without executing. (Use mind_plan for multiple changed files).",
-        "args": {"path": "path", "runtime": "runtime", "change": "change", "tier": "tier"},
-        "required": ["path"],
-        "paths": {"path": True},
-    },
-    "failures": {
-        "verb": "failures",
-        "about": "Look up recurring failure patterns and anti-drift rules matching a file (`for`) or error (`match`). Scope required.",
-        "args": {"id": "id", "for": "for_", "match": "match", "limit": "limit"},
-        "required": [],
-        "scope": ["id", "for", "match"],
-        "paths": {"for": False},
-    },
-    "successes": {
-        "verb": "successes",
-        "about": "Look up proven practices addressing recurring failure patterns. Scope with `id` or `for`.",
-        "args": {"id": "id", "for": "for_", "limit": "limit"},
-        "required": [],
-        "scope": ["id", "for"],
-        "paths": {"for": False},
-    },
-    "proof": {
-        "verb": "proof",
-        "about": "Plan the verification gates owed by one changed file. Supply its path, change class and any risk modifiers. Use gate for a command. Run verification in the CLI.",
-        "args": {"path": "path", "task": "task", "change": "change", "modifier": "modifiers"},
-        "required": ["path"],
-        "paths": {"path": True},
-    },
-}
-
-# MIND API TOOLS (3.60.0): orchestration layer exposed as MCP tools. Each calls the hosted
-# Mind REST API when HEADRON_MIND_URL is set; otherwise use local `headron mind` execution.
-MIND_API: dict[str, dict] = {
-    "mind_classify": {
-        "verb": "mind",
-        "about": "Classify a set of changed files by category and risk without running verification. (Use proof for single file scope).",
-        "args": {"files": "files"},
-        "required": [],
-        "paths": {"files": True},
-        "flag": "--classify",
-    },
-    "mind_plan": {
-        "verb": "mind",
-        "about": "Classify changed files and return planned gates and isolation needs. (Use steps for single file plan).",
-        "args": {"files": "files"},
-        "required": [],
-        "paths": {"files": True},
-        "flag": "--plan",
-    },
-    "mind_route": {
-        "verb": "mind",
-        "about": "Select recommended agent and model tier for a set of changed files from policy. (Use route for language-pack resolution).",
-        "args": {"files": "files"},
-        "required": [],
-        "paths": {"files": True},
-        "flag": "--route",
-    },
-    "mind_health": {
-        "verb": "mind",
-        "about": "Show Mind API health telemetry, cache statistics, and system status.",
-        "args": {},
-        "required": [],
-        "paths": {},
-        "flag": "--health",
-    },
-    "mind_receipts": {
-        "verb": "mind",
-        "about": "Retrieve verification receipts and validation verdicts. (Use proof to plan verification).",
-        "args": {"limit": "limit"},
-        "required": [],
-        "paths": {},
-        "flag": "--receipts",
-    },
-    # SEARCH IS ALWAYS LOCAL: it reads the caller's own index, which a hosted service has never seen, and
-    # the hosted contract (integrations/API-CONTRACTS.md) declares no search route to call.
-    "mind_search": {
-        "verb": "mind",
-        "about": "Search this repository's code index for a symbol, path or phrase; returns ranked file hits.",
-        "args": {"query": "query"},
-        "required": ["query"],
-        "paths": {},
-        "flag": "--search",
-        "value": "query",
-        "local": True,
-    },
-}
 TYPED = [*FEATURED, *MIND_API, *mcp_bridge.BRIDGE_API]  # tools/list order, after `headron`
 
 
@@ -585,7 +476,8 @@ def _call_hosted_mind_api(name: str, arguments: dict, url: str, key: str | None,
     """
     if refused := _url_refusal(url):
         raise ValueError(f"HEADRON_MIND_URL {refused}")
-    action = name.removeprefix("mind_")
+    # The hosted route is the Mind action (classify, plan, route, health, receipts), not the MCP tool name.
+    action = MIND_API[name]["flag"].removeprefix("--")
     endpoint = f"{url.rstrip('/')}/mind/{action}"
     request_body: bytes | None = None
     headers = {"Accept": "application/json"}
@@ -638,6 +530,7 @@ def _call_hosted_mind_api(name: str, arguments: dict, url: str, key: str | None,
 def call(name: str, arguments: dict) -> dict:
     """`headron {argv}`, typed `FEATURED` tools, and Mind API tools are the listed tools."""
     arguments = arguments or {}
+    name = RENAMED.get(name, name)
     if name != TOOL and name not in TYPED:
         if mcp_apps.routes(name):
             return mcp_apps.call(name, arguments)
@@ -904,7 +797,7 @@ def self_check() -> int:
         ("tools/call", {"name": TOOL, "arguments": {"argv": ["slot", "true"]}}, lambda r: r["result"]["isError"]),
         (
             "tools/call",
-            {"name": "route", "arguments": {"path": os.path.abspath(__file__)}},  # a probe runs in any cwd
+            {"name": "route_context", "arguments": {"path": os.path.abspath(__file__)}},  # a probe runs in any cwd
             lambda r: (
                 r["result"]["structuredContent"]["exit"] == 0
                 and r["result"]["structuredContent"]["record"]["command"] == "route"
@@ -914,22 +807,22 @@ def self_check() -> int:
         ("tools/call", {"name": "index", "arguments": {"write": True}}, lambda r: r["result"]["isError"]),
         (
             "tools/call",
-            {"name": "gate", "arguments": {"path": ["x.py", "--run"]}},
+            {"name": "get_file_gate", "arguments": {"path": ["x.py", "--run"]}},
             lambda r: "one value" in r["result"]["content"][0]["text"],
         ),
         (
             "tools/call",
-            {"name": "port", "arguments": {"target": "--run"}},
+            {"name": "brief_file", "arguments": {"target": "--run"}},
             lambda r: "refused" in r["result"]["content"][0]["text"],
         ),
         (
             "tools/call",
-            {"name": "failures", "arguments": {}},
+            {"name": "search_failures", "arguments": {}},
             lambda r: "whole ledger" in r["result"]["content"][0]["text"],
         ),
         (
             "tools/call",
-            {"name": "mind_health", "arguments": {}},
+            {"name": "get_health", "arguments": {}},
             lambda r: (
                 r["result"]["structuredContent"]["exit"] == 0
                 and r["result"]["structuredContent"]["record"]["command"] == "mind"

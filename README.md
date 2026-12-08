@@ -103,19 +103,19 @@ Run Headron as a local stdio MCP server:
 Read-only MCP tools:
 
 - `headron`: run read-only CLI `argv`
-- `port`: pre-edit brief for a file
-- `route`: resolve file to language pack and rules
-- `gate`: look up gate command and state
-- `steps`: ordered edit/check plan for a file
-- `failures`: matching failure patterns (`for`/`match`)
-- `successes`: proven practices for failures
-- `proof`: plan owed gates for a file
-- `mind_classify`: classify changed files by risk
-- `mind_plan`: plan gates and isolation
-- `mind_route`: select agent and model tier
-- `mind_health`: cache and receipt telemetry
-- `mind_receipts`: read stored receipts
-- `mind_search`: search repository code index
+- `brief_file`: pre-edit brief
+- `route_context`: file's language pack and rules
+- `get_file_gate`: look up gate command and state
+- `plan_file_steps`: ordered edit/check plan
+- `search_failures`: matching failure patterns
+- `search_practices`: fixes that worked
+- `list_file_gates`: gates a file owes
+- `classify_changed_files`: risk class per file
+- `plan_changed_files`: plan gates and isolation
+- `recommend_agent`: select agent and model tier
+- `get_health`: cache and receipt telemetry
+- `list_receipts`: read stored receipts
+- `search_code`: repository code index
 
 ## Agent entry points
 
@@ -128,9 +128,9 @@ Read-only MCP tools:
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟268 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟270 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟296 ⠿3 │ → headron check
+○ . │ ⠟298 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -146,7 +146,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- prettier-ignore -->
 | Instrument | Recorded result |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **937** declared planted cases |
+| Enforcement | 31/31 breaks refused across 20 toolchains; **938** declared planted cases |
 | Verification outcomes | 23,267 checks: 11,385 PASS, 1,321 REUSED, 1,608 FAIL, 8,953 NOT RUN. Of 1,217 runs, 220 were clean, 708 failed, and 289 were incomplete. 289 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |

@@ -301,7 +301,7 @@ def mcp_argv_errors(surface: str, text: str) -> list[str]:
     """
     if surface not in ENTRY_SURFACES:
         return []
-    offered = {TOOL, *FEATURED, *MIND_API}
+    offered = {TOOL, *(s["verb"] for s in (*FEATURED.values(), *MIND_API.values()))}  # argv names verbs, not tools
     return [
         f"{surface} tells a hosted agent to call MCP argv {verb!r}, which the read-only route refuses"
         for verb in sorted(set(MCP_ARGV.findall(text)))

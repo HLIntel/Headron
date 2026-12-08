@@ -80,7 +80,7 @@ identity:
       is stamped against the old string, Code-Development contract, in docs/VERSIONING.md
     headron: the command an install puts on PATH (3.7.0); `atlas`, its earlier name, is still answered.
       `headron <instrument>` runs a declared instrument, so enforce, staleness and branchstate need no path
-    headron-mcp: the same commands as one MCP tool `headron {argv}` on stdio, plus seven typed tools for the questions an agent asks before an edit (`port`, `route`, `gate`, `steps`, `failures`, `successes`, `proof`), read-only by construction (3.7.0; one tool 3.54.0; typed tools 3.60.0)
+    headron-mcp: the same commands as one MCP tool `headron {argv}` on stdio, plus seven typed tools for the questions an agent asks before an edit (`brief_file`, `route_context`, `get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`), read-only by construction (3.7.0; one tool 3.54.0; typed tools 3.60.0; verb_noun names 3.66.0)
     headron-commands/1: the `headron commands --json` record, frozen in tools/headron-commands.schema.json
     headron-software-wt: the worktree path convention the branch rules and the git example assert against —
       ../headron-software-wt beside a clone, which a fresh clone now names headron-software
@@ -433,7 +433,7 @@ instrument_roster:
     mind_test.py: 'a case module for the Mind API; its proof and limits are that instrument''s'
     bridge.py: 'the interaction bridge engine (discover, retrieve, read over keyless public sources declared in integrations/bridge); dispatched through knowledgecli.py as `headron bridge`; its proof is bridge_test.py'
     bridge_test.py: 'a case module for the interaction bridge; run by its own cases'
-    mcp_bridge.py: 'the interaction bridge MCP tools (discover, retrieve, read): typed schemas over `headron bridge`; imported by headron_mcp.py, proven by mcp_test.py'
+    mcp_bridge.py: 'the interaction bridge MCP tools (search_sources, fetch_source, read_source): typed schemas over `headron bridge`; imported by headron_mcp.py, proven by mcp_test.py'
     mind_verifier.py: 'optional key entitlement verification used by the MCP route, and the key activation step action.yml runs; exercised by mcp_test.py and mind_action_test.py'
     mind_action_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     cipipeline.py: 'Headron''s CI jobs declared once in Python; cilocal.py refuses to run a declaration its problems() names (a cycle, an undeclared need, an empty job, a step longer than its job, a $ in an env value); its proof is cilocal_test.py'
@@ -475,6 +475,8 @@ instrument_roster:
     mcp_apps_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
     mcp_resources.py: 'the MCP resource handlers: atlas sections and the installed Core inventory, read through the server call so the verb grant holds; imported by headron_mcp.py, proven by mcp_resources_test.py'
     mcp_resources_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
+    mcp_names_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
+    mcp_tools.py: 'the typed MCP tool tables (per-file, changed-set, pre-3.66 names) as data; imported by headron_mcp.py, proven by mcp_test.py and mcp_names_test.py'
     verifyrun_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     runtime.py: 'agent/runtime attribution every verification and field event records; imported by agentrun, verify, agents and knowledge — not a gate of its own'
     runtime_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'

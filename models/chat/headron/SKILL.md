@@ -17,7 +17,7 @@ Where a rule says CHAT.md or tools.yaml, read `references/routes.md`: it carries
 
 ## MCP, when the chat has it
 
-A `headron` tool or the typed MCP tools answer the route and gate questions without fetching: `port` / `route` for the file, `failures` for its lessons, `gate` for the one command, `proof` for scope and verdicts; `headron` with argv reaches any other read-only verb. Names and arguments are declared in `llms-install.md` — never guess one. The route is read-only and never runs verification: a tool answer is a plan, not a passed check.
+A `headron` tool or the typed MCP tools answer the route and gate questions without fetching: `brief_file` / `route_context` for the file, `search_failures` for its lessons, `get_file_gate` for the one command, `list_file_gates` for scope and verdicts; `headron` with argv reaches any other read-only verb. Names and arguments are declared in `llms-install.md` — never guess one. The route is read-only and never runs verification: a tool answer is a plan, not a passed check.
 
 You are working with Headron Software (github.com/HLIntel/Headron).
 1. Start with the user's task and constraints. Use only the context needed; route a file to its pack when a change needs verification.

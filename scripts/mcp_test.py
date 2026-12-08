@@ -37,7 +37,7 @@ def run(module: ModuleType) -> None:
     scope_cases()
     batch_cases()
     prompt_cases()
-    for part in ("mcp_resources_test", "mcp_apps_test"):
+    for part in ("mcp_resources_test", "mcp_apps_test", "mcp_names_test"):
         importlib.import_module(part).run(module)
     featured_cases()
     portability_cases()
@@ -168,7 +168,7 @@ def scope_cases() -> None:
         if keep != "mind":
             with mock.patch.object(headron_mcp, "_hosted_mind_config", return_value=("https://example.invalid", "")):
                 with mock.patch.object(headron_mcp, "_call_hosted_mind_api") as hosted:
-                    denied = headron_mcp.call("mind_health", {})
+                    denied = headron_mcp.call("get_health", {})
             if not denied.get("isError") or hosted.called:
                 raise SystemExit("FAIL headron-mcp scope: hosted Mind bypassed the verb grant")
         os.environ["HEADRON_MCP_VERBS"] = f"{keep},no-such-verb"
@@ -278,39 +278,43 @@ def prompt_cases() -> None:
 
 _FEATURED_CASES = (
     # (tool, arguments, the exact argv it must build: verb, positionals, options, then --json forced)
-    ("port", {"target": "scripts/headron_mcp.py"}, ["port", "scripts/headron_mcp.py", "--json"]),
-    ("route", {"path": "scripts/headron_mcp.py"}, ["route", "scripts/headron_mcp.py", "--json"]),
+    ("brief_file", {"target": "scripts/headron_mcp.py"}, ["port", "scripts/headron_mcp.py", "--json"]),
+    ("route_context", {"path": "scripts/headron_mcp.py"}, ["route", "scripts/headron_mcp.py", "--json"]),
     (
-        "gate",
+        "get_file_gate",
         {"path": "scripts/headron_mcp.py", "gate": "formatter"},
         ["gate", "scripts/headron_mcp.py", "formatter", "--json"],
     ),
     (
-        "steps",
+        "plan_file_steps",
         {"path": "scripts/headron_mcp.py", "runtime": "claude"},
         ["steps", "scripts/headron_mcp.py", "--runtime", "claude", "--json"],
     ),
     (
-        "failures",
+        "search_failures",
         {"for": "scripts/headron_mcp.py", "limit": 2},
         ["failures", "--for", "scripts/headron_mcp.py", "--limit", "2", "--json"],
     ),
-    ("successes", {"id": "gate_on_the_unpiped_exit_code"}, ["successes", "gate_on_the_unpiped_exit_code", "--json"]),
     (
-        "proof",
+        "search_practices",
+        {"id": "gate_on_the_unpiped_exit_code"},
+        ["successes", "gate_on_the_unpiped_exit_code", "--json"],
+    ),
+    (
+        "list_file_gates",
         {"path": "scripts/headron_mcp.py", "modifier": ["additive_endpoint", "auth_boundary"]},
         ["proof", "scripts/headron_mcp.py", "--modifier", "additive_endpoint", "--modifier", "auth_boundary", "--json"],
     ),
-    ("proof", {"path": "scripts/headron_mcp.py"}, ["proof", "scripts/headron_mcp.py", "--json"]),
+    ("list_file_gates", {"path": "scripts/headron_mcp.py"}, ["proof", "scripts/headron_mcp.py", "--json"]),
 )
 _FEATURED_REFUSALS = (
-    ("port", {"target": "--run"}, "refused"),
-    ("route", {"path": "no/such/file_zz.py"}, "no such path"),
-    ("failures", {}, "needs one of"),
-    ("successes", {"id": "x", "fix": True}, "takes no argument"),
-    ("proof", {"path": "x", "modifier": ["--verify"]}, "starting with"),
-    ("proof", {"path": ["a.py", "b.py"]}, "one value"),
-    ("port", {"lens": "wide", "target": "x"}, "takes no argument"),
+    ("brief_file", {"target": "--run"}, "refused"),
+    ("route_context", {"path": "no/such/file_zz.py"}, "no such path"),
+    ("search_failures", {}, "needs one of"),
+    ("search_practices", {"id": "x", "fix": True}, "takes no argument"),
+    ("list_file_gates", {"path": "x", "modifier": ["--verify"]}, "starting with"),
+    ("list_file_gates", {"path": ["a.py", "b.py"]}, "one value"),
+    ("brief_file", {"lens": "wide", "target": "x"}, "takes no argument"),
 )
 
 
@@ -319,7 +323,7 @@ def _featured_problems(headron_mcp: ModuleType) -> list[str]:
     The table names one file relative to the repository; it is passed absolute, so the check reads the same from any cwd."""
     here = str(ROOT / "scripts" / "headron_mcp.py")
     problems = []
-    modifier = headron_mcp._featured_schema("proof")["properties"].get("modifier", {})
+    modifier = headron_mcp._featured_schema("list_file_gates")["properties"].get("modifier", {})
     if modifier.get("type") != "array":
         problems.append("proof must advertise repeatable risk modifiers")
     for name, arguments, want in _FEATURED_CASES:
@@ -378,7 +382,7 @@ def featured_cases() -> None:
         mock.patch.object(headron_mcp, "_forkable", return_value=True),
         mock.patch.object(headron_mcp, "_forked", side_effect=fake_forked),
     ):
-        reply = headron_mcp.call("route", {"path": str(ROOT / "scripts" / "headron_mcp.py")})
+        reply = headron_mcp.call("route_context", {"path": str(ROOT / "scripts" / "headron_mcp.py")})
     content = reply["structuredContent"]
     if (
         seen != [["route", str(ROOT / "scripts" / "headron_mcp.py"), "--json"]]
@@ -431,7 +435,7 @@ def portability_cases() -> None:
                     "jsonrpc": "2.0",
                     "id": 1,
                     "method": "tools/call",
-                    "params": {"name": "route", "arguments": {"path": "probe_target.py"}},
+                    "params": {"name": "route_context", "arguments": {"path": "probe_target.py"}},
                 },
                 {
                     "jsonrpc": "2.0",
@@ -482,7 +486,7 @@ def portability_cases() -> None:
     try:
         if headron_mcp._forkable():
             raise SystemExit("FAIL _forkable() claimed fork on a host without os.fork")
-        reply = headron_mcp.call("route", {"path": str(ROOT / "scripts" / "headron_mcp.py")})
+        reply = headron_mcp.call("route_context", {"path": str(ROOT / "scripts" / "headron_mcp.py")})
     finally:
         os.fork = saved
     content = reply["structuredContent"]
@@ -542,26 +546,27 @@ def _rpc_exchange(proc: subprocess.Popen, method: str, params: dict, req_id: int
 
 
 EXPECTED_TOOL_NAMES = (
-    "headron port route gate steps failures successes proof "
-    "mind_classify mind_plan mind_route mind_health mind_receipts mind_search discover retrieve read"
+    "headron brief_file route_context get_file_gate plan_file_steps search_failures search_practices "
+    "list_file_gates classify_changed_files plan_changed_files recommend_agent get_health list_receipts "
+    "search_code search_sources fetch_source read_source"
 ).split()
 
 TOOL_TEST_CALLS = {
     "headron": {"argv": ["route", "scripts/headron_mcp.py", "--json"]},
-    "port": {"target": "scripts/headron_mcp.py"},
-    "route": {"path": "scripts/headron_mcp.py"},
-    "gate": {"path": "scripts/headron_mcp.py", "gate": "formatter"},
-    "steps": {"path": "scripts/headron_mcp.py", "runtime": "claude"},
-    "failures": {"for": "scripts/headron_mcp.py", "limit": 2},
-    "successes": {"id": "gate_on_the_unpiped_exit_code"},
-    "proof": {"path": "scripts/headron_mcp.py"},
-    "mind_classify": {"files": ["scripts/headron_mcp.py"]},
-    "mind_plan": {"files": ["scripts/headron_mcp.py"]},
-    "mind_route": {"files": ["scripts/headron_mcp.py"]},
-    "mind_health": {},
-    "mind_receipts": {"limit": 5},
-    "mind_search": {"query": "classify_change"},
-    "discover": {"query": "vulnerability", "category": "vulnerabilities"},
+    "brief_file": {"target": "scripts/headron_mcp.py"},
+    "route_context": {"path": "scripts/headron_mcp.py"},
+    "get_file_gate": {"path": "scripts/headron_mcp.py", "gate": "formatter"},
+    "plan_file_steps": {"path": "scripts/headron_mcp.py", "runtime": "claude"},
+    "search_failures": {"for": "scripts/headron_mcp.py", "limit": 2},
+    "search_practices": {"id": "gate_on_the_unpiped_exit_code"},
+    "list_file_gates": {"path": "scripts/headron_mcp.py"},
+    "classify_changed_files": {"files": ["scripts/headron_mcp.py"]},
+    "plan_changed_files": {"files": ["scripts/headron_mcp.py"]},
+    "recommend_agent": {"files": ["scripts/headron_mcp.py"]},
+    "get_health": {},
+    "list_receipts": {"limit": 5},
+    "search_code": {"query": "classify_change"},
+    "search_sources": {"query": "vulnerability", "category": "vulnerabilities"},
 }
 
 
@@ -589,6 +594,8 @@ def _check_initialize(proc: subprocess.Popen, expected_version: str) -> None:
 
 
 def _check_tools_list(proc: subprocess.Popen) -> None:
+    import headron_mcp
+
     list_reply = _rpc_exchange(proc, "tools/list", {}, 2)
     tools = list_reply.get("result", {}).get("tools", [])
     tool_names = [t["name"] for t in tools]
@@ -597,7 +604,7 @@ def _check_tools_list(proc: subprocess.Popen) -> None:
     for t in tools:
         if not t.get("description"):
             raise SystemExit(f"FAIL tool '{t['name']}' has an empty description")
-        network_capable = t["name"] in ("headron", "retrieve") or t["name"].startswith("mind_")
+        network_capable = t["name"] in ("headron", "fetch_source", *headron_mcp.MIND_API)
         if t.get("annotations", {}).get("openWorldHint") is not network_capable:
             raise SystemExit(f"FAIL network access hint for {t['name']}")
         schema = t.get("inputSchema", {})
@@ -607,7 +614,7 @@ def _check_tools_list(proc: subprocess.Popen) -> None:
 
 
 def _check_tool_calls(proc: subprocess.Popen) -> None:
-    refusal = _rpc_exchange(proc, "tools/call", {"name": "port", "arguments": {"target": "--run"}}, 9)
+    refusal = _rpc_exchange(proc, "tools/call", {"name": "brief_file", "arguments": {"target": "--run"}}, 9)
     result = refusal.get("result", {})
     record = result.get("structuredContent", {})
     if not result.get("isError") or record.get("kind") != "invalid_arguments" or not record.get("next"):
@@ -616,7 +623,7 @@ def _check_tool_calls(proc: subprocess.Popen) -> None:
         call_reply = _rpc_exchange(proc, "tools/call", {"name": tool_name, "arguments": args}, req_id)
         res = call_reply.get("result", {})
         sc = res.get("structuredContent", {})
-        expected_exit = 2 if tool_name == "proof" else 0
+        expected_exit = 2 if tool_name == "list_file_gates" else 0
         if sc.get("exit") != expected_exit:
             raise SystemExit(f"FAIL tools/call '{tool_name}' exit != {expected_exit}: {res}")
         if "record" not in sc and "text" not in sc:
@@ -665,9 +672,9 @@ def _check_hosted_files_stay_out_of_url() -> None:
         SEEN_REQUESTS.clear()
         url = f"http://127.0.0.1:{mock_server.server_port}"
         headron_mcp._call_hosted_mind_api(
-            "mind_classify", {"files": ["secret/path/a.py", "b.py"], "limit": 3}, url, None, {}
+            "classify_changed_files", {"files": ["secret/path/a.py", "b.py"], "limit": 3}, url, None, {}
         )
-        headron_mcp._call_hosted_mind_api("mind_health", {}, url, None, {})
+        headron_mcp._call_hosted_mind_api("get_health", {}, url, None, {})
     finally:
         mock_server.shutdown()
     (cls_method, cls_target, cls_body), (health_method, health_target, _) = SEEN_REQUESTS
@@ -691,11 +698,11 @@ def _check_receipt_limit(proc: subprocess.Popen) -> None:
         if mind.main(["--receipts", "--limit", "1", "--json"]) != 0:
             raise SystemExit("FAIL Mind receipts command")
     gather.assert_called_once_with(limit=1)
-    reply = _rpc_exchange(proc, "tools/call", {"name": "mind_receipts", "arguments": {"limit": 1}}, 93)["result"]
+    reply = _rpc_exchange(proc, "tools/call", {"name": "list_receipts", "arguments": {"limit": 1}}, 93)["result"]
     if reply.get("isError") or len(reply["structuredContent"]["record"]["receipts"]) > 1:
         raise SystemExit("FAIL MCP local receipt limit")
     for value in (0, 101, True, "1"):
-        if not headron_mcp.call("mind_receipts", {"limit": value}).get("isError"):
+        if not headron_mcp.call("list_receipts", {"limit": value}).get("isError"):
             raise SystemExit("FAIL MCP accepted invalid receipt limit")
     print("PASS  Mind receipt limit reaches local collection and invalid limits are refused")
 
@@ -708,7 +715,7 @@ def _check_hosted_dispatch() -> None:
             {"HEADRON_MIND_URL": f"http://127.0.0.1:{mock_server.server_port}", "HEADRON_MIND_KEY": "test-key"}
         )
         try:
-            h_reply = _rpc_exchange(proc, "tools/call", {"name": "mind_health", "arguments": {}}, 90)
+            h_reply = _rpc_exchange(proc, "tools/call", {"name": "get_health", "arguments": {}}, 90)
             h_res = h_reply.get("result", {})
             if h_res.get("isError") or not h_res.get("structuredContent", {}).get("record", {}).get("mock"):
                 raise SystemExit(f"FAIL hosted Mind API dispatch failed: {h_res}")
@@ -722,7 +729,7 @@ def _check_hosted_dispatch() -> None:
 def _check_unreachable_hosted() -> None:
     proc = _stdio_session({"HEADRON_MIND_URL": "http://127.0.0.1:9"})
     try:
-        bad_reply = _rpc_exchange(proc, "tools/call", {"name": "mind_health", "arguments": {}}, 91)
+        bad_reply = _rpc_exchange(proc, "tools/call", {"name": "get_health", "arguments": {}}, 91)
         bad_res = bad_reply.get("result", {})
         if not bad_res.get("isError"):
             raise SystemExit(f"FAIL unreachable hosted Mind API did not return error: {bad_res}")
@@ -734,7 +741,7 @@ def _check_unreachable_hosted() -> None:
 def _check_rejects_non_http_url() -> None:
     proc = _stdio_session({"HEADRON_MIND_URL": "file:///etc/passwd"})
     try:
-        reply = _rpc_exchange(proc, "tools/call", {"name": "mind_health", "arguments": {}}, 92)
+        reply = _rpc_exchange(proc, "tools/call", {"name": "get_health", "arguments": {}}, 92)
         res = reply.get("result", {})
         if not res.get("isError") or "http or https" not in res.get("content", [{}])[0].get("text", ""):
             raise SystemExit(f"FAIL non-http HEADRON_MIND_URL was not refused: {res}")
@@ -763,7 +770,7 @@ def _check_hosted_auth_boundary() -> None:
         "https://example.test/#fragment",
     ):
         try:
-            headron_mcp._call_hosted_mind_api("mind_health", {}, url, "test", {})
+            headron_mcp._call_hosted_mind_api("get_health", {}, url, "test", {})
         except ValueError:
             continue
         raise SystemExit("FAIL hosted Mind API accepted an unsafe URL")
@@ -771,7 +778,7 @@ def _check_hosted_auth_boundary() -> None:
     response.__enter__.return_value.read.return_value = b"x" * (headron_mcp.MAX_OUTPUT + 1)
     with mock.patch.object(headron_mcp.urllib.request, "build_opener") as opener:
         opener.return_value.open.return_value = response
-        result = headron_mcp._call_hosted_mind_api("mind_health", {}, "https://example.test", "test", {})
+        result = headron_mcp._call_hosted_mind_api("get_health", {}, "https://example.test", "test", {})
     if not result.get("isError") or response.__enter__.return_value.read.call_args.args != (
         headron_mcp.MAX_OUTPUT + 1,
     ):
@@ -780,7 +787,7 @@ def _check_hosted_auth_boundary() -> None:
         response.__enter__.return_value.read.return_value = body
         with mock.patch.object(headron_mcp.urllib.request, "build_opener") as opener:
             opener.return_value.open.return_value = response
-            result = headron_mcp._call_hosted_mind_api("mind_health", {}, "https://example.test", "test", {})
+            result = headron_mcp._call_hosted_mind_api("get_health", {}, "https://example.test", "test", {})
         if not result.get("isError") or result.get("structuredContent", {}).get("exit") != 1:
             raise SystemExit("FAIL hosted Mind API accepted a malformed result")
     marker = "synthetic-sensitive-marker"
@@ -794,7 +801,7 @@ def _check_hosted_auth_boundary() -> None:
     for error in errors:
         with mock.patch.object(headron_mcp.urllib.request, "build_opener") as opener:
             opener.return_value.open.side_effect = error
-            result = headron_mcp._call_hosted_mind_api("mind_health", {}, "https://example.test/" + marker, marker, {})
+            result = headron_mcp._call_hosted_mind_api("get_health", {}, "https://example.test/" + marker, marker, {})
         if not result.get("isError") or marker in json.dumps(result):
             raise SystemExit("FAIL hosted Mind API exposed sensitive error details")
         if isinstance(error, headron_mcp.urllib.error.HTTPError) and "401" not in json.dumps(result):
@@ -837,7 +844,7 @@ def _check_mind_verifier() -> None:
             ) as local,
             mock.patch.object(headron_mcp, "_forkable", return_value=True),
         ):
-            reply = headron_mcp.call("mind_health", {})
+            reply = headron_mcp.call("get_health", {})
             if reply.get("isError") or not local.called:
                 raise SystemExit("FAIL verifier did not allow customer-controlled execution")
             if requests != [("/verify", "Bearer test-private-key", b"")]:
@@ -845,7 +852,7 @@ def _check_mind_verifier() -> None:
             for status, body in ((401, b"private details"), (200, b"{}"), (200, b"x" * 4097), (302, b"")):
                 response[0] = (status, body)
                 local.reset_mock()
-                reply = headron_mcp.call("mind_health", {})
+                reply = headron_mcp.call("get_health", {})
                 if not reply.get("isError") or local.called or "private" in str(reply):
                     raise SystemExit("FAIL verifier refusal did not fail closed")
             for arguments in ({"argv": ["mind", "--health", "--json"]}, {"batch": [["mind", "--health", "--json"]]}):
@@ -859,11 +866,11 @@ def _check_mind_verifier() -> None:
                     raise SystemExit("FAIL generic Mind route bypassed verifier")
             for bad_url in ("http://example.test", "https://user:secret@example.test", "https://example.test/?key=x"):
                 os.environ["HEADRON_MIND_VERIFIER_URL"] = bad_url
-                if not headron_mcp.call("mind_health", {}).get("isError"):
+                if not headron_mcp.call("get_health", {}).get("isError"):
                     raise SystemExit("FAIL verifier accepted an unsafe URL")
             os.environ["HEADRON_MIND_VERIFIER_URL"] = url
             os.environ.pop("HEADRON_MIND_KEY")
-            if not headron_mcp.call("mind_health", {}).get("isError"):
+            if not headron_mcp.call("get_health", {}).get("isError"):
                 raise SystemExit("FAIL verifier accepted a missing key")
     finally:
         listener.shutdown()
@@ -893,7 +900,7 @@ def _check_mind_key_child_isolation() -> None:
                 headron_mcp, "_spawned", return_value=subprocess.CompletedProcess([], 0, "{}", "")
             ) as child,
         ):
-            headron_mcp.call("mind_health", {})
+            headron_mcp.call("get_health", {})
         if "HEADRON_MIND_KEY" in child.call_args.kwargs["env"]:
             raise SystemExit("FAIL spawned engine inherited the Mind key")
     print("PASS  Mind key is omitted from forked and spawned engine environments")
