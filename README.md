@@ -10,8 +10,8 @@
     <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Headron MCP server – quality and maintenance score on Glama"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI: headron-software"></a>
   </p>
-  <p><strong>The trust layer for agentic software work.</strong></p>
-  <p>Contracts, checks, proof and receipts for AI-assisted code changes.</p>
+  <p><strong>The verification standard for AI coding agents.</strong></p>
+  <p>Each changed file owes checks; an unrun check never passes.</p>
   <p>
     <a href="#quickstart">Quickstart</a> ·
     <a href="docs/INDEX.md">Docs</a> ·
@@ -152,7 +152,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | Free-model screen, 18 lanes answered (contract 3.63.0, 22 tasks) | on the 138 tasks both arms answered: with Headron 115/138; blind 58/138 |
 
-Entry context: ~1,652 tokens. Each experiment uses its own contract and task set.
+Entry context: ~1,647 tokens. Each experiment uses its own contract and task set.
 [Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screen](benchmarks/screen-universal.json). [Per model, per record](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->

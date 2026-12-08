@@ -1,5 +1,5 @@
 name: 'Headron Agentic Code Verification'
-description: 'Deterministic verification gates and quad-state honest verdicts for human and AI code.'
+description: 'The Headron verification standard in a workflow: each changed file maps to the checks it owes; an unrun check never passes.'
 author: 'HLIntel LLC'
 branding:
   icon: 'shield'
