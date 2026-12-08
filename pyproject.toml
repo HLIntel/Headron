@@ -14,7 +14,7 @@ name = "headron-software"                # 3.53.0: the index name a stranger typ
 dynamic = ["version"]                 # READ FROM VERSION, never typed here: a second declaration goes
                                       # stale first. The installed version is the release tag the CLI
                                       # fetches its atlas from when no root is declared.
-description = "Command line tool and rule contract for AI coding agents: each changed file maps to the checks it owes, and a commit whose file fails is refused."
+description = "The verification standard for AI coding agents: each changed file maps to the checks it owes, and an unrun check never passes."
 readme = "README.md"                   # the PyPI page; carries the registry ownership marker (server.json)
 license = "MIT"
 requires-python = ">=3.11"

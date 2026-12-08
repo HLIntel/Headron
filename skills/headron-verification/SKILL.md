@@ -5,7 +5,7 @@ description: Verify a change with Headron before calling it done. Use when finis
 
 # Headron verification
 
-Headron is a verification layer for AI coding agents. The repository's atlas.yaml
+Headron is the verification standard for AI coding agents. The repository's atlas.yaml
 declares which commands prove a change. Your job is not done when the code is
 written; it is done when the checks the change owes have run and the receipt exists.
 

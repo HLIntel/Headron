@@ -1,6 +1,6 @@
 # Install Headron as an MCP server
 
-Headron is a verification layer for AI coding agents: a repository's atlas.yaml
+Headron is the verification standard for AI coding agents: a repository's atlas.yaml
 declares which commands prove a change, and Headron reports PASS, FAIL, SKIP or
 NOT RUN for the checks a change owes. A check that did not run is never a pass.
 

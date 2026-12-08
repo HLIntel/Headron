@@ -1,6 +1,6 @@
 # Headron Software by HLIntel LLC (contract v3.65.0)
 
-> Command line tool and rule contract for AI coding agents: each changed file maps to the checks it owes, and a commit whose file fails is refused.
+> The verification standard for AI coding agents: each changed file maps to the checks it owes, and an unrun check never passes.
 
 <!-- GENERATED from atlas.yaml by `atlas.py index --write`; do not edit. -->
 
