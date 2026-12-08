@@ -34,6 +34,7 @@ the routed documents — read when something names one, never breadth-first
 - [ENCODING.md](ENCODING.md)
 - [ENGINEERING-CONCEPTS.md](ENGINEERING-CONCEPTS.md)
 - [ENTRY-PLAN.md](ENTRY-PLAN.md)
+- [EPU-VPU.md](EPU-VPU.md)
 - [FINANCE.md](FINANCE.md)
 - [GIT-OBJECTS.md](GIT-OBJECTS.md)
 - [GIT-WORKTREES.md](GIT-WORKTREES.md)

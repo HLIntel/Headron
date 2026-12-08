@@ -11,6 +11,7 @@ system that had been superseded rather than built. A router is what it should ha
 | a language considered and refused, with the trigger that would change the verdict | [languages/ATLAS.md](../languages/ATLAS.md) |
 | a concept adopted, and the mechanism that implements it — or that none does | [docs/ENGINEERING-CONCEPTS.md](ENGINEERING-CONCEPTS.md) |
 | what a version changed | [docs/VERSIONING.md](VERSIONING.md), one line per version |
+| what the execution engine may decide, what only Core verifies, and which overlaps get a shared contract | [docs/EPU-VPU.md](EPU-VPU.md) |
 | why an instrument cannot prove something, and who closes it | `atlas.yaml/instruments`, rendered into the README table |
 
 **The rule that replaced the template:** a decision is recorded where the thing it decides lives,
