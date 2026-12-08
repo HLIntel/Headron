@@ -11,13 +11,15 @@ from __future__ import annotations
 import copy
 import json
 import sys
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import receipt as R
 
 BASE, INPUT, POLICY = "a" * 40, "c" * 64, "b" * 64
 
 
-def make(states=("PASS", "PASS"), schema=2, **over):
+def make(states: Sequence[str] = ("PASS", "PASS"), schema: int = 2, **over: Any) -> dict[str, Any]:
     checks = []
     for i, state in enumerate(states):
         check = {"id": f"check{i}", "state": state}
@@ -38,19 +40,25 @@ def make(states=("PASS", "PASS"), schema=2, **over):
     return seal(evidence(body))
 
 
-def evidence(body):
+def evidence(body: dict[str, Any]) -> dict[str, Any]:
     if body["schema"] == 2:
         for i, check in enumerate(body["checks"]):
             check["evidence_digest"] = R.evidence_digest(check, i, body["input_digest"], body["policy"]["digest"])
     return body
 
 
-def seal(body):
+def seal(body: dict[str, Any]) -> dict[str, Any]:
     body = {k: v for k, v in body.items() if k != "receipt_id"}
     return {"receipt_id": R.digest(body), **body}
 
 
-def edit(change, *, reseal=True, rebind=False, base=None):
+def edit(
+    change: Callable[[dict[str, Any]], object],
+    *,
+    reseal: bool = True,
+    rebind: bool = False,
+    base: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     body = copy.deepcopy(base or make())
     change(body)
     if rebind:
@@ -58,13 +66,13 @@ def edit(change, *, reseal=True, rebind=False, base=None):
     return seal(body) if reseal else body
 
 
-def text(obj):
+def text(obj: object) -> str:
     return json.dumps(obj, ensure_ascii=False)
 
 
-def put(path, value):
-    def change(body):
-        at = body
+def put(path: tuple[str | int, ...], value: object) -> Callable[[dict[str, Any]], None]:
+    def change(body: dict[str, Any]) -> None:
+        at: Any = body
         for key in path[:-1]:
             at = at[key]
         at[path[-1]] = value
@@ -101,7 +109,11 @@ def vectors() -> list[dict]:
         ("fail outranks not run", text(make(("NOT RUN", "FAIL"))), "intact"),
         ("no checks is not run", text(make(())), "intact"),
         ("schema 1", text(make(schema=1)), "intact"),
-        ("no base and no policy digest, not a pass", text(make(("FAIL",), base_commit=None, policy={"source": "base", "digest": None})), "intact"),
+        (
+            "no base and no policy digest, not a pass",
+            text(make(("FAIL",), base_commit=None, policy={"source": "base", "digest": None})),
+            "intact",
+        ),
         ("every optional field", text(seal(evidence({**make(("PASS", "FAIL")), **FULL}))), "intact"),
         ("nullable fields as null", text(make(repo=None, branch=None, head_commit=None)), "intact"),
         ("long commit names", text(make(base_commit="a" * 64)), "intact"),
@@ -130,7 +142,11 @@ def vectors() -> list[dict]:
         ("boolean count", text(edit(put(("counts", "SKIP"), False))), "shape"),
         ("missing count", text(edit(lambda b: b["counts"].pop("SKIP"))), "shape"),
         ("schema 2 check without evidence", text(edit(lambda b: b["checks"][0].pop("evidence_digest"))), "shape"),
-        ("schema 1 check with evidence", text(edit(put(("checks", 0, "evidence_digest"), "e" * 64), base=make(schema=1))), "shape"),
+        (
+            "schema 1 check with evidence",
+            text(edit(put(("checks", 0, "evidence_digest"), "e" * 64), base=make(schema=1))),
+            "shape",
+        ),
         ("optional string as number", text(edit(put(("repo",), 7))), "shape"),
         ("failure ids not strings", text(edit(put(("failure_ids",), [1]))), "shape"),
         ("file without path", text(edit(put(("files_touched",), [{"change_class": "x"}]))), "shape"),
