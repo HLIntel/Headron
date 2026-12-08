@@ -92,6 +92,76 @@ def ci_base_case(module: ModuleType) -> None:
     print("  ok    atlasci: PR base is origin/<base>, fetched when absent; a failed diff is NOT RUN")
 
 
+def _javascript_impact(impact: ModuleType) -> None:
+    """Every static spelling reaches its consumers; every unreadable one says the scan is incomplete."""
+    consumers = {
+        "a.ts": 'export { x } from "./lib/target";\n',
+        "b.ts": 'export * from "./lib/target.js";\n',
+        "c.ts": 'import type { T } from "./lib/target.ts";\n',
+        "d.js": 'import "./lib/target";\n',
+        "e.jsx": 'import {\n  one,\n  two,\n} from "./lib/target";\n',
+        "f.cjs": 'const t = require("./lib/target");\n',
+        "g.mjs": 'const t = await import(/* chunk */ "./lib/target");\n',
+        "h.ts": 'import x from "./a";\n',
+        "deep/i.ts": 'import y from "../lib/target?raw";\n',
+        "j.ts": 'import p from "./pkg";\n',
+        "pkg/k.ts": 'import q from ".";\n',
+    }
+    deleted = ["lib/target.ts", "pkg/index.ts", "removed.py"]
+    files = {
+        **consumers,
+        "other.ts": 'import z from "react";\nimport "./lib/kept";\napi.require(name);\n',
+        "lib/kept.ts": "",
+        "lib/target.ts": "",
+        "pkg/index.ts": "",
+        "package.json": '{"name": "mine"}',
+        "removed.py": "",
+        "uses.py": "import removed\n",
+    }
+    with tempfile.TemporaryDirectory() as repo:
+        tree = Path(repo)
+        _git(tree, "init", "-q")
+        for name, text in files.items():
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_text(text)
+        _git(tree, "add", ".")
+        _git(tree, "commit", "-qm", "base")
+        for name in deleted:
+            (tree / name).unlink()
+        found = impact.javascript_dependents(tree, deleted, "HEAD")
+        if found != (sorted(consumers), True):
+            raise SystemExit(f"FAIL static JavaScript and TypeScript impact: {found!r}")
+        both = impact.dependents(tree, deleted, "HEAD")
+        if both != (sorted([*consumers, "uses.py"]), True) or impact.python_dependents(tree, deleted, "HEAD") != (
+            ["uses.py"],
+            True,
+        ):
+            raise SystemExit(f"FAIL a mixed deletion moved the Python answer: {both!r}")
+        if impact.javascript_dependents(tree, deleted, "missing-base") != ([], False):
+            raise SystemExit("FAIL JavaScript impact without a base answered as if it had inspected one")
+        unread = {
+            "probe.ts": [
+                "import(name)",
+                'require("./x/" + name)',
+                "require(`./x/${name}`)",
+                'import "#inner/a"',
+                'import "@/a"',
+                'import "mine/a"',
+            ],
+            "tsconfig.json": ['{"compilerOptions": {"paths": {}}}'],
+        }
+        for name, texts in unread.items():
+            for text in texts:
+                (tree / name).write_text(text + "\n")
+                _git(tree, "add", name)
+                _git(tree, "commit", "-qm", "unreadable")
+                partial, complete = impact.javascript_dependents(tree, deleted, "HEAD")
+                if complete or partial != sorted(consumers):
+                    raise SystemExit(f"FAIL {text!r} read as a complete scan: {partial!r}")
+                _git(tree, "rm", "-q", name)
+                _git(tree, "commit", "-qm", "readable again")
+
+
 def consumer_verify_case(module: ModuleType) -> None:
     """SIGHTED: `headron verify` in a consumer ran the atlas's own done set and wrote its marker into the atlas."""
     with tempfile.TemporaryDirectory() as repo:
@@ -161,6 +231,8 @@ def consumer_verify_case(module: ModuleType) -> None:
             raise SystemExit(f"FAIL unparseable base did not retain an unknown obligation: {unknown!r}")
         if {r["path"] for r in unknown if r["state"] == "runnable"} != set(found):
             raise SystemExit("FAIL incomplete impact did not route known dependents")
+
+    _javascript_impact(consumerimpact)
 
     with tempfile.TemporaryDirectory() as repo:
         tree = Path(repo)

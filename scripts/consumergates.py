@@ -26,11 +26,11 @@ def consumer_records(tree: Path, files: list[str], change: str, base: str | None
     """Every gate record this atlas routes for each changed file of a CONSUMER's tree, as `atlas.py gate --json`
     prints it; a file the atlas gave no record for is one record with state `no_record`. ONE producer for the
     landing and for `verify` run in a consumer."""
-    from consumerimpact import python_dependents  # noqa: PLC0415
+    from consumerimpact import dependents  # noqa: PLC0415
 
     out: list[dict] = []
     deleted = [path for path in files if not (tree / path).is_file()]
-    candidates, complete = python_dependents(tree, deleted, base)
+    candidates, complete = dependents(tree, deleted, base)
     why = "deleted or missing file: dependent gates unresolved"
     if not complete:
         why = "deleted or missing file: base or imports unresolved, dependents not fully inspected"
