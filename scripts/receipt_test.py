@@ -56,8 +56,13 @@ def _resealed(receipt: ModuleType, body: dict) -> bytes:
 _VECTOR_PIN = "b8e6b2a419e638bb"
 _SPEC_OBJECTS = {"receipt": None, "policy": "policy", "check": "check", "counts": "counts", "file": "file_touched"}
 # A phrase of the reference finding that each vector label stands for; parse and shape need only a refusal.
-_VECTOR_MARKS = {"id": "receipt_id does not", "counts": "counts disagree", "verdict": "is not what the checks",
-                 "evidence": "evidence_digest does not", "unpinned": "PASS without"}
+_VECTOR_MARKS = {
+    "id": "receipt_id does not",
+    "counts": "counts disagree",
+    "verdict": "is not what the checks",
+    "evidence": "evidence_digest does not",
+    "unpinned": "PASS without",
+}
 
 
 def _spec_drift(spec: str, schema: dict) -> list[str]:
@@ -93,7 +98,9 @@ def _spec_case(receipt: ModuleType) -> tuple[str, str, bool, object]:
     return (
         "docs/SPEC.md lists the schema's fields, and the reference verifier answers every conformance vector as labelled",
         "a published specification that a second implementation follows to a different verdict",
-        ok and planted == ["receipt"] and {case["expect"] for case in vectors} >= {"intact", "parse", "shape", *_VECTOR_MARKS},
+        ok
+        and planted == ["receipt"]
+        and {case["expect"] for case in vectors} >= {"intact", "parse", "shape", *_VECTOR_MARKS},
         (wrong, code, pinned, _spec_drift(spec, schema), planted),
     )
 
