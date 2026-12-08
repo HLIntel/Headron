@@ -1,0 +1,175 @@
+# Headron receipt specification 0.1
+
+How to read a Headron receipt and decide whether it is intact, using only this document.
+Contract v3.65.0. A receipt carrying `schema` 1 or 2 is covered.
+
+MUST, MUST NOT, SHOULD and MAY carry their usual requirement meanings.
+
+Companion files: the [JSON Schema](../tools/receipt.schema.json), the
+[conformance vectors](../scripts/receiptvectors.py) and the
+[reference verifier](../scripts/receipt.py). Where they disagree with this document, that is a defect
+to report; none of them silently wins.
+
+Not covered: records of `kind` `headron.computation_receipt`.
+
+## States and verdict
+
+A check ends in one state. `NOT RUN`, `SKIP` and `FAIL` are never a pass.
+
+| State | Meaning |
+|---|---|
+| `PASS` | the check ran and held |
+| `FAIL` | the check ran and did not hold |
+| `NOT RUN` | the check was required and did not run |
+| `SKIP` | the check was set aside, and is counted apart |
+
+The receipt's `verdict` is derived from its check states, in this order:
+
+1. `FAIL` if any check is `FAIL`.
+2. Otherwise `NOT RUN` if any check is `NOT RUN` or `SKIP`, or there are no checks.
+3. Otherwise `PASS`.
+
+## Fields
+
+A receipt is one JSON object. Every object below is closed: a field not listed MUST be refused.
+A digest is a SHA-256 written as lowercase hexadecimal. A commit is a lowercase hexadecimal object
+name of 40 or 64 characters.
+
+### receipt
+
+| Field | Presence | Value |
+|---|---|---|
+| `schema` | required | the integer 1 or 2 |
+| `kind` | required | the string `headron.receipt` |
+| `receipt_id` | required | digest of the receipt, see [Digests](#digests) |
+| `base_commit` | required | commit the policy was read from, or null |
+| `policy` | required | a [policy](#policy) object |
+| `input_digest` | required | digest of the tree the checks ran over |
+| `checks` | required | array of [check](#check) objects, possibly empty |
+| `counts` | required | a [counts](#counts) object |
+| `verdict` | required | `PASS`, `FAIL` or `NOT RUN` |
+| `repo` | optional | string or null |
+| `branch` | optional | string or null |
+| `head_commit` | optional | commit or null |
+| `diff_summary` | optional | string |
+| `failure_ids` | optional | array of strings |
+| `files_touched` | optional | array of [file](#file) objects |
+
+### policy
+
+| Field | Presence | Value |
+|---|---|---|
+| `source` | required | the string `base`: a policy is never read from the change under test |
+| `digest` | required | digest of that policy, or null when no base was read |
+
+### check
+
+| Field | Presence | Value |
+|---|---|---|
+| `id` | required | non-empty string |
+| `state` | required | one of the [states](#states-and-verdict) |
+| `name` | optional | string |
+| `why` | optional | string; a producer SHOULD give it for any state other than `PASS` |
+| `duration_ms` | optional | non-negative integer |
+| `evidence_digest` | schema 2 | digest of this check; MUST be present in schema 2 and absent in schema 1 |
+
+### counts
+
+| Field | Presence | Value |
+|---|---|---|
+| `PASS` | required | number of checks in this state |
+| `FAIL` | required | number of checks in this state |
+| `NOT RUN` | required | number of checks in this state |
+| `SKIP` | required | number of checks in this state |
+
+### file
+
+| Field | Presence | Value |
+|---|---|---|
+| `path` | required | non-empty string |
+| `change_class` | optional | string |
+| `lines_added` | optional | non-negative integer |
+| `lines_removed` | optional | non-negative integer |
+
+## Numbers
+
+A producer MUST write every number as an integer, with no fraction and no exponent, no larger than
+2^53 − 1. A verifier's answer for any other spelling, such as `2.0`, is not defined: parsers disagree
+about whether it differs from `2`, and therefore about the digest. The reference verifier accepts some
+such receipts that another verifier may refuse.
+
+## Digests
+
+Every digest this document defines is SHA-256 over the **canonical bytes** of a JSON value:
+
+- Object members are ordered by name, comparing code points. Names are compared before escaping.
+- There is no whitespace. Members and array items are separated by `,`, a name and its value by `:`.
+- In strings, `"` and `\` are written `\"` and `\\`. U+0008, U+0009, U+000A, U+000C and U+000D are
+  written `\b`, `\t`, `\n`, `\f` and `\r`.
+- Every other character outside U+0020 to U+007E, including U+007F, is written `\uxxxx` with lowercase
+  hexadecimal. A character above U+FFFF is written as its UTF-16 surrogate pair, each half escaped.
+- `/` is not escaped.
+- Integers are written in decimal. `true`, `false` and `null` are written as such.
+
+The result is pure ASCII.
+
+`receipt_id` is the digest of the receipt object with the `receipt_id` member removed.
+
+`evidence_digest` (schema 2) is the digest of this object:
+
+```json
+{"check": {}, "input_digest": "", "policy_digest": null, "position": 0}
+```
+
+- `check`: the check without its `duration_ms` and `evidence_digest` members.
+- `input_digest`: the receipt's `input_digest`.
+- `policy_digest`: the receipt's `policy.digest`, including null.
+- `position`: the check's index in `checks`, counting from 0.
+
+So a check that is edited, reordered or copied from another receipt no longer matches, and a change of
+timing alone does not move the digest.
+
+How `input_digest` and `policy.digest` are computed from a repository is not part of this version. A
+verifier treats both as opaque values.
+
+## Verifying
+
+A receipt is **intact** when no rule below refuses it. A verifier MUST refuse on any one of them, and
+MAY stop at the first. The name in the first column is how the
+[conformance vectors](#conformance) label a refusal.
+
+| Rule | Refuse when |
+|---|---|
+| `parse` | the input is longer than 4194304 bytes, is not UTF-8 JSON, starts with a byte order mark, repeats a member name in any object, contains `NaN` or `Infinity`, or is not an object |
+| `shape` | a field is missing, unlisted, or holds a value its table does not allow |
+| `id` | `receipt_id` is not the digest of the rest |
+| `counts` | `counts` disagrees with the check states |
+| `verdict` | `verdict` is not the one [derived](#states-and-verdict) from the check states |
+| `evidence` | schema 2, and any `evidence_digest` does not match |
+| `unpinned` | `verdict` is `PASS` and `policy.digest` or `base_commit` is null |
+
+## Conformance
+
+[The vector generator](../scripts/receiptvectors.py) writes a JSON list of cases:
+
+```bash
+python scripts/receiptvectors.py > receipt.vectors.json
+```
+
+Each has a `name`, the
+receipt as a string in `text` (a string, so that input no JSON writer would emit can be carried), and
+`expect`: `intact`, or the rule that refuses it. Encode `text` as UTF-8 and verify those bytes.
+
+A conforming verifier accepts every `intact` case and refuses every other. Reporting the same rule
+name is not required. The oversize input is left out of the file; test it by padding any receipt.
+
+## What an intact receipt does not prove
+
+- **Who wrote it.** `receipt_id` is not a signature: whoever edits a receipt can recompute it. A detached
+  SSH signature over the receipt's exact bytes, under the namespace `headron-receipt`, ties them to a key
+  the reader trusts. It does not change the receipt.
+- **That the checks ran.** A signer can sign a false receipt.
+- **That the digests are true.** Matching `input_digest` to a tree, or `policy.digest` to `base_commit`,
+  needs the repository.
+- **That nothing was left out.** Whether every check the policy requires is listed needs the policy.
+- **That the code is correct.** `PASS` says the listed checks held, and nothing beyond what they test.

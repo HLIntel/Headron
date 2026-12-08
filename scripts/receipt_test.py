@@ -6,8 +6,10 @@ a receipt whose bytes disagree with its verdict, and a verdict that moves betwee
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,6 +20,7 @@ from typing import Any
 from unittest.mock import patch
 
 import mind_verifier
+import receiptvectors
 
 ROOT = Path(__file__).resolve().parent.parent
 PASS_ROWS = [{"id": "contract", "verdict": "PASS"}, {"id": "lint", "verdict": "PASS"}]
@@ -48,6 +51,51 @@ def _resealed(receipt: ModuleType, body: dict) -> bytes:
     per-check evidence digest is left to refuse it."""
     body = {k: v for k, v in body.items() if k != "receipt_id"}
     return json.dumps({"receipt_id": receipt.digest(body), **body}).encode()
+
+
+_VECTOR_PIN = "b8e6b2a419e638bb"
+_SPEC_OBJECTS = {"receipt": None, "policy": "policy", "check": "check", "counts": "counts", "file": "file_touched"}
+# A phrase of the reference finding that each vector label stands for; parse and shape need only a refusal.
+_VECTOR_MARKS = {"id": "receipt_id does not", "counts": "counts disagree", "verdict": "is not what the checks",
+                 "evidence": "evidence_digest does not", "unpinned": "PASS without"}
+
+
+def _spec_drift(spec: str, schema: dict) -> list[str]:
+    """Objects whose SPEC.md field table disagrees with the schema on a name or on which names are required."""
+    drift = []
+    for heading, define in _SPEC_OBJECTS.items():
+        node = schema if define is None else schema["$defs"][define]
+        section = spec.partition(f"### {heading}\n")[2].split("\n##")[0]
+        rows = dict(re.findall(r"^\| `([^`]+)` \| ([^|]+?) \|", section, re.M))
+        required = {name for name, presence in rows.items() if presence == "required"}
+        if set(rows) != set(node["properties"]) or required != set(node["required"]):
+            drift.append(heading)
+    return drift
+
+
+def _spec_case(receipt: ModuleType) -> tuple[str, str, bool, object]:
+    spec = (ROOT / "docs" / "SPEC.md").read_text(encoding="utf-8")
+    schema = json.loads((ROOT / "tools" / "receipt.schema.json").read_text(encoding="utf-8"))
+    vectors = receiptvectors.vectors()
+    # A moved pin means the digest rules or a case changed: a spec change, never a refresh.
+    pinned = hashlib.sha256(receiptvectors.dumps().encode("utf-8")).hexdigest().startswith(_VECTOR_PIN)
+    wrong = []
+    for case in vectors:
+        found = receipt.verify_bytes(case["text"].encode("utf-8"))
+        mark = _VECTOR_MARKS.get(case["expect"])
+        if bool(found) == (case["expect"] == "intact") or (mark and not any(mark in f for f in found)):
+            wrong.append(case["name"])
+    code = set(schema["properties"]) == receipt.ALLOWED and set(schema["$defs"]["check"]["properties"]) == (
+        receipt.CHECK_KEYS_V2
+    )
+    planted = _spec_drift(spec.replace("| `head_commit` |", "| head_commit |"), schema)
+    ok = not wrong and code and pinned and str(receipt.MAX_RECEIPT_BYTES) in spec and not _spec_drift(spec, schema)
+    return (
+        "docs/SPEC.md lists the schema's fields, and the reference verifier answers every conformance vector as labelled",
+        "a published specification that a second implementation follows to a different verdict",
+        ok and planted == ["receipt"] and {case["expect"] for case in vectors} >= {"intact", "parse", "shape", *_VECTOR_MARKS},
+        (wrong, code, pinned, _spec_drift(spec, schema), planted),
+    )
 
 
 def _evidence_case(receipt: ModuleType, refused: Callable[[object], bool]) -> tuple[str, str, bool, object]:
@@ -515,6 +563,7 @@ def run(module: ModuleType) -> None:
             _policy_push_case(receipt, top, same_repo, same_base),
             _policy_refusal_case(receipt),
             _evidence_case(receipt, _refused),
+            _spec_case(receipt),
             (
                 "a NOT RUN check, alone or beside PASSes, never yields PASS; an empty receipt is NOT RUN",
                 "a gate that did not run counted as a pass because the others passed, or no check at all counted as done",
