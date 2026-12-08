@@ -170,4 +170,9 @@ def dumps() -> str:
 
 
 if __name__ == "__main__":
-    sys.stdout.write(dumps())
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__)
+    elif sys.argv[1:]:
+        sys.exit("receiptvectors.py takes no arguments")
+    else:
+        sys.stdout.write(dumps())
