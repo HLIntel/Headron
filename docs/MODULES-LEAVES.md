@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-95 modules that at most one other module imports: 33 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+96 modules that at most one other module imports: 33 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -46,8 +46,9 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [leaks](../scripts/leaks.py) | The public-repository rule, ENFORCED: no private path, address, internal host or runtime store… | 1 | importgraph | [agents_test](../scripts/agents_test.py), [cli_test](../scripts/cli_test.py) +2 |
 | [linkcheck](../scripts/linkcheck.py) | Offline local Markdown link and anchor checks | 1 |  | [shell_test](../scripts/shell_test.py) |
 | [mcp_apps](../scripts/mcp_apps.py) | Connected Harness apps offered as MCP tools, read through this machine's paired Connect device | 1 | mind_verifier | [mcp_apps_test](../scripts/mcp_apps_test.py) |
-| [mcp_bridge](../scripts/mcp_bridge.py) | The interaction bridge's MCP tools: discover, retrieve and read, each a typed schema over… | 1 |  |  |
+| [mcp_bridge](../scripts/mcp_bridge.py) | The interaction bridge's MCP tools: search_sources, fetch_source, read_source; typed schemas… | 1 |  |  |
 | [mcp_resources](../scripts/mcp_resources.py) | MCP resources served on demand: atlas sections and the installed Core inventory | 1 |  |  |
+| [mcp_tools](../scripts/mcp_tools.py) | The typed MCP tool tables: per-file FEATURED, changed-set MIND_API, and the pre-3.66 names… | 1 |  |  |
 | [mergegen](../scripts/mergegen.py) | Merge generated text by regenerating it, never by hand | 1 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [microcode](../scripts/microcode.py) | In-memory micro-code intermediate representation (IR) evaluator and streaming telemetry | 1 |  | [microcode_test](../scripts/microcode_test.py) |
 | [model](../scripts/model.py) | `headron model` — which rung answers each typed judgment, read from the attached student bundle | 1 | modelpack | [model_test](../scripts/model_test.py) |

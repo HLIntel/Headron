@@ -407,7 +407,7 @@ def _mcp_problems() -> list[str]:
             "jsonrpc": "2.0",
             "id": 3,
             "method": "tools/call",
-            "params": {"name": "gate", "arguments": {"path": str(ROOT / "scripts" / "doctor.py")}},
+            "params": {"name": "get_file_gate", "arguments": {"path": str(ROOT / "scripts" / "doctor.py")}},
         },
         {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "check", "arguments": {"fix": True}}},
         {"jsonrpc": "2.0", "id": 5, "method": "no/such"},

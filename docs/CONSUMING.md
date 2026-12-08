@@ -194,10 +194,10 @@ headron --where
 claude mcp add headron -e HEADRON_ROOT=/path/to/atlas -- headron-mcp   # read-only: every write flag is refused
 ```
 
-The server offers the `headron {argv}` tool and seven typed tools for the questions an agent asks before
-an edit: `port`, `route`, `gate`, `steps`, `failures`, `successes`, `proof`. Each returns
-`structuredContent` with `exit`, the `record` or `text`, and the `resolved` path. `failures` and
-`successes` refuse an unscoped read; scope it with `for` (a file) or `id`.
+The server offers `headron {argv}` and seven typed pre-edit tools: `brief_file`, `route_context`,
+`get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`. Each returns
+`structuredContent` with `exit`, the `record` or `text`, and the `resolved` path. The two search tools
+refuse an unscoped read; scope it with `for` (a file) or `id`.
 
 ### Any MCP client
 

@@ -39,7 +39,7 @@ in [MODEL.md](../MODEL.md). See [ROUTING.md](ROUTING.md) for task and host routi
 | opencode | `AGENTS.md` | 951 |
 | Hermes | `.agent/bootstrap.json` | 693 |
 | any model given a link | `llms.txt` | 959 |
-| any chat assistant | `CHAT.md` | 3,189 |
+| any chat assistant | `CHAT.md` | 3,205 |
 | Headron Desktop | `llms.txt` | 959 |
 | Junie | `AGENTS.md` | 951 |
 | Google Antigravity | `AGENTS.md` | 951 |

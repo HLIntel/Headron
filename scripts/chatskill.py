@@ -86,8 +86,9 @@ def chat_md() -> str:
         # tool attached, so the install, the fetches and the first reply below are all for a chat without it.
         '**Hosted** (a `headron` tool is attached): call it with argv — `["route", "<file>"]`, '
         '`["gate", "<file>"]`, `["failures"]` — instead of fetching; skip the skill install and the first '
-        "reply. Typed tools answer the same questions by name: `port`, `route`, `gate`, `steps`, "
-        "`failures`, `successes`, `proof`; the Mind tools route an agent's work. Names and arguments "
+        "reply. Typed tools answer the same questions by name: `brief_file`, `route_context`, "
+        "`get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`; "
+        "the changed-file tools route an agent's work. Names and arguments "
         "are declared in `llms-install.md`. The route is read-only and never runs verification. "
         "The processes below still hold.",
         "",
@@ -254,8 +255,9 @@ def chat_skill() -> str:
         "## MCP, when the chat has it",
         "",
         "A `headron` tool or the typed MCP tools answer the route and gate questions without "
-        "fetching: `port` / `route` for the file, `failures` for its lessons, `gate` for the one "
-        "command, `proof` for scope and verdicts; `headron` with argv reaches any other read-only "
+        "fetching: `brief_file` / `route_context` for the file, `search_failures` for its lessons, "
+        "`get_file_gate` for the one command, `list_file_gates` for scope and verdicts; `headron` "
+        "with argv reaches any other read-only "
         "verb. Names and arguments are declared in `llms-install.md` — never guess one. The route "
         "is read-only and never runs verification: a tool answer is a plan, not a passed check.",
         "",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The interaction bridge's MCP tools: discover, retrieve and read, each a typed schema over `headron bridge`.
+"""The interaction bridge's MCP tools: search_sources, fetch_source, read_source; typed schemas over `headron bridge`.
 
 Split out of headron_mcp.py so that server stays under MAX_CODE_LINES, and so a tool's input schema and the
 CLI argv it runs are written once, here. The server imports these; scripts/bridge.py does the work.
@@ -12,8 +12,8 @@ import json
 # THE INTERACTION BRIDGE: keyless public sources behind three verbs. Each property is the schema an agent
 # sees and the `bridge` flag its value rides on, so a tool's input and the CLI it runs are written once.
 BRIDGE_API: dict[str, dict] = {
-    "discover": {
-        "about": "Find which keyless public source (vulnerabilities, packages, docs, release lifecycles) answers a question; offline, ranked, with each provider's operations and parameters.",
+    "search_sources": {
+        "about": "Search the offline catalogue for the keyless public source (vulnerabilities, packages, docs, release lifecycles) that answers a question; ranked, with each provider's operations and parameters. Then call fetch_source.",
         "mode": "--discover",
         "props": {
             "query": ("--query", {"type": "string", "description": "Words describing what you need"}),
@@ -21,8 +21,8 @@ BRIDGE_API: dict[str, dict] = {
         },
         "required": [],
     },
-    "retrieve": {
-        "about": "Fetch one operation of a bridge provider live (read-only, allowed hosts only, cached): a bounded summary, its section names, and evidence (source URL, retrieved_at, sha256).",
+    "fetch_source": {
+        "about": "Fetch one operation of a source found by search_sources, live (read-only, allowed hosts only, cached): a bounded summary, its section names, and evidence (source URL, retrieved_at, sha256). Page through it with read_source.",
         "mode": "--retrieve",
         "props": {
             "provider": (None, {"type": "string", "description": "A provider id discover returned"}),
@@ -46,8 +46,8 @@ BRIDGE_API: dict[str, dict] = {
         },
         "required": ["provider"],
     },
-    "read": {
-        "about": "Page through a document retrieve stored, locally: a declared section or a JSON Pointer, from an offset.",
+    "read_source": {
+        "about": "Page through a document fetch_source stored, locally: a declared section or a JSON Pointer, from an offset.",
         "mode": "--read",
         "props": {
             "resource_id": (
@@ -117,7 +117,7 @@ def bridge_tools(annotations: dict) -> list[dict]:
             "name": name,
             "description": spec["about"],
             "inputSchema": bridge_schema(name),
-            "annotations": {**annotations, "openWorldHint": name == "retrieve"},
+            "annotations": {**annotations, "openWorldHint": name == "fetch_source"},
         }
         for name, spec in BRIDGE_API.items()
     ]

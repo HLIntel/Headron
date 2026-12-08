@@ -36,15 +36,16 @@ the full tool list and install block live in `llms-install.md`, not here.
 
 | Intent | MCP tool | CLI equivalent |
 |---|---|---|
-| What does this file need? | `port` (target) | `atlas.py port` |
-| Which pack owns this path? | `route` (path) | `atlas.py route` |
-| What is the one command for gate X? | `gate` (path, gate) | `atlas.py gate` |
-| Ordered plan for this runtime | `steps` (path, runtime) | `atlas.py steps` |
-| Known mistakes on this task | `failures` (for) | `atlas.py failures` |
-| Moves that replaced them | `successes` (for) | `atlas.py successes` |
-| Scope, gates and measured verdicts | `proof` (path, task, change) | `atlas.py proof` |
+| What does this file need? | `brief_file` (target) | `atlas.py port` |
+| Which pack owns this path? | `route_context` (path) | `atlas.py route` |
+| What is the one command for gate X? | `get_file_gate` (path, gate) | `atlas.py gate` |
+| Ordered plan for this runtime | `plan_file_steps` (path, runtime) | `atlas.py steps` |
+| Known mistakes on this task | `search_failures` (for) | `atlas.py failures` |
+| Moves that replaced them | `search_practices` (for) | `atlas.py successes` |
+| Scope, gates and measured verdicts | `list_file_gates` (path, task, change) | `atlas.py proof` |
 | Anything else, by argv | `headron` (argv) | `headron <argv>` |
-| Agent-routing questions | `mind_classify` / `mind_plan` / `mind_route` / `mind_health` / `mind_receipts` / `mind_search` | hosted Mind |
+| Questions about a changed-file set | `classify_changed_files` / `plan_changed_files` / `recommend_agent` | `headron mind` |
+| Health, receipts, code search | `get_health` / `list_receipts` / `search_code` | `headron mind` |
 
 The MCP route is **read-only by construction**: it refuses `--write`, `--run`, `--fix` and `proof
 --verify`, and offers no instruments. Editing, verification and landing stay on the CLI. An MCP

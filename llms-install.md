@@ -30,9 +30,9 @@ Homebrew is optional (language packs only); do not set
 `HOMEBREW_NO_INSTALL_FROM_API=1`, which forces a multi-gigabyte tap clone, and
 expect source builds (slow) on macOS releases that do not have bottles yet.
 
-Call `tools/list` to see the available tools and their input schemas. Call `route`
+Call `tools/list` to see the available tools and their input schemas. Call `route_context`
 with the path of an existing source file to confirm the server can resolve its
-language pack. Use `proof` to plan verification. Its planned record carries exit
+language pack. Use `list_file_gates` to plan verification. Its planned record carries exit
 code 2 until checks run. Run the checks in the CLI to produce verification evidence.
 
 ## Hosted endpoint (no install)
