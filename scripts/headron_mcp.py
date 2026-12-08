@@ -223,6 +223,25 @@ def tools() -> list[dict]:
     ]
 
 
+def manifest() -> str:
+    """tools/mcp-tools.json: tool names and argument shapes, for a peer server to hold shared names to.
+
+    Read from the tool tables, not `tools()`: HEADRON_MCP_VERBS narrows that list for one agent.
+    """
+    schemas = {TOOL: _generic_schema()}
+    schemas.update({name: _featured_schema(name) for name in FEATURED})
+    schemas.update({name: _mind_api_schema(name) for name in MIND_API})
+    schemas.update({t["name"]: t["inputSchema"] for t in mcp_bridge.bridge_tools(ANNOTATIONS)})
+    listed = {
+        name: {
+            "required": sorted(schema.get("required", [])),
+            "arguments": {arg: spec.get("type") for arg, spec in schema.get("properties", {}).items()},
+        }
+        for name, schema in schemas.items()
+    }
+    return json.dumps({"schema": 1, "tools": listed, "renamed": RENAMED}, indent=2, sort_keys=True) + "\n"
+
+
 def _cli_argv(argv: object) -> list[str]:
     """The CLI's argv, admitted only as the typed route would admit it. EXACT OPTIONS ONLY: argparse expands
     a prefix, so `--wri` would reach `--write`; a token is an option this route offers, or a plain value."""

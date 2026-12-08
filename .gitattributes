@@ -56,6 +56,7 @@ translations/llms-ja.txt linguist-generated=true
 translations/llms-ko.txt linguist-generated=true
 .agent/bootstrap.json linguist-generated=true
 .agent/facts.json linguist-generated=true
+tools/mcp-tools.json linguist-generated=true
 Brewfile linguist-generated=true
 
 # SWIFT IS EXCLUDED FROM DETECTION, AND THE REASON IS NOT COSMETIC.
@@ -76,6 +77,7 @@ examples/swift/** linguist-detectable=false
 /.agent/HEADRON.md merge=headron-generated
 /.agent/bootstrap.json merge=headron-generated
 /.agent/facts.json merge=headron-generated
+/tools/mcp-tools.json merge=headron-generated
 /.agents/HEADRON.md merge=headron-generated
 /.claude-plugin/HEADRON.md merge=headron-generated
 /.claude/HEADRON.md merge=headron-generated

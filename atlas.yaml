@@ -1470,6 +1470,7 @@ version_sites:
 # generator asserts its own map against it, and the policy reads it without importing anything.
 generated_files:
   - agreement.lock
+  - tools/mcp-tools.json
   - llms.txt
   - translations/llms-zh.txt
   - translations/llms-ja.txt

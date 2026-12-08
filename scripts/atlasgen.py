@@ -694,6 +694,7 @@ def public_facts() -> str:
 
 
 GENERATED_FILES: dict[str, Callable[[], str]] = {
+    "tools/mcp-tools.json": lambda: __import__("headron_mcp").manifest(),
     ".agent/facts.json": public_facts,
     "Brewfile": brewfile,
     "llms.txt": llms_txt,
@@ -877,8 +878,7 @@ def relative_link_errors() -> list[str]:
 
 def generated_file_errors() -> list[str]:
     """The generator's map and atlas.yaml/generated_files must name exactly the same files."""
-    # The scope reads are DECLARED by `directory_scopes`, one level up, so they are declared here too
-    # rather than repeated in `generated_files` where the two copies could disagree.
+    # Scope reads are declared by `directory_scopes`; a second list in `generated_files` could disagree.
     declared = {str(p) for p in atlas().get("generated_files") or []} | dirscope.generated_references()
     built = set(GENERATED_FILES)
     return ([f"atlas.yaml/generated_files names '{p}', which no generator writes" for p in sorted(declared - built)]
