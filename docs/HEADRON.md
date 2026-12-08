@@ -58,6 +58,7 @@ the routed documents — read when something names one, never breadth-first
 - [RESULTS.md](RESULTS.md)
 - [SCORECARD-IMPROVEMENT.md](SCORECARD-IMPROVEMENT.md)
 - [SECURITY-HYGIENE.md](SECURITY-HYGIENE.md)
+- [SPEC.md](SPEC.md)
 - [SYMLINKS-PATHS.md](SYMLINKS-PATHS.md)
 - [VERIFY.md](VERIFY.md)
 - [VERSIONING.md](VERSIONING.md)
