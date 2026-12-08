@@ -402,6 +402,7 @@ instrument_roster:
     enforce_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     bounds_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     receipt_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    receiptvectors.py: 'writes the conformance vectors of docs/SPEC.md; receipt_test.py pins them and holds the reference verifier to them'
     receiptsign_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is receiptsign_test.py (ron_cases)'
     trustbundle.py: 'an Agent Trust Bundle: distribution and verification of authorized agent keys and pinned policy; its proof is receiptsign_test.py (trust_bundle_cases)'
@@ -6450,6 +6451,7 @@ pointers:
 
 # A symbol named only by its own definition is deleted or declared here WITH its reason (orphans.py).
 orphan_exemptions:
+  scripts/receiptvectors.py: 'writes the conformance vectors for another implementation of docs/SPEC.md; run on demand and by receipt_test.py'
   scripts/trustbundle.py: 'Agent Trust Bundle creation, verification, and signer export; run on demand or via tests'
   scripts/economic_benchmark.py: 'analytical economic benchmark engine comparing assisted vs unassisted agents; run on demand'
   scripts/workflow_runner.py: 'declared gates run or reported NOT RUN, with a receipt binding the target bytes and tree; run on demand'

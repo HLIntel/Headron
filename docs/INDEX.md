@@ -21,6 +21,7 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 | install, then wire a repository | [README quickstart](../README.md#quickstart) |
 | using this atlas from another repository | [CONSUMING.md](CONSUMING.md) |
 | verification: gates, verdicts, receipts | [VERIFY.md](VERIFY.md) · [task to proof](../README.md#how-it-works) |
+| checking a receipt in another implementation | [SPEC.md](SPEC.md) · [conformance vectors](../scripts/receiptvectors.py) |
 | what each instrument proves | [instruments table](INSTRUMENTS.md) · [certification, per check](CERTIFICATION.md) |
 | how the code fits | [module map](MODULES.md) · [pointers](POINTERS.md) · [computation](COMPUTATION.md) |
 | reported measurements | [recorded results](../README.md#recorded-results), [polyglot benchmark](BENCHMARK-POLYGLOT.md) |
