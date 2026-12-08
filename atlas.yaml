@@ -331,6 +331,8 @@ instrument_roster:
     workflow_runner.py: 'declared gates run or reported NOT RUN, with a receipt binding the target bytes and tree; its proof is workflow_runner_test.py'
     workflow_runner_test.py: 'case module for workflow runner; run by its own cases'
     verifyinputs.py: 'verification input identity for evidence reuse; verified by verifyrun_test.py'
+    refusal.py: 'why a gate failed, as the one-line cause and a located refusal record with the failing tool''s own repairs; imported by verify.py, proven by refusal_test.py'
+    refusal_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     consumerimpact.py: 'base Python import candidates for consumer deletion checks; static analysis is incomplete and consumer_test.py verifies its limits'
     parsegate.py: 'the first step of `atlas check` and of every staged case, with no command of its own; its proof and limits are that instrument''s'
     importgraph.py: 'the one reading of import statements behind eight instruments, and the module map generated into docs/MODULES.md and docs/MODULES-LEAVES.md; its proof is importgraph_test.py, a hand edit is refused by generated_errors'

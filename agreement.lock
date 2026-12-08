@@ -3,7 +3,7 @@
   "schema": 2,
   "schemas": {
     "tools/agent-task.schema.json": "83597b825645c89f",
-    "tools/atlas-output.schema.json": "a3a0dfacf0e2dc49",
+    "tools/atlas-output.schema.json": "7d527b4e0f688b56",
     "tools/bridge-manifest.schema.json": "2e25299459b62cbe",
     "tools/capabilities.schema.json": "7d12e6dc67ba9bbd",
     "tools/codexbrief.schema.json": "d90b333e00341d11",
@@ -60,7 +60,7 @@
     "host_shapes": "7f67347de672e978",
     "identity": "300ed185323051b2",
     "install_commands": "a165d7b3c78cc831",
-    "instrument_roster": "d5b555422ab71d34",
+    "instrument_roster": "8d512562bad14bd4",
     "instruments": "90a48521b53d0ae2",
     "intents": "bdc178b851e1ea46",
     "issue_route_terms": "1eb7ea6cabea5e64",

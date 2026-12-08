@@ -1406,6 +1406,83 @@
               },
               "calls": {
                 "type": "integer"
+              },
+              "refusal": {
+                "type": "object",
+                "required": [
+                  "tool",
+                  "findings",
+                  "partial",
+                  "candidates"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "tool": {
+                    "type": "string"
+                  },
+                  "findings": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "path",
+                        "line",
+                        "column",
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "line": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "column": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "fixable": {
+                          "const": true
+                        }
+                      }
+                    }
+                  },
+                  "partial": {
+                    "type": "boolean"
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "argv",
+                        "repairs"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "argv": {
+                          "$ref": "#/$defs/string_list"
+                        },
+                        "repairs": {
+                          "$ref": "#/$defs/string_list"
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }

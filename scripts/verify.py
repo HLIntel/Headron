@@ -33,6 +33,7 @@ from typing import IO, Any
 
 import atomicfile
 import receipt
+import refusal
 import resilience
 from atlascore import ROOT, atlas, changed_paths, diff_names, resolved_once, text_of
 from localtools import find_tool
@@ -264,20 +265,6 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
             "why": f"{_tool(gate['argv'])} exited {returncode} and decided nothing: {undecided}"[:200],
         }
     said = [ln.strip() for ln in lines if any(k in ln for k in SELF_REPORT)]
-    # THE CAUSE, NOT THE FIRST ALARMING LINE (3.9.0): a suite that crashed printed an expected
-    # "- WRONG ROUTE" from a passing case first, and verify blamed that. A traceback's last line is the cause.
-    crashed = any(ln.startswith("Traceback") for ln in lines)
-    # A suite's own verdict comes LAST, as a FAIL line or a guard's verdict word (DUPLICATE, CASE COUNT
-    # MOVED); a "- " line is a check's finding list. SECOND SIGHTING: preferring any FAIL line over a later
-    # shouted one blamed a passing case's expected "FAIL empty roster" for a suite that died on its count.
-    alarms = [ln for ln in lines if re.match(r"(?!SCOPE|COVERAGE|SKIP|PASS)[A-Z]{4,}\b", ln)]
-    first_error = (
-        lines[-1]
-        if crashed and lines
-        else alarms[-1]
-        if alarms
-        else next((ln for ln in lines if ln.startswith("- ")), lines[-1] if lines else "")
-    )
     return row | {
         "verdict": "PASS" if returncode == 0 else "FAIL",
         "exit": returncode,
@@ -285,7 +272,8 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
         "self_report": said[:3],
         "output_bytes": size,
         "calls": 1,
-        "why": "" if returncode == 0 else (first_error[:160] or f"exited {returncode}"),
+        "why": "" if returncode == 0 else (refusal.cause(lines)[:160] or f"exited {returncode}"),
+        **({} if returncode == 0 else refusal.record(gate["argv"], lines, cwd)),
     }
 
 
