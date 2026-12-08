@@ -128,9 +128,9 @@ Read-only MCP tools:
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟270 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟272 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟298 ⠿3 │ → headron check
+○ . │ ⠟300 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -146,7 +146,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- prettier-ignore -->
 | Instrument | Recorded result |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **951** declared planted cases |
+| Enforcement | 31/31 breaks refused across 20 toolchains; **956** declared planted cases |
 | Verification outcomes | 23,267 checks: 11,385 PASS, 1,321 REUSED, 1,608 FAIL, 8,953 NOT RUN. Of 1,217 runs, 220 were clean, 708 failed, and 289 were incomplete. 289 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
