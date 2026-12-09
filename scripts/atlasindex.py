@@ -114,6 +114,30 @@ def units_for(path: Path, source: str) -> tuple[list[tuple[int, int, str]], str]
     return ([(1, len(source.splitlines()) or 1, path.name)], "whole_file")
 
 
+def structural_fingerprint(tree: ast.AST) -> list[str]:
+    """Emit normalized structural micro-code tokens for joint embedding retrieval."""
+    tokens: list[str] = []
+
+    def walk(node: ast.AST) -> None:
+        tokens.append(f"ast_{type(node).__name__.lower()}")
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            tokens.append(f"sig_args_{len(node.args.args)}")
+            if node.returns:
+                tokens.append("sig_typed")
+            if isinstance(node, ast.AsyncFunctionDef):
+                tokens.append("sig_async")
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                tokens.append(f"call_{node.func.id.lower()}")
+            elif isinstance(node.func, ast.Attribute):
+                tokens.append(f"call_{node.func.attr.lower()}")
+        for child in ast.iter_child_nodes(node):
+            walk(child)
+
+    walk(tree)
+    return tokens
+
+
 def build() -> dict:
     """Chunk every tracked text file on a declared boundary and write one sidecar per chunk."""
     global _RECORDS_CACHE, _IDF_CACHE, _VECTORS_CACHE
@@ -147,9 +171,7 @@ def build() -> dict:
             # DUAL STRUCTURAL + SEMANTIC EMBEDDINGS: fuse lexical tokens with AST shape fingerprint
             struct_tokens: list[str] = []
             if path.suffix == ".py" and (tree_chunk := parsed_python(body, "<chunk>")) is not None:
-                import microcode  # noqa: PLC0415
-
-                struct_tokens = microcode.eval_structural_fingerprint(tree_chunk)
+                struct_tokens = structural_fingerprint(tree_chunk)
             # Tokens include chunk body, contextual envelope, and AST structural embeddings
             all_tokens = TOKEN.findall(body) + TOKEN.findall(ctx_body) + struct_tokens
             records.append(

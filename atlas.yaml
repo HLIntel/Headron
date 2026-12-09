@@ -425,8 +425,6 @@ instrument_roster:
     claims_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     propose_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     decide_test.py: 'a case module for the compiled decision table engine; its proof and limits are that instrument''s'
-    microcode.py: 'in-memory AST shape evaluation and streaming telemetry engine; reached through atlasindex.py and microcode_test.py'
-    microcode_test.py: 'a unit test for the microcode engine; exercised directly'
     reflex.py: 'single-pass diff classification for the pipeline ingest stage; reached through pipeline.py'
     pipeline.py: 'finite state machine pipeline; reached through decide_cli.py and mind.py'
     reflex_test.py: 'a case module for command classification; its proof and limits are that instrument''s'
@@ -488,8 +486,7 @@ instrument_roster:
     exrun_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     crosscache.py: 'cross-session execution cache and task DAG incremental recomputation; its proof is crosscache_test.py'
     crosscache_test.py: 'a case module that verifies cross-session caching and task DAG invalidation'
-    isolation.py: 'capability-enforced worker isolation for subprocess and gate execution; its proof is isolation_test.py'
-    isolation_test.py: 'a case module that verifies worker capability isolation and environment sanitization'
+    isolation_test.py: 'a case module that verifies agentrun''s worker capability isolation and environment sanitization'
     adaptive_scheduling_test.py: 'a case module that verifies cost-adaptive execution scheduling and fail-fast ordering'
     taskimage_portable_test.py: 'a case module that verifies portable task images and cross-checkout execution'
     multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; proven by multimodel_bench_test.py'
@@ -1348,7 +1345,9 @@ code_shape:
   import_cycle_modules: 18         # largest set of modules that all import each other; TARGET 6.
                                    # 23 -> 18 when gate_record left atlas for gateplace, proof_record
                                    # left obligations for workflow_runner and mind read verifyinputs
-  lazy_imports: 277                # sibling imports written inside a function; TARGET under 100
+  lazy_imports: 275                # sibling imports written inside a function; TARGET under 100;
+                                   # 277 -> 275 when isolation folded into agentrun and microcode's
+                                   # fingerprint into atlasindex
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record and the
                                    # treeformat wrappers left atlascore; held at 0
 
@@ -6460,7 +6459,6 @@ orphan_exemptions:
   scripts/multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; run on demand'
   crosscache.prune_cache: 'cross-session execution cache size management and deterministic pruning; run on demand'
   crosscache.cache_stats: 'cross-session execution cache metrics and footprint reporting; run on demand'
-  microcode.run_micro_audit: 'in-memory AST shape evaluation and telemetry runner called on demand or for fast diff audits'
   testgroups.scrub_git_env: the case harness every test module takes it from; a test is its only caller by design
   testgroups.run_counted: the case harness a test module runs its cases under; a test is its only caller by design
   testgroups.micro_shreds: the case harness that splits a test module's cases; a test is its only caller by design

@@ -1,4 +1,4 @@
-"""Tests for worker capability isolation (scripts/isolation.py).
+"""Tests for worker capability isolation (scripts/agentrun.py; the isolation module folded into it).
 
 proves: sensitive ambient keys are removed from the worker environment; safe execution variables
   are preserved; known network clients are refused under default isolation, by bare name or by path;
@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import isolation
+import agentrun as isolation
 
 
 def test_isolated_environment_stripping() -> None:
