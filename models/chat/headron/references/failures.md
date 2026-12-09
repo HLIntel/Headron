@@ -6,7 +6,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 - shape: a check or a compatibility claim is verified where it was tried — a whole package, one dialect, one protocol revision — then declared for every input of its kind, and refuses correct input of another shape
 - looks like: a verified command, and a hook that suddenly rejects good code; a passing MCP probe, and a client that cannot connect
-- tell: a correct example fails the check while a planted break in it is refused too; or every probe passes and the real client is refused
+- tell: a correct example fails the check while a planted break in it is refused too; or every probe passes and the real client is refused; or a parser of tool output locates rows on the desk and none on the CI runner, where an env var (GITHUB_ACTIONS) changes the rendering
 - do instead: enforce measure runs every check on every correct example first; the MCP probe asks with every declared revision, and a revision captured from a refused real client is declared by that client name
 
 ## a_quote_that_outlived_its_text
