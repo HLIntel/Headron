@@ -90,3 +90,14 @@ def link_errors(sources: list[Path] | None = None, root: Path = ROOT) -> tuple[l
             if not target.exists():
                 errors.append(f"broken local link: {rel(source, root)} -> {raw}")
     return errors, inbound, links_checked
+
+
+def edited_link_errors(source: Path, root: Path) -> list[str]:
+    """Check only an existing edited Markdown file inside the caller's tree."""
+    if source.suffix.lower() != ".md" or source.is_symlink() or not source.is_file():
+        return []
+    try:
+        source.resolve().relative_to(root.resolve())
+    except ValueError:
+        return []
+    return link_errors([source], root)[0]

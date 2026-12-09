@@ -390,7 +390,7 @@ def edited_links_cases() -> None:
                 raise AssertionError(f"edited Markdown defects were not reported: {actual!r}")
 
         assert_defects()
-        with patch.object(atlas, "link_errors", return_value=([], {}, 0)):
+        with patch.object(linkcheck, "link_errors", return_value=([], {}, 0)):
             try:
                 assert_defects()
             except AssertionError:

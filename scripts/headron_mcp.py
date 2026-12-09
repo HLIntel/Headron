@@ -52,7 +52,7 @@ from atlascore import ROOT, atlas
 from commands import command_table
 from mcp_resources import read as _read_resource
 from mcp_resources import resources as _list_resources
-from mcp_tools import FEATURED, MIND_API, RENAMED
+from mcp_tools import FEATURED, MIND_API, RENAMED, TOOL, UNOFFERED
 from mind_verifier import NoRedirect as _NoRedirect
 from mind_verifier import hosted_config as _hosted_mind_config
 from mind_verifier import url_refusal as _url_refusal
@@ -82,14 +82,6 @@ def _beat(ended: bool = False) -> None:
 
 MUTATING = {"--write", "--run", "--fix", "--shown"}  # the safe route is incapable of these, not flagged against them
 READ_ONLY_EXCLUDED_OPTIONS = {"proof": {"--verify": "it runs declared verification; use the CLI, not read-only MCP"}}
-# A VERB THAT RUNS ITS OWN ARGV IS NOT READ-ONLY (3.54.x): `slot` executes whatever follows it, so
-# `["slot", "touch", "x"]` wrote a file through the "read-only" route. Such a verb is not offered at all.
-# `verify` runs declared gates (and may write evidence / field events); keep it on the explicit CLI.
-UNOFFERED = {
-    "slot": "it runs the rest of its argv as a command",
-    "verify": "it runs declared gates; use the CLI, not read-only MCP",
-    "init": "it writes agent wiring files and runs declared checks; use the CLI",
-}
 TIMEOUT = 600
 MAX_OUTPUT = 1 << 20
 MAX_RPC_BYTES = 1 << 20
@@ -135,9 +127,6 @@ def _schema(command: str) -> dict:
         if not action.option_strings and action.nargs not in ("?", "*"):
             required.append(action.dest)
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
-
-
-TOOL = "headron"
 
 
 def _mind_api_schema(name: str) -> dict:

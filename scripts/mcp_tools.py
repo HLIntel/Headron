@@ -144,3 +144,13 @@ RENAMED: dict[str, str] = {
     "retrieve": "fetch_source",
     "read": "read_source",
 }
+
+TOOL = "headron"
+# A VERB THAT RUNS ITS OWN ARGV IS NOT READ-ONLY (3.54.x): `slot` executes whatever follows it, so
+# `["slot", "touch", "x"]` wrote a file through the "read-only" route. Such a verb is not offered at all.
+# `verify` runs declared gates (and may write evidence / field events); keep it on the explicit CLI.
+UNOFFERED = {
+    "slot": "it runs the rest of its argv as a command",
+    "verify": "it runs declared gates; use the CLI, not read-only MCP",
+    "init": "it writes agent wiring files and runs declared checks; use the CLI",
+}

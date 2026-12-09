@@ -88,7 +88,7 @@ from doctor import main as doctor_main
 from gateplace import gate_record, pasteable, plan_record
 from headronlang import compile_command, plan_program
 from knowledge import decide, knowledge_errors, pick, why
-from linkcheck import link_errors
+from linkcheck import edited_link_errors, link_errors  # noqa: F401 — re-exported for callers
 from packmanifest import manifest_errors
 from parsegate import LOAD_FAILURES, load_errors, parse_errors
 from toolpins import pin_errors
@@ -365,17 +365,6 @@ def route_label_errors() -> list[str]:
     labels = known_labels()
     return [f"route label not in config/github-labels.json: {label_for(t)}" for t in route_targets()
             if label_for(t) not in labels]
-
-
-def edited_link_errors(source: Path, root: Path) -> list[str]:
-    """Check only an existing edited Markdown file inside the caller's tree."""
-    if source.suffix.lower() != ".md" or source.is_symlink() or not source.is_file():
-        return []
-    try:
-        source.resolve().relative_to(root.resolve())
-    except ValueError:
-        return []
-    return link_errors([source], root)[0]
 
 
 def composed() -> tuple:

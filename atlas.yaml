@@ -1342,13 +1342,12 @@ code_shape:
   # THE IMPORT SHAPE, PINNED EXACTLY (the Core compaction lane). Measured by importgraph.import_shape
   # over non-test modules, lazy imports included. A rise is refused, and so is slack under a pin, so
   # every fall lowers the pin in the change that earned it and names what was removed.
-  import_cycle_modules: 13         # largest set of modules that all import each other; TARGET 6.
-                                   # 18 -> 13 when plan_record moved to gateplace, shared verify
-                                   # primitives moved to verifyinputs, lock_drift_note moved to
-                                   # knowledgecli, chatskill owned CHAT_SKILL_FILES, and entryglance
-                                   # held INIT_FILES
-  lazy_imports: 268                # sibling imports written inside a function; TARGET under 100;
-                                   # 275 -> 268 on the same compaction moves
+  import_cycle_modules: 6          # largest set of modules that all import each other; TARGET 6.
+                                   # 13 -> 6 when edited_link_errors moved from atlas to linkcheck,
+                                   # TOOL/UNOFFERED moved from headron_mcp to mcp_tools, and doctor
+                                   # computed its release_cache path without importing atlas_cli
+  lazy_imports: 265                # sibling imports written inside a function; TARGET under 100;
+                                   # 268 -> 265 on the same compaction moves
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record and the
                                    # treeformat wrappers left atlascore; held at 0
 

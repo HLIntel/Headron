@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from atlascore import ROOT, atlas, git_run, resolved_once, route_targets, text_of
+from atlascore import ROOT, atlas, git_run, resolved_once, route_targets, text_of, worktree
 from boundedinput import read_stdin
 from knowledge import (
     RECURRING,
@@ -24,6 +24,7 @@ from knowledge import (
     success_kind_errors,
     successes,
 )
+from linkcheck import edited_link_errors
 
 if TYPE_CHECKING:
     from agentpolicy import Verdict
@@ -581,10 +582,7 @@ def port_hook(text: str) -> int:
         rec = port.record(str(source), None, "agent", None)
     except (OSError, ValueError, KeyError):
         return 0
-    import atlas as atlas_module  # noqa: PLC0415
-    from atlascore import worktree  # noqa: PLC0415
-
-    findings = atlas_module.edited_link_errors(source, worktree())
+    findings = edited_link_errors(source, worktree())
     if rec["route"] is not None:  # a file no pack routes has no gate to name: silence, not a "none" line
         import agents  # noqa: PLC0415
 
