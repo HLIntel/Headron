@@ -32,6 +32,7 @@ from pathlib import Path
 
 import atomicfile
 from atlascore import ROOT, atlas, parsed_python, resolved_once, route_for, text_of, tracked
+from dirscope import tier_of
 
 STORE = ".agent/index"
 # The suffixes with a declared chunk boundary. build() indexes exactly these and verify() expects exactly
@@ -323,7 +324,6 @@ def _symbol_match_score(query: str, symbols: list[str], path: str) -> tuple[floa
 def _enrich_hit(record: dict, with_snippet: bool = False) -> dict:
     """Enrich a search hit with stack tier, shard, and knowledge graph edges/tunnels."""
     import graph  # noqa: PLC0415
-    import port  # noqa: PLC0415
     import sweep  # noqa: PLC0415
 
     path = record["path"]
@@ -337,7 +337,7 @@ def _enrich_hit(record: dict, with_snippet: bool = False) -> dict:
     tunnels = [t.name for t in g.tunnels if any(n in t.path for n in matched_nodes)]
 
     if path not in _TIER_CACHE:
-        _TIER_CACHE[path] = port.tier_of(path)
+        _TIER_CACHE[path] = tier_of(path)
     if path not in _SHARD_CACHE:
         _SHARD_CACHE[path] = sweep.shard_of(path)
 
@@ -414,11 +414,10 @@ def search(
             continue
 
         if tier or shard:
-            import port  # noqa: PLC0415
             import sweep  # noqa: PLC0415
 
             if rec_path not in _TIER_CACHE:
-                _TIER_CACHE[rec_path] = port.tier_of(rec_path)
+                _TIER_CACHE[rec_path] = tier_of(rec_path)
             if rec_path not in _SHARD_CACHE:
                 _SHARD_CACHE[rec_path] = sweep.shard_of(rec_path)
             if tier and _TIER_CACHE[rec_path] != tier:

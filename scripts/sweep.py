@@ -26,6 +26,7 @@ from typing import Any
 
 import graph
 from atlascore import atlas, ls_files, route_for, worktree
+from dirscope import stack_tiers, tier_of
 
 SHARD_RULES = (
     ("core", ("atlas.yaml", "scripts/atlascore.py", "scripts/atlas.py", "scripts/agreement.py", "scripts/slot.py")),
@@ -72,11 +73,10 @@ def shard_of(path: str) -> str:
 
 def repo_topology(tree: Path) -> dict[str, Any]:
     """Tracked files partitioned by tier, shard, and language route."""
-    import port  # noqa: PLC0415
 
     files = ls_files(tree)
-    tiers = port.stack_tiers(tree)
-    tier_counts = Counter(port.tier_of(f, tiers) for f in files)
+    tiers = stack_tiers(tree)
+    tier_counts = Counter(tier_of(f, tiers) for f in files)
     shard_counts = Counter(shard_of(f) for f in files)
     routes = Counter(r for r in map(route_for, files) if r)
     return {

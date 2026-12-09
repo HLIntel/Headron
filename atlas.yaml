@@ -1345,8 +1345,8 @@ code_shape:
   # THE IMPORT SHAPE, PINNED EXACTLY (the Core compaction lane). Measured by importgraph.import_shape
   # over non-test modules, lazy imports included. A rise is refused, and so is slack under a pin, so
   # every fall lowers the pin in the change that earned it and names what was removed.
-  import_cycle_modules: 34         # largest set of modules that all import each other; TARGET 6
-  lazy_imports: 290                # sibling imports written inside a function; TARGET under 100
+  import_cycle_modules: 23         # largest set of modules that all import each other; TARGET 6
+  lazy_imports: 280                # sibling imports written inside a function; TARGET under 100
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record moved to
                                    # obligations and the treeformat wrappers left; held at 0
 
@@ -1519,7 +1519,7 @@ markdown_policy:
 # file: a change to a migration is not a change to a component, and the gates, reviewers and blast
 # radius differ. Paths are tried before suffixes, tiers in this order, first match wins; anything
 # unmatched is `none`. A consumer's own `.atlas.yaml/stack_tiers` REPLACES this block for its tree,
-# because layers are a property of the codebase, not of Headron. Read by port.tier_of.
+# because layers are a property of the codebase, not of Headron. Read by dirscope.tier_of.
 stack_tiers:
   frontend:
     paths: ['(^|/)(public|static|assets|components|pages|views|ui|web)/']

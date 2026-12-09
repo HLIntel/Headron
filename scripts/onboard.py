@@ -116,8 +116,8 @@ def _sample(files: list[str]) -> str:
 
 def checks(tree: Path, by: dict[str, list[str]]) -> list[dict]:
     """Each language's checks, from the one producer `headron verify` uses."""
-    from branchstate import consumer_pin  # noqa: PLC0415
     from consumergates import consumer_records  # noqa: PLC0415
+    from dirscope import consumer_pin  # noqa: PLC0415
 
     samples = {_sample(files): language for language, files in by.items()}
     out = []

@@ -25,7 +25,14 @@ import cacheinv
 import closureinv
 import toolchaininv
 import yaml
-from agentpolicy import agent_policy_errors, authority_class_errors, gate_resolution, gate_tool_errors, pack_manifest
+from agentpolicy import (
+    agent_policy_errors,
+    authority_class_errors,
+    gate_resolution,
+    gate_tool_errors,
+    pack_manifest,
+    role_coverage,
+)
 from atlascore import (
     BLOB_SUFFIXES,
     CODE_SUFFIXES,
@@ -565,7 +572,6 @@ def _inv_gates_resolve_distinctly() -> str | None:
     FOUND AT 2.30.0: race_detection, timeout_tests, authorization_tests and 18 more resolved to the plain
     test runner, so "race_detection passed" was satisfied by running the unit tests — 21 names, one check.
     """
-    from agentpolicy import gate_resolution  # noqa: PLC0415
     groups = [set(g) for g in atlas().get("gate_alias_groups") or []]
     clashes = []
     for pack in sorted(route_targets()):
@@ -682,32 +688,6 @@ def invariants() -> tuple[list[str], list[str], list[str]]:
 
 
 # --- readme case count: the defect total in prose is checked against both suites -----------
-def _declared_pin(source: str, suite: str) -> int:
-    """Read only supported suite pins; refuse ambiguity rather than report a partial total."""
-    import ast as _ast
-    tree = parsed_python(source, suite)
-    if tree is None:
-        raise ValueError(f"{suite}: invalid Python")
-    pins = [n.value for n in nodes_of(tree, _ast.Assign)
-            if any(isinstance(t, _ast.Name) and t.id == "expected" for t in n.targets)]
-    if len(pins) != 1:
-        raise ValueError(f"{suite}: expected exactly one case pin")
-    value = pins[0]
-    if (suite == "atlas_test.py" and isinstance(value, _ast.Call) and isinstance(value.func, _ast.Name)
-            and value.func.id == "shard_pin" and not value.keywords and len(value.args) == 2
-            and all(isinstance(arg, _ast.Name) and arg.id == name
-                    for arg, name in zip(value.args, ("shard", "cross_checked"), strict=True))):
-        from testgroups import shard_pin
-        return shard_pin("all", False)
-    if suite == "agent_test.py" and isinstance(value, _ast.Constant) and type(value.value) is int and value.value > 0:
-        return value.value
-    raise ValueError(f"{suite}: unrecognized case pin")
-
-
-def declared_case_total() -> int:
-    """Sum unconditional suite pins; optional environment-dependent cases are excluded."""
-    return sum(_declared_pin(text_of(ROOT / "scripts" / suite), suite)
-               for suite in ("atlas_test.py", "agent_test.py"))
 
 
 # --- one definition per name: a later def silently replaces the earlier ---------------------------
@@ -915,23 +895,6 @@ def tighten_ratchets(write: bool) -> list[str]:
 # Development-only. A consumer imports `gate_resolution` for ONE pair; the tally below is
 # the number this tree reports about itself, and shipping it would put a self-measurement
 # in every install.
-def role_coverage() -> dict:
-    """The triple over every (pack, role) pair — the number this repository reports about itself."""
-    gate_for = {str((s or {}).get("role")): g
-                for g, s in reversed(list((atlas().get("gate_tools") or {}).items()))}
-    gate_for.pop("none", None)
-    tally: dict[str, int]
-    tally, by_role, gap = {"runnable": 0, "absent": 0, "undeclared": 0}, {}, []
-    for role, gate in sorted(gate_for.items()):
-        counts = dict.fromkeys(tally, 0)
-        for route in sorted(route_targets()):
-            verdict = gate_resolution(route, gate)
-            counts[verdict["state"]] += 1
-            if verdict["state"] == "undeclared":
-                gap.append(f"{route}.{role}: {verdict['why']}")
-        by_role[role] = counts
-        tally = {k: tally[k] + counts[k] for k in tally}
-    return {"total": sum(tally.values()), "by_role": by_role, "gaps": gap, **tally}
 
 
 def role_coverage_errors() -> list[str]:

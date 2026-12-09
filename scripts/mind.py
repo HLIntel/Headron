@@ -343,8 +343,8 @@ def plan(classification: Classification, process: str | None = None) -> Plan:
 
 
 def _resolve_tier(file_list: tuple[str, ...]) -> str:
-    """The first declared stack tier among the files (port.tier_of over atlas stack_tiers)."""
-    from port import tier_of  # noqa: PLC0415
+    """The first declared stack tier among the files (dirscope.tier_of over atlas stack_tiers)."""
+    from dirscope import tier_of  # noqa: PLC0415
 
     return next((t for t in map(tier_of, file_list) if t != "none"), "none")
 

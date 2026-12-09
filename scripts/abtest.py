@@ -35,7 +35,9 @@ import urllib.request
 from pathlib import Path
 
 import resilience
+from agentpolicy import role_coverage
 from atlascore import ROOT, route_targets, text_of
+from testgroups import declared_case_total
 
 
 def _manifest(route: str) -> dict:
@@ -507,7 +509,6 @@ def measured_figures() -> dict:
     """EVERY FIGURE measured_block prints, as data (3.54.0): the README renders from this dict and
     `.agent/facts.json` is this dict, so a site or dashboard reads keys, never a regex over prose."""
     from atlascore import atlas as _atlas  # noqa: PLC0415
-    from atlasinv import declared_case_total, role_coverage  # noqa: PLC0415 — atlasinv imports this module
     from contextcost import footprint, lazy_bytes, measure, tokens
 
     ab = json.loads(text_of(ROOT / "benchmarks" / "ab-latest.json"))

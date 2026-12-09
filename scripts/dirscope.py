@@ -30,10 +30,11 @@ carries what that place declares.
 from __future__ import annotations
 
 import functools
+import re
 import sys
 from pathlib import Path
 
-from atlascore import ROOT, atlas, known_labels, tracked
+from atlascore import ROOT, atlas, known_labels, strict_yaml, text_of, tracked, worktree
 
 
 def scopes() -> dict:
@@ -273,6 +274,36 @@ def places_block() -> str:
             f"{len(row.get('traps') or [])} |"
         )
     return "\n".join(rows)
+
+
+def consumer_pin() -> str | None:
+    """The change class a consumer pins in its own `.atlas.yaml`, or None when it pins none (reflex.infer_classes reads it too)."""
+    pin = worktree() / ".atlas.yaml"
+    if pin.is_file():
+        declared = ((strict_yaml(text_of(pin), str(pin)) or {}).get("atlas") or {}).get("change_class")
+        if declared:
+            return str(declared)
+    return None
+
+
+def stack_tiers(tree: Path | None = None) -> dict:
+    """atlas.yaml/stack_tiers, REPLACED by the tree's own `.atlas.yaml/stack_tiers` when it declares one."""
+    own = (tree or worktree()) / ".atlas.yaml"
+    if own.is_file() and own.resolve() != (ROOT / ".atlas.yaml").resolve():
+        local = (strict_yaml(text_of(own), ".atlas.yaml") or {}).get("stack_tiers")
+        if local:
+            return dict(local)
+    return dict(atlas().get("stack_tiers") or {})
+
+
+def tier_of(rel: str, tiers: dict | None = None) -> str:
+    """The layer a path belongs to: the first tier whose path pattern matches, then the first whose suffix does."""
+    tiers = stack_tiers() if tiers is None else tiers
+    for name in tiers:
+        if any(re.search(p, rel) for p in (tiers[name] or {}).get("paths") or []):
+            return name
+    suffix = Path(rel).suffix
+    return next((n for n, t in tiers.items() if suffix and suffix in ((t or {}).get("suffixes") or [])), "none")
 
 
 def main(argv: list[str]) -> int:

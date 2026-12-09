@@ -100,10 +100,10 @@ def case_total_pin_case() -> None:
     import testgroups
 
     atlas_source = "expected = shard_pin(shard, cross_checked)"
-    if atlasinv._declared_pin(atlas_source, "atlas_test.py") != testgroups.shard_pin("all", False):
+    if testgroups._declared_pin(atlas_source, "atlas_test.py") != testgroups.shard_pin("all", False):
         raise SystemExit("FAIL unconditional suite pin")
-    agent = atlasinv._declared_pin((atlasinv.ROOT / "scripts/agent_test.py").read_text(), "agent_test.py")
-    if atlasinv.declared_case_total() != testgroups.shard_pin("all", False) + agent:
+    agent = testgroups._declared_pin((atlasinv.ROOT / "scripts/agent_test.py").read_text(), "agent_test.py")
+    if testgroups.declared_case_total() != testgroups.shard_pin("all", False) + agent:
         raise SystemExit("FAIL suite total omits a declared pin")
     import ast
 
@@ -115,7 +115,7 @@ def case_total_pin_case() -> None:
         raise SystemExit("FAIL a shard pin restates a count instead of deriving it from CORE_CASES/GUARD_PARTS")
     for source in ("pass", "expected = 1\nexpected = 2", "expected = unknown()", "expected ="):
         try:
-            atlasinv._declared_pin(source, "atlas_test.py")
+            testgroups._declared_pin(source, "atlas_test.py")
         except ValueError:
             continue
         raise SystemExit("FAIL invalid or ambiguous suite pin was accepted")

@@ -492,7 +492,7 @@ def test_route_deep_attributes():
     """Route contains deep routing attributes (tier, shard, edges, system_mode, blast_radius, invariants)."""
     c = Classification("source_change", 1, (), "hash", False, files=("scripts/mind.py",))
     r = route(c)
-    assert r.tier == "backend"  # port.tier_of: a .py suffix under no declared path pattern
+    assert r.tier == "backend"  # dirscope.tier_of: a .py suffix under no declared path pattern
     assert r.shard in ("core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs")
     assert r.system_mode == "reflex"  # Low risk + 1 file = System 1 reflex
     assert r.blast_radius >= 1
@@ -739,7 +739,7 @@ def test_classify_infers_class_from_declared_signals():
         manifest.write_text("[project]\n")
         notes = Path(tmp, "notes.md")
         notes.write_text("import threading\n")
-        with patch("branchstate.consumer_pin", return_value=None):
+        with patch("dirscope.consumer_pin", return_value=None):
             assert classify({"files": [str(server)]}).category == "api_change"
             assert classify({"files": [str(racy)]}).category == "concurrency_change"
             assert classify({"files": [str(manifest)]}).category == "dependency_change"
@@ -751,7 +751,7 @@ def test_classify_infers_class_from_declared_signals():
             gates = plan(mixed).gates_to_run
             assert "contract_tests" in gates and "race_detection" in gates
             assert classify({"files": [str(server)], "change_class": "source_change"}).category == "source_change"
-        with patch("branchstate.consumer_pin", return_value="api_change"):
+        with patch("dirscope.consumer_pin", return_value="api_change"):
             assert classify({"files": [str(notes)]}).category == "api_change"
     print("✓ test_classify_infers_class_from_declared_signals")
 

@@ -11,6 +11,7 @@ from typing import TypeVar
 
 import atlascore
 import impact
+from atlascore import ROOT, nodes_of, parsed_python, text_of
 
 # A group is handed the suite module, or the SimpleNamespace fake a standalone run stands in for it.
 Harness = TypeVar("Harness", ModuleType, SimpleNamespace)
@@ -224,3 +225,41 @@ def micro_shreds(groups_list: tuple[str, ...] | list[str], slice_index: int, tot
     if total_slices < 1 or slice_index < 0 or slice_index >= total_slices:
         raise ValueError(f"invalid micro-shred slice {slice_index}/{total_slices}")
     return [name for idx, name in enumerate(groups_list) if idx % total_slices == slice_index]
+
+
+def _declared_pin(source: str, suite: str) -> int:
+    """Read only supported suite pins; refuse ambiguity rather than report a partial total."""
+    import ast as _ast
+
+    tree = parsed_python(source, suite)
+    if tree is None:
+        raise ValueError(f"{suite}: invalid Python")
+    pins = [
+        n.value
+        for n in nodes_of(tree, _ast.Assign)
+        if any(isinstance(t, _ast.Name) and t.id == "expected" for t in n.targets)
+    ]
+    if len(pins) != 1:
+        raise ValueError(f"{suite}: expected exactly one case pin")
+    value = pins[0]
+    if (
+        suite == "atlas_test.py"
+        and isinstance(value, _ast.Call)
+        and isinstance(value.func, _ast.Name)
+        and value.func.id == "shard_pin"
+        and not value.keywords
+        and len(value.args) == 2
+        and all(
+            isinstance(arg, _ast.Name) and arg.id == name
+            for arg, name in zip(value.args, ("shard", "cross_checked"), strict=True)
+        )
+    ):
+        return shard_pin("all", False)
+    if suite == "agent_test.py" and isinstance(value, _ast.Constant) and type(value.value) is int and value.value > 0:
+        return value.value
+    raise ValueError(f"{suite}: unrecognized case pin")
+
+
+def declared_case_total() -> int:
+    """Sum unconditional suite pins; optional environment-dependent cases are excluded."""
+    return sum(_declared_pin(text_of(ROOT / "scripts" / suite), suite) for suite in ("atlas_test.py", "agent_test.py"))

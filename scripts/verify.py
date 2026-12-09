@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import IO, Any
 
 import atomicfile
+import impact
 import receipt
 import refusal
 import resilience
@@ -614,7 +615,8 @@ def consumer_files(tree: Path, base: str | None = None) -> tuple[list[str], str]
 def consumer_rows(tree: Path, base: str | None = None, change_class: str = "source_change") -> list[dict]:
     """Run each gate the atlas routes for the consumer's changed files, IN the consumer's tree.
     A declared `none` (absent) is no row; an undeclared, unplaced or unroutable gate is NOT RUN, never skipped."""
-    from branchstate import consumer_pin, consumer_records  # noqa: PLC0415
+    from branchstate import consumer_records  # noqa: PLC0415
+    from dirscope import consumer_pin  # noqa: PLC0415
 
     files, unknown = consumer_files(tree, base)
     if not files:  # ONE ROW: the missing base and the empty change were two rows for one gate, counted twice
@@ -840,10 +842,9 @@ def main(argv: list[str]) -> int:
     spared = round(sum(r.get("seconds") or 0 for r in rows if r["verdict"] == "REUSED"), 1)
     if changed:  # a fact read from the last suite's ledger, never run: the fast loop stays seconds
         import edges  # noqa: PLC0415
-        import impact  # noqa: PLC0415
 
         files = [f for f in changed_paths(ROOT) if (ROOT / f).is_file()]
-        extra_fast = [edges.changed_row(files), impact.changed_row()]
+        extra_fast = [edges.changed_row(files), impact.changed_row(run_gate)]
         if on_row:
             for extra in extra_fast:
                 on_row(extra)
