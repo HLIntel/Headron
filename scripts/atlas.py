@@ -88,7 +88,7 @@ from doctor import main as doctor_main
 from gateplace import gate_record, pasteable, plan_record
 from headronlang import compile_command, plan_program
 from knowledge import decide, knowledge_errors, pick, why
-from linkcheck import edited_link_errors, link_errors  # noqa: F401 — re-exported for callers
+from linkcheck import link_errors
 from packmanifest import manifest_errors
 from parsegate import LOAD_FAILURES, load_errors, parse_errors
 from toolpins import pin_errors

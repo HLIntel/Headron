@@ -14,6 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 
 def _releases(atlas_cli: ModuleType, cache: Path) -> list[str]:
@@ -94,6 +95,28 @@ def _footprint(doctor: ModuleType, root: Path) -> tuple[bool, bool, bool, bool]:
     return clean, foreign, over, unbudgeted
 
 
+def _cache_roots(doctor: ModuleType, atlas_cli: ModuleType, xdg: Path) -> list[bool]:
+    """The release cache doctor's state row measures is atlas_cli's, with XDG_CACHE_HOME set and unset."""
+    saved = os.environ.get("XDG_CACHE_HOME")
+
+    def measured() -> list[Path]:
+        seen: list[Path] = []
+        with mock.patch.object(doctor, "_bytes", lambda path: seen.append(Path(path)) or 0):
+            doctor._state_row({})
+        return seen
+
+    try:
+        os.environ["XDG_CACHE_HOME"] = str(xdg)
+        same = [atlas_cli.release_cache() in measured()]
+        del os.environ["XDG_CACHE_HOME"]
+        return [*same, atlas_cli.release_cache() in measured()]
+    finally:
+        if saved is None:
+            os.environ.pop("XDG_CACHE_HOME", None)
+        else:
+            os.environ["XDG_CACHE_HOME"] = saved
+
+
 def run(module: ModuleType) -> None:
     import abtest
     import agents
@@ -107,6 +130,7 @@ def run(module: ModuleType) -> None:
         plain, archived, whole = _months(agents, root / "field")
         orphans = _orphans(agents, str(root / "home"))
         footprint = _footprint(doctor, root / "state")
+        roots = _cache_roots(doctor, atlas_cli, root / "xdg")
     newest = [f"atlas-1.0.{i}" for i in (2, 3, 4)]
     cases = [
         (
@@ -139,6 +163,12 @@ def run(module: ModuleType) -> None:
             "a footprint row that summed nothing, so another tool's 26.9 MB sqlite in field/ stayed unseen",
             footprint == (True, False, False, False),
             footprint,
+        ),
+        (
+            "the doctor's release_cache store is the same directory atlas_cli prunes, XDG_CACHE_HOME set or not",
+            "a cache root moved in atlas_cli alone, so the footprint row sums an empty directory and always passes",
+            roots == [True, True],
+            roots,
         ),
     ]
     for name, kills, ok, got in cases:
