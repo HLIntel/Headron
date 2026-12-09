@@ -42,7 +42,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 from agentpolicy import gate_resolution  # noqa: E402, I001
-from gateplace import placement  # noqa: E402, I001
+from gateplace import placement, shebang_gate_argv  # noqa: E402, I001
 from atlascore import (  # noqa: E402
     text_of,
     resolved_once,
@@ -53,7 +53,6 @@ from atlascore import (  # noqa: E402
     route_for,
     route_targets,
     shebang_dialect,
-    shebang_gate_argv,
     tracked,
     worktree,
 )

@@ -185,7 +185,7 @@ def main(argv: list[str]) -> int:
     )
     print(
         f"imports: cycle {imports['import_cycle_modules']} modules, {imports['lazy_imports']} lazy, "
-        f"atlascore imports {imports['core_imports']} sibling(s)"
+        f"atlascore imports {imports['core_imports']} sibling(s), lends {imports['core_names']} name(s)"
     )
     print("SCOPE: Python only — the harness is the code this repository owns. Each language pack")
     print("       declares its own formatter and linter, and this instrument does not judge them.")

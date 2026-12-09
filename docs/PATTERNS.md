@@ -19,11 +19,11 @@ the check in this repository that refuses a break. A rule with no check is advic
 
 A blob is a module, artifact or payload that has grown past what one reader can reason about.
 
-- **Code:** review a file near the line cap (`atlascore.MAX_CODE_LINES`) or a function near the cap
+- **Code:** review a file near the line cap (`atlasinv.MAX_CODE_LINES`) or a function near the cap
   `astshape.py` prints, and any module that mixes domains, side effects, routing, or generated and hand-written code.
   Split by owner, domain, lifecycle or failure boundary.
 - **Artifacts:** never commit build output, caches, binaries, model weights, credentials, dumps, logs or
-  archives (`atlascore.MAX_BLOB_BYTES`). Use releases, registries, object storage, Git LFS, or regenerate.
+  archives (`atlasinv.MAX_BLOB_BYTES`). Use releases, registries, object storage, Git LFS, or regenerate.
 - **Payloads:** every large external payload has a schema, a size limit, a streaming plan, retention, cleanup and one source of truth.
 - **Agents:** map a large file's responsibilities and dependencies before asking an agent to rewrite it.
   A large rewrite changes meaning by accident.
