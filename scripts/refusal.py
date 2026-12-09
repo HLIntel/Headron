@@ -22,7 +22,9 @@ HEADER = re.compile(
     r"^(?:(?:error|warning)\[(?P<rule>[\w-]+)\]|(?P<code>[A-Z]+\d+|unformatted)):? (?P<fix>\[\*\] )?(?P<msg>.+)$"
 )
 ARROW = re.compile(r"^\s*--> (?:\./)?(?P<path>.+?):(?P<line>\d+):(?P<col>\d+)$")
-PYRIGHT = re.compile(r"^\s+(?P<path>.+?):(?P<line>\d+):(?P<col>\d+) - error: (?P<msg>.+?)(?: \((?P<code>\w+)\))?$")
+# Indent optional: under GITHUB_ACTIONS basedpyright 1.40.2 prints its rows unindented (measured); `^\s+` read
+# zero findings on every CI run while the local suite passed.
+PYRIGHT = re.compile(r"^\s*(?P<path>.+?):(?P<line>\d+):(?P<col>\d+) - error: (?P<msg>.+?)(?: \((?P<code>\w+)\))?$")
 TAIL_RULE = re.compile(r"\((?P<code>report\w+)\)$")
 ACTIONLINT = re.compile(r"^(?P<path>[^\s:][^:]*):(?P<line>\d+):(?P<col>\d+): (?P<msg>.+?)(?: \[(?P<code>[\w-]+)\])?$")
 
