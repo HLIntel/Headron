@@ -916,6 +916,25 @@ def dispatch_cwd(cwd: str, home: str | None = None) -> list[str]:
     return []
 
 
+def role_coverage() -> dict:
+    """The triple over every (pack, role) pair — the number this repository reports about itself."""
+    gate_for = {str((s or {}).get("role")): g
+                for g, s in reversed(list((atlas().get("gate_tools") or {}).items()))}
+    gate_for.pop("none", None)
+    tally: dict[str, int]
+    tally, by_role, gap = {"runnable": 0, "absent": 0, "undeclared": 0}, {}, []
+    for role, gate in sorted(gate_for.items()):
+        counts = dict.fromkeys(tally, 0)
+        for route in sorted(route_targets()):
+            verdict = gate_resolution(route, gate)
+            counts[verdict["state"]] += 1
+            if verdict["state"] == "undeclared":
+                gap.append(f"{route}.{role}: {verdict['why']}")
+        by_role[role] = counts
+        tally = {k: tally[k] + counts[k] for k in tally}
+    return {"total": sum(tally.values()), "by_role": by_role, "gaps": gap, **tally}
+
+
 def main(argv: list[str] | None = None) -> int:
     """Explain the policy as it applies to one contract: budgets, floor, and what nobody here sees."""
     import argparse

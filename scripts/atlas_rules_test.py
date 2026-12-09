@@ -69,6 +69,7 @@ def rekick_cases() -> None:
 
 def port_cases() -> None:
     """One socket: a path resolves to its stack tier, a tree may declare its own layers, and every command sits on a menu (3.46.0)."""
+    import dirscope
     import port
     plants = [
         ("a headron command on no port menu FAILS", "a capability an agent plugged in is never told exists",
@@ -79,14 +80,13 @@ def port_cases() -> None:
     for name, kills, old, new, needle, by in plants:
         with mutated("atlas.yaml", lambda s, o=old, n=new: s.replace(o, n, 1)):
             case(name, kills, True, needle, by=by)
-    tiers = port.stack_tiers()
     want = {"web/components/Button.tsx": "frontend", "src/hooks/useCart.ts": "middle-frontend",
             "api/routes/users.py": "middle", "services/billing/charge.go": "middle-backend",
             "lib/core.py": "backend", "db/migrations/001_init.sql": "database", "README.md": "none"}
-    got = {p: port.tier_of(p, tiers) for p in want}
+    got = {p: dirscope.tier_of(p) for p in want}
     with tempfile.TemporaryDirectory() as tree:
         Path(tree, ".atlas.yaml").write_text("stack_tiers:\n  edge:\n    suffixes: [.py]\n")
-        own = port.stack_tiers(Path(tree))
+        own = dirscope.stack_tiers(Path(tree))
     line = port.line(port.record("scripts/port.py", None, "codebase", None), color=False)
     real, port.invocation = port.invocation, lambda c, t, table=None: f"headron {c}"  # planted: a next step printed bare
     try:
@@ -973,7 +973,7 @@ def changed_edge_cases() -> None:
     import verify  # noqa: PLC0415
 
     chosen = impact.select(("moved", "unrecorded"), {"groups": {"moved": {"deps": {"scripts/impact.py": "moved"}}}})
-    if chosen != {"moved": ["scripts/impact.py"], "unrecorded": ["no passing record"]} or "impact.changed_row()" not in inspect.getsource(verify.main):
+    if chosen != {"moved": ["scripts/impact.py"], "unrecorded": ["no passing record"]} or "impact.changed_row(run_gate)" not in inspect.getsource(verify.main):
         raise SystemExit("FAIL changed verification does not select moved and unrecorded impact groups")
     CASES.append(("a diff touching an enforcer no case names FAILS verify --changed", "an edited enforcer whose "
                   "only proof is a needle some other enforcer happens to print; impact selection includes moved and unrecorded groups"))

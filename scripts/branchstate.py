@@ -50,6 +50,7 @@ from atlascore import ROOT, atlas, git_run, resolved_once, strict_yaml, text_of,
 from cilocal import close_landing, merged_head, post_local_ci, record_landing, refuse, replay_local_ci, tag_rescue
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
+from dirscope import consumer_pin
 
 
 def merged_by_patch(branch: str, base_ref: str) -> bool:
@@ -435,18 +436,6 @@ def run_gate(gate: list[str], cwd: Path, keep: int = 4096) -> tuple[int, str]:
 
     done = run(gate, cwd=cwd, env={**os.environ, "HEADRON_ROOT": str(cwd)}, timeout=GATE_SECONDS, keep=keep, merge=True)
     return done.returncode, done.stdout
-
-
-def consumer_pin() -> str | None:
-    """The change class a consumer pins in its own `.atlas.yaml`, or None when it pins none (reflex.infer_classes reads it too)."""
-    pin = _tree() / ".atlas.yaml"
-    if pin.is_file():
-        from atlascore import strict_yaml
-
-        declared = ((strict_yaml(text_of(pin), str(pin)) or {}).get("atlas") or {}).get("change_class")
-        if declared:
-            return str(declared)
-    return None
 
 
 PASS_LEDGER_BYTES = 4096  # a byte cap, not a count: the ledger of passed (tree, gates) keys never grows past it

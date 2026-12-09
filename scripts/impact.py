@@ -29,6 +29,7 @@ import os
 import subprocess
 import sys
 import zlib
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from types import CodeType
 
@@ -291,8 +292,11 @@ def valid_record(rec: object) -> bool:
     return True
 
 
-def changed_row(store: Path | None = None) -> dict:
-    """`verify --changed`: run only the planted groups whose recorded dependencies changed. No map is NOT RUN."""
+def changed_row(run_gate: Callable[[dict], dict], store: Path | None = None) -> dict:
+    """`verify --changed`: run only the planted groups whose recorded dependencies changed. No map is NOT RUN.
+
+    verify passes its own run_gate in, so this module never imports verify.
+    """
     row = {"id": "impact:groups", "argv": ["python", "scripts/impact.py", "run"], "mutates": True}
     data = load(store)
     if data is None:
@@ -302,8 +306,6 @@ def changed_row(store: Path | None = None) -> dict:
     spared = sum((data["groups"].get(n) or {}).get("secs", 0) for n in names if n not in chosen)
     if not chosen:
         return row | {"verdict": "PASS", "calls": 0, "why": f"0 of {len(names)} planted groups load a changed file"}
-    from verify import run_gate  # noqa: PLC0415
-
     done = run_gate(row | {"argv": [*row["argv"], *chosen]})
     lead = f"{len(chosen)} of {len(names)} groups ran ({', '.join(list(chosen)[:4])}); {round(spared)}s spared"
     return done | {"why": f"{lead}; {done['why']}" if done.get("why") else lead}

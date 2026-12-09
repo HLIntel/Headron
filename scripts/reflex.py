@@ -18,6 +18,7 @@ import ast
 from pathlib import Path
 from typing import Any
 
+import dirscope
 from atlascore import atlas, parsed_python, text_of
 from callshape import covers, rules
 from decide import GateVerdict
@@ -146,20 +147,18 @@ def infer_classes(files: list[str] | tuple[str, ...]) -> tuple[str, ...]:
     does_not_prove: anything about non-Python imports (no parser yet) or a class a file implies by behaviour alone
     closed_by: mind_test.py, which plants an http.server import, a manifest and a mixed pair
     """
-    from branchstate import consumer_pin  # noqa: PLC0415
-    from port import tier_of  # noqa: PLC0415
 
     signals = (atlas().get("verification_policy") or {}).get("class_signals") or {}
     found: list[str] = []
     code = False
     for f in files:
         imports = _imports(f)
-        code = code or tier_of(f) != "none"
+        code = code or dirscope.tier_of(f) != "none"
         for cls, spec in signals.items():
             spec = spec or {}
             if Path(f).name in (spec.get("manifests") or []) or imports & set(spec.get("imports") or []):
                 found.append(cls)
-    pin = consumer_pin() if files else None
+    pin = dirscope.consumer_pin() if files else None
     if pin and pin != "source_change":
         found.append(pin)
     if not found and (code or pin):

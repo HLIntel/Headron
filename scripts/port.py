@@ -30,13 +30,13 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shlex
 import sys
 from collections import Counter
 from pathlib import Path
 
-from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, strict_yaml, text_of, worktree
+from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, worktree
+from dirscope import stack_tiers, tier_of
 from localtools import find_tool
 
 LENSES = ("narrow", "code", "codebase")
@@ -56,26 +56,6 @@ ANSI = {
 
 def spec() -> dict:
     return dict(atlas().get("port") or {})
-
-
-def stack_tiers(tree: Path | None = None) -> dict:
-    """atlas.yaml/stack_tiers, REPLACED by the tree's own `.atlas.yaml/stack_tiers` when it declares one."""
-    own = (tree or worktree()) / ".atlas.yaml"
-    if own.is_file() and own.resolve() != (ROOT / ".atlas.yaml").resolve():
-        local = (strict_yaml(text_of(own), ".atlas.yaml") or {}).get("stack_tiers")
-        if local:
-            return dict(local)
-    return dict(atlas().get("stack_tiers") or {})
-
-
-def tier_of(rel: str, tiers: dict | None = None) -> str:
-    """The layer a path belongs to: the first tier whose path pattern matches, then the first whose suffix does."""
-    tiers = stack_tiers() if tiers is None else tiers
-    for name in tiers:
-        if any(re.search(p, rel) for p in (tiers[name] or {}).get("paths") or []):
-            return name
-    suffix = Path(rel).suffix
-    return next((n for n, t in tiers.items() if suffix and suffix in ((t or {}).get("suffixes") or [])), "none")
 
 
 def _tracked(tree: Path, under: str = "") -> list[str]:

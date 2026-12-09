@@ -56,10 +56,10 @@ def map_rows_case(module: ModuleType) -> None:
 
     with tempfile.TemporaryDirectory() as scratch:
         store = Path(scratch) / impact.STORE
-        none = impact.changed_row(store)
+        none = impact.changed_row(lambda row: row, store)
         clean = {"groups": {n: {"deps": {"VERSION": impact.digest("VERSION")}, "secs": 1} for n in impact.groups()}}
         store.write_text(json.dumps({"schema": impact.SCHEMA, **clean}), encoding="utf-8")
-        quiet = impact.changed_row(store)
+        quiet = impact.changed_row(lambda row: row, store)
         # Many groups share the same dependencies, each list longer than zlib's 32 KB window sees back. Real
         # digests, which do not compress alone. They must round-trip exactly, and neither a damaged
         # map nor one that inflates past its bound may be mistaken for a passing record.
