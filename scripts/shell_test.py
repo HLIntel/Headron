@@ -26,6 +26,7 @@ def run(module: ModuleType) -> None:
     shell_verdict_cases(module)
     plugin_cases()
     edited_links_cases()
+    symlinked_markdown_cases()
     termination_cases()
 
 
@@ -440,6 +441,35 @@ def edited_links_cases() -> None:
     CASES.append(
         ("edited Markdown reports broken local links and anchors in a consumer tree", "disabled link validation")
     )
+
+
+def symlinked_markdown_cases() -> None:
+    """A symlinked Markdown file is not read as if its links were written beside the link.
+
+    MEASURED at 3.65.0: docs/MODEL.md links to ../MODEL.md, and resolving the root file's 22 relative
+    links against docs/ reported 22 broken links that are not broken. Only the whole-tree check noticed
+    a dropped skip, and only because this repo happens to hold that symlink; this fixture owns the rule.
+    """
+    import tempfile  # noqa: PLC0415
+    from unittest.mock import patch  # noqa: PLC0415
+
+    import linkcheck  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory() as directory:
+        tree = Path(directory)
+        (tree / "sub").mkdir()
+        (tree / "docs").mkdir()
+        (tree / "sub/a.md").write_text("# A\n", encoding="utf-8")
+        (tree / "top.md").write_text("[a](sub/a.md)\n", encoding="utf-8")
+        (tree / "docs/top.md").symlink_to("../top.md")
+        sources = [tree / "top.md", tree / "docs/top.md", tree / "sub/a.md"]
+        with patch.object(linkcheck, "tracked", return_value=sources):
+            errors, _, checked = linkcheck.link_errors(root=tree)
+        if errors:
+            raise SystemExit(f"FAIL a symlinked Markdown file's links resolved beside the symlink: {errors}")
+        if checked != 1:
+            raise SystemExit(f"FAIL the symlink target's link was read {checked} times, expected once")
+    CASES.append(("a symlinked Markdown file reports no false broken links", "symlink skip dropped"))
 
 
 def termination_cases() -> None:
