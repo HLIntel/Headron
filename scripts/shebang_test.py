@@ -14,8 +14,8 @@ def shebang_cases(module: ModuleType) -> None:
     """The interpreter a shebang names chooses the route and the gate; the suffix only names a family (3.43.0)."""
     import enforce
     from agentpolicy import gate_resolution
-    from atlas import gate_record
     from atlascore import route_for
+    from gateplace import gate_record
 
     body = "for f in *(N); do :; done\n[[ -n $x ]] || { echo no; exit 1 }\n"  # correct zsh, a syntax error to bash
     with tempfile.TemporaryDirectory() as scratch:

@@ -476,11 +476,11 @@ def read_only_cases() -> None:
 def gate_operand_cases() -> None:
     """A PRINTED GATE CHECKS THE FILE, AND CHECKS ONLY (3.9.0): bare, the python check parsed zero files and
     exited 0, and the formatter gate rewrote the tree. Each case kills one of those implementations."""
-    import atlas as _atlas
-    rec = _atlas.gate_record("examples/python/bounded_async.py", "compiler_or_typechecker")
+    from gateplace import gate_record
+    rec = gate_record("examples/python/bounded_async.py", "compiler_or_typechecker")
     if rec["argv"][-1] != "examples/python/bounded_async.py":
         raise SystemExit(f"FAIL a per-file gate printed no operand: {rec['argv']}")
-    fmt = _atlas.gate_record("examples/python/bounded_async.py", "formatter")["argv"]
+    fmt = gate_record("examples/python/bounded_async.py", "formatter")["argv"]
     if "--check" not in fmt:
         raise SystemExit(f"FAIL the formatter gate is not check-only: {fmt}")
     CASES.append(("a per-file gate prints its operand, and the formatter gate is check-only",

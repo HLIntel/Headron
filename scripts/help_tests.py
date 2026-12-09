@@ -6,8 +6,8 @@ from pathlib import Path
 
 import impact
 from agentpolicy import required_gates
-from atlas import gate_record
 from atlascore import ROOT, resolved_once, route_for
+from gateplace import gate_record
 
 
 def tests_for_file(path: str, project_root: Path = ROOT) -> dict:

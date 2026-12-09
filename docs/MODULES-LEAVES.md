@@ -3,11 +3,11 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-99 modules that at most one other module imports: 34 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+98 modules that at most one other module imports: 33 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
-| [agentbench](../scripts/agentbench.py) | Does an agent FINISH more real tasks with Headron? The arm every other bench here marks NOT RUN | 1 | agentpolicy, atlas, knowledge | [agentbench_test](../scripts/agentbench_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
+| [agentbench](../scripts/agentbench.py) | Does an agent FINISH more real tasks with Headron? The arm every other bench here marks NOT RUN | 1 | agentpolicy, gateplace, knowledge | [agentbench_test](../scripts/agentbench_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
 | [agentvocab](../scripts/agentvocab.py) | The words a task contract may use for WHO does it, WITH WHAT, and IN WHICH LANGUAGES | 1 | headronlang | [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [artifacts](../scripts/artifacts.py) | Artifact adapters: structured records and deterministic checks for office and archive files | 1 |  | [artifacts_test](../scripts/artifacts_test.py) |
 | [atlas_cli](../scripts/atlas_cli.py) | Resolve WHICH atlas, then run the contract's CLI against it | 1 | atlas, headron_mcp | [bounds_test](../scripts/bounds_test.py), [cli_test](../scripts/cli_test.py) +1 |
@@ -36,7 +36,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [help_protocol](../scripts/help_protocol.py) | Versioned Help output transport; input length has no declared ceiling | 1 |  | [help_protocol_test](../scripts/help_protocol_test.py) |
 | [help_provenance](../scripts/help_provenance.py) | Headron Help answer provenance and freshness evaluator (contract v1) | 1 |  | [help_provenance_test](../scripts/help_provenance_test.py) |
 | [help_redact](../scripts/help_redact.py) | Headron Help sensitive result redactor (contract v1) | 1 |  | [help_intent_test](../scripts/help_intent_test.py) |
-| [help_tests](../scripts/help_tests.py) | Read-only applicable checks, derived from the existing policy and impact map | 1 | agentpolicy, atlas, impact | [help_tests_test](../scripts/help_tests_test.py) |
+| [help_tests](../scripts/help_tests.py) | Read-only applicable checks, derived from the existing policy and impact map | 1 | agentpolicy, gateplace, impact | [help_tests_test](../scripts/help_tests_test.py) |
 | [hostshape](../scripts/hostshape.py) | Shapes that break on the operator's HOST, checked from the records the host hands in | 1 |  | [schedtargets_test](../scripts/schedtargets_test.py) |
 | [i18n](../scripts/i18n.py) | Localized entry points with canonical, generated command references | 1 |  |  |
 | [identity](../scripts/identity.py) | Who owns this tree, compared against the declaration — and the rename, as one operation | 1 |  | [identity_test](../scripts/identity_test.py) |
@@ -58,7 +58,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [parsegate](../scripts/parsegate.py) | Every tracked artifact parses: the first thing the contract asks, since nothing after it means… | 1 | headronlang, treeformat |  |
 | [pipeline](../scripts/pipeline.py) | State-to-action pipeline — finite state machine: INGEST → CLASSIFY → VERIFY → EXIT | 1 | decide, reflex | [pipeline_test](../scripts/pipeline_test.py) |
 | [plantcheck](../scripts/plantcheck.py) | plants_can_still_apply: every mutation anchor in the planted suites still matches the file it… | 1 |  | [atlas_rules_test](../scripts/atlas_rules_test.py) |
-| [port](../scripts/port.py) | port — plug any agent into everything Headron knows about what it is touching: one call, three… | 1 | agreement, atlas, commands, dirscope, knowledge, localtools, sweep, upstream | [atlas_rules_test](../scripts/atlas_rules_test.py), [sweep_test](../scripts/sweep_test.py) +1 |
+| [port](../scripts/port.py) | port — plug any agent into everything Headron knows about what it is touching: one call, three… | 1 | agreement, atlas, commands, dirscope, gateplace, knowledge, localtools, sweep, upstream | [atlas_rules_test](../scripts/atlas_rules_test.py), [sweep_test](../scripts/sweep_test.py) +1 |
 | [privacy_guard](../scripts/privacy_guard.py) | Refuse personal data and secrets before they reach a commit, a push, or the shared history | 1 |  | [privacy_guard_test](../scripts/privacy_guard_test.py) |
 | [processpolicy](../scripts/processpolicy.py) | Declared workflow records and their stopping conditions | 1 | agentpolicy |  |
 | [refusal](../scripts/refusal.py) | Why a gate failed: one line for a person, and a record a tool can act on | 1 |  | [refusal_test](../scripts/refusal_test.py) |
@@ -69,7 +69,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [textguard](../scripts/textguard.py) | Characters in tracked text that a reader cannot see, or cannot tell apart | 1 |  |  |
 | [toolchaininv](../scripts/toolchaininv.py) | The toolchain invariant: every typed pin equals the atlas.yaml/toolchain declaration | 1 |  |  |
 | [toolpins](../scripts/toolpins.py) | Drift guard: a tool the done set pins by version is pinned to that one version everywhere | 1 |  |  |
-| [verifyinputs](../scripts/verifyinputs.py) | Content identities for verification evidence | 1 |  | [verifyrun_test](../scripts/verifyrun_test.py) |
+| [workflow_runner](../scripts/workflow_runner.py) | One task through Connect -> Context -> Gates -> Receipt, with every declared gate's verdict as… | 1 | agentpolicy, agentrun, gateplace, obligations, receipt, runtime, verify | [verifyrun_test](../scripts/verifyrun_test.py), [workflow_runner_test](../scripts/workflow_runner_test.py) |
 | [workflowbench](../scripts/workflowbench.py) | Does Headron change what agents DO — alone, and when one hands work to another? Measured, per… | 1 | abtest, agentpolicy, dirscope | [atlas_test](../scripts/atlas_test.py) |
 | [yamlshape](../scripts/yamlshape.py) | yaml_prose_is_quoted: prose inside a YAML flow collection is quoted, so a comma cannot… | 1 |  | [atlas_rules_test](../scripts/atlas_rules_test.py), [edge_cases_test](../scripts/edge_cases_test.py) |
 | [astshape](../scripts/astshape.py) | astshape — structural duplicates and code blobs, by AST rather than by text | 0 | importgraph |  |
@@ -83,7 +83,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [datakit](../scripts/datakit.py) | Data kit: read tables from data files, check them against a schema, trace a report's numbers | 0 | artifacts, formula | [datakit_test](../scripts/datakit_test.py) |
 | [economic_benchmark](../scripts/economic_benchmark.py) | Economic benchmark: Headron-assisted vs unassisted agents, from the recorded runs only | 0 |  | [economic_benchmark_test](../scripts/economic_benchmark_test.py) |
 | [freshness](../scripts/freshness.py) | Which parts of this tree have not been re-examined lately — measured in CONTRACT VERSIONS | 0 |  | [handoff_test](../scripts/handoff_test.py) |
-| [handoff](../scripts/handoff.py) | A bounded, artifact-specific handoff — route evidence instead of a repository dump | 0 | agentpolicy, atlas | [handoff_test](../scripts/handoff_test.py) |
+| [handoff](../scripts/handoff.py) | A bounded, artifact-specific handoff — route evidence instead of a repository dump | 0 | agentpolicy, gateplace | [handoff_test](../scripts/handoff_test.py) |
 | [headron_edit](../scripts/headron_edit.py) | The MCP route that may EDIT — separate, opt-in, and bounded by the task contract it is started… | 0 | agentaudit, agentpolicy, headron_mcp, safeedit | [atlas_guards_test](../scripts/atlas_guards_test.py), [edit_version_test](../scripts/edit_version_test.py) |
 | [help_dispatch](../scripts/help_dispatch.py) | Headron Help unified query dispatcher (contract v1) | 0 | capability_catalog, help_cap_auth, help_intent, help_protocol, help_provenance, help_redact, help_tests, polyglot, polyglot_boundary, polyglot_plan | [help_dispatch_test](../scripts/help_dispatch_test.py) |
 | [installcheck](../scripts/installcheck.py) | Run the install command the documents give, in a clean home, and judge `headron doctor` by… | 0 |  | [cli_test](../scripts/cli_test.py) |
@@ -104,6 +104,5 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [taskimage](../scripts/taskimage.py) | Task image: one task's contract, gate graph, results, obligations and receipt, kept as a git… | 0 | agentpolicy, agentrun, crosscache, gitobject, headronlang, obligations, privacy_guard | [taskimage_portable_test](../scripts/taskimage_portable_test.py), [taskimage_test](../scripts/taskimage_test.py) |
 | [trustbundle](../scripts/trustbundle.py) | An Agent Trust Bundle: distribution and verification of authorized agent keys and pinned policy | 0 | receiptsign | [receiptsign_test](../scripts/receiptsign_test.py) |
 | [weakening](../scripts/weakening.py) | What a diff takes away from enforcement, read as DATA from both commits, judged by the base's… | 0 |  | [weakening_test](../scripts/weakening_test.py) |
-| [workflow_runner](../scripts/workflow_runner.py) | One task through Connect -> Context -> Gates -> Receipt, with every declared gate's verdict as… | 0 | agentpolicy, agentrun, atlas, obligations, receipt, runtime, verify | [workflow_runner_test](../scripts/workflow_runner_test.py) |
 | [worktree](../scripts/worktree.py) | Worktree-based agent isolation — each session gets its own git worktree | 0 |  |  |
 <!-- END generated: module-leaves -->

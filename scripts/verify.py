@@ -453,7 +453,7 @@ def changed_gates(change_class: str = "source_change") -> list[dict]:
     """The fast loop (3.20.0): each CHANGED file's own gates, plus the contract — seconds, not minutes, so it
     runs after every edit instead of once at the end, when a wrong turn is already several edits deep."""
     from agentpolicy import required_gates  # noqa: PLC0415
-    from atlas import gate_record  # noqa: PLC0415
+    from gateplace import gate_record  # noqa: PLC0415
 
     files = [f for f in changed_paths(ROOT) if (ROOT / f).is_file()]
     policy = atlas().get("verification_policy") or {}

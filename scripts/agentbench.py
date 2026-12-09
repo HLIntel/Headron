@@ -40,7 +40,7 @@ TOOLS = "Read,Edit,Write,Bash(python3 -m pytest:*),Bash(ruff format:*),Bash(pyth
 def gate_lines(task: str, source: str) -> list[list[str]]:
     """What `headron gate` prints for the file, with the path rewritten to the scratch copy's."""
     from agentpolicy import required_gates  # noqa: PLC0415
-    from atlas import gate_record  # noqa: PLC0415
+    from gateplace import gate_record  # noqa: PLC0415
 
     rel = f"benchmarks/agent/{task}/{source}"
     rows = [gate_record(rel, g)["argv"] for g in required_gates({"change_class": "source_change"})]

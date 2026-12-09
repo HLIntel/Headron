@@ -80,7 +80,7 @@ def gate_example_block() -> str:
     import shlex  # noqa: PLC0415
 
     from agentpolicy import required_gates  # noqa: PLC0415
-    from atlas import gate_record  # noqa: PLC0415
+    from gateplace import gate_record  # noqa: PLC0415
 
     path = "scripts/doctor.py"
     rows = [gate_record(path, g) for g in required_gates({"change_class": "source_change"})]
@@ -162,8 +162,8 @@ def steps(path_value: str, runtime: str, change: str, as_json: bool, tier: str =
     import json as _json
 
     from agentpolicy import required_gates  # noqa: PLC0415
-    from atlas import gate_record  # noqa: PLC0415
     from atlascore import route_for  # noqa: PLC0415
+    from gateplace import gate_record  # noqa: PLC0415
     from runtime import resolve  # noqa: PLC0415
 
     a = atlas()
