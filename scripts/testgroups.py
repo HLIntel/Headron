@@ -194,7 +194,7 @@ def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = Non
 # alone, never intended or derived; only the sums are derived, so a new case moves exactly one literal.
 SHARDS = ("all", "core", "guards", "guards-0", "guards-1")
 CORE_CASES = 169
-GUARD_PARTS = (285, 352)
+GUARD_PARTS = (286, 352)
 GUARDS_CASES = sum(GUARD_PARTS)
 
 
