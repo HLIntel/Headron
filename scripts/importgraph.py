@@ -124,13 +124,18 @@ def import_shape(root: Path = ROOT) -> dict[str, int]:
 
     import_cycle_modules counts lazy edges, so moving an import into a function cannot break a cycle on
     paper; lazy_imports counts those moves, so the two together cannot be traded against each other.
+    core_names counts the distinct atlascore names other modules borrow, imported by name or read as an
+    attribute of the module: a name only one module uses belongs in that module, so moving it lowers this.
     """
     graph = {
         name: {t for t in edges if not _is_test(t)} for name, edges in sibling_graph(root).items() if not _is_test(name)
     }
     lazy = 0
+    borrowed: set[str] = set()
     for name in graph:
         tree = parsed_python(text_of(root / "scripts" / f"{name}.py"), name)
+        if name != UNIVERSAL:
+            borrowed |= _core_names(tree)
         functions = [n for n in walked(tree) if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)] if tree else []
         nested = {id(n): n for f in functions for n in import_nodes(f)}
         lazy += sum(1 for n in nested.values() if {s.split(".")[0] for s in statement_imports(n)} & set(graph))
@@ -138,7 +143,19 @@ def import_shape(root: Path = ROOT) -> dict[str, int]:
         "import_cycle_modules": len(_largest_cycle(graph)),
         "lazy_imports": lazy,
         "core_imports": len(graph.get(UNIVERSAL, set())),
+        "core_names": len(borrowed),
     }
+
+
+def _core_names(tree: ast.Module | None) -> set[str]:
+    """The atlascore names one module reads, imported by name or reached as an attribute of the module."""
+    names: set[str] = set()
+    for node in walked(tree) if tree else ():
+        if isinstance(node, ast.ImportFrom) and node.module == UNIVERSAL and not node.level:
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == UNIVERSAL:
+            names.add(node.attr)
+    return names
 
 
 def import_shape_errors(caps: dict, measured: dict[str, int]) -> list[str]:

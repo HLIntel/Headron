@@ -17,18 +17,22 @@ import shlex
 from pathlib import Path
 
 from agentpolicy import gate_resolution, required_gates
-from atlascore import (
-    ROOT,
-    atlas,
-    headron_home,
-    is_pack_document,
-    operating_card_ref,
-    parse_jsonc,
-    route_with_evidence,
-    shebang_dialect,
-    shebang_gate_argv,
-    text_of,
-)
+from atlascore import ROOT, atlas, headron_home, parse_jsonc, route_with_evidence, shebang_dialect, text_of
+
+
+def shebang_gate_argv(path_value: str, gate: str) -> list[str] | None:
+    """The argv the shebang's dialect declares for one gate, or None to keep the route's own tool."""
+    argv = (shebang_dialect(path_value)[1].get("gates") or {}).get(gate)
+    return [str(a) for a in argv] if isinstance(argv, list) and argv else None
+
+
+def is_pack_document(path_value: str) -> bool:
+    path = (ROOT / path_value).resolve()
+    return path.name == "README.md" and path.parent.parent == ROOT / "languages"
+
+
+def operating_card_ref(route: str) -> str:
+    return f"languages/{route}/README.md#operating-card"
 
 
 def project_home(path: Path, marker: str) -> Path | None:

@@ -117,11 +117,12 @@ def shape_case(directory: Path) -> None:
         a="import b\n",
         b="def f():\n    import a\n    import os\n",
         c="def g():\n    def h():\n        from a import x\n",
-        atlascore="import c\nimport a_test\n",
-        a_test="import c\nimport a\n",
+        atlascore="import c\nimport a_test\nX = atlascore.unread\n",
+        a_test="import c\nimport a\nfrom atlascore import tested\n",
+        d="import atlascore\nfrom atlascore import ROOT, rel\nROOT, atlascore.rel, atlascore.text_of\n",
     )
     measured = importgraph.import_shape(root)
-    if measured != {"import_cycle_modules": 2, "lazy_imports": 2, "core_imports": 1}:
+    if measured != {"import_cycle_modules": 2, "lazy_imports": 2, "core_imports": 1, "core_names": 3}:
         raise SystemExit(f"FAIL the import shape was measured wrong: {measured}")
     (directory / "acyclic").mkdir()
     acyclic = importgraph.import_shape(_tree(directory / "acyclic", a="import b\n", b=""))
@@ -133,11 +134,12 @@ def shape_case(directory: Path) -> None:
         ("lazy_imports", 1, "rose"),
         ("lazy_imports", 3, "fell"),
         ("core_imports", None, "not declared"),
+        ("core_names", 2, "rose"),
     ):
         caps = {**measured, key: cap} if cap is not None else {k: v for k, v in measured.items() if k != key}
         if not any(word in error for error in importgraph.import_shape_errors(caps, measured)):
             raise SystemExit(f"FAIL {key} at {cap} against {measured[key]} was not refused as {word!r}")
-    print("  ok    the import cycle, lazy imports and atlascore's imports are pinned exactly, both ways")
+    print("  ok    the import cycle, lazy imports, atlascore's imports and borrowed names are pinned exactly")
 
 
 def run(module: ModuleType | None) -> None:

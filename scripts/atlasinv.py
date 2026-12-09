@@ -34,12 +34,6 @@ from agentpolicy import (
     role_coverage,
 )
 from atlascore import (
-    BLOB_SUFFIXES,
-    CODE_SUFFIXES,
-    MAX_BLOB_BYTES,
-    MAX_CODE_LINES,
-    MAX_DEFAULT_TOOLS,
-    ORPHAN_ROOTS,
     ROOT,
     atlas,
     nodes_of,
@@ -68,6 +62,86 @@ from roster import instrument_reach_errors
 from scoreboard import floor_errors
 from treeformat import editorconfig_errors
 from yamlshape import yaml_shape_errors
+
+ORPHAN_ROOTS = ("docs", "integrations", "models")
+
+CODE_SUFFIXES = {
+    ".py",
+    ".pyi",
+    ".rs",
+    ".go",
+    ".ts",
+    ".tsx",
+    ".c",
+    ".h",
+    ".cpp",
+    ".cc",
+    ".hpp",
+    ".zig",
+    ".mojo",
+    ".jl",
+    ".ex",
+    ".exs",
+    ".gleam",
+    ".nim",
+    ".v",
+    ".odin",
+    ".ha",
+    ".fut",
+    ".hs",
+    ".lhs",
+    ".fs",
+    ".fsx",
+    ".chpl",
+    ".bqn",
+    ".ua",
+    ".lean",
+    ".carbon",
+    ".roc",
+    ".cu",
+    ".cuh",
+    ".sql",
+    ".sh",
+    ".bash",
+    ".wat",
+    ".wasm",
+    ".ml",
+    ".mli",
+    ".scala",
+    ".sc",
+    ".swift",
+    ".r",
+    ".fth",
+    ".4th",
+}
+
+BLOB_SUFFIXES = {
+    ".exe",
+    ".dll",
+    ".so",
+    ".dylib",
+    ".bin",
+    ".onnx",
+    ".pt",
+    ".pth",
+    ".safetensors",
+    ".zip",
+    ".tar",
+    ".gz",
+    ".7z",
+    ".iso",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+}
+
+MAX_CODE_LINES = 1000
+
+MAX_BLOB_BYTES = 2_000_000
+
+# A manifest that defaults to everything is not a bounded tool surface. The cap is set above the largest hand-authored
+# manifest (python/rust default to 4) with room for a language that genuinely needs more, and below "all of them".
+MAX_DEFAULT_TOOLS = 8
 
 
 # EVERY HARD INVARIANT IS ENFORCED OR DECLARED — NEVER BOTH, NEVER NEITHER.

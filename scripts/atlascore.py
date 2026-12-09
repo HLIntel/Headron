@@ -117,116 +117,6 @@ def worktree() -> Path:
     return Path(out).resolve()
 
 
-LINK_RE = re.compile(r"!?\[[^\]]*\]\((?:<([^>]+)>|([^\s)]+))(?:\s+[^)]*)?\)")
-# THE README'S ENTIRE HEADER IS HTML — banner, badges and navigation — and none of it was link-checked. The banner file
-# was renamed twice at v2.0.0 and the contract said nothing, which is the silent break this repository exists to
-# prevent: a Markdown checker that only understands Markdown reports a clean pass over every anchor and image in the
-# page a reader sees first.
-HTML_LINK_RE = re.compile(r"(?:href|src)=\"([^\"]+)\"")
-ORPHAN_ROOTS = ("docs", "integrations", "models")
-EXEMPT = {"README.md", "ABOUT.md", "MODEL.md", "VERSION", "atlas.yaml"}
-REQUIRED_WIKI = (
-    "docs/wiki/README.md",
-    "docs/wiki/CODE-ROUTING.md",
-    "docs/wiki/BRANCH-WORKTREES.md",
-    "docs/wiki/LABELS-TAGS.md",
-    "docs/wiki/LANGUAGE-LANES.md",
-    "docs/wiki/TOOL-ORCHESTRATION.md",
-    "docs/wiki/LANGUAGE-OPERATIONS.md",
-)
-CODE_SUFFIXES = {
-    ".py",
-    ".pyi",
-    ".rs",
-    ".go",
-    ".ts",
-    ".tsx",
-    ".c",
-    ".h",
-    ".cpp",
-    ".cc",
-    ".hpp",
-    ".zig",
-    ".mojo",
-    ".jl",
-    ".ex",
-    ".exs",
-    ".gleam",
-    ".nim",
-    ".v",
-    ".odin",
-    ".ha",
-    ".fut",
-    ".hs",
-    ".lhs",
-    ".fs",
-    ".fsx",
-    ".chpl",
-    ".bqn",
-    ".ua",
-    ".lean",
-    ".carbon",
-    ".roc",
-    ".cu",
-    ".cuh",
-    ".sql",
-    ".sh",
-    ".bash",
-    ".wat",
-    ".wasm",
-    ".ml",
-    ".mli",
-    ".scala",
-    ".sc",
-    ".swift",
-    ".r",
-    ".fth",
-    ".4th",
-}
-BLOB_SUFFIXES = {
-    ".exe",
-    ".dll",
-    ".so",
-    ".dylib",
-    ".bin",
-    ".onnx",
-    ".pt",
-    ".pth",
-    ".safetensors",
-    ".zip",
-    ".tar",
-    ".gz",
-    ".7z",
-    ".iso",
-    ".db",
-    ".sqlite",
-    ".sqlite3",
-}
-MAX_CODE_LINES = 1000
-MAX_BLOB_BYTES = 2_000_000
-# A manifest that defaults to everything is not a bounded tool surface. The cap is set above the largest hand-authored
-# manifest (python/rust default to 4) with room for a language that genuinely needs more, and below "all of them".
-MAX_DEFAULT_TOOLS = 8
-# The six change classes CI must always be able to gate on. Their REQUIRED lists
-# live in atlas.yaml/verification_policy/profiles — this is only the roster of
-# names that must exist there, so a deleted profile fails loudly.
-CHANGE_CLASSES = (
-    "source_change",
-    "api_change",
-    "dependency_change",
-    "security_sensitive",
-    "concurrency_change",
-    "performance_change",
-    # Retrieval has failures no source-change gate can see: a chunk that ends mid-function, an index invalidated by a
-    # modification time, an answer with no citation. All three pass a formatter, a typechecker and a green unit suite.
-    "retrieval_change",
-)
-# Precedence rules this ROUTER resolves. atlas.yaml declares six; four are resolved by the caller (an override, a
-# project manifest, an issue label, the generic fallback) and naming them here keeps the difference legible instead of
-# implied. check() asserts this is a subset of the declared list, so a typo cannot invent a precedence level.
-PRECEDENCE_IMPLEMENTED = ("shebang_interpreter", "artifact_extension", "project_manifest", "language_directory")
-
-
 def read(path: str) -> str:
     return text_of(ROOT / path)
 
@@ -595,12 +485,6 @@ def shebang_dialect(path_value: str) -> tuple[str, dict]:
     return (name, row) if isinstance(row, dict) else ("", {})
 
 
-def shebang_gate_argv(path_value: str, gate: str) -> list[str] | None:
-    """The argv the shebang's dialect declares for one gate, or None to keep the route's own tool."""
-    argv = (shebang_dialect(path_value)[1].get("gates") or {}).get(gate)
-    return [str(a) for a in argv] if isinstance(argv, list) and argv else None
-
-
 def _inside(path: Path) -> bool:
     try:
         path.resolve().relative_to(resolved_once(ROOT))
@@ -624,19 +508,10 @@ def _pack_directory(path: Path) -> str | None:
     return None
 
 
-def is_pack_document(path_value: str) -> bool:
-    path = (ROOT / path_value).resolve()
-    return path.name == "README.md" and path.parent.parent == ROOT / "languages"
-
-
 # ONE PACK, ONE DOCUMENT. The operating card was a second file beside each guide; it is now the
 # `## Operating card` section of the guide, so a pack is README.md + tools.yaml. The wire key stays
 # `operating_card`; its value is the guide with this anchor.
 OPERATING_CARD_HEADING = "## Operating card"
-
-
-def operating_card_ref(route: str) -> str:
-    return f"languages/{route}/README.md#operating-card"
 
 
 def operating_card(route: str) -> str | None:
@@ -897,55 +772,3 @@ def root_coherence_error() -> str | None:
         "this checkout (or unset it to use the checkout above scripts/) — re-run, do not read the "
         "per-declaration findings this mismatch produces"
     )
-
-
-def link_target(source: Path, raw: str, root: Path = ROOT) -> Path | None:
-    raw = raw.strip().strip("<>")
-    if not raw or raw.startswith("#") or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw):
-        return None
-    raw = raw.split("#", 1)[0].split("?", 1)[0]
-    if not raw:
-        return None
-    from urllib.parse import unquote  # noqa: PLC0415
-
-    target = (source.parent / unquote(raw)).resolve()
-    try:
-        target.relative_to(resolved_once(root))
-    except ValueError:
-        raise ValueError(f"link escapes repository: {rel(source, root)} -> {raw}")
-    return target
-
-
-def md_anchors(text: str) -> set[str]:
-    """The fragment ids a Markdown page renders, by GitHub's rule: headings outside code fences, lower-cased,
-    punctuation dropped, spaces to hyphens, repeats suffixed -1, -2; plus explicit `id=`/`name=` anchors."""
-    counts: dict[str, int] = {}
-    slugs: set[str] = set()
-    fenced = False
-    for line in text.splitlines():
-        if line.startswith("```"):
-            fenced = not fenced
-        heading = None if fenced else re.match(r"#{1,6}\s+(.*?)\s*#*\s*$", line)
-        if heading:
-            words = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading[1])
-            slug = re.sub(r"[^\w\- ]", "", words.lower()).replace(" ", "-")
-            slugs.add(f"{slug}-{counts[slug]}" if slug in counts else slug)
-            counts[slug] = counts.get(slug, 0) + 1
-    return slugs | set(re.findall(r"""<a\s[^>]*?(?:id|name)=["']([^"']+)["']""", text))
-
-
-def anchor_error(source: Path, raw: str, root: Path = ROOT) -> str | None:
-    """A `#fragment` link into a Markdown page names a heading that page renders (3.50.0): the path
-    check passed a renamed heading, and the reader lands at the top of the page with no error."""
-    raw = raw.strip().strip("<>")
-    if "#" not in raw or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", raw):
-        return None
-    path, fragment = raw.split("#", 1)
-    from urllib.parse import unquote  # noqa: PLC0415
-
-    target = (source.parent / unquote(path.split("?", 1)[0])).resolve() if path else source
-    if target.suffix.lower() != ".md" or not target.is_file() or not fragment:
-        return None
-    if unquote(fragment).lower() in md_anchors(text_of(target, errors="replace")):
-        return None
-    return f"broken anchor: {rel(source, root)} -> {raw} (no such heading in {rel(target, root)})"

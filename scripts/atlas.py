@@ -35,21 +35,11 @@ from agentpolicy import (
     runner_errors,
 )
 from atlascore import (
-    BLOB_SUFFIXES,
-    CHANGE_CLASSES,
-    CODE_SUFFIXES,
-    EXEMPT,
-    LINK_RE,
-    MAX_BLOB_BYTES,
-    ORPHAN_ROOTS,
-    PRECEDENCE_IMPLEMENTED,
-    REQUIRED_WIKI,
     ROOT,
     atlas,
     known_labels,
     label_for,
     operating_card,
-    operating_card_ref,
     read,
     rel,
     route_for,
@@ -60,6 +50,7 @@ from atlascore import (
     text_of,
     tracked,
 )
+from atlasinv import BLOB_SUFFIXES, CODE_SUFFIXES, MAX_BLOB_BYTES, ORPHAN_ROOTS
 from capability_catalog import core_inventory
 from cidrift import workflow_files
 from commands import (
@@ -85,13 +76,45 @@ from contextcost import (
 from dateclaims import dated_claim_errors
 from decide import decision_table_errors
 from doctor import main as doctor_main
-from gateplace import gate_record, pasteable, plan_record
+from gateplace import gate_record, operating_card_ref, pasteable, plan_record
 from headronlang import compile_command, plan_program
 from knowledge import decide, knowledge_errors, pick, why
-from linkcheck import link_errors
+from linkcheck import LINK_RE, link_errors
 from packmanifest import manifest_errors
 from parsegate import LOAD_FAILURES, load_errors, parse_errors
 from toolpins import pin_errors
+
+EXEMPT = {"README.md", "ABOUT.md", "MODEL.md", "VERSION", "atlas.yaml"}
+
+REQUIRED_WIKI = (
+    "docs/wiki/README.md",
+    "docs/wiki/CODE-ROUTING.md",
+    "docs/wiki/BRANCH-WORKTREES.md",
+    "docs/wiki/LABELS-TAGS.md",
+    "docs/wiki/LANGUAGE-LANES.md",
+    "docs/wiki/TOOL-ORCHESTRATION.md",
+    "docs/wiki/LANGUAGE-OPERATIONS.md",
+)
+
+# The six change classes CI must always be able to gate on. Their REQUIRED lists
+# live in atlas.yaml/verification_policy/profiles — this is only the roster of
+# names that must exist there, so a deleted profile fails loudly.
+CHANGE_CLASSES = (
+    "source_change",
+    "api_change",
+    "dependency_change",
+    "security_sensitive",
+    "concurrency_change",
+    "performance_change",
+    # Retrieval has failures no source-change gate can see: a chunk that ends mid-function, an index invalidated by a
+    # modification time, an answer with no citation. All three pass a formatter, a typechecker and a green unit suite.
+    "retrieval_change",
+)
+
+# Precedence rules this ROUTER resolves. atlas.yaml declares six; four are resolved by the caller (an override, a
+# project manifest, an issue label, the generic fallback) and naming them here keeps the difference legible instead of
+# implied. check() asserts this is a subset of the declared list, so a typo cannot invent a precedence level.
+PRECEDENCE_IMPLEMENTED = ("shebang_interpreter", "artifact_extension", "project_manifest", "language_directory")
 
 # THE SELF-MAINTENANCE MODULES ARE IMPORTED LAZILY, AND THAT IS A PACKAGING DECISION, NOT A STYLE
 # ONE. atlasgen generates THIS repository's documents and atlasinv checks THIS repository's 26
