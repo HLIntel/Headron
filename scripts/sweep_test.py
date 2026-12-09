@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))  # noqa: E402
 import atlasindex  # noqa: E402
 import port  # noqa: E402
 import sweep  # noqa: E402
-from atlascore import ROOT  # noqa: E402
+from atlascore import ROOT, parsed_python  # noqa: E402
 
 
 def test_shard_of():
@@ -37,6 +37,15 @@ def test_shard_of():
     assert sweep.shard_of("skills/headron/SKILL.md") == "adapters"
     assert sweep.shard_of("docs/wiki/CODE-ROUTING.md") == "docs"
     assert sweep.shard_of("README.md") == "docs"
+
+
+def test_structural_fingerprint():
+    """The AST shape tokens fused into each index chunk (folded in from the retired microcode module)."""
+    tree = parsed_python("async def fetch(url: str) -> dict:\n    return await client.get(url)\n", "<test>")
+    assert tree is not None
+    tokens = atlasindex.structural_fingerprint(tree)
+    for token in ("ast_asyncfunctiondef", "sig_async", "sig_typed", "sig_args_1", "call_get"):
+        assert token in tokens, token
 
 
 def test_repo_topology():
@@ -436,6 +445,7 @@ def test_sweep_line_mode():
 def main() -> int:
     tests = [
         test_shard_of,
+        test_structural_fingerprint,
         test_repo_topology,
         test_repo_semantics,
         test_sweep_record,

@@ -128,9 +128,9 @@ Read-only MCP tools:
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟273 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟270 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟301 ⠿3 │ → headron check
+○ . │ ⠟298 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
