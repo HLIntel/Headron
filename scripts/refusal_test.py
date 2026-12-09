@@ -2,7 +2,8 @@
 """Planted cases for refusal records: each measured output shape is read to its findings, and nothing else is.
 
 The planted texts are the gates' real output, captured from a scratch tree: ruff check and ruff format,
-basedpyright (absolute paths, a rule on a continuation line indented with no-break spaces), actionlint, zizmor, and gitleaks, which
+basedpyright (absolute paths, a rule on a continuation line indented with no-break spaces; unindented under
+GITHUB_ACTIONS), actionlint, zizmor, and gitleaks, which
 names no location. One end-to-end case runs the declared lint gate through verify.run_gate.
 """
 
@@ -33,6 +34,12 @@ PYRIGHT = """{d}/a.py
   {d}/a.py:2:10 - error: Type "Literal['a']" is not assignable to declared type "int"
   \xa0\xa0"Literal['a']" is not assignable to "int" (reportAssignmentType)
 2 errors, 0 warnings, 0 notes"""
+# The same tool under GITHUB_ACTIONS: rows unindented, plus `::error` annotation rows that locate nothing new.
+PYRIGHT_CI = """{d}/a.py:2:10 - error: Type "Literal['a']" is not assignable to declared type "int"
+\xa0 \xa0 "Literal['a']" is not assignable to "int" (reportAssignmentType)
+::error file={d}/a.py,line=2,col=10::Type "Literal['a']" is not assignable%0A\xa0 \xa0 (reportAssignmentType)
+::error::1 error
+1 error, 0 warnings, 0 notes"""
 ACTIONLINT = """.github/workflows/w.yml:6:5: unexpected key "runs-onn" for "job" section [syntax-check]
   |
 6 |     runs-onn: ubuntu-latest
@@ -88,6 +95,14 @@ def run(module: ModuleType) -> None:
         )
         checks.append(
             ("pyright tool and no invented repair", (typed["tool"], typed["candidates"]), ("basedpyright", []))
+        )
+        on_ci = _record(["uvx", "basedpyright@1.40.2"], PYRIGHT_CI.format(d=cwd.resolve()), cwd)
+        checks.append(
+            (
+                "pyright findings under GITHUB_ACTIONS",
+                [(f["path"], f["line"], f["code"]) for f in on_ci["findings"]],
+                [("a.py", 2, "reportAssignmentType")],
+            )
         )
         flow = _record(["uvx", "--from", "actionlint-py==1.7.7.23", "actionlint"], ACTIONLINT, cwd)
         checks.append(
