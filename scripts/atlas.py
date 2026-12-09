@@ -10,7 +10,6 @@ import contextlib
 import io
 import json
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -28,7 +27,6 @@ from agentpolicy import (
     claim_errors,
     command_verdict,
     gate_command,
-    gate_resolution,
     gate_tool_errors,
     process_errors,
     process_record,
@@ -48,7 +46,6 @@ from atlascore import (
     REQUIRED_WIKI,
     ROOT,
     atlas,
-    is_pack_document,
     known_labels,
     label_for,
     operating_card,
@@ -59,8 +56,6 @@ from atlascore import (
     route_targets,
     route_with_evidence,
     routes,
-    shebang_dialect,
-    shebang_gate_argv,
     strict_yaml,
     text_of,
     tracked,
@@ -90,7 +85,7 @@ from contextcost import (
 from dateclaims import dated_claim_errors
 from decide import decision_table_errors
 from doctor import main as doctor_main
-from gateplace import placement
+from gateplace import gate_record, pasteable
 from headronlang import compile_command, plan_program
 from knowledge import decide, knowledge_errors, pick, why
 from linkcheck import link_errors
@@ -537,45 +532,19 @@ def _after_the_parse_gate(version: str, errors: list[str], warnings: list[str]) 
     return _report(version, errors, warnings, counts)
 
 
-def gate_record(path_value: str, gate: str) -> dict:
-    """Return one gate record for one path."""
-    language, _, _ = route_with_evidence(path_value)
-    gate_language = "markdown" if is_pack_document(path_value) else language
-    verdict = gate_resolution(gate_language, gate) if gate_language else {
-        "state": "undeclared", "argv": None, "why": "no route resolves this path"}
-    if gate_language != language:
-        verdict["why"] = f"pack document uses markdown gates; {verdict['why']}"
-    dialect_argv = shebang_gate_argv(path_value, gate) if language else None
-    if dialect_argv:
-        verdict = {"state": "runnable", "argv": dialect_argv,
-                   "why": f"#!{shebang_dialect(path_value)[0]} chooses it (atlas.yaml/routing_policy/shebang_dialects)"}
-    placed = placement(path_value, gate, verdict.get("argv"))  # no argv (absent, undeclared): nothing to place
-    state, why = (verdict["state"], verdict["why"]) if "why" not in placed else ("unplaced", placed["why"])
-    why = placed.get("basis", why)
-    return {"schema": 1, "command": "gate", "atlas_version": str(atlas().get("version")),
-            "path": path_value, "route": language, "gate": gate, "state": state,
-            "argv": placed.get("argv"), "cwd": placed.get("cwd", "."), "why": why}
-
-
-def _pasteable(record: dict) -> str:
-    """The command as a shell runs it: a -c program keeps its quotes, a per-project verb its directory."""
-    cmd = shlex.join(record["argv"])
-    return cmd if record.get("cwd", ".") == "." else f"cd {shlex.quote(record['cwd'])} && {cmd}"
-
-
 def gate(path_value: str, gate_name: str | None, as_json: bool, change: str = "source_change") -> int:
     """Print the command alone. 0 answered, 2 not. No gate named: every gate the change needs (3.3.0)."""
     if gate_name is None:
         rs = [gate_record(path_value, g) for g in required_gates({"change_class": change})]
         print(json.dumps(rs, indent=2)) if as_json else None
         for n, r in enumerate([] if as_json else rs, 1):
-            print(f"{n}. {r['gate']}: " + (_pasteable(r) if r["argv"] else f"{r['state']} — {r['why']}"))
+            print(f"{n}. {r['gate']}: " + (pasteable(r) if r["argv"] else f"{r['state']} — {r['why']}"))
         return 0 if all(r["state"] in __import__("agents").ANSWERED for r in rs) else 2
     record = gate_record(path_value, gate_name)
     if as_json:
         print(json.dumps(record, indent=2))
     elif record["argv"]:
-        print(_pasteable(record))
+        print(pasteable(record))
     else:
         print(f"{record['state']}: {record['why']}")
     return __import__("agents").gate_answer(record)
@@ -756,7 +725,7 @@ def plan_text(record: dict, language: str, task: str, change: str | None,
 
 
 def proof(path_value: str, task: str, change: str, modifiers: list[str], measure: bool, as_json: bool) -> int:
-    from obligations import proof_record  # noqa: PLC0415 — the proof plan reads atlas, so it sits above it
+    from workflow_runner import proof_record  # noqa: PLC0415 — runs gates through verify, read only by this verb
 
     record, code = proof_record(path_value, task, change, modifiers, measure)
     if record is None:

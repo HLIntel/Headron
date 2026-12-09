@@ -210,15 +210,16 @@ def proof_scope_case(module: ModuleType | SimpleNamespace) -> None:
     import agentpolicy
     import atlas
     import declcheck
-    import obligations
+    import gateplace
     import verify
+    import workflow_runner
 
     path = "scripts/doctor.py"
     planned = agentpolicy.required_gates(
         {"change_class": "security_sensitive", "risk_modifiers": [], "task_profile": "implementation"}
     )
     security = atlas.plan_record(path, "python", "security", "source_change", [])
-    security_proof, _ = obligations.proof_record(path, "security", "source_change", [], False)
+    security_proof, _ = workflow_runner.proof_record(path, "security", "source_change", [], False)
     required = {"codeql", "authorization_tests", "no_plaintext_at_rest_check"}
     if security["tools"] != ["security"] or not required <= set(security["required_gates"]):
         raise SystemExit(f"FAIL security plan omitted task tools or gates: {security}")
@@ -233,7 +234,7 @@ def proof_scope_case(module: ModuleType | SimpleNamespace) -> None:
             raise SystemExit("FAIL malformed task profile gates were not refused")
     finally:
         declcheck.atlas = original
-    planned_record, planned_code = obligations.proof_record(path, "implementation", "security_sensitive", [], False)
+    planned_record, planned_code = workflow_runner.proof_record(path, "implementation", "security_sensitive", [], False)
     if (
         planned_code != 2
         or planned_record is None
@@ -255,12 +256,12 @@ def proof_scope_case(module: ModuleType | SimpleNamespace) -> None:
 
     verify.run_declared_gates = planted
     try:
-        measured, code = obligations.proof_record(path, "implementation", "security_sensitive", [], True)
+        measured, code = workflow_runner.proof_record(path, "implementation", "security_sensitive", [], True)
     finally:
         verify.run_declared_gates = real
     if measured is None:
         raise SystemExit("FAIL measured proof returned no record")
-    runnable = [gate for gate in planned if atlas.gate_record(path, gate)["state"] == "runnable"]
+    runnable = [gate for gate in planned if gateplace.gate_record(path, gate)["state"] == "runnable"]
     if [gate["id"] for gate in seen] != runnable:
         raise SystemExit(f"FAIL proof ran {seen!r}, not declared runnable gates {runnable!r}")
     if measured["required_gates"] != planned or [row["id"] for row in measured["verification"]["rows"]] != planned:

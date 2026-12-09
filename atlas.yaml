@@ -1345,10 +1345,12 @@ code_shape:
   # THE IMPORT SHAPE, PINNED EXACTLY (the Core compaction lane). Measured by importgraph.import_shape
   # over non-test modules, lazy imports included. A rise is refused, and so is slack under a pin, so
   # every fall lowers the pin in the change that earned it and names what was removed.
-  import_cycle_modules: 23         # largest set of modules that all import each other; TARGET 6
-  lazy_imports: 280                # sibling imports written inside a function; TARGET under 100
-  core_imports: 0                  # siblings atlascore imports; 0 since proof_record moved to
-                                   # obligations and the treeformat wrappers left; held at 0
+  import_cycle_modules: 18         # largest set of modules that all import each other; TARGET 6.
+                                   # 23 -> 18 when gate_record left atlas for gateplace, proof_record
+                                   # left obligations for workflow_runner and mind read verifyinputs
+  lazy_imports: 277                # sibling imports written inside a function; TARGET under 100
+  core_imports: 0                  # siblings atlascore imports; 0 since proof_record and the
+                                   # treeformat wrappers left atlascore; held at 0
 
 example_runners:
   python:     {steps: [[python3, '{file}']]}
@@ -6455,7 +6457,6 @@ orphan_exemptions:
   scripts/receiptvectors.py: 'writes the conformance vectors for another implementation of docs/SPEC.md; run on demand and by receipt_test.py'
   scripts/trustbundle.py: 'Agent Trust Bundle creation, verification, and signer export; run on demand or via tests'
   scripts/economic_benchmark.py: 'analytical economic benchmark engine comparing assisted vs unassisted agents; run on demand'
-  scripts/workflow_runner.py: 'declared gates run or reported NOT RUN, with a receipt binding the target bytes and tree; run on demand'
   scripts/multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; run on demand'
   crosscache.prune_cache: 'cross-session execution cache size management and deterministic pruning; run on demand'
   crosscache.cache_stats: 'cross-session execution cache metrics and footprint reporting; run on demand'

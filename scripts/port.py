@@ -37,6 +37,7 @@ from pathlib import Path
 
 from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, worktree
 from dirscope import stack_tiers, tier_of
+from gateplace import gate_record
 from localtools import find_tool
 
 LENSES = ("narrow", "code", "codebase")
@@ -69,7 +70,7 @@ def lens_for(tree: Path, rel: str) -> str:
 
 
 def narrow(tree: Path, rel: str) -> dict:
-    import atlas as cli  # noqa: PLC0415 — the CLI module owns the gate and plan records
+    import atlas as cli  # noqa: PLC0415 — the CLI module owns the plan record
     import dirscope  # noqa: PLC0415
     import knowledge  # noqa: PLC0415
 
@@ -78,7 +79,7 @@ def narrow(tree: Path, rel: str) -> dict:
     if route:
         plan = cli.plan_record(rel, route, "default", "source_change", [])
         for gate in plan.get("required_gates") or []:
-            argv = cli.gate_record(rel, gate).get("argv")
+            argv = gate_record(rel, gate).get("argv")
             # INSTALLED IS SAID ON THE ROW (B10): a gate printed without it reads as runnable here, and a
             # missing tool then surfaces as `command not found` blamed on the edit.
             gates.append(

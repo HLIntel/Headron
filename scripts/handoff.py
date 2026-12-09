@@ -32,7 +32,7 @@ def capsule(path: str, task: str | None = None, change: str = "source_change") -
     if change not in profiles:
         raise ValueError(f"REFUSED: {change} is not a declared change class")
     from agentpolicy import required_gates  # noqa: PLC0415
-    from atlas import gate_record  # noqa: PLC0415
+    from gateplace import gate_record  # noqa: PLC0415
 
     gates = sorted(required_gates({"change_class": change}))
     acceptance = [{"gate": gate, "command": gate_record(relative, gate).get("argv") or []} for gate in gates]

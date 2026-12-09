@@ -747,7 +747,7 @@ def _health_snapshot() -> dict:
     )
     try:
         from safeedit import _git_path  # noqa: PLC0415
-        from verify import input_digest  # noqa: PLC0415
+        from verifyinputs import input_digest  # noqa: PLC0415
 
         last_v = _git_path("headron-last-verify.json")
         if last_v.is_file():

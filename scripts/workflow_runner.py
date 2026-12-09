@@ -30,6 +30,7 @@ import receipt as receipt_mod
 from agentpolicy import required_gates
 from agentrun import environment_fingerprint, workspace_report
 from atlascore import atlas, route_for
+from gateplace import gate_record
 from runtime import resolve
 
 STATUS = {"PASS": "ok", "FAIL": "refused", "NOT RUN": "unknown"}
@@ -76,7 +77,6 @@ def run_workflow(
     task: str, path: str | None = None, agent_name: str | None = None, execute: bool = True, as_json: bool = False
 ) -> tuple[dict[str, Any], int]:
     """Connect -> Context -> Gates -> Receipt. Exit 0 every gate PASS, 1 any FAIL, 2 any NOT RUN (verify.verdict_code)."""
-    from atlas import gate_record  # noqa: PLC0415
     from verify import verdict_code  # noqa: PLC0415
 
     start_time = time.monotonic()
@@ -143,6 +143,93 @@ def run_workflow(
         "duration_s": elapsed_s,
     }
     return record, exit_code
+
+
+def proof_record(
+    path_value: str, task: str, change: str, modifiers: list[str], measure: bool
+) -> tuple[dict | None, int]:
+    """`headron proof`: a task profile's gates on one path, PLANNED (exit 2) until `measure` runs them.
+
+    The same contract as run_workflow: a gate that did not run is NOT RUN with why, never a pass."""
+    profiles = atlas().get("task_profiles") or {}
+    language = route_for(path_value)
+    if not language:
+        print(f"no Atlas route for {path_value}")
+        return None, 2
+    if task not in profiles:
+        print(f"unknown task profile: {task}")
+        print("available: " + ", ".join(profiles))
+        return None, 2
+    planned = required_gates({"change_class": change, "risk_modifiers": modifiers, "task_profile": task})
+    declared = [gate_record(path_value, gate) for gate in planned]
+    rows = [
+        {
+            "id": record["gate"],
+            "verdict": "NOT RUN",
+            "why": "planned; run `headron proof --verify` for evidence"
+            if record["state"] == "runnable"
+            else record["why"],
+            "state": record["state"],
+            "argv": record["argv"],
+        }
+        for record in declared
+    ]
+    from verify import verdict_code  # noqa: PLC0415 — one canonical exit-code policy
+
+    verification: dict[str, Any] = {"mode": "PLANNED", "exit": verdict_code(rows), "planned": planned, "rows": rows}
+    if measure:
+        from verify import run_declared_gates  # noqa: PLC0415
+
+        runnable = [
+            {"id": record["gate"], "argv": record["argv"], "mutates": False}
+            for record in declared
+            if record["state"] == "runnable" and record["argv"]
+        ]
+        measured = {row["id"]: row for row in run_declared_gates(runnable, Path.cwd(), jobs=1)}
+        rows = [
+            {
+                "id": record["gate"],
+                "verdict": measured[record["gate"]]["verdict"],
+                "why": measured[record["gate"]].get("why") or "",
+                "state": record["state"],
+                "argv": record["argv"],
+            }
+            if record["gate"] in measured
+            else {
+                "id": record["gate"],
+                "verdict": "NOT RUN",
+                "why": record["why"],
+                "state": record["state"],
+                "argv": record["argv"],
+            }
+            for record in declared
+        ]
+        verification = {"mode": "MEASURED", "exit": verdict_code(rows), "planned": planned, "rows": rows}
+    verdict = (
+        "NOT RUN"
+        if verification["mode"] == "PLANNED"
+        else (
+            "PASS"
+            if verification["exit"] == 0
+            else "FAIL"
+            if any(row["verdict"] == "FAIL" for row in verification["rows"])
+            else "NOT RUN"
+        )
+    )
+    record = {
+        "schema": 1,
+        "command": "proof",
+        "path": path_value,
+        "route": language,
+        "task": task,
+        "tools": list(profiles[task]),
+        "change_class": change,
+        "risk_modifiers": list(modifiers),
+        "required_gates": planned,
+        "verdict": verdict,
+        "verification": verification,
+    }
+    return record, int(verification["exit"]) if measure else 2
 
 
 def main(argv: list[str] | None = None) -> int:

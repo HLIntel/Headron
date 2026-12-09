@@ -1,9 +1,11 @@
 """Where one gate runs for one file, and whether running it there proves anything.
 
-ONE RESOLVER for `gate`, `verify` in a consumer, the landing and the commit hook. It answers {"argv", "home"}
+ONE RESOLVER for `gate`, `verify` in a consumer, the landing and the commit hook. `placement` answers {"argv", "home"}
 when the gate runs, or {"why"} when no run of it here proves anything: no project above a per-project verb,
 a crate member handed to bare `rustc`, a formatter the repository never adopted, or a tool that cannot
 read this file's dialect. MEASURED AT 3.62.0 on 8 public repositories (docs/BENCHMARK-POLYGLOT.md).
+`gate_record` is the whole answer `headron gate` prints, and `pasteable` the one way it is printed: both live
+here, below the CLI, so a reader of gate records (obligations, verify, the port) never imports the CLI module.
 """
 
 from __future__ import annotations
@@ -11,9 +13,21 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 from pathlib import Path
 
-from atlascore import ROOT, atlas, headron_home, parse_jsonc, text_of
+from agentpolicy import gate_resolution
+from atlascore import (
+    ROOT,
+    atlas,
+    headron_home,
+    is_pack_document,
+    parse_jsonc,
+    route_with_evidence,
+    shebang_dialect,
+    shebang_gate_argv,
+    text_of,
+)
 
 
 def project_home(path: Path, marker: str) -> Path | None:
@@ -179,6 +193,47 @@ def placement(path_value: str, gate: str, argv: list[str] | None) -> dict:
     out = (spec.get("writes_output") or {}).get(argv[0])
     flags = [*out, gate_output()] if out else []
     return {"argv": [*argv, *flags, path_value] if spec.get("takes_path") else argv, "home": None}
+
+
+def gate_record(path_value: str, gate: str) -> dict:
+    """Return one gate record for one path."""
+    language, _, _ = route_with_evidence(path_value)
+    gate_language = "markdown" if is_pack_document(path_value) else language
+    verdict = (
+        gate_resolution(gate_language, gate)
+        if gate_language
+        else {"state": "undeclared", "argv": None, "why": "no route resolves this path"}
+    )
+    if gate_language != language:
+        verdict["why"] = f"pack document uses markdown gates; {verdict['why']}"
+    dialect_argv = shebang_gate_argv(path_value, gate) if language else None
+    if dialect_argv:
+        verdict = {
+            "state": "runnable",
+            "argv": dialect_argv,
+            "why": f"#!{shebang_dialect(path_value)[0]} chooses it (atlas.yaml/routing_policy/shebang_dialects)",
+        }
+    placed = placement(path_value, gate, verdict.get("argv"))  # no argv (absent, undeclared): nothing to place
+    state, why = (verdict["state"], verdict["why"]) if "why" not in placed else ("unplaced", placed["why"])
+    why = placed.get("basis", why)
+    return {
+        "schema": 1,
+        "command": "gate",
+        "atlas_version": str(atlas().get("version")),
+        "path": path_value,
+        "route": language,
+        "gate": gate,
+        "state": state,
+        "argv": placed.get("argv"),
+        "cwd": placed.get("cwd", "."),
+        "why": why,
+    }
+
+
+def pasteable(record: dict) -> str:
+    """The command as a shell runs it: a -c program keeps its quotes, a per-project verb its directory."""
+    cmd = shlex.join(record["argv"])
+    return cmd if record.get("cwd", ".") == "." else f"cd {shlex.quote(record['cwd'])} && {cmd}"
 
 
 def gate_output() -> str:
