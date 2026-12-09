@@ -195,11 +195,12 @@ def _state_row(budgets: dict) -> dict:
     write: at 3.59.0, 26.9 MB of the 30 MB under ~/.headron was another tool's sqlite in field/. This row
     is the alarm that a bound failed, never a purge; a store with no declared budget is refused, not passed.
     """
-    from atlas_cli import release_cache
     from atlascore import headron_home
     from githubapp import state_root
 
-    stores = {"headron_home": headron_home(), "release_cache": release_cache(), "github_app": state_root()}
+    # Same cache root as atlas_cli.release_cache(), computed directly so doctor never imports the CLI launcher.
+    cache_dir = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "headron")
+    stores = {"headron_home": headron_home(), "release_cache": cache_dir, "github_app": state_root()}
     sizes = {name: _bytes(path) for name, path in stores.items()}
     over = [n for n, size in sizes.items() if n not in budgets or size > int(budgets[n])]
     field = headron_home() / "field"

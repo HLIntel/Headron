@@ -28,7 +28,7 @@ import subprocess
 import sys
 
 from atlascore import ROOT, atlas, diff_names, rel, root_coherence_error, text_of, tracked
-from headron_mcp import FEATURED, MIND_API, TOOL, UNOFFERED
+from mcp_tools import FEATURED, MIND_API, TOOL, UNOFFERED
 
 
 def _file_of(reference: str) -> str:
