@@ -37,7 +37,7 @@ from pathlib import Path
 
 from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, worktree
 from dirscope import stack_tiers, tier_of
-from gateplace import gate_record
+from gateplace import gate_record, plan_record
 from localtools import find_tool
 
 LENSES = ("narrow", "code", "codebase")
@@ -70,14 +70,13 @@ def lens_for(tree: Path, rel: str) -> str:
 
 
 def narrow(tree: Path, rel: str) -> dict:
-    import atlas as cli  # noqa: PLC0415 — the CLI module owns the plan record
     import dirscope  # noqa: PLC0415
     import knowledge  # noqa: PLC0415
 
     route = route_for(rel)
     gates = []
     if route:
-        plan = cli.plan_record(rel, route, "default", "source_change", [])
+        plan = plan_record(rel, route, "default", "source_change", [])
         for gate in plan.get("required_gates") or []:
             argv = gate_record(rel, gate).get("argv")
             # INSTALLED IS SAID ON THE ROW (B10): a gate printed without it reads as runnable here, and a
@@ -335,22 +334,6 @@ def declared_only(path: str) -> str | None:
     if rel in set(atlas().get("generated_files") or []) | dirscope.generated_references():
         return f"{rel} is GENERATED: change atlas.yaml, then `python scripts/atlas.py index --write`"
     return None
-
-
-def lock_drift_note() -> str:
-    """The declarations whose digest moved since agreement.lock was written, or "" (an unreadable lock is silent)."""
-    import json as _json  # noqa: PLC0415
-
-    import agreement  # noqa: PLC0415
-    from atlascore import ROOT  # noqa: PLC0415
-
-    try:
-        moved = agreement.lock_drift(_json.loads(text_of(ROOT / "agreement.lock")))
-    except (OSError, ValueError):
-        return ""
-    return (
-        f" | agreement.lock drift: {', '.join(moved[:4])} -> `python scripts/atlas.py index --write`" if moved else ""
-    )
 
 
 def port_menu_errors() -> list[str]:

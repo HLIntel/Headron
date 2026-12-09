@@ -36,10 +36,10 @@ import impact
 import receipt
 import refusal
 import resilience
-from atlascore import ROOT, atlas, changed_paths, diff_names, resolved_once, text_of
+from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
 from localtools import find_tool
 from mind_verifier import finish_verify_receipt, policy_of
-from verifyinputs import _digest, _input_names, input_digest
+from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
 # A cap leaves capacity for the gates themselves: more Python launchers than this only contend.
@@ -49,14 +49,6 @@ EVIDENCE_SCHEMA = 4  # 4: every row carries its own proof scope; a schema-3 stor
 # A GATE'S OUTPUT IS READ BOUNDED (3.54.x): branchstate's runner learned this at 45 GB and a killed landing;
 # this one still held every byte in a pipe. The head carries the self-report, the tail carries the verdict.
 HEAD_BYTES, TAIL_BYTES = 64 << 10, 256 << 10
-
-
-def undecided_exit(tool: str, code: int) -> str:
-    """The declared reason this exit code means the tool DECIDED NOTHING, or "" when it decided."""
-    spec = (atlas().get("enforcement") or {}).get("undecided_exits") or {}
-    codes = spec.get(tool.rsplit("/", 1)[-1]) or []
-    reason = " ".join(str(spec.get("reason") or "could not decide").split()).split(". ")[0]  # the rule, not its history
-    return reason if code in [int(c) for c in codes] else ""
 
 
 def _tool(argv: list[str]) -> str:
@@ -568,28 +560,6 @@ def upstream_row() -> dict:
     }
 
 
-def target_tree() -> Path:
-    """The repository `verify` proves: the caller's, found from the working directory; ROOT outside any repository.
-
-    SIGHTED (3.51.0): `headron verify` in a consumer ran THIS atlas's done set over ROOT and wrote its marker
-    into the atlas's git dir, so the consumer's dashboard never got a verdict. An atlas checkout (a lane of
-    this repository included) keeps the done set; any other repository gets the gates routed for its change.
-    """
-    done = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        cwd=Path.cwd(),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=600,
-    )
-    return Path(done.stdout.strip()).resolve() if done.returncode == 0 else resolved_once(ROOT)
-
-
-def is_atlas_checkout(tree: Path) -> bool:
-    return (tree / "atlas.yaml").is_file() and (tree / "scripts" / "verify.py").is_file()
-
-
 def consumer_files(tree: Path, base: str | None = None) -> tuple[list[str], str]:
     """The consumer's change: commits past a base (or the remote default), plus everything uncommitted.
     ("", reason) on a diff git could not answer, which the caller turns into a NOT RUN row."""
@@ -615,7 +585,7 @@ def consumer_files(tree: Path, base: str | None = None) -> tuple[list[str], str]
 def consumer_rows(tree: Path, base: str | None = None, change_class: str = "source_change") -> list[dict]:
     """Run each gate the atlas routes for the consumer's changed files, IN the consumer's tree.
     A declared `none` (absent) is no row; an undeclared, unplaced or unroutable gate is NOT RUN, never skipped."""
-    from branchstate import consumer_records  # noqa: PLC0415
+    from consumergates import consumer_records  # noqa: PLC0415
     from dirscope import consumer_pin  # noqa: PLC0415
 
     files, unknown = consumer_files(tree, base)

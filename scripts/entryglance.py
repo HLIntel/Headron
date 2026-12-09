@@ -11,11 +11,11 @@ import tomllib
 
 from atlascore import atlas, read
 
+INIT_FILES = ("AGENTS.md", "CLAUDE.md", ".mcp.json", ".codex/config.toml", ".cursor/mcp.json")
+
 
 def glance_facts() -> dict:
     """The first-glance answers, with what code knows rendered from code: a typed list would age."""
-    from onboard import WIRING  # noqa: PLC0415
-
     project = tomllib.loads(read("pyproject.toml"))["project"]
     deps = ", ".join(re.split(r"[\s<>=!~\[;]", d, maxsplit=1)[0] for d in project["dependencies"])
     g = atlas()["glance"]
@@ -23,7 +23,7 @@ def glance_facts() -> dict:
         "is": g["is"],
         "is_not": g["is_not"],
         "needs": f"Python {project['requires-python']}, {deps}. {g['needs']}",
-        "init_writes": [*WIRING, ".git/hooks/pre-commit"],
+        "init_writes": [*INIT_FILES, ".git/hooks/pre-commit"],
         "init_note": g["init"],
         "mind": g["mind"],
     }

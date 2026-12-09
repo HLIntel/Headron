@@ -21,9 +21,7 @@ CHAT_SKILL_ASSET = "headron-chat-skill.zip"  # unversioned, so releases/latest/d
 
 def install_lines(owner: str, repository: str) -> list[str]:
     """How ANY chat given the repository turns models/chat/headron into an installed skill: build it, or link it."""
-    from atlasgen import GENERATED_FILES  # noqa: PLC0415 — the file list is the generator's map, never typed
-
-    files = sorted(p for p in GENERATED_FILES if p.startswith(f"{CHAT_SKILL}/"))
+    files = sorted(CHAT_SKILL_FILES)
     return [
         "## Install the chat skill (optional)",
         "",
@@ -389,3 +387,12 @@ def chat_skill_moves() -> str:
             "",
         ]
     return "\n".join(lines)
+
+
+CHAT_SKILL_FILES = {
+    f"{CHAT_SKILL}/SKILL.md": chat_skill,
+    f"{CHAT_SKILL}/references/routes.md": chat_skill_routes,
+    f"{CHAT_SKILL}/references/failures.md": chat_skill_failures,
+    f"{CHAT_SKILL}/references/shapes.md": chat_skill_shapes,
+    f"{CHAT_SKILL}/references/moves.md": chat_skill_moves,
+}

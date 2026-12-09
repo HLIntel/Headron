@@ -34,7 +34,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from atlascore import atlas, ls_files, text_of
+from entryglance import INIT_FILES
 from localtools import find_tool
+from verifyinputs import is_atlas_checkout
 
 if TYPE_CHECKING:
     import argparse
@@ -75,7 +77,6 @@ def activate_hooks(tree: Path) -> str:
     layout. Headron's own clone points at that directory; every other repository gets the hook `enforce` installs.
     """
     import enforce  # noqa: PLC0415
-    from verify import is_atlas_checkout  # noqa: PLC0415
 
     if not is_atlas_checkout(tree):
         told = io.StringIO()
@@ -171,13 +172,19 @@ def _codex(text: str) -> str:
     return result
 
 
-WIRING = {
-    "AGENTS.md": lambda t: _block(t, AGENTS_BLOCK),
-    "CLAUDE.md": lambda t: _block(t, CLAUDE_BLOCK),
-    ".mcp.json": lambda t: _mcp(t, CLAUDE_MCP),
-    ".codex/config.toml": _codex,
-    ".cursor/mcp.json": lambda t: _mcp(t, CURSOR_MCP),
-}
+WIRING = dict(
+    zip(
+        INIT_FILES,
+        (
+            lambda t: _block(t, AGENTS_BLOCK),
+            lambda t: _block(t, CLAUDE_BLOCK),
+            lambda t: _mcp(t, CLAUDE_MCP),
+            _codex,
+            lambda t: _mcp(t, CURSOR_MCP),
+        ),
+        strict=True,
+    )
+)
 
 
 def wire(tree: Path, write: bool) -> list[dict]:
@@ -275,8 +282,6 @@ def text(rec: dict, hooks: str) -> str:
 
 
 def main(args: argparse.Namespace) -> int:
-    from verify import is_atlas_checkout  # noqa: PLC0415
-
     code, top = _git(Path.cwd(), "rev-parse", "--show-toplevel")
     if code != 0:
         print("headron init: run it inside a git repository (`git init` first, then commit once)")

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NoReturn
 
 from atlascore import ROOT, atlas
+from verifyinputs import is_atlas_checkout, target_tree
 
 
 def enter_lane(lane: Path, script: str, argv: list[str]) -> NoReturn:
@@ -112,8 +113,6 @@ def consumer_check(fix: bool, as_json: bool) -> int | None:
     the installed tool's environment and exited 1 in every one on `dependency_count_is_the_closure`, a lock the
     consumer never had. Headron's contract and its locked dependencies are checked in Headron's repository; a
     consumer's change is proven by `headron verify`. `--fix` rewrites Headron's generated files, so it is refused."""
-    from verify import is_atlas_checkout, target_tree  # noqa: PLC0415 — verify is the one home of both
-
     tree = target_tree()
     if is_atlas_checkout(tree):
         return None

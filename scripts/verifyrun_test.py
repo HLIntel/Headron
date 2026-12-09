@@ -309,7 +309,7 @@ def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
                 patch("safeedit.plant_leftovers", return_value=[]),
                 patch("hostshape.read_journal", return_value=([], [])),
                 patch("hostshape.unverified_steps", return_value=[]),
-                patch("verify.input_digest", return_value="current"),
+                patch("verifyinputs.input_digest", return_value="current"),
                 contextlib.redirect_stdout(output),
             ):
                 knowledgecli.resume(True)

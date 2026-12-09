@@ -245,7 +245,7 @@ def resume(as_json: bool) -> int:
     dirty = len([ln for ln in git("status", "--porcelain").splitlines() if ln])
     last_verify = _git_path("headron-last-verify.json")
     verdict = _json.loads(text_of(last_verify)) if last_verify.is_file() else None
-    from verify import input_digest  # noqa: PLC0415
+    from verifyinputs import input_digest  # noqa: PLC0415
 
     current_verdict = bool(verdict and verdict.get("input_digest") == input_digest())
     audits = sorted((ROOT / ".agent" / "audit").glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
@@ -549,6 +549,21 @@ def edit_guard_hook(text: str) -> int:
     return 0
 
 
+def lock_drift_note() -> str:
+    """The declarations whose digest moved since agreement.lock was written, or "" (an unreadable lock is silent)."""
+    import json as _json  # noqa: PLC0415
+
+    import agreement  # noqa: PLC0415
+
+    try:
+        moved = agreement.lock_drift(_json.loads(text_of(ROOT / "agreement.lock")))
+    except (OSError, ValueError):
+        return ""
+    return (
+        f" | agreement.lock drift: {', '.join(moved[:4])} -> `python scripts/atlas.py index --write`" if moved else ""
+    )
+
+
 def port_hook(text: str) -> int:
     """`headron port --hook`: a PostToolUse hook. The edited file's one-line plug, and each lesson this session
     has not yet seen, reach the agent as context; only those lessons are sealed as shown (`agents.say_lessons`)."""
@@ -574,7 +589,7 @@ def port_hook(text: str) -> int:
         import agents  # noqa: PLC0415
 
         said = agents.say_lessons(text, rec["route"], rec.get("lessons"))
-        findings = [rec["line"] + port.lock_drift_note(), *said, *findings]
+        findings = [rec["line"] + lock_drift_note(), *said, *findings]
     if findings:
         _hook_answer("PostToolUse", additionalContext="\n".join(findings))
     return 0
