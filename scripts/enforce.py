@@ -57,7 +57,7 @@ from atlascore import (  # noqa: E402
     tracked,
     worktree,
 )
-from verify import undecided_exit  # noqa: E402 — one reader of enforcement/undecided_exits for both runners
+from verifyinputs import undecided_exit  # noqa: E402 — one reader of enforcement/undecided_exits for both runners
 
 TIMEOUT = 120
 # A break every check-only command must refuse: an unclosed bracket is invalid in every routed language.

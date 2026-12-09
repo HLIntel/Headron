@@ -147,7 +147,7 @@ _PORT_HOOK = r"""
 import json, sys
 import port, knowledgecli
 port.record = lambda *a, **k: {"route": "python", "line": "plug", "lessons": [{"failure": "a_shape", "do": "the move"}, {"failure": "b_shape"}]}
-port.lock_drift_note = lambda: ""
+knowledgecli.lock_drift_note = lambda: ""
 for session in sys.argv[2:]:
     knowledgecli.port_hook(json.dumps({"session_id": session, "tool_input": {"file_path": sys.argv[1]}}))
 """

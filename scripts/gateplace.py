@@ -16,12 +16,13 @@ import re
 import shlex
 from pathlib import Path
 
-from agentpolicy import gate_resolution
+from agentpolicy import gate_resolution, required_gates
 from atlascore import (
     ROOT,
     atlas,
     headron_home,
     is_pack_document,
+    operating_card_ref,
     parse_jsonc,
     route_with_evidence,
     shebang_dialect,
@@ -260,3 +261,37 @@ def built_by(path: Path, tool: str, spec: dict) -> str | None:
         if (folder / ".git").exists():
             return None
     return None
+
+
+def plan_record(path_value: str, language: str, task: str, change: str | None, modifiers: list[str] | None) -> dict:
+    """The plan as DATA — one producer, so tools/atlas-output.schema.json can be asserted over it."""
+    profiles = atlas().get("task_profiles") or {}
+    gates = (atlas().get("verification_policy") or {}).get("profiles") or {}
+    tiers = (atlas().get("verification_policy") or {}).get("tiers") or {}
+    return {
+        "schema": 1,
+        "command": "plan",
+        "path": path_value,
+        "route": language,
+        "task": task,
+        "tools": list((profiles[task] or {}).get("tools") or []),
+        "change_class": change,
+        "risk_modifiers": list(modifiers or []),
+        # A MODIFIER ONLY EVER ADDS. The class stays the floor, so selecting one can never buy a
+        # cheaper run — which is the only property that makes a modifier safe to offer at all.
+        "required_gates": required_gates(
+            {"change_class": change, "risk_modifiers": modifiers or [], "task_profile": task}
+        )
+        if change
+        else None,
+        "risk_modifier_catalog": {
+            name: str((spec or {}).get("applies_to")) for name, spec in (atlas().get("risk_modifiers") or {}).items()
+        },
+        "change_classes": list(gates),
+        "verification_tiers": list(tiers),
+        "guide": f"languages/{language}/README.md",
+        "operating_card": operating_card_ref(language),
+        "tool_manifest": f"languages/{language}/tools.yaml",
+        "verification": "docs/VERIFY.md",
+        "branch_policy": "docs/wiki/BRANCH-WORKTREES.md",
+    }

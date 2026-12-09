@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import os
 import stat
+import subprocess
 from pathlib import Path
 
-from atlascore import ROOT, ls_files
+from atlascore import ROOT, atlas, ls_files, resolved_once
 
 CHUNK_BYTES = 65536
 
@@ -76,3 +77,33 @@ def _digest(root: Path, names: list[bytes]) -> str:
 def input_digest(root: Path = ROOT) -> str:
     """Bind each path, file kind, mode and bytes with unambiguous lengths."""
     return _digest(root, _input_names(root))
+
+
+def undecided_exit(tool: str, code: int) -> str:
+    """The declared reason this exit code means the tool DECIDED NOTHING, or "" when it decided."""
+    spec = (atlas().get("enforcement") or {}).get("undecided_exits") or {}
+    codes = spec.get(tool.rsplit("/", 1)[-1]) or []
+    reason = " ".join(str(spec.get("reason") or "could not decide").split()).split(". ")[0]  # the rule, not its history
+    return reason if code in [int(c) for c in codes] else ""
+
+
+def target_tree() -> Path:
+    """The repository `verify` proves: the caller's, found from the working directory; ROOT outside any repository.
+
+    SIGHTED (3.51.0): `headron verify` in a consumer ran THIS atlas's done set over ROOT and wrote its marker
+    into the atlas's git dir, so the consumer's dashboard never got a verdict. An atlas checkout (a lane of
+    this repository included) keeps the done set; any other repository gets the gates routed for its change.
+    """
+    done = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        cwd=Path.cwd(),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=600,
+    )
+    return Path(done.stdout.strip()).resolve() if done.returncode == 0 else resolved_once(ROOT)
+
+
+def is_atlas_checkout(tree: Path) -> bool:
+    return (tree / "atlas.yaml").is_file() and (tree / "scripts" / "verify.py").is_file()
