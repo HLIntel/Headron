@@ -3,12 +3,15 @@
 <!-- mcp-name: io.github.HLIntel/headron -->
 <div align="center">
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
-       alt="Headron Software: beyond model intelligence. CLI, MCP, Mind API and Harness feed one verification layer (contracts, checks, proof) that ends in an evidence receipt."
+       alt="Headron: CLI, MCP, Mind API and Harness feed one verification layer ending in a receipt."
        width="992">
   <h1>Headron Software</h1>
   <p>
-    <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Headron MCP server – quality and maintenance score on Glama"></a>
-    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI: headron-software"></a>
+    <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
+    <a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
+    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI"></a>
+    <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
+    <a href="docs/OPENSSF.md"><img src="https://img.shields.io/badge/OpenSSF-Scorecard-blue" alt="OpenSSF Scorecard"></a>
   </p>
   <p><strong>The verification standard for AI coding agents.</strong></p>
   <p>Each changed file owes checks; an unrun check never passes.</p>
@@ -19,8 +22,7 @@
     <a href="docs/CONSUMING.md#any-mcp-client">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
-    <a href="https://headron.tech/harness.html">Harness</a> ·
-    <a href="llms.txt">llms.txt</a>
+    <a href="https://headron.tech/harness.html">Harness</a>
   </p>
 </div>
 
@@ -88,39 +90,26 @@ cd path/to/your-repo && headron init   # wire agents, install hook, run once (--
 headron verify && headron proof <file> --verify   # verdicts, then owed gates and evidence
 ```
 
-`headron verify --changed` checks modified files; `headron ci` runs CI locally; [CI & Actions](docs/CONSUMING.md).
+`headron verify --changed` checks modified files; `headron ci` runs the CI gate; [CI & Actions](docs/CONSUMING.md).
 
 ## MCP server
-
-Run Headron as a local stdio MCP server:
 
 ```json
 {"mcpServers": {"headron": {"command": "headron", "args": ["mcp"]}}}
 ```
 
-## Tools
+17 read-only tools:
 
-Read-only MCP tools:
-
-- `headron`: run read-only CLI `argv`
-- `brief_file`: pre-edit brief
-- `route_context`: file's language pack and rules
-- `get_file_gate`: look up gate command and state
-- `plan_file_steps`: ordered edit/check plan
-- `search_failures`: matching failure patterns
-- `search_practices`: fixes that worked
-- `list_file_gates`: gates a file owes
-- `classify_changed_files`: risk class per file
-- `plan_changed_files`: plan gates and isolation
-- `recommend_agent`: select agent and model tier
-- `get_health`: cache and receipt telemetry
-- `list_receipts`: read stored receipts
-- `search_code`: repository code index
+- **File:** `brief_file` · `route_context` · `list_file_gates` · `get_file_gate` · `plan_file_steps`
+- **Changes:** `classify_changed_files` · `plan_changed_files` · `recommend_agent`
+- **Search:** `search_code` · `search_failures` · `search_practices`
+- **Sources:** `search_sources` · `fetch_source` · `read_source`
+- **Evidence:** `list_receipts` · `get_health` · `headron`
 
 ## Agent entry points
 
 - [`llms.txt`](llms.txt) · [`CHAT.md`](CHAT.md) · [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
-- [`.agent/bootstrap.json`](.agent/bootstrap.json) · [`.headron` language](docs/HEADRON-LANGUAGE.md) · [recorded results](#recorded-results) · [surfaces](#product-surfaces)
+- [`.agent/bootstrap.json`](.agent/bootstrap.json) · [`.headron` language](docs/HEADRON-LANGUAGE.md)
 
 <!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
 
@@ -161,12 +150,12 @@ Entry context: ~1,647 tokens. Each experiment uses its own contract and task set
 
 Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 
-- **Harness:** multi-agent workspace and verification approvals.
-- **Mind API:** optional hosted planning; **Trust · Pro · Team:** [plans](https://headron.tech/#plans).
+- **Workspace:** chats, agents and approvals.
+- **Mind API:** hosted planning; one key on paid [plans](https://headron.tech/#plans).
 
 ## Project
 
-[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [contributing](CONTRIBUTING.md)
+[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [Glama](https://glama.ai/mcp/servers/HLIntel/Headron) · [contributing](CONTRIBUTING.md)
 
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
