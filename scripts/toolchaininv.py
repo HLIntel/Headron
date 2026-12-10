@@ -20,6 +20,18 @@ def _workflows() -> list:
     return sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 
+def _uv_lock_drift(uv_pin: str | None) -> str | None:
+    """The hash lock the workflows install uv from carries the typed uv pin now that no workflow does."""
+    uv_lock = ROOT / "scripts" / "ci-tools.lock.txt"
+    if not uv_lock.is_file():
+        return "scripts/ci-tools.lock.txt is missing: the gate and release workflows install uv from it"
+    for n, line in enumerate(text_of(uv_lock).splitlines(), 1):
+        found = re.search(r"uv==([\d.]+)", line)
+        if found and found.group(1) != uv_pin:
+            return f"{rel(uv_lock)}:{n} pins uv {found.group(1)!r}, not the declared {uv_pin!r}"
+    return None
+
+
 def _inv_toolchain_pins_agree() -> str | None:
     """toolchain_pins_agree — every typed toolchain pin equals the atlas.yaml/toolchain declaration.
 
@@ -59,13 +71,8 @@ def _inv_toolchain_pins_agree() -> str | None:
             if stale := typed_uv(shell, n, line):
                 return stale
 
-    # THE HASH LOCK THE WORKFLOWS INSTALL uv FROM carries the typed uv pin now that no workflow does.
-    uv_lock = ROOT / "scripts" / "ci-tools.lock.txt"
-    if not uv_lock.is_file():
-        return "scripts/ci-tools.lock.txt is missing: the gate and release workflows install uv from it"
-    for n, line in enumerate(text_of(uv_lock).splitlines(), 1):
-        if stale := typed_uv(uv_lock, n, line):
-            return stale
+    if drift := _uv_lock_drift(uv_pin):
+        return drift
 
     # the derived sites read the declaration — a generator that stopped reading it is named here
     pipeline = text_of(ROOT / "scripts" / "cipipeline.py")
