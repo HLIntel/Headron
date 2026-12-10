@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Receipt conformance: the reference verifier answers every conformance vector and every computation case.
+
+proves: `receipt.verify_bytes` gives each vector of receiptvectors.py its labelled answer, and refuses a computation
+  receipt whose verification verdict or status the checks contradict, without raising on any input. It imports only
+  receipt and receiptvectors, so the mutation runner can run it against a weakened copy
+  (receipt_conformance_mutants.tsv).
+does_not_prove: that another implementation agrees; run it against `python scripts/receiptvectors.py` for that.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+
+import receipt
+import receiptvectors
+
+
+def misanswered(verify: Callable[[bytes], list[str]] = receipt.verify_bytes) -> list[str]:
+    """Names of the vectors `verify` answers wrongly: a finding on an intact case, none on a refused one, a refusal
+    without its label's phrase, or a raise in place of an answer."""
+    wrong = []
+    for case in receiptvectors.vectors():
+        try:
+            found = verify(case["text"].encode("utf-8"))
+        except Exception as error:  # noqa: BLE001 - a verifier that raises gave no answer
+            wrong.append(f"{case['name']}: raised {type(error).__name__}")
+            continue
+        mark = receiptvectors.MARKS.get(case["expect"])
+        if bool(found) == (case["expect"] == "intact") or (mark and not any(mark in f for f in found)):
+            wrong.append(case["name"])
+    return wrong
+
+
+def _sealed(body: dict) -> bytes:
+    fields = {key: value for key, value in body.items() if key != "receipt_id"}
+    return receipt.canonical({"receipt_id": receipt.digest(fields), **fields})
+
+
+def _computation(status: str = "ok", states: tuple[str, ...] = ("PASS", "PASS")) -> dict:
+    return receipt.build_computation_receipt(
+        program="finance.variance",
+        version="1",
+        inputs={"actual": "105", "plan": "100"},
+        outputs={"variance": "5"} if status == "ok" else None,
+        status=status,
+        checks=[{"id": f"finance.variance.c{i}", "state": state} for i, state in enumerate(states)],
+    )
+
+
+def _legacy() -> dict:
+    body = {
+        "schema": 1,
+        "kind": receipt.COMPUTATION_KIND,
+        "program": "legacy.calc",
+        "version": "1",
+        "status": "ok",
+        "input_digest": receipt.digest({"x": 1}),
+        "output_digest": receipt.digest({"y": 2}),
+        "verification": {"status": "PASS", "checks": [{"id": "legacy.calc.contract", "state": "PASS"}]},
+        "evidence_refs": [],
+    }
+    return {"receipt_id": receipt.digest(body), **body}
+
+
+def computation_cases() -> list[tuple[str, bytes, str]]:
+    """(name, bytes, expected): "" for intact, else a phrase some finding must contain."""
+    ok, legacy = _computation(), _legacy()
+    failed = {"verdict": "FAIL", "checks": [{"id": "finance.variance.c0", "state": "FAIL"}]}
+    overflow = receipt.canonical({**legacy, "verification": {**legacy["verification"], "tolerance": "BIG"}})
+    return [
+        ("v2 ok", receipt.canonical(ok), ""),
+        ("v2 refused", receipt.canonical(_computation("refused", ("FAIL",))), ""),
+        ("v1 legacy", receipt.canonical(legacy), ""),
+        ("edited after sealing", receipt.canonical({**ok, "version": "2"}), "receipt_id does not match"),
+        (
+            "verdict the checks contradict",
+            _sealed({**ok, "verification": {**failed, "verdict": "PASS"}}),
+            "is not what the checks give",
+        ),
+        ("status the verdict contradicts", _sealed({**ok, "verification": failed}), "contradicts the checks"),
+        ("number too large for a float", overflow.replace(b'"BIG"', b"1e999"), "non-finite"),
+        ("not a number", overflow.replace(b'"BIG"', b"NaN"), "non-finite"),
+    ]
+
+
+def test_every_vector_answers_as_labelled() -> None:
+    wrong = misanswered()
+    assert not wrong, f"misanswered vectors: {wrong}"
+
+
+def test_every_computation_case_answers_as_expected() -> None:
+    wrong = []
+    for name, data, phrase in computation_cases():
+        try:
+            found = receipt.verify_bytes(data)
+        except Exception as error:  # noqa: BLE001 - a verifier that raises gave no answer
+            wrong.append(f"{name}: raised {type(error).__name__}: {error}")
+            continue
+        if (not phrase and found) or (phrase and not any(phrase in f for f in found)):
+            wrong.append(f"{name}: {found}")
+    assert not wrong, "\n".join(wrong)
+
+
+def main() -> int:
+    failed = 0
+    for case in (test_every_vector_answers_as_labelled, test_every_computation_case_answers_as_expected):
+        try:
+            case()
+            print(f"  ok    {case.__name__}")
+        except AssertionError as error:
+            failed += 1
+            print(f"  FAIL  {case.__name__}: {error}")
+    return 1 if failed else 0
+
+
+def run_cases() -> None:
+    """The planted suite's entry: receipt_test.py calls it. It adds no CASES row, so the shard pins in testgroups.py
+    do not move."""
+    if main():
+        raise SystemExit("FAIL receipt conformance")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
