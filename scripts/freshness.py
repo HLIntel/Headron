@@ -107,6 +107,35 @@ def survey() -> list[dict]:
     return sorted(rows, key=lambda r: (r["minors_behind"] is None, -(r["minors_behind"] or 0)))
 
 
+def _row_error(row: dict, cap: int, current: tuple[int, int, int]) -> str | None:
+    """The one refusal a surveyed, unexempted path earns, or None when it is inside the horizon."""
+    if row["unknown"]:
+        # NO VERSION AT THE COMMIT IS NOT "ZERO BEHIND": it is no evidence at all, and reading
+        # it as zero let a path pass the horizon without ever being compared.
+        return (
+            f"{row['path']}/ has no VERSION at its newest commit, so how far behind it is "
+            "cannot be established (NOT RUN) — look at it, or exempt it WITH the reason "
+            "it should not change"
+        )
+    if row["future"]:
+        return (
+            f"{row['path']}/ reads contract {row['contract']}, newer than VERSION "
+            f"{'.'.join(map(str, current))} — a review cannot be ahead of the contract it reviews"
+        )
+    if row["major_behind"]:
+        return (
+            f"{row['path']}/ was last touched or examined at contract {row['contract']}, a whole major "
+            "version behind — look at it, or exempt it WITH the reason it should not change"
+        )
+    if (row["minors_behind"] or 0) > cap:
+        return (
+            f"{row['path']}/ was last touched at contract {row['contract']}, "
+            f"{row['minors_behind']} minor versions behind — look at it, or exempt "
+            "it in review_horizon/exempt WITH the reason it should not change"
+        )
+    return None
+
+
 def freshness_errors() -> list[str]:
     """A path past the horizon must be looked at, or exempted WITH a reason.
 
@@ -129,32 +158,9 @@ def freshness_errors() -> list[str]:
     errors: list[str] = []
     current = _parts(read("VERSION")) or (0, 0, 0)
     for row in survey():
-        if row["exempt"]:
-            continue
-        if row["unknown"]:
-            # NO VERSION AT THE COMMIT IS NOT "ZERO BEHIND": it is no evidence at all, and reading
-            # it as zero let a path pass the horizon without ever being compared.
-            errors.append(
-                f"{row['path']}/ has no VERSION at its newest commit, so how far behind it is "
-                "cannot be established (NOT RUN) — look at it, or exempt it WITH the reason "
-                "it should not change"
-            )
-        elif row["future"]:
-            errors.append(
-                f"{row['path']}/ reads contract {row['contract']}, newer than VERSION "
-                f"{'.'.join(map(str, current))} — a review cannot be ahead of the contract it reviews"
-            )
-        elif row["major_behind"]:
-            errors.append(
-                f"{row['path']}/ was last touched or examined at contract {row['contract']}, a whole major "
-                "version behind — look at it, or exempt it WITH the reason it should not change"
-            )
-        elif (row["minors_behind"] or 0) > cap:
-            errors.append(
-                f"{row['path']}/ was last touched at contract {row['contract']}, "
-                f"{row['minors_behind']} minor versions behind — look at it, or exempt "
-                "it in review_horizon/exempt WITH the reason it should not change"
-            )
+        found = None if row["exempt"] else _row_error(row, cap, current)
+        if found:
+            errors.append(found)
     for name, when in (limits.get("reviewed") or {}).items():
         parts = _parts(str(when))
         if not parts:
