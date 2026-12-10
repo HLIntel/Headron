@@ -118,13 +118,28 @@ def host_skipped(module: ModuleType, cases: int, why: str) -> None:
 
 
 def silent_skips(sources: dict[str, str]) -> list[str]:
-    """`name:line` of each `if shutil.which(tool)` branch that returns with no `host_skipped` for that tool.
+    """`name:line` of each `if shutil.which(tool)` branch that returns, or branch that prints a skip, with no `host_skipped`.
 
     SECOND SIGHTING, MADE A RULE: a host without `go` once ran 4 fewer cases; then cilocal_test's uv case
     returned bare on a runner with no uv, and the hosted check read 315/316 as a moved split while every
     re-pin was measured on a Mac that had uv. A tool is covered when some branch keyed on it, anywhere in
     that module, calls `host_skipped`. `run_group` refuses such a group before it runs.
+
+    THIRD SIGHTING: gatetools_test keyed on the gate's NOT RUN verdict, not on `which`, and printed its own
+    SKIP line; a runner with no gitleaks ran 284 of 286 guards-0 cases and failed the 3.66.0 release. So a
+    branch that prints a skip line is held to the same rule, whatever its condition.
     """
+
+    def prints_skip(body: list[ast.stmt]) -> bool:
+        return any(
+            isinstance(n, ast.Call)
+            and ast.unparse(n.func) == "print"
+            and n.args
+            and isinstance(n.args[0], ast.Constant | ast.JoinedStr)
+            and (ast.unparse(n.args[0]).lstrip("f'\" ").lower().startswith("skip"))
+            for stmt in body
+            for n in atlascore.walked(stmt)
+        )
 
     def tools(test: ast.expr) -> set[str]:
         return {
@@ -150,6 +165,11 @@ def silent_skips(sources: dict[str, str]) -> list[str]:
         for n in branches:
             silent = reaches(n.body, (ast.Return, ast.Continue)) and not reaches(n.body, (ast.Call,), "host_skipped")
             if silent and not tools(n.test) <= covered:
+                found.append(f"{name}:{n.lineno}")
+        for n in atlascore.walked(tree):
+            if not isinstance(n, ast.If) or n in branches or reaches(n.body, (ast.Call,), "host_skipped"):
+                continue
+            if prints_skip(n.body):
                 found.append(f"{name}:{n.lineno}")
     return found
 
