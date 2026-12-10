@@ -1,4 +1,4 @@
-# Headron Software by HLIntel LLC (contract v3.65.0)
+# Headron Software by HLIntel LLC (contract v3.66.0)
 
 > The verification standard for AI coding agents: each changed file maps to the checks it owes, and an unrun check never passes.
 
