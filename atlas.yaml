@@ -4669,7 +4669,7 @@ glance:
   is_not: 'a coding agent or model. An unrun check reports SKIP or NOT RUN, never a pass; hooks allow missing local tools (override: `--strict`), CI verifies all.'
   needs: No account or key. A package install fetches its matching release from GitHub on first run.
   init: '`--dry-run` previews; `--no-wiring` skips hooks/config; `headron enforce uninstall` restores hooks.'
-  mind: optional hosted verifier. CLI and local MCP work 100% offline and free with no key or account.
+  mind: "optional hosted verifier at https://headron.tech. CLI and local MCP: offline, free, keyless."
 
 intents:
   use:
