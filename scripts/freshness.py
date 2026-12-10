@@ -31,7 +31,7 @@ import sys
 
 from atlascore import ROOT, atlas, ls_files, read
 
-VERSION_RE = re.compile(r"\b(\d+)\.(\d+)\.(\d+)\b")
+VERSION_RE = re.compile(r"\s*v?(\d+)\.(\d+)\.(\d+)\s*")  # the whole declaration, anchored by _parts
 
 
 def horizon() -> dict:
@@ -39,7 +39,8 @@ def horizon() -> dict:
 
 
 def _parts(text: str) -> tuple[int, int, int] | None:
-    found = VERSION_RE.search(text)
+    """The whole declaration as a version, or None: a substring that merely looks like one is not a version."""
+    found = VERSION_RE.fullmatch(text or "")
     return (int(found.group(1)), int(found.group(2)), int(found.group(3))) if found else None
 
 
@@ -80,12 +81,15 @@ def survey() -> list[dict]:
         version, subject = last_contract(top)
         # THE NEWER OF "last touched" AND "last examined". A path examined at a later contract
         # than it was edited is fresher than its commit suggests, and that is the normal case for
-        # anything correct: it does not need changing, it needs looking at.
-        looked = reviewed.get(top)
-        if looked and (_parts(looked) or (0, 0, 0)) > (_parts(version) or (0, 0, 0)):
+        # anything correct: it does not need changing, it needs looking at. A review AHEAD of the
+        # current contract is not evidence: it is refused below instead of hiding a stale path.
+        looked = reviewed.get(top, "")
+        looked_at = _parts(looked) if looked else None
+        if looked_at and looked_at <= current and looked_at > (_parts(version) or (0, 0, 0)):
             version, subject = looked, f"examined and found correct at {looked}"
         seen = _parts(version) if version != "unknown" else None
-        behind = (current[1] - seen[1]) if seen and seen[0] == current[0] else None
+        future = bool(seen) and seen > current
+        behind = (current[1] - seen[1]) if seen and not future and seen[0] == current[0] else None
         # AN OLDER MAJOR IS JUDGED, NOT SKIPPED: minors cannot be counted across a major, and a path
         # reviewed at 2.26.0 read '?' and passed silently for a whole major version.
         rows.append(
@@ -94,6 +98,8 @@ def survey() -> list[dict]:
                 "contract": version,
                 "minors_behind": behind,
                 "major_behind": bool(seen) and seen[0] < current[0],
+                "future": future,
+                "unknown": seen is None,
                 "subject": subject,
                 "exempt": exempt.get(top),
             }
@@ -121,10 +127,24 @@ def freshness_errors() -> list[str]:
         # this passed on every CI run until the checkout fetched history and three paths read 40 behind.
         return ["NOT RUN: this is a shallow clone, so every path reads as touched now — check out with fetch-depth: 0"]
     errors: list[str] = []
+    current = _parts(read("VERSION")) or (0, 0, 0)
     for row in survey():
         if row["exempt"]:
             continue
-        if row["major_behind"]:
+        if row["unknown"]:
+            # NO VERSION AT THE COMMIT IS NOT "ZERO BEHIND": it is no evidence at all, and reading
+            # it as zero let a path pass the horizon without ever being compared.
+            errors.append(
+                f"{row['path']}/ has no VERSION at its newest commit, so how far behind it is "
+                "cannot be established (NOT RUN) — look at it, or exempt it WITH the reason "
+                "it should not change"
+            )
+        elif row["future"]:
+            errors.append(
+                f"{row['path']}/ reads contract {row['contract']}, newer than VERSION "
+                f"{'.'.join(map(str, current))} — a review cannot be ahead of the contract it reviews"
+            )
+        elif row["major_behind"]:
             errors.append(
                 f"{row['path']}/ was last touched or examined at contract {row['contract']}, a whole major "
                 "version behind — look at it, or exempt it WITH the reason it should not change"
@@ -136,10 +156,16 @@ def freshness_errors() -> list[str]:
                 "it in review_horizon/exempt WITH the reason it should not change"
             )
     for name, when in (limits.get("reviewed") or {}).items():
-        if not _parts(str(when)):
+        parts = _parts(str(when))
+        if not parts:
             errors.append(
                 f"review_horizon/reviewed/{name} is '{when}', which is not a contract "
                 "version — a review with no version attached cannot age"
+            )
+        elif parts > current:
+            errors.append(
+                f"review_horizon/reviewed/{name} is '{when}', newer than VERSION "
+                f"{'.'.join(map(str, current))} — a review cannot be ahead of the contract it reviews"
             )
     for name, why in (limits.get("exempt") or {}).items():
         if not str(why or "").strip():
@@ -172,7 +198,17 @@ def main(argv: list[str] | None = None) -> int:
     for row in rows:
         behind = "maj" if row["major_behind"] else "?" if row["minors_behind"] is None else str(row["minors_behind"])
         stale = row["major_behind"] or (row["minors_behind"] or 0) > cap
-        mark = "EXEMPT" if row["exempt"] else "LOOK  " if stale else "      "
+        mark = (
+            "EXEMPT"
+            if row["exempt"]
+            else "AHEAD "
+            if row["future"]
+            else "NOTRUN"
+            if row["unknown"]
+            else "LOOK  "
+            if stale
+            else "      "
+        )
         print(f"  {mark} {row['path']:<22} contract {row['contract']:<9} {behind:>3} behind  {row['subject']}")
     judged = [r for r in rows if not r["exempt"] and (r["minors_behind"] is not None or r["major_behind"])]
     print(
