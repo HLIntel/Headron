@@ -59,6 +59,14 @@ def _inv_toolchain_pins_agree() -> str | None:
             if stale := typed_uv(shell, n, line):
                 return stale
 
+    # THE HASH LOCK THE WORKFLOWS INSTALL uv FROM carries the typed uv pin now that no workflow does.
+    uv_lock = ROOT / "scripts" / "ci-tools.lock.txt"
+    if not uv_lock.is_file():
+        return "scripts/ci-tools.lock.txt is missing: the gate and release workflows install uv from it"
+    for n, line in enumerate(text_of(uv_lock).splitlines(), 1):
+        if stale := typed_uv(uv_lock, n, line):
+            return stale
+
     # the derived sites read the declaration — a generator that stopped reading it is named here
     pipeline = text_of(ROOT / "scripts" / "cipipeline.py")
     if "toolchain()" not in pipeline:
