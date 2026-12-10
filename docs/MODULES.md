@@ -58,7 +58,7 @@
 | [reflex](../scripts/reflex.py) | Command classification primitives —… | 3 | callshape, decide, dirscope, importgraph | [reflex_test](../scripts/reflex_test.py) |
 | [roster](../scripts/roster.py) | instrument_roster: which scripts are… | 3 | cidrift, cipipeline, dirscope, importgraph | [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [sweep](../scripts/sweep.py) | Fast semantic sweep: repo-wide… | 3 | dirscope, graph | [sweep_test](../scripts/sweep_test.py) |
-| [testgroups](../scripts/testgroups.py) | Run independent planted groups without… | 3 | impact | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +10 |
+| [testgroups](../scripts/testgroups.py) | Run independent planted groups without… | 3 | impact | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +12 |
 | [adaptive](../scripts/adaptive.py) | Deterministic second-stage process selection… | 2 | mind, mind_diagnostics | [adaptive_scheduling_test](../scripts/adaptive_scheduling_test.py) |
 | [agentrun](../scripts/agentrun.py) | The reference runner: the one caller in this… | 2 | agentaudit, agenteffects, agentpolicy, crosscache, headronlang, knowledge, obligations, runtime | [agent_test](../scripts/agent_test.py), [isolation_test](../scripts/isolation_test.py) +1 |
 | [atlasindex](../scripts/atlasindex.py) | A retrieval index that obeys the policy this… | 2 | atomicfile, dirscope, graph, sweep | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +2 |

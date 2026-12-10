@@ -6,8 +6,8 @@ refuse it, two wordings of a waiver) must flip with the condition, and under eve
 passes and an unwaived defect fails.
 
 The argv is read from verification_policy/done_set and run by verify.run_gate in a scratch tree, so a gate
-dropped or weakened in the declaration fails here. A machine without the program prints SKIP: verify reads
-the same absence as NOT RUN, never PASS.
+dropped or weakened in the declaration fails here. A machine without the program names its cases through
+`host_skipped`: verify reads the same absence as NOT RUN, never PASS, and CI refuses it.
 """
 
 from __future__ import annotations
@@ -45,6 +45,8 @@ def _verdict(gate_id: str, files: dict[str, str]) -> str:
 
 
 def run(module: ModuleType) -> None:
+    from testgroups import host_skipped
+
     flow = ".github/workflows/w.yml"
     for gate_id, clean, planted in (
         ("secret_scan", {"a.txt": "nothing here\n"}, {"a.txt": BAIT + "\n"}),
@@ -58,8 +60,9 @@ def run(module: ModuleType) -> None:
     ):
         good, bad = _verdict(gate_id, clean), _verdict(gate_id, planted)
         if "NOT RUN" in (good, bad):
-            print(f"  SKIP  {gate_id}: its program is not installed here (verify reads NOT RUN)")
-        elif (good, bad) != ("PASS", "FAIL"):
+            host_skipped(module, 1, f"{gate_id}: its program is not installed (verify reads NOT RUN)")
+            continue
+        if (good, bad) != ("PASS", "FAIL"):
             raise SystemExit(f"FAIL {gate_id}: a clean tree read {good} and a planted defect read {bad}")
         module.CASES.append(
             (
@@ -125,6 +128,8 @@ GRID = (
 
 
 def condition_grid(module: ModuleType) -> None:
+    from testgroups import host_skipped
+
     for gate_id, (pivot, clean, other), restrict, waive in GRID:
         got: dict[tuple[str, int, str], str] = {}
         for side, wordings in (("restrict", restrict), ("waive", waive)):
@@ -132,7 +137,7 @@ def condition_grid(module: ModuleType) -> None:
                 for name, files in (("pivot", pivot), ("clean", clean), ("other", other)):
                     got[(side, n, name)] = _verdict(gate_id, {**files, **config})
         if "NOT RUN" in got.values():
-            print(f"  SKIP  {gate_id} grid: its program is not installed here (verify reads NOT RUN)")
+            host_skipped(module, 2, f"{gate_id} grid: its program is not installed (verify reads NOT RUN)")
             continue
         want = {
             key: ("FAIL" if key[2] == "other" or (key[2] == "pivot" and key[0] == "restrict") else "PASS")

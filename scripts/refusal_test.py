@@ -162,6 +162,8 @@ END_TO_END = (
 
 
 def _end_to_end(module: ModuleType) -> None:
+    from testgroups import host_skipped
+
     checks: list[tuple[str, object, object]] = []
     for gate_id, clean, planted, want in END_TO_END:
         gate = next(g for g in atlas()["verification_policy"]["done_set"] if g["id"] == gate_id)
@@ -171,7 +173,7 @@ def _end_to_end(module: ModuleType) -> None:
                 (Path(scratch) / "a.py").write_text(text, encoding="utf-8")
                 rows.append(verify.run_gate(gate, cwd=Path(scratch)))
         if "NOT RUN" in {r["verdict"] for r in rows}:
-            print(f"  SKIP  refusal end to end: {gate_id}'s program is not installed here (verify reads NOT RUN)")
+            host_skipped(module, 1, f"refusal end to end: {gate_id}'s program is not installed (verify reads NOT RUN)")
             continue
         checks.append((f"a {gate_id} PASS row carries no refusal", "refusal" in rows[0], False))
         checks.append(

@@ -555,11 +555,17 @@ def silent_skip_cases(module: ModuleType) -> None:
 
     bare = 'import shutil\ndef c(m):\n    if shutil.which("uv") is None:\n        return\n'
     named = bare.replace("        return", "        host_skipped(m, 1, 'no uv')\n        return")
+    # Keyed on a verdict, not `which`: gatetools_test printed SKIP and the 3.66.0 release ran 284 of 286.
+    printed = 'def c(m, rows):\n    for v in rows:\n        if v == "NOT RUN":\n            print(f"  SKIP  {v}")\n'
+    counted = printed + "            host_skipped(m, 1, v)\n"
     _case(
         module,
-        "a case that returns on a missing tool without a named host skip is refused",
+        "a case that returns on a missing tool, or prints its own skip, without a named host skip is refused",
         "cilocal_test returned bare with no uv: the hosted check ran guards-1 315/316, re-pinned on a Mac five times",
-        silent_skips({"planted": bare}) == ["planted:3"] and not silent_skips({"planted": named}),
+        silent_skips({"planted": bare}) == ["planted:3"]
+        and not silent_skips({"planted": named})
+        and silent_skips({"planted": printed}) == ["planted:3"]
+        and not silent_skips({"planted": counted}),
     )
 
 
