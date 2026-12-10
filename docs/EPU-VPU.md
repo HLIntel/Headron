@@ -54,7 +54,7 @@ Module paths stay in the private repository.
 
 | # | Core | EPU counterpart | Finding | Conformance test to add |
 |---|---|---|---|---|
-| 1 | `receipt.py` | bundled receipt verifier | **CONFIRMED (cross-run).** Core emits schema 2. The EPU verifier accepts only v1, so it rejects both receipt kinds Core emits today. It also digests NaN and Infinity, which Core refuses at parse and at digest. | Core-owned fixtures in `examples/conformance/receipts/`. Every verifier must return each fixture's expected result. |
+| 1 | `receipt.py` | bundled receipt verifier | **CONFIRMED (cross-run).** Core emits schema 2. The EPU verifier accepts only v1, so it rejects both receipt kinds Core emits today. It also digests NaN and Infinity, which Core refuses at parse and at digest. | Core-owned vectors in `scripts/receiptvectors.py`. Every verifier must answer each vector as labelled. |
 | 2 | `trustbundle.py` | bundled trust-bundle copy | **CONFIRMED.** A copy already drifting. AST similarity: `build_trust_bundle` 1.00, `verify_trust_bundle` 0.89, `export_trust_files` 0.24. | One bundle plus its expected verify result in the same fixtures directory. |
 | 3 | `claims.py` `LABELS` | EPU claim-label table and outcome `label` | **CONFIRMED.** Core's labels end in `UNCERTAIN`, the EPU's in `UNPROVEN`. A label valid on one side is invalid on the other. | The EPU asserts its labels equal Core's exported `LABELS`, or lists a named mapping. |
 | 4 | `reflex.py`, `agenteffects.argv_effects`, `agentpolicy.command_verdict` | EPU command risk classes and tool gate | **CONFIRMED** overlap: three command classifiers with no shared class vocabulary. Disagreement is INFERRED, not measured. | A shared command corpus, each command with its expected effect classes, run by both sides. |
@@ -86,30 +86,40 @@ The audit's order is kept. Effort is re-scored from the code; the audit scored a
 
 Build order: **3 → 1 → 2 → 4**.
 
-## First slice, proposed and not built
+## First slice, built
 
-This slice is the fixtures step of the public verification specification plan, not a parallel lane.
+This slice is the conformance step of the public verification specification plan, not a parallel lane.
 
-- **Add** `examples/conformance/receipts/`:
-  - valid fixtures: a v2 execution receipt, a v2 computation receipt, and a v1 receipt Core still reads;
-  - refusals: NaN or Infinity, a duplicate key, counts that disagree with checks, an unknown check state,
-    and a `receipt_id` mismatch.
+- `scripts/receiptvectors.py` stays the one source of receipt cases: 52 vectors, each labelled intact or
+  with the class of rule it breaks, pinned by digest in `receipt_test.py`. Two vectors changed so that each
+  breaks only its own rule: an overflowing float (`1e999`) joins the parse vectors, and "invented state" now
+  carries counts, verdict and evidence consistent with its checks, so only the state rule refuses it.
+  `misanswered(verify)` in the conformance test answers which vectors a verifier gets wrong, so any
+  verifier can be scored by it.
+- Stored fixture files were tried and dropped: they were a derived artefact that duplicated the pinned
+  vectors, and their sha256 digests read as secrets to the commit guard.
+- `scripts/receipt_conformance_test.py`: every vector answers as labelled, and 8 computation-receipt cases
+  answer as expected: v2 ok, v2 refused and v1 intact; edited after sealing, a verdict the checks contradict,
+  a status the verdict contradicts, `NaN` and `1e999` refused. Computation receipts stay outside `SPEC.md`,
+  so their cases live in the test. `receipt_test.py` runs it in the planted suite.
+- `scripts/receipt_conformance_mutants.tsv`: 13 rows, each weakening `receipt.py` in one way. All 13 turn the
+  test red under `mutate.py` (CONFIRMED). `allow_nan=False` has no row: parsing refuses every non-finite
+  number, so dropping it changes no verify result (INFERRED).
+- Three verifier changes the cases forced:
+  - an overflowing float such as `1e999` parsed to infinity and made `verify_bytes` raise from `canonical()`
+    instead of returning a finding (CONFIRMED). Parsing now refuses it.
+  - a v2 computation receipt's verification verdict and status are re-derived from its checks; before, a
+    receipt whose checks failed could claim PASS and status ok.
+  - a second check-state test after the shape check could never fire, so a mutant removing the first
+    survived. It is gone.
 
-  Each fixture comes with its expected result: intact or refused, plus a finding substring.
-- **Add** a new test, `receipt_conformance_test.py`, in `scripts/`. Core's `receipt.verify_bytes` must match every expected
-  result. Every fixture file is listed, and no listed file is missing.
-- **Guard:** `scripts/receipt_conformance_mutants.tsv`, following the `privacy_guard_mutants.tsv`
-  convention. Each row weakens `receipt.py` in one way, and the test must fail on every row. Examples: drop
-  `parse_constant=_reject_nonfinite`, drop `allow_nan=False`, or accept schema 1 only.
-- **Verify:**
-  - `python -m pytest scripts/receipt_conformance_test.py -q`
-  - then `python scripts/verify.py`
+**Follow-up, measured:** scored by `misanswered`, the EPU verifier agrees on 29 of 52 vectors and 5 of 8
+computation cases. All 23 vector misses are schema 2 execution receipts: it expects v1 (20), or calls the
+optional fields extra (3). It refuses all three intact computation cases: both v2 receipts call
+`provenance` an extra field, and the v1 receipt has verification verdict None. Moving the EPU to v2 is the
+next slice.
 
-  Judge each by its exit code.
-- **Done when:** Core passes every fixture and every mutant turns the test red. Running the EPU verifier
-  against the same directory is expected to fail on the v2 fixtures, and that failure is recorded as the
-  follow-up.
-- **Not in this slice:** moving the EPU to v2, and the specification prose.
+**Not in this slice:** moving the EPU to v2, and the specification prose.
 
 ## Not verified here
 

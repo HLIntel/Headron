@@ -110,6 +110,14 @@ def _reject_nonfinite(token: str) -> Any:
     raise ValueError(f"non-finite JSON number {token!r}")
 
 
+def _finite_float(token: str) -> float:
+    """`1e999` is valid JSON that Python reads as infinity: refuse it as a finding, never let canonical() raise."""
+    value = float(token)
+    if not math.isfinite(value):
+        _reject_nonfinite(token)
+    return value
+
+
 def _non_bool_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
@@ -146,6 +154,21 @@ def _optional_fields_error(receipt: dict) -> str | None:
     return None
 
 
+def _check_error(check: object, keys: frozenset[str]) -> str | None:
+    """One check row against its fields: execution and computation receipts share this shape."""
+    if not isinstance(check, dict) or not {"id", "state"} <= set(check) <= keys:
+        return "check fields are invalid"
+    if not isinstance(check["id"], str) or not check["id"] or check["state"] not in STATES:
+        return "check id or state is invalid"
+    if "why" in check and not isinstance(check["why"], str):
+        return "check why is not a string"
+    if "name" in check and not isinstance(check["name"], str):
+        return "check name is not a string"
+    if "duration_ms" in check and not _non_bool_int(check["duration_ms"]):
+        return "check duration_ms must be a nonnegative integer"
+    return None
+
+
 def _shape_error(receipt: dict) -> str | None:
     """Check schema 1 or 2 with the standard library, including nested fields. Schema 2 adds one required field
     per check, `evidence_digest`; schema 1 has none."""
@@ -173,18 +196,10 @@ def _shape_error(receipt: dict) -> str | None:
     if not isinstance(checks, list):
         return "checks is not an array"
     for check in checks:
-        if not isinstance(check, dict) or not {"id", "state"} <= set(check) <= check_keys:
-            return "check fields are invalid"
+        if check_err := _check_error(check, check_keys):
+            return check_err
         if schema == 2 and not _is_sha_hex(check.get("evidence_digest"), 64):
             return f"check {check.get('id')!r} has no evidence_digest: schema 2 binds every check to its evidence"
-        if not isinstance(check["id"], str) or not check["id"] or check["state"] not in STATES:
-            return "check id or state is invalid"
-        if "why" in check and not isinstance(check["why"], str):
-            return "check why is not a string"
-        if "name" in check and not isinstance(check["name"], str):
-            return "check name is not a string"
-        if "duration_ms" in check and not _non_bool_int(check["duration_ms"]):
-            return "check duration_ms must be a nonnegative integer"
     counts = receipt["counts"]
     if not isinstance(counts, dict) or set(counts) != set(STATES):
         return "counts fields are invalid"
@@ -438,8 +453,30 @@ def _computation_shape_error(receipt: dict) -> str | None:
     return None
 
 
+def _computation_verdict_findings(receipt: dict) -> list[str]:
+    """Schema 2: re-derive the verdict from the check states, as an execution receipt is re-derived, and hold
+    status to it (ok iff PASS). A receipt_id recomputed over a contradiction no longer verifies."""
+    verification = receipt["verification"]
+    if set(verification) != {"verdict", "checks"}:
+        return ["verification fields are invalid: schema 2 carries verdict and checks"]
+    checks = verification["checks"]
+    if not isinstance(checks, list) or not checks:
+        return ["verification checks is not a non-empty array"]
+    for check in checks:
+        if check_err := _check_error(check, CHECK_KEYS):
+            return [check_err]
+    derived = verdict_of([check["state"] for check in checks])
+    findings = []
+    if verification["verdict"] != derived:
+        findings.append(f"verification verdict {verification['verdict']!r} is not what the checks give ({derived!r})")
+    if (receipt["status"] == "ok") != (derived == "PASS"):
+        findings.append(f"status {receipt['status']!r} contradicts the checks' verdict {derived!r}")
+    return findings
+
+
 def verify_computation_receipt(receipt: dict) -> list[str]:
-    """Check a computation receipt against its integrity rules."""
+    """Check a computation receipt: shape, receipt_id, and for schema 2 the verdict its checks give. A v1
+    computation receipt predates the one producer and keeps v1 rules: shape and receipt_id only."""
     shape_err = _computation_shape_error(receipt)
     if shape_err:
         return [shape_err]
@@ -447,6 +484,8 @@ def verify_computation_receipt(receipt: dict) -> list[str]:
     body = {k: v for k, v in receipt.items() if k != "receipt_id"}
     if receipt["receipt_id"] != digest(body):
         findings.append("receipt_id does not match the computation's contents: edited or mis-copied")
+    if receipt["schema"] == COMPUTATION_SCHEMA:
+        findings.extend(_computation_verdict_findings(receipt))
     return findings
 
 
@@ -455,7 +494,12 @@ def verify_bytes(data: bytes) -> list[str]:
     if len(data) > MAX_RECEIPT_BYTES:
         return [f"receipt exceeds {MAX_RECEIPT_BYTES} bytes"]
     try:
-        receipt = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_pairs, parse_constant=_reject_nonfinite)
+        receipt = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=_unique_pairs,
+            parse_constant=_reject_nonfinite,
+            parse_float=_finite_float,
+        )
     except (UnicodeDecodeError, ValueError, RecursionError) as error:
         return [f"not a JSON receipt: {error}"]
     if not isinstance(receipt, dict):
@@ -472,8 +516,6 @@ def verify_bytes(data: bytes) -> list[str]:
     if shape_error:
         return [shape_error]
     checks = receipt["checks"]
-    if not isinstance(checks, list) or any(not isinstance(c, dict) or c.get("state") not in STATES for c in checks):
-        return ["a check state is outside PASS, FAIL, NOT RUN, SKIP"]
     states = [check["state"] for check in checks]
     findings = []
     body = {key: value for key, value in receipt.items() if key != "receipt_id"}

@@ -140,7 +140,7 @@ MAY stop at the first. The name in the first column is how the
 
 | Rule | Refuse when |
 |---|---|
-| `parse` | the input is longer than 4194304 bytes, is not UTF-8 JSON, starts with a byte order mark, repeats a member name in any object, contains `NaN` or `Infinity`, or is not an object |
+| `parse` | the input is longer than 4194304 bytes, is not UTF-8 JSON, starts with a byte order mark, repeats a member name in any object, contains `NaN` or `Infinity` or a number too large for a 64-bit float, or is not an object |
 | `shape` | a field is missing, unlisted, or holds a value its table does not allow |
 | `id` | `receipt_id` is not the digest of the rest |
 | `counts` | `counts` disagrees with the check states |

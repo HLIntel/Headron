@@ -1,0 +1,14 @@
+# Each row weakens receipt.py in one way; receipt_conformance_test.py must fail on every one.
+nan_accepted	parse_constant=_reject_nonfinite,	parse_constant=None,
+overflow_accepted	parse_float=_finite_float,	parse_float=None,
+duplicate_key_accepted	raise ValueError("duplicate JSON key")	pass
+schema_1_only	RECEIPT_SCHEMAS = (1, 2)	RECEIPT_SCHEMAS = (1,)
+state_unchecked	or not check["id"] or check["state"] not in STATES:	or not check["id"]:
+counts_unchecked	if receipt["counts"] != {state: states.count(state) for state in STATES}:	if False:
+verdict_unchecked	if receipt["verdict"] != verdict_of(states):	if False:
+receipt_id_unchecked	findings.append("receipt_id does not match the receipt's contents: edited or mis-copied")	pass
+evidence_unchecked	if check["evidence_digest"] != evidence_digest(	if False and check["evidence_digest"] != evidence_digest(
+computation_id_unchecked	findings.append("receipt_id does not match the computation's contents: edited or mis-copied")	pass
+computation_verdict_unchecked	if verification["verdict"] != derived:	if False:
+computation_status_unchecked	if (receipt["status"] == "ok") != (derived == "PASS"):	if False:
+computation_rederive_skipped	findings.extend(_computation_verdict_findings(receipt))	pass

@@ -126,6 +126,7 @@ def vectors() -> list[dict]:
         ("repeated member", one.replace('"verdict": "PASS"', '"verdict": "FAIL", "verdict": "PASS"'), "parse"),
         ("repeated nested member", one.replace('"source": "base"', '"source": "head", "source": "base"'), "parse"),
         ("not a number", one[:-1] + ', "diff_summary": NaN}', "parse"),
+        ("number too large for a float", one[:-1] + ', "diff_summary": 1e999}', "parse"),
         ("unknown schema", text(edit(put(("schema",), 3))), "shape"),
         ("unknown kind", text(edit(put(("kind",), "receipt"))), "shape"),
         ("missing field", text(edit(lambda b: b.pop("input_digest"))), "shape"),
@@ -135,7 +136,7 @@ def vectors() -> list[dict]:
         ("policy not read from base", text(edit(put(("policy", "source"), "head"))), "shape"),
         ("uppercase digest", text(edit(put(("input_digest",), "C" * 64), rebind=True)), "shape"),
         ("short commit", text(edit(put(("base_commit",), "a" * 12))), "shape"),
-        ("invented state", text(edit(put(("checks", 0, "state"), "OK"), rebind=True)), "shape"),
+        ("invented state", text(make(("OK", "PASS"))), "shape"),
         ("empty check id", text(edit(put(("checks", 0, "id"), ""), rebind=True)), "shape"),
         ("name not a string", text(edit(put(("checks", 0, "name"), 1), rebind=True)), "shape"),
         ("negative duration", text(edit(put(("checks", 0, "duration_ms"), -1))), "shape"),
@@ -163,6 +164,16 @@ def vectors() -> list[dict]:
         ("pass without policy digest", text(make(policy={"source": "base", "digest": None})), "unpinned"),
     ]
     return [{"name": name, "expect": expect, "text": body} for name, body, expect in cases]
+
+
+# A phrase of the reference finding that each vector label stands for; parse and shape need only a refusal.
+MARKS = {
+    "id": "receipt_id does not",
+    "counts": "counts disagree",
+    "verdict": "is not what the checks",
+    "evidence": "evidence_digest does not",
+    "unpinned": "PASS without",
+}
 
 
 def dumps() -> str:

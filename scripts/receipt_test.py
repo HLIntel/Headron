@@ -20,6 +20,7 @@ from typing import Any
 from unittest.mock import patch
 
 import mind_verifier
+import receipt_conformance_test
 import receiptvectors
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,16 +54,8 @@ def _resealed(receipt: ModuleType, body: dict) -> bytes:
     return json.dumps({"receipt_id": receipt.digest(body), **body}).encode()
 
 
-_VECTOR_PIN = "b8e6b2a419e638bb"
+_VECTOR_PIN = "af9cebf31dfddd96"
 _SPEC_OBJECTS = {"receipt": None, "policy": "policy", "check": "check", "counts": "counts", "file": "file_touched"}
-# A phrase of the reference finding that each vector label stands for; parse and shape need only a refusal.
-_VECTOR_MARKS = {
-    "id": "receipt_id does not",
-    "counts": "counts disagree",
-    "verdict": "is not what the checks",
-    "evidence": "evidence_digest does not",
-    "unpinned": "PASS without",
-}
 
 
 def _spec_drift(spec: str, schema: dict) -> list[str]:
@@ -84,12 +77,7 @@ def _spec_case(receipt: ModuleType) -> tuple[str, str, bool, object]:
     vectors = receiptvectors.vectors()
     # A moved pin means the digest rules or a case changed: a spec change, never a refresh.
     pinned = hashlib.sha256(receiptvectors.dumps().encode("utf-8")).hexdigest().startswith(_VECTOR_PIN)
-    wrong = []
-    for case in vectors:
-        found = receipt.verify_bytes(case["text"].encode("utf-8"))
-        mark = _VECTOR_MARKS.get(case["expect"])
-        if bool(found) == (case["expect"] == "intact") or (mark and not any(mark in f for f in found)):
-            wrong.append(case["name"])
+    wrong = receipt_conformance_test.misanswered(receipt.verify_bytes)
     code = set(schema["properties"]) == receipt.ALLOWED and set(schema["$defs"]["check"]["properties"]) == (
         receipt.CHECK_KEYS_V2
     )
@@ -100,7 +88,7 @@ def _spec_case(receipt: ModuleType) -> tuple[str, str, bool, object]:
         "a published specification that a second implementation follows to a different verdict",
         ok
         and planted == ["receipt"]
-        and {case["expect"] for case in vectors} >= {"intact", "parse", "shape", *_VECTOR_MARKS},
+        and {case["expect"] for case in vectors} >= {"intact", "parse", "shape", *receiptvectors.MARKS},
         (wrong, code, pinned, _spec_drift(spec, schema), planted),
     )
 
@@ -672,3 +660,4 @@ def run(module: ModuleType) -> None:
             raise SystemExit(f"FAIL {name}\n  got: {got!r}\n  kills: {kills}")
         module.CASES.append((name, kills))
         print(f"  ok    {name}")
+    receipt_conformance_test.run_cases()

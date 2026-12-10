@@ -375,6 +375,8 @@ instrument_roster:
     claude_hook_mutants.tsv: 'planted faults for the hook payload read; the mutation runner reads them, nothing runs them'
     callshape_oid_mutants.tsv: 'planted faults for the object-id guard; the mutation runner reads them, nothing runs them'
     receipt_oid_mutants.tsv: 'planted faults for the object id shape receipt.py spells itself; the mutation runner reads them, nothing runs them'
+    receipt_conformance_mutants.tsv: 'planted faults for the receipt verifier''s parse, shape, digest and verdict checks; the mutation runner reads them against receipt_conformance_test.py, nothing runs them'
+    receipt_conformance_test.py: 'the receipt conformance cases: every receiptvectors.py vector answers as labelled and every computation-receipt case as expected; receipt_test.py runs it in the planted suite; it does not prove another implementation agrees'
     testgroups.py: 'independent test group reporting; readiness_test exercises continuation after fixture failure'
     readiness_test.py: 'product-readiness regressions loaded by atlas_guards_test'
     dateclaims.py: 'calendar claim checks called by atlas.check'
