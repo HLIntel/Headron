@@ -23,6 +23,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal, InvalidOperati
 from statistics import median
 
 MAX_RANGE_CELLS = 1_000_000  # a reference wider than this is refused before a grid is built
+MAX_COL, MAX_ROW = 16_384, 1_048_576  # Excel's grid: XFD, 1048576. An address outside it is refused.
 _SHEET = r"(?:'(?:[^']|'')+'|[A-Za-z_][\w.]*)!"
 _CELL = r"\$?[A-Za-z]{1,3}\$?\d+"
 TOKEN = re.compile(
@@ -70,6 +71,10 @@ def col_index(letters: str) -> int:
 
 
 def col_letters(n: int) -> str:
+    """A column number as letters. The domain is checked first: for n < 1 the loop below never
+    reaches zero (divmod(-2, 26) is (-1, 24)), so an unchecked negative index would hang."""
+    if not 1 <= n <= MAX_COL:
+        raise Unsupported(f"column {n} is outside the grid (1..{MAX_COL})")
     letters = ""
     while n:
         n, rem = divmod(n - 1, 26)
@@ -78,11 +83,14 @@ def col_letters(n: int) -> str:
 
 
 def address(cell: str) -> tuple[int, int]:
-    """(row, column) of an A1 or $A$1 address."""
+    """(row, column) of an A1 or $A$1 address, inside Excel's grid."""
     found = re.fullmatch(r"\$?([A-Za-z]{1,3})\$?(\d+)", cell)
     if not found:
         raise Unsupported(f"not a cell address: {cell!r}")
-    return int(found[2]), col_index(found[1])
+    row, col = int(found[2]), col_index(found[1])
+    if not 1 <= row <= MAX_ROW or not 1 <= col <= MAX_COL:
+        raise Unsupported(f"cell address outside the grid (A1:XFD{MAX_ROW}): {cell!r}")
+    return row, col
 
 
 def _ref(text: str) -> tuple:
@@ -100,9 +108,10 @@ def shift(text: str, rows: int, cols: int) -> str:
     """A shared formula's text moved by (rows, cols): relative parts move, $-anchored parts stay; spacing is not kept."""
 
     def moved(m: re.Match) -> str:
-        col = m[2] if m[1] else col_letters(col_index(m[2]) + cols)
+        moved_col = col_index(m[2]) + cols
+        col = m[2] if m[1] else (col_letters(moved_col) if 1 <= moved_col <= MAX_COL else "")
         row = int(m[4]) if m[3] else int(m[4]) + rows
-        if not col or row < 1:
+        if not col or not 1 <= row <= MAX_ROW:
             return "#REF!"
         return f"{m[1]}{col}{m[3]}{row}"
 
@@ -219,9 +228,9 @@ def to_num(v: object) -> float:
     if isinstance(v, bool) or v is None:
         return float(bool(v))
     if isinstance(v, (int, float)):
-        return float(v)
+        return _finite(float(v))
     try:
-        return float(str(v).strip().replace(",", ""))
+        return _finite(float(str(v).strip().replace(",", "")))
     except ValueError:
         raise XlError("#VALUE!") from None
 
@@ -321,7 +330,10 @@ def evaluate(text: str, cell: Cell, sheet: str | None = None) -> object:
 def _eval(node: tuple, cell: Cell, sheet: str | None) -> object:
     kind = node[0]
     if kind == "lit":
-        return scalar(node[1])
+        value = node[1]
+        if isinstance(value, float) and not math.isfinite(value):  # =1e999 overflows to inf
+            return XlError("#NUM!")
+        return scalar(value)
     if kind == "ref":
         _, where, top, left, bottom, right, ranged = node
         grid = [[cell(where or sheet, r, c) for c in range(left, right + 1)] for r in range(top, bottom + 1)]

@@ -492,20 +492,40 @@ def freshness_shallow_case(module: ModuleType) -> None:
         raise SystemExit(f"FAIL freshness on a shallow clone: planted={planted} control={control}")
     module.CASES.append(("freshness refuses a shallow clone", "a history check passing on a checkout with no history"))
     print("  ok    freshness: a shallow clone is NOT RUN, a full clone is judged")
-    row = {"path": "p", "contract": "2.26.0", "minors_behind": None, "subject": "", "exempt": None}
+    row = {
+        "path": "p",
+        "contract": "2.26.0",
+        "minors_behind": None,
+        "major_behind": False,
+        "future": False,
+        "unknown": False,
+        "subject": "",
+        "exempt": None,
+    }
     real_survey, real_shallow = freshness.survey, freshness._shallow
-    try:
-        freshness._shallow = lambda: False
-        freshness.survey = lambda: [{**row, "major_behind": True}]
-        planted = freshness.freshness_errors()
-        freshness.survey = lambda: [{**row, "major_behind": False}]
-        control = freshness.freshness_errors()
-    finally:
-        freshness.survey, freshness._shallow = real_survey, real_shallow
-    if not any("major" in e for e in planted) or any("major" in e for e in control):
-        raise SystemExit(f"FAIL freshness on an older major: planted={planted} control={control}")
-    module.CASES.append(("freshness judges an older major", "a path a whole major behind reading '?' and passing"))
-    print("  ok    freshness: a path a major behind is flagged, the same path current is not")
+    for planted_row, needle, label in (
+        ({**row, "major_behind": True}, "major", "freshness judges an older major"),
+        ({**row, "unknown": True, "contract": "unknown"}, "NOT RUN", "freshness refuses unknown provenance"),
+        (
+            {**row, "future": True, "contract": "9.0.0"},
+            "newer than VERSION",
+            "freshness refuses a review ahead of VERSION",
+        ),
+    ):
+        try:
+            freshness._shallow = lambda: False
+            freshness.survey = lambda planted_row=planted_row: [planted_row]
+            planted = freshness.freshness_errors()
+            freshness.survey = lambda: [row]
+            control = freshness.freshness_errors()
+        finally:
+            freshness.survey, freshness._shallow = real_survey, real_shallow
+        if not any(needle in e for e in planted) or any(needle in e for e in control):
+            raise SystemExit(f"FAIL {label}: planted={planted} control={control}")
+        module.CASES.append((label, "silence on evidence that cannot be established"))
+        print(f"  ok    freshness: {label}")
+    if freshness._parts("v2.26.0") != (2, 26, 0) or freshness._parts("2.26.0 and more") is not None:
+        raise SystemExit("FAIL freshness: a version is read as a substring, not the whole declaration")
 
 
 def land_wait_case(module: ModuleType) -> None:

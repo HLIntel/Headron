@@ -94,6 +94,7 @@ ERRORS = [
     ("=Other!A1", "#REF!"),
     ("=INDEX(A1:C4,9,1)", "#REF!"),
     ("=ISNA(1)+(1/0)", "#DIV/0!"),
+    ("=1e999", "#NUM!"),  # a literal that overflows float is a spreadsheet error, not inf
 ]
 
 UNSUPPORTED = [
@@ -105,6 +106,7 @@ UNSUPPORTED = [
     "=1+",
     "=SUM(1,2",
     "=" + "+".join(["A1:ZZZ9999"]),
+    "=A0",  # row zero is outside the grid
 ]
 
 
@@ -141,7 +143,33 @@ def test_shared_formula_shift_moves_relative_refs_only():
 def test_columns_and_addresses_round_trip():
     for n in (1, 26, 27, 52, 703, 16384):
         assert formula.col_index(formula.col_letters(n)) == n
+    assert formula.col_letters(formula.MAX_COL) == "XFD"
     assert formula.address("$AB$12") == (12, 28)
+
+
+def test_out_of_grid_columns_terminate_as_refusals():
+    for n in (0, -1, -26, formula.MAX_COL + 1):
+        try:
+            formula.col_letters(n)
+        except formula.Unsupported:
+            continue
+        raise AssertionError(f"col_letters({n}) was accepted")
+
+
+def test_addresses_outside_the_excel_grid_are_refused():
+    for bad in ("A0", "A1048577", "XFE1", "$ZZZ$1"):
+        try:
+            formula.address(bad)
+        except formula.Unsupported:
+            continue
+        raise AssertionError(f"address({bad!r}) was accepted")
+
+
+def test_shared_formula_shift_past_the_grid_is_ref():
+    assert formula.shift("=A1", 0, -1) == "=#REF!"
+    assert formula.shift("=A1", 0, formula.MAX_COL) == "=#REF!"
+    assert formula.shift("=A1048576", 1, 0) == "=#REF!"
+    assert formula.shift("=XFD1", 0, 0) == "=XFD1"
 
 
 TESTS = [
@@ -150,6 +178,9 @@ TESTS = [
     test_what_it_cannot_evaluate_is_unsupported_not_guessed,
     test_shared_formula_shift_moves_relative_refs_only,
     test_columns_and_addresses_round_trip,
+    test_out_of_grid_columns_terminate_as_refusals,
+    test_addresses_outside_the_excel_grid_are_refused,
+    test_shared_formula_shift_past_the_grid_is_ref,
 ]
 
 
