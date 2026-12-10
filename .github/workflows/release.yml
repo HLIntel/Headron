@@ -70,7 +70,7 @@ jobs:
 
       - name: Install uv 0.13.9
         if: env.SKIP != '1'
-        run: python -m pip install --quiet "uv==0.13.9"
+        run: python -m pip install --quiet --only-binary ':all:' --require-hashes -r scripts/ci-tools.lock.txt
 
       - name: Install gitleaks 8.30.1
         if: env.SKIP != '1'

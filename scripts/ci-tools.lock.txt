@@ -1,0 +1,12 @@
+# WHAT THE GATE AND RELEASE WORKFLOWS INSTALL uv WITH: hash-locked, so the bytes that run the lock
+# install come from a pinned build, not whatever the index serves that day (OpenSSF Scorecard
+# Pinned-Dependencies: `pipCommand not pinned by hash`). The version is the atlas.yaml toolchain `uv`.
+# SHA-512 OF THE LINUX WHEELS ONLY, as in build-requirements.lock.txt: a 64-hex sha256 line is
+# refused by a commit-time secret scan, and pip accepts sha512 for --require-hashes. Install with
+# --only-binary ':all:'. Regenerate: download the wheels of the new version from the index, check
+# each against the index's published digest, then write each wheel's sha512 here.
+uv==0.13.9 \
+    --hash=sha512:79efcfa26746cb1cf01ea7f6f814ebc10b05ec2b172b16d96732dffd1f4900f39dc84ca30f5d0fb5cb2ec955a6d58ece1a45d890b093472b197e2c761ade50b0 \
+    --hash=sha512:d7d646da012665bbe97ee3c24dd082696775e3847894c95e29bac7b69cf0ea9234aa207ca9c7a796150b4b8e032ca354c2c1ec90dd53e155c6dd97eca33ac5a3 \
+    --hash=sha512:727018b8b9f1b332e72f4e6da57a5c24cf52a6d3203a291a70b05f34718a7d9aa7d077137633b4578b834070468525f37e842055e2ca2d2e3063a62dce27396f \
+    --hash=sha512:eda243f471dd22e7cc10add5ed25b02bcc9ec382fc047cce99e87ea4d7766a6d00f8e313998849bb4f9c34b737dca300be2cdb9ed7280b03eacb86ba3a4aeba1

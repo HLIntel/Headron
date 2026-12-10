@@ -437,9 +437,9 @@ def toolchain_pin_case() -> None:
             "not the declared",
             by="inv:toolchain_pins_agree",
         )
-    with mutated(".github/workflows/release.yml", lambda t: t.replace("uv==0.13.9", "uv==0.13.8", 1)):
+    with mutated("scripts/ci-tools.lock.txt", lambda t: t.replace("uv==0.13.9", "uv==0.13.8", 1)):
         case(
-            "a workflow installing a uv the declaration does not name FAILS",
+            "a hash lock installing a uv the declaration does not name FAILS",
             "the lock installed by a different uv than every other gate checks",
             True,
             "pins uv",
