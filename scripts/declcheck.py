@@ -468,6 +468,31 @@ def gate_timeout_errors(gate: dict) -> list[str]:
     ]
 
 
+def gate_shard_errors(gate: dict) -> list[str]:
+    """A done_set gate's optional `shards` maps ONE environment variable to two or more distinct values, or is absent.
+
+    verify runs the gate once per value with that variable set, each under its own budget, and folds one row.
+    A shard variable also listed in `env` is refused: verify sets it on every run, so the caller's value would
+    key reuse on a variable that changes nothing measured."""
+    if "shards" not in gate:
+        return []
+    name, raw = gate.get("id") or "<unnamed>", gate["shards"]
+    items = list(raw.items()) if isinstance(raw, dict) else []
+    var, values = items[0] if len(items) == 1 else ("", None)
+    if not re.fullmatch(r"[A-Z][A-Z0-9_]*", str(var)):
+        return [f"done_set/{name} shards must map one environment variable name to its values, got {raw!r}"]
+    if not (
+        isinstance(values, list)
+        and len(values) >= 2
+        and all(isinstance(v, str) and v for v in values)
+        and len(set(values)) == len(values)
+    ):
+        return [f"done_set/{name} shards {var} needs two or more distinct non-empty values, got {values!r}"]
+    if var in (gate.get("env") or []):
+        return [f"done_set/{name} lists shard variable {var} in env too — verify sets it per shard, so drop it there"]
+    return []
+
+
 def machine_dependence_errors() -> list[str]:
     """Every done_set gate declares whether its verdict can depend on the machine, and says why if it can.
 
@@ -500,6 +525,7 @@ def machine_dependence_errors() -> list[str]:
                 f"reads as unset, so the evidence key would never see that variable change"
             )
         errors.extend(gate_timeout_errors(gate or {}))
+        errors.extend(gate_shard_errors(gate or {}))
         if "machine_dependent" not in (gate or {}):
             errors.append(
                 f"done_set/{name} does not declare machine_dependent — a gate whose verdict can "

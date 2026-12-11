@@ -1949,6 +1949,8 @@ verification_policy:
   # and a NOT RUN is never counted as a pass — the run exits 2, incomplete, not 0.
   # `timeout_ms` (optional, a positive integer) is that gate's own budget; a gate that omits it runs under
   # verify's 900 s default, and one that overruns either is NOT RUN, never FAIL. declcheck refuses any other value.
+  # `shards` (optional) maps one environment variable to its values: verify runs the gate once per value, each
+  # under the gate's budget, and the row is PASS only when every shard passed.
   # MEASURED at 3.64.0: `format` ran 0.1 s and planted_suite 384.1 s under that one budget.
   # THE FAST LOOP HOLDS THE REPOSITORY TO ITS OWN DONE SET, per changed file (3.20.0). Its first run applied
   # the pack's formatter to this harness, which had not adopted one then — every file "failed" a gate
@@ -1963,7 +1965,10 @@ verification_policy:
   # THE CONTRACT IS THE ROOT — EVERY OTHER GATE ASSUMES IT PARSED. If it fails, the rest are
   # NOT RUN rather than FAIL, so the first fix is the one that matters.
   - {id: contract, argv: [python, scripts/atlas.py, check], mutates: false, machine_dependent: false}
-  - {id: planted_suite, argv: [python, scripts/atlas_test.py], mutates: true, machine_dependent: false, depends_on: [contract], env: [ATLAS_SHARD, HEADRON_CASES_FULL, HEADRON_PRIVATE_TERMS]}
+  # SHARDED, MEASURED at 3.66.1: 878.6 s of the 900 s budget as one process on an idle machine, a standing NOT RUN
+  # under any load. verify runs each shard as its own process under that same budget; the cap is not raised.
+  - {id: planted_suite, argv: [python, scripts/atlas_test.py], mutates: true, machine_dependent: false, depends_on: [contract], env: [HEADRON_CASES_FULL, HEADRON_PRIVATE_TERMS],
+     shards: {ATLAS_SHARD: [core, guards-0, guards-1]}}
   - {id: agent_controls, argv: [python, scripts/agent_test.py], mutates: false, machine_dependent: false, depends_on: [contract], env: [HEADRON_PROVIDERS_LIVE]}
   - {id: code_shape, argv: [python, scripts/astshape.py], mutates: false, machine_dependent: false, depends_on: [contract]}
   - {id: examples, argv: [python, scripts/exrun.py], mutates: false, machine_dependent: true, depends_on: [contract],
