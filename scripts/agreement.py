@@ -61,7 +61,11 @@ def _file_of(reference: str) -> str:
         module = importlib.import_module(module_name)
     except (ImportError, ValueError):
         return ""
-    target = inspect.unwrap(fn) if (fn := getattr(module, attribute, None)) else None
+    # AN EDGE ONLY WHEN THE ATTRIBUTE RESOLVES. A missing attribute used to fall through to the module's
+    # file, so a declaration naming a deleted or misspelt function still read as answered.
+    if (fn := getattr(module, attribute, None)) is None:
+        return ""
+    target = inspect.unwrap(fn)
     # A FALLBACK LOOP THAT RETURNS ON AN EMPTY CANDIDATE IS NOT A FALLBACK. The first version did,
     # so anything without a `__code__` — `Verdict` is a NamedTuple, not a function — returned ''
     # from the first arm and never reached the module that defines it. Skip an empty candidate;
