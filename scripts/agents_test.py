@@ -589,7 +589,10 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
                     ("field_refused", {"shape": "x"}),
                     ("field_refused", {"shape": "x"}),
                     ("field_verify", {"exit": 1}),
-                    ("field_verify", {"exit": 0, "spared_seconds": 2.5, "duplicate_checks_avoided": 0}),
+                    (
+                        "field_verify",
+                        {"exit": 0, "spared_seconds": 2.5, "ran_seconds": 7.5, "duplicate_checks_avoided": 0},
+                    ),
                 ],
             ),
             (
@@ -816,6 +819,7 @@ def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
             == {
                 "wall_seconds": {"runs": 0, "total": None},
                 "spared_seconds": {"runs": 1, "total": 2.5},
+                "ran_seconds": {"runs": 1, "total": 7.5},
                 "duplicate_checks_avoided": {"runs": 1, "total": 0},
             }
             and lifecycle["joins"]["verify_not_run_gates"] == {"unit_tests": 1, "other": 1}

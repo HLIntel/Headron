@@ -924,6 +924,16 @@ def report(
     wall_seconds = round(time.monotonic() - overall_start, 2) if overall_start is not None else 0.0
     cpu_seconds = round(sum(r.get("seconds") or 0 for r in rows if r.get("verdict") == "PASS"), 2)
     speedup = round(cpu_seconds / max(0.1, wall_seconds), 2) if wall_seconds > 0 else 1.0
+    # THE DENOMINATOR FOR spared_seconds: gate-seconds this run actually spent (PASS and FAIL), so the field
+    # report can say what share of verification time reuse spared, not only how many seconds.
+    ran_seconds = round(
+        sum(
+            r.get("seconds") or 0
+            for r in rows
+            if r.get("verdict") == "PASS" or receipt.check_state(r.get("verdict")) == "FAIL"
+        ),
+        2,
+    )
     telemetry = {
         "wall_seconds": wall_seconds,
         "cpu_seconds": cpu_seconds,
@@ -952,6 +962,7 @@ def report(
                 "input_digest": (binding or {}).get("input_digest"),
                 "wall_seconds": wall_seconds,
                 "spared_seconds": spared,
+                "ran_seconds": ran_seconds,
                 "duplicate_checks_avoided": telemetry["duplicate_checks_avoided"],
             },
         )
