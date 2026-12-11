@@ -155,7 +155,8 @@ def field_summary(streams: list[Path]) -> dict:
         # The gates a run named, by frequency: the failing shapes to write a rule for, and the ones that
         # never run (a coverage gap a clean exit hides). Capped so the summary stays an index, not a log.
         "verify_measurements": {
-            k: _measurement(verifies, k) for k in ("wall_seconds", "spared_seconds", "duplicate_checks_avoided")
+            k: _measurement(verifies, k)
+            for k in ("wall_seconds", "spared_seconds", "ran_seconds", "duplicate_checks_avoided")
         },
         "verify_runs_with_split_gate_lists": len(split),
         "verify_failed_gates": dict(failed_gates.most_common(FIELD_GATE_TOP)),
