@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
-from localtools import find_tool, local_bin_dirs
+from localtools import find_tool, local_bin_dirs, program_identity
 
 TOOL = "headron-localtools-probe"
 HERE = Path(__file__).resolve().parent
@@ -119,6 +119,54 @@ def run_sites_case(top: Path) -> None:
     )
 
 
+def _same_size(folder: Path, name: str, body: bytes) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    made = folder / name
+    made.write_bytes(body)
+    made.chmod(0o755)
+    os.utime(made, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+    return made
+
+
+def symlink_swap_case(top: Path) -> None:
+    """A link repointed at a same-size file with the same mtime is another program: the old path:size:mtime key reused it."""
+    one, two = _same_size(top, "one", b"\x7fELF-one"), _same_size(top, "two", b"\x7fELF-two")
+    link = top / "tool"
+    link.symlink_to(one)
+    before = program_identity(str(link))
+    link.unlink()
+    link.symlink_to(two)
+    _expect(before is not None and before != program_identity(str(link)), True, "a swapped symlink is a new identity")
+
+
+def rewrite_in_place_case(top: Path) -> None:
+    """Same inode, size and restored mtime: only ctime shows the rewrite, so it is in the identity."""
+    tool = _same_size(top, "tool", b"\x7fELF-old")
+    before = program_identity(str(tool))
+    tool.write_bytes(b"\x7fELF-new")
+    os.utime(tool, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
+    _expect(before != program_identity(str(tool)), True, "a rewrite that keeps size and mtime is a new identity")
+
+
+def interpreter_and_shim_case(top: Path) -> None:
+    """A script's interpreter is part of what runs; a shim, direct or behind `env`, has no identity."""
+    interpreter = _same_size(top / "bin", "interp", b"\x7fELF-interp")
+    script = _same_size(top, "script", f"#!{interpreter}\n".encode())
+    before = program_identity(str(script))
+    interpreter.write_bytes(b"\x7fELF-INTERP")
+    _expect(before != program_identity(str(script)), True, "a rebuilt interpreter changes its script's identity")
+    shim = _same_size(top / "shims", "python9", b"#!/bin/sh\nexec real\n")
+    _expect(program_identity(str(shim)), None, "a shims/ launcher has no identity")
+    behind = _same_size(top, "behind", b"#!/usr/bin/env -S python9 -u\n")
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = f"{shim.parent}{os.pathsep}{saved}"
+    try:
+        _expect(program_identity(str(behind)), None, "a script run through env and a shim has no identity")
+    finally:
+        os.environ["PATH"] = saved
+    _expect(program_identity(str(top / "absent")), None, "an unreadable program has no identity")
+
+
 def run(module: ModuleType | None) -> None:
     for case in (
         untracked_install_wins_case,
@@ -128,6 +176,9 @@ def run(module: ModuleType | None) -> None:
         case_variant_refused_case,
         no_repository_refused_case,
         run_sites_case,
+        symlink_swap_case,
+        rewrite_in_place_case,
+        interpreter_and_shim_case,
     ):
         with tempfile.TemporaryDirectory(prefix="localtools-") as directory:
             case(Path(directory).resolve())
@@ -135,4 +186,4 @@ def run(module: ModuleType | None) -> None:
 
 if __name__ == "__main__":
     run(None)
-    print("localtools: 7 cases pass")
+    print("localtools: 10 cases pass")

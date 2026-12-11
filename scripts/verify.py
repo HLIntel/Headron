@@ -37,7 +37,8 @@ import receipt
 import refusal
 import resilience
 from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
-from localtools import find_tool
+from localtools import dependency_digest as _dependency_digest
+from localtools import find_tool, program_identity
 from mind_verifier import finish_verify_receipt, policy_of
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 
@@ -108,33 +109,9 @@ def proof_scope(gate: dict, tree: str, root: Path = ROOT, scoped: bool = True) -
     return f"inputs:{_digest(root, names)}"
 
 
-DEPENDENCY_LOCK_FILES = (
-    "scripts/requirements.lock.txt",
-    "uv.lock",
-    "pyproject.toml",
-    "poetry.lock",
-    "Pipfile.lock",
-    "package-lock.json",
-    "pnpm-lock.yaml",
-    "yarn.lock",
-    "bun.lock",
-    "Cargo.lock",
-    "go.sum",
-)
-
-
-def _dependency_digest(root: Path = ROOT) -> str:
-    """Digest of the dependency lock file and toolchain config for cache invalidation across polyglot ecosystems."""
-    digest = hashlib.sha256()
-    for lock_name in DEPENDENCY_LOCK_FILES:
-        lock_path = root / lock_name
-        if lock_path.is_file():
-            digest.update(lock_name.encode() + b"\0" + lock_path.read_bytes() + b"\0")
-    return digest.hexdigest()
-
-
-def gate_key(gate: dict, root: Path = ROOT) -> str:
+def gate_key(gate: dict, root: Path = ROOT) -> str | None:
     """A gate's identity for reuse: id, argv, mutates, and the environment its program resolves in.
+    None when the program is a shim (localtools.program_identity): nothing is REUSED or written under it.
 
     WHY (3.47.0). Byte-identical inputs on another interpreter or with an upgraded tool are a new
     measurement, so evidence from one environment is never REUSED in another; it is re-run instead.
@@ -148,6 +125,9 @@ def gate_key(gate: dict, root: Path = ROOT) -> str:
     WHY THE RUNNING INTERPRETER. run_gate runs "python" as sys.executable, so that program is the identity,
     not whatever `which python` finds, and sys.prefix tells two venvs on one base interpreter apart."""
     program = str((gate.get("argv") or [""])[0])
+    identity = _program_identity(sys.executable if program == "python" else find_tool(program, root) or program)
+    if identity is None:
+        return None
     seen = {
         "id": gate.get("id"),
         "argv": gate.get("argv"),
@@ -155,7 +135,7 @@ def gate_key(gate: dict, root: Path = ROOT) -> str:
         "python": sys.version,
         "platform": sys.platform,
         "machine": os.uname().machine if hasattr(os, "uname") else "",
-        "program": _program_identity(sys.executable if program == "python" else find_tool(program, root) or program),
+        "program": identity,
         "prefix": sys.prefix,
         "env": {name: os.environ.get(name) for name in gate.get("env") or []},
         "deps": _dependency_digest(root),
@@ -165,13 +145,10 @@ def gate_key(gate: dict, root: Path = ROOT) -> str:
     return hashlib.sha256(json.dumps(seen, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _program_identity(name: str) -> str:
-    """A program's resolved path and size+mtime: an upgrade in place changes it without a version call."""
+def _program_identity(name: str) -> str | None:
+    """What runs as name (localtools.program_identity): "missing" when nothing resolves, None for a shim."""
     found = shutil.which(name)
-    if not found:
-        return "missing"
-    stat = os.stat(found)
-    return f"{os.path.realpath(found)}:{stat.st_size}:{stat.st_mtime_ns}"
+    return program_identity(found) if found else "missing"
 
 
 def _evidence_path():
@@ -187,7 +164,7 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
     except (OSError, json.JSONDecodeError):
         return {}
     rows = saved.get("rows") if isinstance(saved, dict) and saved.get("schema") == EVIDENCE_SCHEMA else None
-    keys = {gate_key(g, root): g for g in gates}
+    keys = {key: g for g in gates if (key := gate_key(g, root))}
     if not isinstance(rows, dict):
         return {}
     return {
@@ -838,14 +815,14 @@ def main(argv: list[str]) -> int:
         str(gate["id"]): saved[key]
         | {"verdict": "REUSED", "why": "this tree, argv and environment PASSED before; --fresh re-measures"}
         for key, gate in zip(keys, gates, strict=True)
-        if key in saved
+        if key is not None and key in saved
     }
     jobs = _jobs(argv)
     rows: list[dict[str, Any]] = run_declared_gates(gates, tree_root, jobs, reused, on_row=on_row)
     proven = {
         k: g | r | {"scope": proof_scope(g, tree), "measured_tree": tree}
         for k, g, r in zip(keys, gates, rows, strict=True)
-        if r["verdict"] == "PASS"
+        if r["verdict"] == "PASS" and k is not None
     }
     passed = saved | proven
     measured = any(r["verdict"] != "REUSED" for r in rows)
