@@ -22,7 +22,7 @@
     <a href="docs/CONSUMING.md#any-mcp-client">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
-    <a href="https://headron.tech/harness.html">Harness</a>
+    <a href="https://headron.tech/harness.html">Workspace</a>
   </p>
 </div>
 
@@ -51,7 +51,7 @@ Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). [Evidence](#recorded-re
 
 <p align="center">
   <img src="docs/media/headron-proof-flow.svg" width="900"
-       alt="CLI, MCP, Mind API and Harness reach one verification layer: contract, named check outcomes, weakening guard, then an evidence receipt a consumer re-verifies.">
+       alt="CLI, MCP, Mind API and Workspace reach one verification layer: contract, named check outcomes, weakening guard, then an evidence receipt a consumer re-verifies.">
 </p>
 
 <!-- END generated: proof-flow -->

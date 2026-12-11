@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img" aria-labelledby="title desc">
   <title id="title">Headron: from task to evidence</title>
-  <desc id="desc">Four doors (CLI, MCP, Mind API, Harness) reach one verification layer. A contract names what a file owes, checks report PASS, FAIL, SKIP, NOT RUN or REUSED, and a weakening guard judges any diff that removes enforcement against the base. The result is a receipt binding each check to its evidence by digest, which a consumer re-verifies before acting.</desc>
+  <desc id="desc">Four doors (CLI, MCP, Mind API, Workspace) reach one verification layer. A contract names what a file owes, checks report PASS, FAIL, SKIP, NOT RUN or REUSED, and a weakening guard judges any diff that removes enforcement against the base. The result is a receipt binding each check to its evidence by digest, which a consumer re-verifies before acting.</desc>
   <defs>
     <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#070b1a"/><stop offset="1" stop-color="#0b1430"/></linearGradient>
     <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0 9 4.5 0 9Z" fill="#8fa6c8"/></marker>
@@ -35,7 +35,7 @@
     <rect class="door" x="618" y="118" width="252" height="74" rx="12"/>
     <text class="doorname" x="640" y="150">Mind API</text><text class="doorcmd" x="640" y="174">optional hosted verifier</text>
     <rect class="door" x="900" y="118" width="252" height="74" rx="12"/>
-    <text class="doorname" x="922" y="150">Harness</text><text class="doorcmd" x="922" y="174">workspace on the public core</text>
+    <text class="doorname" x="922" y="150">Workspace</text><text class="doorcmd" x="922" y="174">local app on the public core</text>
   </g>
   <path class="line" d="M174 192v22q0 12 12 12H588q12 0 12 12v14" marker-end="url(#arrow)"/>
   <path class="line" d="M456 192v34"/>
