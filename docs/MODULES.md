@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-172 modules and 530 imports between them, read from the source; 97 test modules are left out of the rows. `atlascore` is left out of the imports column, because 117 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 77 rows are the modules at least 2 others use; the other 95, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+172 modules and 531 imports between them, read from the source; 97 test modules are left out of the rows. `atlascore` is left out of the imports column, because 117 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 77 rows are the modules at least 2 others use; the other 95, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -27,13 +27,13 @@
 | [abtest](../scripts/abtest.py) | Does the atlas actually help a model? Three… | 5 | agentpolicy, contextcost, providers, resilience, testgroups | [agent_test](../scripts/agent_test.py), [bounds_test](../scripts/bounds_test.py) +1 |
 | [agentaudit](../scripts/agentaudit.py) | The audit stream: a hash chain, not a log | 5 |  | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +2 |
 | [decide](../scripts/decide.py) | Compiled decision table engine — the System… | 5 |  | [decide_test](../scripts/decide_test.py), [reflex_test](../scripts/reflex_test.py) |
+| [localtools](../scripts/localtools.py) | The tool a project installed for itself,… | 5 |  | [localtools_test](../scripts/localtools_test.py) |
 | [obligations](../scripts/obligations.py) | Task Obligation Ledger: a task's… | 5 | agentpolicy, gateplace, headronlang | [microprogram_test](../scripts/microprogram_test.py), [receiptsign_test](../scripts/receiptsign_test.py) +1 |
 | [agents](../scripts/agents.py) | Which agent sessions are live on this… | 4 | agentaudit, atomicfile, fieldstats, runtime | [agents_test](../scripts/agents_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +2 |
 | [calculation](../scripts/calculation.py) | Shared result and refusal contract for… | 4 | computation_contract, effects, microresult, receipt | [computation_receipt_test](../scripts/computation_receipt_test.py) |
 | [consumergates](../scripts/consumergates.py) | Consumer gate discovery, shared by landing… | 4 | consumerimpact, verifyinputs | [consumer_test](../scripts/consumer_test.py) |
 | [gaterunner](../scripts/gaterunner.py) | Bounded process capture shared by… | 4 |  | [gaterunner_test](../scripts/gaterunner_test.py), [readiness_test](../scripts/readiness_test.py) |
 | [graph](../scripts/graph.py) | Knowledge graph module — pointers, links,… | 4 | claims, exrun | [decide_test](../scripts/decide_test.py), [microprogram_test](../scripts/microprogram_test.py) |
-| [localtools](../scripts/localtools.py) | The tool a project installed for itself,… | 4 |  | [localtools_test](../scripts/localtools_test.py) |
 | [microresult](../scripts/microresult.py) | The answer every microprogram step gives:… | 4 |  | [cilocal_test](../scripts/cilocal_test.py) |
 | [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 4 | receipt, resilience | [mcp_apps_test](../scripts/mcp_apps_test.py), [mind_action_test](../scripts/mind_action_test.py) +1 |
 | [polyglot_boundary](../scripts/polyglot_boundary.py) | Discover contract artifacts without… | 4 |  | [polyglot_test](../scripts/polyglot_test.py) |
@@ -48,7 +48,7 @@
 | [cidrift](../scripts/cidrift.py) | Drift guard: every script CI runs is a… | 3 | cipipeline | [cilocal_test](../scripts/cilocal_test.py) |
 | [cipipeline](../scripts/cipipeline.py) | Headron's CI, declared in Python: every job,… | 3 | micrograph | [cilocal_test](../scripts/cilocal_test.py) |
 | [claims](../scripts/claims.py) | Claims: what Headron believes, the evidence… | 3 |  | [claims_test](../scripts/claims_test.py) |
-| [crosscache](../scripts/crosscache.py) | Cross-session execution cache and task DAG… | 3 | agentpolicy, atomicfile, safeedit | [crosscache_test](../scripts/crosscache_test.py) |
+| [crosscache](../scripts/crosscache.py) | Cross-session execution cache and task DAG… | 3 | agentpolicy, atomicfile, localtools, safeedit | [crosscache_test](../scripts/crosscache_test.py) |
 | [entryglance](../scripts/entryglance.py) | Shared first-glance facts for entry pages… | 3 |  |  |
 | [gitobject](../scripts/gitobject.py) | Git's object identity, computed in this… | 3 |  | [gitobject_test](../scripts/gitobject_test.py) |
 | [impact](../scripts/impact.py) | The runtime test-impact map: which… | 3 | atomicfile, importgraph, safeedit, testgroups | [atlas_rules_test](../scripts/atlas_rules_test.py), [impact_test](../scripts/impact_test.py) |

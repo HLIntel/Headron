@@ -10,16 +10,27 @@ inside a git repository, and only when git tracks nothing that is the same direc
 came from this machine's own install. The comparison is by file identity, not by name: on a case-folding disk
 a tracked Node_Modules IS node_modules. gradlew and mvnw are always tracked, so they are not handled here.
 
-proves: a project-local tool is found first, and a tracked directory is never trusted
-does_not_prove: that the local copy matches the lockfile, or anything about Windows Scripts directories
-closed_by: localtools_test.py, which plants a tracked directory, a tracked symlink and a case-variant name
+IDENTITY: a cache that reuses a gate's PASS must know the program is the same one. program_identity names a
+file by realpath, device, inode, size, mtime and ctime: a swapped symlink changes the realpath, and a rewrite
+that keeps size and mtime still moves ctime. A script's interpreter is part of what runs, so one shebang level
+folds in. A version-manager shim (pyenv, asdf, mise, rustup, the macOS /usr/bin stubs) picks its program at run
+time from state no path shows, so it has no identity: None, and a caller caches nothing under it.
+
+proves: a project-local tool is found first, and a tracked directory is never trusted; a moved, swapped or
+  rewritten program, or a changed lockfile, is a new identity; a shim has none
+does_not_prove: that the local copy matches the lockfile, anything about Windows Scripts directories, or
+  what a program loads at run time beyond its first interpreter
+closed_by: localtools_test.py, which plants a tracked directory, a tracked symlink and a case-variant name,
+  swaps a symlink, rewrites a file in place and plants a shim
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from atlascore import ls_files
@@ -61,3 +72,77 @@ def find_tool(name: str, start: Path | str | None = None) -> str | None:
     """Where name runs from for a file or directory at start: its project's copy, else PATH's, else None."""
     local = local_bin_dirs(Path(start) if start else Path.cwd())
     return shutil.which(name, path=os.pathsep.join([*map(str, local), os.environ.get("PATH", os.defpath)]))
+
+
+DEPENDENCY_LOCK_FILES = (
+    "scripts/requirements.lock.txt",
+    "uv.lock",
+    "pyproject.toml",
+    "poetry.lock",
+    "Pipfile.lock",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "bun.lock",
+    "Cargo.lock",
+    "go.sum",
+)
+
+
+def dependency_digest(root: Path) -> str:
+    """Digest of the lock files and toolchain config under root: a gate that passes on one dependency set may fail on another."""
+    digest = hashlib.sha256()
+    for lock_name in DEPENDENCY_LOCK_FILES:
+        lock_path = root / lock_name
+        if lock_path.is_file():
+            digest.update(lock_name.encode() + b"\0" + lock_path.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def _is_shim(real: str, stat: os.stat_result) -> bool:
+    """A launcher that chooses its program at run time, read from its path alone: no subprocess, no install prompt."""
+    place = Path(real)
+    if place.parent.name == "shims" or place.name == "rustup":
+        return True
+    # macOS /usr/bin developer stubs are one hard-linked binary (xcode-select picks the tool); a real /usr/bin tool has nlink 1.
+    return sys.platform == "darwin" and place.parent == Path("/usr/bin") and stat.st_nlink > 1
+
+
+def _interpreter(real: str) -> str | None:
+    """The program a script's shebang runs, `env` resolved on PATH; None for a binary or an unreadable file."""
+    try:
+        with open(real, "rb") as handle:
+            head = handle.read(256)
+    except OSError:
+        return None
+    if not head.startswith(b"#!"):
+        return None
+    words = head[2:].split(b"\n", 1)[0].decode("utf-8", "replace").split()
+    if words and Path(words[0]).name == "env":
+        words = [word for word in words[1:] if not word.startswith("-") and "=" not in word]
+        return shutil.which(words[0]) if words else None
+    return words[0] if words else None
+
+
+def _file_identity(path: str) -> tuple[str, str] | None:
+    """(realpath, identity) of one file, or None for a shim or a file that cannot be read."""
+    try:
+        real = os.path.realpath(path)
+        stat = os.stat(real)
+    except OSError:
+        return None
+    if _is_shim(real, stat):
+        return None
+    return real, f"{real}:{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}"
+
+
+def program_identity(path: str) -> str | None:
+    """What runs when path runs: the file and, for a script, its interpreter. None = no identity, cache nothing."""
+    own = _file_identity(path)
+    if own is None:
+        return None
+    interpreter = _interpreter(own[0])
+    if interpreter is None:
+        return own[1]
+    under = _file_identity(interpreter)
+    return None if under is None else f"{own[1]}|{under[1]}"

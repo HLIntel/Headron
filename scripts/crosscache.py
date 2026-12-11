@@ -2,12 +2,13 @@
 
 proves: a gate whose contract, inputs, code, command binary and interpreter are unchanged between sessions
   or task checkpoints reuses validated results without re-executing; an invalidated input, a modified
-  contract, a moved or rebuilt command binary (argv[0]) or another interpreter or platform re-runs; the cross-session cache lives in
+  contract, a moved, swapped or rebuilt command binary (argv[0]) or its shebang interpreter, a changed lockfile,
+  or another interpreter or platform re-runs; a version-manager shim caches nothing; the cross-session cache lives in
   the target repository's untracked git metadata — linked worktree and bare clone included — and never
   enters the repository tree; concurrent writers serialize on a sidecar lock rather than lose entries
 does_not_prove: that an external network resource has not changed when a gate does not declare it;
-  that the tool behind a wrapper (`uv run`, `npx`, `python -m`) is unchanged — only argv[0] is identified;
-  that environment variables or lockfiles are unchanged — they are not in the key;
+  that the tool behind a wrapper (`uv run`, `npx`, `python -m`) is unchanged — argv[0] and one shebang level
+  are identified, not what they load; that environment variables are unchanged — they are not in the key;
   that writers on separate machines coordinate — the lock is per host
 closed_by: crosscache_test.py
 """
@@ -27,6 +28,7 @@ from typing import Any
 
 import atomicfile
 from atlascore import ROOT, resolved_once, text_of
+from localtools import dependency_digest, program_identity
 from safeedit import _git_path
 
 SCHEMA = 2
@@ -67,33 +69,41 @@ def environment_digest() -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def toolchain_identity(command: Sequence[str] | None) -> str:
-    """Digest of the toolchain a gate would run: the resolved binary's identity, then the exact argv.
+def toolchain_identity(command: Sequence[str] | None) -> str | None:
+    """Digest of the toolchain a gate would run: the resolved program's identity, then the exact argv.
 
     An unresolved command is hashed as itself rather than folded into one literal: two different
     missing tools are two different facts, and installing either must invalidate what its absence minted.
+    None for a shim (localtools.program_identity): what it runs is chosen at run time, so nothing is cached.
     """
     if not command:
         return "undeclared"
     exe = shutil.which(str(command[0]))
-    probe = "unresolved"
-    if exe is not None:
-        with contextlib.suppress(FileNotFoundError):
-            meta = Path(exe).stat()
-            probe = f"{exe}:{meta.st_size}:{meta.st_mtime_ns}"
+    probe = program_identity(exe) if exe is not None else "unresolved"
+    if probe is None:
+        return None
     return hashlib.sha256(f"{probe}:{shlex.join(command)}".encode("utf-8")).hexdigest()
 
 
 def compute_node_key(
-    contract_hash: str, gate: str, tree: str, inputs_digest: str | None = None, command: Sequence[str] | None = None
-) -> str:
-    """A deterministic key for a task node: contract, gate, tree or inputs scope, toolchain, environment.
+    contract_hash: str,
+    gate: str,
+    tree: str,
+    inputs_digest: str | None = None,
+    command: Sequence[str] | None = None,
+    repo: Path = ROOT,
+) -> str | None:
+    """A deterministic key for a task node: contract, gate, tree or inputs scope, toolchain, lockfiles, environment.
 
     The toolchain and environment are PART OF THE IDENTITY, not a post-hoc check: a result minted
     under another binary or interpreter is not the same fact, and a key that ignores them reuses it anyway.
+    None when the toolchain has no identity: such a node is never read from or written to the cache.
     """
+    toolchain = toolchain_identity(command)
+    if toolchain is None:
+        return None
     scope = inputs_digest or tree
-    raw = f"{contract_hash}:{gate}:{scope}:{toolchain_identity(command)}:{environment_digest()}"
+    raw = f"{contract_hash}:{gate}:{scope}:{toolchain}:{dependency_digest(repo)}:{environment_digest()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -156,9 +166,10 @@ def get_cached_node(
     command: Sequence[str] | None = None,
 ) -> dict[str, Any] | None:
     """Retrieve validated gate execution from the cross-session cache if one exists."""
-    cache = _read_cache(repo)
-    key = compute_node_key(contract_hash, gate, tree, inputs_digest, command)
-    entry = cache.get("entries", {}).get(key)
+    key = compute_node_key(contract_hash, gate, tree, inputs_digest, command, repo)
+    if key is None:
+        return None
+    entry = _read_cache(repo).get("entries", {}).get(key)
     # A hit is a row that RAN and passed under this gate: a row that never ran proves nothing.
     if (
         isinstance(entry, dict)
@@ -180,12 +191,13 @@ def put_cached_node(
     command: Sequence[str] | None = None,
 ) -> None:
     """Store a passing gate result in the cross-session cache, stamped with the identity it was minted under."""
-    if row.get("exit_code") != 0 or not row.get("ran"):
+    key = compute_node_key(contract_hash, gate, tree, inputs_digest, command, repo)
+    if key is None or row.get("exit_code") != 0 or not row.get("ran"):
         return
     with _locked(repo):
         cache = _read_cache(repo)
         entries = cache.setdefault("entries", {})
-        entries[compute_node_key(contract_hash, gate, tree, inputs_digest, command)] = {
+        entries[key] = {
             "gate": gate,
             "exit_code": 0,
             "ran": True,

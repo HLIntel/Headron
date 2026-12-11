@@ -517,6 +517,13 @@ def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> 
         verify._program_identity, verify.sys.prefix = real_identity, real_prefix
     if set(asked) != {verify.sys.executable} or here == there:
         raise SystemExit(f"FAIL gate_key asked about {asked}, venv told apart={here != there}")
+    try:
+        verify._program_identity = lambda name: None  # a shim: what runs is chosen at run time
+        shimmed = verify.gate_key(gate)
+    finally:
+        verify._program_identity = real_identity
+    if shimmed is not None:
+        raise SystemExit(f"FAIL gate_key keyed a shim, so its PASS could be REUSED: {shimmed}")
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
         k0 = verify._dependency_digest(root)

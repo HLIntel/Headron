@@ -957,7 +957,7 @@ def land_reuse_cases() -> None:
     verify._evidence_path = lambda: store
     try:
 
-        def proven(rows: list[dict]) -> dict[str, dict]:
+        def proven(rows: list[dict]) -> dict[str | None, dict]:
             tree = verify.input_digest(tmp)  # the landing's strict whole-tree scope, as branchstate reads it
             return {
                 verify.gate_key(g, tmp): {

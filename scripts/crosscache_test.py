@@ -202,6 +202,19 @@ def test_cache_identity_provenance() -> None:
             assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
         finally:
             crosscache.environment_digest = minted_under
+        # A lockfile change is another dependency set: the PASS minted before it is not reused
+        (repo / "uv.lock").write_text("locked-2\n")
+        assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
+        # A shim chooses its program at run time: no key, nothing read, nothing written
+        shim = repo / "shims" / "python9"
+        shim.parent.mkdir()
+        shim.write_text("#!/bin/sh\n")
+        shim.chmod(0o755)
+        before = crosscache.cache_path(repo).read_bytes()
+        assert crosscache.compute_node_key("h", "g", "t", command=[str(shim)]) is None
+        crosscache.put_cached_node("h", "g", "t", {"ran": True, "exit_code": 0}, repo=repo, command=[str(shim)])
+        assert crosscache.cache_path(repo).read_bytes() == before
+        assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=[str(shim)]) is None
 
         # A cache minted under the previous schema is not read as valid
         stale = {"schema": 1, "entries": {key_one: {"gate": "g", "exit_code": 0, "ran": True}}}
