@@ -57,6 +57,7 @@ from atlascore import (  # noqa: E402
     worktree,
 )
 from verifyinputs import undecided_exit  # noqa: E402 — one reader of enforcement/undecided_exits for both runners
+from atlasindex import STORE as INDEX_STORE  # noqa: E402
 
 TIMEOUT = 120
 # A break every check-only command must refuse: an unclosed bracket is invalid in every routed language.
@@ -95,10 +96,17 @@ def _listing(folder: Path) -> set[str]:
     """Every file under `folder`, recursively: a .pyc written into an EXISTING __pycache__ is litter too."""
     if folder == resolved_once(ROOT):
         return {str(p.name) for p in folder.glob("*") if p.is_file() and p.name != ".DS_Store"}
+    # THE SEARCH INDEX IS A SHARED CACHE, NOT LITTER (3.66.1): a fresh CI clone builds .agent/index on its
+    # first search, and a concurrent gate did so while `jq empty` checked .agent/bootstrap.json, so the
+    # build was blamed on jq. No check writes the store; its writer is atlasindex.build alone.
+    store = resolved_once(ROOT) / INDEX_STORE
     return {
         str(p.relative_to(folder))
         for p in folder.rglob("*")
-        if p.is_file() and ".git" not in p.relative_to(folder).parts and p.name != ".DS_Store"
+        if p.is_file()
+        and ".git" not in p.relative_to(folder).parts
+        and p.name != ".DS_Store"
+        and not p.is_relative_to(store)
     }
 
 
