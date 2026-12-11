@@ -142,7 +142,7 @@ skip-magic-trailing-comma = true
 # THE PACK'S DECLARED TYPE CHECKER, RUN ON ITS OWN TREE (3.54.0): gate `typecheck`. Standard mode, the
 # same files the lint gate reads plus fuzz/. Zero errors, no baseline: fix the type, never silence it.
 include = ["scripts", "examples", "fuzz", "benchmarks"]
-pythonVersion = "3.12"
+pythonVersion = "3.11"
 typeCheckingMode = "standard"
 reportMissingModuleSource = false
 reportMissingParameterType = "error"
