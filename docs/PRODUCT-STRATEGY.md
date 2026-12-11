@@ -4,7 +4,7 @@
 
 Headron is an open-source verification foundation for AI-assisted engineering. It provides local verification, contracts, receipts, agent integrations, and a read-only MCP interface. The local core does not require an account.
 
-Headron Harness is a separate workspace and runtime that can consume the public core. Mind API is a separate hosted service intended to provide verification planning to supported clients. Planned capabilities are not evidence that a service or integration is available; consult the [public site](https://headron.tech/) for current product information.
+Headron Workspace is a separate desktop app and runtime that can consume the public core. Mind API is a separate hosted service intended to provide verification planning to supported clients. Planned capabilities are not evidence that a service or integration is available; consult the [public site](https://headron.tech/) for current product information.
 
 ## Open-core boundary
 
@@ -16,7 +16,7 @@ The platform separates open-source engine capabilities from private hosted and e
 | Evidence & receipts | Tamper-evident receipts and signature validators | Cross-repository audit retention |
 | Agent connectivity | Local MCP server, CLI, and client protocol schemas | Hosted Mind planning and quota metering |
 | GitHub integration | GitHub Action and GitHub App integration layer | Hosted webhook worker, private keys, and installation token vault |
-| Coordination & UI | None (headless and non-interactive) | Headron Harness (multi-repo workspace and approvals) |
+| Coordination & UI | None (headless and non-interactive) | Headron Workspace (multi-repo workspace and approvals) |
 
 Rule of thumb: anything that runs on the user's machine or defines an open format is open source. Anything that requires a long-lived secret, billing, tenant isolation, or managed infrastructure is private.
 
@@ -25,7 +25,7 @@ Rule of thumb: anything that runs on the user's machine or defines an open forma
 The platform organizes capabilities into five distinct modules:
 
 1. **Headron Core (`headron-core`):** Deterministic verification engine, contract evaluator, change-class gating, and mutation defense.
-2. **Headron Harness (`headron-harness`):** Agent coordination workspace, execution telemetry, human-in-the-loop approvals, and multi-repo orchestration.
+2. **Headron Workspace (`headron-harness`):** Agent coordination workspace, execution telemetry, human-in-the-loop approvals, and multi-repo orchestration.
 3. **Headron Mind (`headron-mind`):** Contextual intelligence, graph planning, risk projection, and execution optimization.
 4. **Headron Proof (`headron-proof`):** Tamper-evident execution receipts, cryptographic proof chaining, and policy certificates.
 5. **Headron Connect (`headron-connect`):** Unified gateway across MCP, CLI, REST API, GitHub Apps, and OAuth.
