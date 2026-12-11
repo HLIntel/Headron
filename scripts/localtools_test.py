@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 
-from localtools import find_tool, local_bin_dirs, program_identity
+from localtools import SHEBANG_DEPTH, find_tool, local_bin_dirs, program_identity
 
 TOOL = "headron-localtools-probe"
 HERE = Path(__file__).resolve().parent
@@ -167,6 +167,45 @@ def interpreter_and_shim_case(top: Path) -> None:
     _expect(program_identity(str(top / "absent")), None, "an unreadable program has no identity")
 
 
+def shebang_chain_case(top: Path) -> None:
+    """Every interpreter a script stands on is in its identity; a cycle is none; depth 0 and 1 keep their format."""
+    sh = _same_size(top / "bin", "sh9", b"\x7fELF-sh")
+    elixir = _same_size(top / "bin", "elixir9", f"#!{sh}\n".encode())
+    mix = _same_size(top, "mix9", b"#!/usr/bin/env elixir9\n")
+    saved = os.environ["PATH"]
+    os.environ["PATH"] = f"{sh.parent}{os.pathsep}{saved}"
+    try:
+        chain = program_identity(str(mix))
+        _expect(chain is not None and chain.count("|"), 2, "a two-level chain names all three files")
+        sh.write_bytes(b"\x7fELF-SH")
+        _expect(
+            chain != program_identity(str(mix)),
+            True,
+            "a rebuilt second-level interpreter changes the script's identity",
+        )
+    finally:
+        os.environ["PATH"] = saved
+    _expect(program_identity(str(sh)), f"{sh}:{_stat_key(sh)}", "a binary's identity format is unchanged")
+    _expect(
+        program_identity(str(elixir)),
+        f"{elixir}:{_stat_key(elixir)}|{sh}:{_stat_key(sh)}",
+        "a one-level script's format is unchanged",
+    )
+    ping, pong = top / "ping", top / "pong"
+    ping.write_bytes(f"#!{pong}\n".encode())
+    pong.write_bytes(f"#!{ping}\n".encode())
+    _expect(program_identity(str(ping)), None, "a shebang cycle has no identity")
+    tower = sh
+    for level in range(SHEBANG_DEPTH + 1):
+        tower = _same_size(top / "tower", f"t{level}", f"#!{tower}\n".encode())
+    _expect(program_identity(str(tower)), None, "a chain past SHEBANG_DEPTH has no identity")
+
+
+def _stat_key(path: Path) -> str:
+    st = os.stat(path)
+    return f"{st.st_dev}:{st.st_ino}:{st.st_size}:{st.st_mtime_ns}:{st.st_ctime_ns}"
+
+
 def run(module: ModuleType | None) -> None:
     for case in (
         untracked_install_wins_case,
@@ -179,6 +218,7 @@ def run(module: ModuleType | None) -> None:
         symlink_swap_case,
         rewrite_in_place_case,
         interpreter_and_shim_case,
+        shebang_chain_case,
     ):
         with tempfile.TemporaryDirectory(prefix="localtools-") as directory:
             case(Path(directory).resolve())
@@ -186,4 +226,4 @@ def run(module: ModuleType | None) -> None:
 
 if __name__ == "__main__":
     run(None)
-    print("localtools: 10 cases pass")
+    print("localtools: 11 cases pass")

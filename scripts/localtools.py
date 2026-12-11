@@ -12,14 +12,16 @@ a tracked Node_Modules IS node_modules. gradlew and mvnw are always tracked, so 
 
 IDENTITY: a cache that reuses a gate's PASS must know the program is the same one. program_identity names a
 file by realpath, device, inode, size, mtime and ctime: a swapped symlink changes the realpath, and a rewrite
-that keeps size and mtime still moves ctime. A script's interpreter is part of what runs, so one shebang level
-folds in. A version-manager shim (pyenv, asdf, mise, rustup, the macOS /usr/bin stubs) picks its program at run
+that keeps size and mtime still moves ctime. A script's interpreter is part of what runs, so the whole shebang
+chain folds in (mix > elixir > sh: a rewritten elixir is a new mix), up to SHEBANG_DEPTH; a cycle or a deeper
+chain has no identity. A version-manager shim (pyenv, asdf, mise, rustup, the macOS /usr/bin stubs) picks its program at run
 time from state no path shows, so it has no identity: None, and a caller caches nothing under it.
 
 proves: a project-local tool is found first, and a tracked directory is never trusted; a moved, swapped or
-  rewritten program, or a changed lockfile, is a new identity; a shim has none
+  rewritten program, any interpreter under it, or a changed lockfile, is a new identity; a shim has none
 does_not_prove: that the local copy matches the lockfile, anything about Windows Scripts directories, or
-  what a program loads at run time beyond its first interpreter
+  what a program loads or imports at run time (a console script's upgraded dependency changes neither the
+  script nor its interpreter), or a script handed to an interpreter as an argument
 closed_by: localtools_test.py, which plants a tracked directory, a tracked symlink and a case-variant name,
   swaps a symlink, rewrites a file in place and plants a shim
 """
@@ -136,13 +138,19 @@ def _file_identity(path: str) -> tuple[str, str] | None:
     return real, f"{real}:{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}"
 
 
+SHEBANG_DEPTH = 4  # interpreters a script may stand on; the deepest seen on a dev PATH is 2 (mix > elixir > sh)
+
+
 def program_identity(path: str) -> str | None:
-    """What runs when path runs: the file and, for a script, its interpreter. None = no identity, cache nothing."""
-    own = _file_identity(path)
-    if own is None:
-        return None
-    interpreter = _interpreter(own[0])
-    if interpreter is None:
-        return own[1]
-    under = _file_identity(interpreter)
-    return None if under is None else f"{own[1]}|{under[1]}"
+    """What runs when path runs: the file and every interpreter its shebang chain stands on, joined by "|".
+    None = no identity, cache nothing: a shim or unreadable link anywhere, or a chain past SHEBANG_DEPTH (a cycle
+    never ends, so it is one)."""
+    parts: list[str] = []
+    current: str | None = path
+    while current is not None and len(parts) <= SHEBANG_DEPTH:
+        own = _file_identity(current)
+        if own is None:
+            return None
+        parts.append(own[1])
+        current = _interpreter(own[0])
+    return "|".join(parts) if current is None else None
