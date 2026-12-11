@@ -158,12 +158,28 @@ jobs:
           # THE RELEASE IS THIS STEP'S PRECONDITION, SO THIS STEP OWNS IT. Measured at 2.27.0: the
           # tag was pushed by branchstate --sync, no release existed, and upload failed with "release
           # not found" — v2.8.0 had only worked because that release was created by hand first.
-          gh release view "${TAG}" >/dev/null 2>&1 || \
-            gh release create "${TAG}" --verify-tag --generate-notes --title "${TAG}"
-          gh release upload "${TAG}" \
-            "${ARTIFACT}" "${ARTIFACT}.sha256" "${ARTIFACT}.intoto.jsonl" \
-            "${ARTIFACT}.spdx.json" \
-            "${TREE}" "${TREE}.sha256" "${SKILL}" "${SKILL}.sha256" --clobber
+          # IMMUTABLE RELEASES: a published release takes no new asset and its tag never moves. So the
+          # release is created as a draft, filled, and only then published. A published release is
+          # finished: a rerun that finds every asset is a no-op, and one missing an asset fails here,
+          # because the fix is a patch release, never an edit of a shipped one.
+          assets=("${ARTIFACT}" "${ARTIFACT}.sha256" "${ARTIFACT}.intoto.jsonl" "${ARTIFACT}.spdx.json"
+                  "${TREE}" "${TREE}.sha256" "${SKILL}" "${SKILL}.sha256")
+          draft="$(gh release view "${TAG}" --json isDraft -q .isDraft 2>/dev/null || echo absent)"
+          if [ "${draft}" = absent ]; then
+            gh release create "${TAG}" --verify-tag --generate-notes --title "${TAG}" --draft
+            draft=true
+          fi
+          if [ "${draft}" = false ]; then
+            have="$(gh release view "${TAG}" --json assets -q '.assets[].name')"
+            missing=0
+            for a in "${assets[@]}"; do
+              grep -qxF "$(basename "$a")" <<<"${have}" || { echo "::error::${TAG} is published without $(basename "$a"); cut a patch release"; missing=$((missing + 1)); }
+            done
+            echo "${TAG}: published, ${#assets[@]} assets checked, ${missing} missing"
+            exit "$(( missing > 0 ))"
+          fi
+          gh release upload "${TAG}" "${assets[@]}" --clobber
+          gh release edit "${TAG}" --draft=false
 
   # Preserve the existing index package as a secondary release channel.
   # OFF UNTIL THE OWNER TURNS IT ON: set the repository variable PYPI_PUBLISH to `true` only after
