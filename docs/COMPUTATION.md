@@ -92,6 +92,47 @@ Every derived answer in the engine is keyed on the identity of its inputs, never
 
 **The rule for a new instrument:** read through `text_of` / `read` and parse through `strict_yaml`. A loader that bypasses them pays items × parse, gives correct output, and stays invisible until a profile shows it (`a_lookup_that_reparses_per_call`). The parse budget (`atlas_guards_test.parse_budget_cases`) and the read budget (`edge_cases_test.shared_read_cases`) each fail with their cache planted off.
 
+## Verification compression (PROPOSED)
+
+Status: direction under review; nothing below is built or measured unless a source line says so.
+
+**Compress the cost of establishing a correct outcome, never the evidence for it.** The objective is minimum sufficient verification: given required obligations O, evidence already held E, and available checks G with cost C(g), choose the cheapest S ⊆ G such that E ∪ E(S) establishes every o ∈ O. The implication relation comes only from explicitly declared, versioned rules; a check is never skipped because another one looks similar or has a similar name. Any required check left out is reported `NOT RUN`, never satisfied.
+
+![A changed source recomputes its verification; unchanged sources reuse theirs; obligation coverage is re-evaluated](media/headron-evidence-reuse.svg)
+
+**One identity foundation.** Reuse today is keyed by several related functions that answer different questions. They should share one typed representation of policy, gate semantics, toolchain identity, dependency closure, inputs and authority, each deriving its own key with a distinct hash domain, so a hardening fix (symlinks, lockfiles, interpreter chains) lands once and reaches all of them:
+
+| Question | Where today |
+|---|---|
+| what a result establishes | `verify.proof_scope` |
+| which environment and inputs ran a gate | `verify.gate_key` |
+| which task node can be reused | `crosscache.compute_node_key` |
+| what repository content was read | `verifyinputs.input_digest` |
+| whether evidence still stands | `claims.standing` |
+| what a receipt binds | `receipt.evidence_digest` |
+
+![Only the changed file and its ancestors rehash; unchanged subtrees reuse their digests](media/headron-merkle-rehash.svg)
+
+**Mechanisms, in priority order:**
+
+1. **Canonical evidence identity** across the functions above.
+2. **Dependency-scoped invalidation.** `crosscache.dag_invalidation_set` invalidates every passing gate whenever the tree id changes, while `verify.proof_scope` already knows finer declared inputs. Correctness condition: incremental verification of X plus a change equals fresh verification of the changed state, checked by differential tests against clean recomputation.
+3. **Content-addressed (Merkle) input identity**, built on git object ids or validated snapshots, never on timestamps alone.
+4. **Early cutoff for pure microprograms first:** downstream work reuses its result when an upstream recomputation yields an identical verified output. An unchanged interface does not prove unchanged behaviour, so gates come later, if ever.
+5. **Proof subsumption by declared rule:** a receipt may carry a derivation (rule, rule version, source evidence) instead of a duplicate run. Needs a protocol extension and independent validation first.
+6. **Sparse retrieval:** `atlasindex.search` scores every indexed record per query; candidate selection from postings, exact symbols and routes should cut that, with recall measured against the current scorer.
+7. **Capability lattice for authority:** effective authority is the intersection of host, project, task and agent grants; delegation only attenuates. The lattice defines authority, a host sandbox enforces it, receipts record observations. `effects.py` states it does not see work on threads or processes a program starts, so the three stay distinct.
+8. **Cost-aware ordering** of independent gates by failure likelihood over cost, so a cheap failing check stops expensive ones early.
+
+**Guardrails.** Mutation detection never falls; a consolidation keeps the original planted cases as regression evidence. A child policy or language declaration only adds obligations or refines them explicitly; it never silently weakens the parent. Compactness never justifies weaker verification.
+
+**Checked claims** (against main at the commit that added this section):
+
+- CONFIRMED: receipt states are `PASS`, `FAIL`, `NOT RUN`, `SKIP` (`receipt.STATES`); verify's `REUSED` maps to `PASS` for the same tree (`receipt.check_state`), so semantic standing and execution provenance are already partly separate.
+- CONFIRMED: evidence standing is decided in `claims.standing`, not in `obligations.py`.
+- CONFIRMED: tree-wide invalidation in `crosscache.dag_invalidation_set` and the full-record scan in `atlasindex.search`, as described in items 2 and 6.
+- Module and import counts come from `docs/MODULES.md` (generated); reduce coupling and duplicated semantics, not file count for its own sake.
+
 ## Ordered work
 
 | Priority | Mechanism and next implementation | Evidence required to advance |
