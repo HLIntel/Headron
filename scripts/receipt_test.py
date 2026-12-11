@@ -71,6 +71,13 @@ def _spec_drift(spec: str, schema: dict) -> list[str]:
     return drift
 
 
+def _computation_spec_names(spec: str) -> set[str]:
+    """The field names in SPEC.md's computation_receipt table. Computation fields have no JSON Schema
+    companion, so the standing test reads their one home, the verifier's COMPUTATION_REQUIRED, instead."""
+    section = spec.partition("### computation_receipt\n")[2].split("\n##")[0]
+    return set(re.findall(r"^\| `([^`]+)` \|", section, re.M))
+
+
 def _spec_case(receipt: ModuleType) -> tuple[str, str, bool, object]:
     spec = (ROOT / "docs" / "SPEC.md").read_text(encoding="utf-8")
     schema = json.loads((ROOT / "tools" / "receipt.schema.json").read_text(encoding="utf-8"))
@@ -82,14 +89,27 @@ def _spec_case(receipt: ModuleType) -> tuple[str, str, bool, object]:
         receipt.CHECK_KEYS_V2
     )
     planted = _spec_drift(spec.replace("| `head_commit` |", "| head_commit |"), schema)
-    ok = not wrong and code and pinned and str(receipt.MAX_RECEIPT_BYTES) in spec and not _spec_drift(spec, schema)
+    computation_expected = {*receipt.COMPUTATION_REQUIRED, "provenance"}
+    computation = _computation_spec_names(spec) == computation_expected
+    computation_planted = (
+        _computation_spec_names(spec.replace("| `provenance` |", "| provenance |")) != computation_expected
+    )
+    ok = (
+        not wrong
+        and code
+        and pinned
+        and str(receipt.MAX_RECEIPT_BYTES) in spec
+        and not _spec_drift(spec, schema)
+        and computation
+    )
     return (
-        "docs/SPEC.md lists the schema's fields, and the reference verifier answers every conformance vector as labelled",
+        "docs/SPEC.md lists the schema's fields and the computation receipt's fields, and the reference verifier answers every conformance vector as labelled",
         "a published specification that a second implementation follows to a different verdict",
         ok
         and planted == ["receipt"]
+        and computation_planted
         and {case["expect"] for case in vectors} >= {"intact", "parse", "shape", *receiptvectors.MARKS},
-        (wrong, code, pinned, _spec_drift(spec, schema), planted),
+        (wrong, code, pinned, _spec_drift(spec, schema), planted, _computation_spec_names(spec), computation_planted),
     )
 
 

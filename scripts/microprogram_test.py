@@ -523,6 +523,25 @@ def obligation_cases(module: ModuleType) -> None:
         store.write_text(store.read_text(encoding="utf-8") + "{not json\n", encoding="utf-8")
         if ask("t1").status != "unknown":
             raise SystemExit("FAIL micro obligations: a corrupt ledger line was skipped, not refused")
+        added = '{"op": "add", "id": "x", "statement": "s", "check": "c"}'
+        planted = {  # each line is one add() or close() would refuse; replay must refuse it too
+            "unknown op": [added, '{"op": "drop", "id": "x"}'],
+            "duplicate add": [added, added],
+            "dangling close": ['{"op": "close", "id": "x", "state": "not-run", "evidence": "", "tree": "t1"}'],
+            "dangling cover": ['{"op": "cover", "id": "x", "paths": ["a.py"]}'],
+            "proven without evidence": [added, '{"op": "close", "id": "x", "state": "proven", "tree": "t1"}'],
+            "undeclared state": [added, '{"op": "close", "id": "x", "state": "done", "evidence": "e", "tree": "t1"}'],
+            "add missing fields": ['{"op": "add", "id": "x", "statement": "s"}'],
+            "paths not an array": [added, '{"op": "cover", "id": "x", "paths": "a.py"}'],
+        }
+        for name, lines in planted.items():
+            obligations.path("lane-r").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            try:
+                obligations.current("lane-r")
+            except obligations.LedgerError:
+                continue
+            raise SystemExit(f"FAIL micro obligations: replay believed a ledger with a {name}")
+        print(f"  ok    micro obligations strict replay refused {len(planted)} of {len(planted)} planted rows")
     module.CASES.append(
         (
             "task.obligations is ok only when all are proven on this tree; stale is unknown, open is refused, corrupt is unknown",

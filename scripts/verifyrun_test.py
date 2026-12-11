@@ -359,17 +359,27 @@ def history_never_decides_case(module: ModuleType | SimpleNamespace) -> None:
         import agents
 
         fields, real_field = [], agents.field
-        agents.field = lambda kind, body: fields.append((kind, body))
+        # The stub still applies the declared-key refusal: a key verify sends that atlas.yaml never declared
+        # makes the real `agents.field` drop the whole event, so no field run would ever be counted.
+        agents.field = lambda kind, body: (agents.field_refusal(kind, body), fields.append((kind, body)))
+        timed = [{"id": "a", "verdict": "PASS", "seconds": 1.5}, {"id": "b", "verdict": "FAIL", "seconds": 2.0}]
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 verify.report(
-                    rows + [{"id": "c", "verdict": "NOT RUN", "why": "busy"}], [], Path(scratch) / "last.json", True
+                    timed + [{"id": "c", "verdict": "NOT RUN", "why": "busy", "seconds": 9.0}],
+                    [],
+                    Path(scratch) / "last.json",
+                    True,
                 )
+        except ValueError as exc:
+            raise SystemExit(f"FAIL verify sends a field key atlas.yaml does not declare: {exc}") from exc
         finally:
             agents.field = real_field
         said = dict(fields).get("field_verify", {})
         if said.get("failed") != ["b"] or said.get("not_run") != ["c"]:
             raise SystemExit(f"FAIL the field record called a gate that never ran failed: {said}")
+        if said.get("ran_seconds") != 3.5:
+            raise SystemExit(f"FAIL ran_seconds is not the seconds of executed checks (PASS + FAIL): {said}")
     module.CASES.append(("a recorded verdict never decides a gate", "a past FAIL or a lesson deciding this run"))
     print("  ok    only a PASS on this scope is reused, and lessons never change a verdict")
 

@@ -106,17 +106,50 @@ def read(task: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _text(row: dict[str, Any], field: str) -> str:
+    value = row.get(field)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _replay_error(row: dict[str, Any], state: dict[str, dict[str, Any]]) -> str:
+    """Why a row may not be replayed, or "". Replay holds the same rules as add() and close(): a hand-edited
+    line that skipped them would otherwise read as an obligation met."""
+    op, oid = row.get("op"), row["id"]
+    if op == "add":
+        if oid in state:
+            return f"re-adds {oid}"
+        return "" if _text(row, "statement") and _text(row, "check") else f"adds {oid} without a statement and check"
+    if op not in ("cover", "close"):
+        return f"has unknown op {op!r}"
+    if oid not in state:
+        return f"{op}s {oid} before it was added"
+    if op == "cover":
+        paths = row.get("paths")
+        ok = isinstance(paths, list) and all(isinstance(p, str) and p for p in paths)
+        return "" if ok else f"covers {oid} with paths that are not a list of file names"
+    if row.get("state") not in STATES[1:]:
+        return f"closes {oid} as undeclared state {row.get('state')!r}"
+    # The tree is standing()'s rule, not replay's: a legacy proven row on an unknown tree reads unknown there.
+    if row["state"] == "proven" and not (_text(row, "evidence") and isinstance(row.get("tree"), str)):
+        return f"closes {oid} proven without evidence or a tree"
+    return ""
+
+
 def current(task: str) -> dict[str, dict[str, Any]]:
-    """The derived state: each obligation's statement and procedure, plus its latest close."""
+    """The derived state: each obligation's statement and procedure, plus its latest close. Replay is strict:
+    a row add() or close() would have refused stops the read instead of being skipped or believed."""
     state: dict[str, dict[str, Any]] = {}
-    for row in read(task):
-        if row.get("op") == "add":
-            state[row["id"]] = {"statement": row["statement"], "check": row["check"], "state": "pending"}
-        elif row.get("op") == "cover" and row["id"] in state:  # extract: the files this obligation answers for
-            held = set(state[row["id"]].get("paths") or ()) | {str(p) for p in row.get("paths") or ()}
-            state[row["id"]]["paths"] = sorted(held)
-        elif row.get("op") == "close" and row["id"] in state:
-            state[row["id"]].update(state=row["state"], evidence=row.get("evidence", ""), tree=row.get("tree", ""))
+    for number, row in enumerate(read(task), 1):
+        error = _replay_error(row, state)
+        if error:
+            raise LedgerError(f"{path(task)}:{number} {error}; repair the line, never delete it")
+        oid = row["id"]
+        if row["op"] == "add":
+            state[oid] = {"statement": row["statement"], "check": row["check"], "state": "pending"}
+        elif row["op"] == "cover":  # extract: the files this obligation answers for
+            state[oid]["paths"] = sorted(set(state[oid].get("paths") or ()) | set(row["paths"]))
+        else:
+            state[oid].update(state=row["state"], evidence=row.get("evidence", ""), tree=row.get("tree", ""))
     return state
 
 

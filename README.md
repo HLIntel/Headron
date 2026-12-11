@@ -19,7 +19,7 @@
     <a href="#quickstart">Quickstart</a> ·
     <a href="docs/INDEX.md">Docs</a> ·
     <a href="#agent-entry-points">Agents</a> ·
-    <a href="docs/CONSUMING.md#any-mcp-client">MCP</a> ·
+    <a href="https://github.com/mcp/HLIntel/headron">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
     <a href="https://headron.tech/harness.html">Workspace</a>
@@ -98,6 +98,8 @@ headron verify && headron proof <file> --verify   # verdicts, then owed gates an
 {"mcpServers": {"headron": {"command": "headron", "args": ["mcp"]}}}
 ```
 
+Hosted: `https://headron.tech/mcp`.
+
 17 read-only tools:
 
 - **File:** `brief_file` · `route_context` · `list_file_gates` · `get_file_gate` · `plan_file_steps`
@@ -108,7 +110,7 @@ headron verify && headron proof <file> --verify   # verdicts, then owed gates an
 
 ## Agent entry points
 
-- [`llms.txt`](llms.txt) · [`CHAT.md`](CHAT.md) · [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
+- [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
 - [`.agent/bootstrap.json`](.agent/bootstrap.json) · [`.headron` language](docs/HEADRON-LANGUAGE.md)
 
 <!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
@@ -135,7 +137,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- prettier-ignore -->
 | Instrument | Recorded result |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **962** declared planted cases |
+| Enforcement | 31/31 breaks refused across 20 toolchains; **963** declared planted cases |
 | Verification outcomes | 23,267 checks: 11,385 PASS, 1,321 REUSED, 1,608 FAIL, 8,953 NOT RUN. Of 1,217 runs, 220 were clean, 708 failed, and 289 were incomplete. 289 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |

@@ -1,8 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.HLIntel/headron",
-  "title": "Headron",
-  "description": "The verification standard for AI coding agents: each file owes checks; unrun checks never pass.",
+  "title": "Headron: verification for AI coding agents",
+  "description": "Verification MCP server for AI coding agents: each changed file owes checks; unrun never passes.",
+  "websiteUrl": "https://headron.tech",
+  "icons": [
+    {
+      "src": "https://headron.tech/assets/apple-touch-180.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/HLIntel/Headron",
     "source": "github"
@@ -16,6 +26,12 @@
       "transport": {
         "type": "stdio"
       }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://headron.tech/mcp"
     }
   ]
 }

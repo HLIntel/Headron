@@ -5713,7 +5713,8 @@ agent_policy:
       field_refused: {shape: null, control: null, command: null}
       field_gate_refused: {gate: null, route: routes, state: null}
       field_verify: {exit: null, tally: null, failed: null, not_run: null, input_digest: null,
-                     wall_seconds: null, spared_seconds: null, duplicate_checks_avoided: null}
+                     wall_seconds: null, spared_seconds: null, ran_seconds: null,
+                     duplicate_checks_avoided: null}
       field_lesson: {route: routes, failures: null}
       field_landed: {armed: [true, false], result_code: null, attempts: null, reason: land_reasons,
                      gate: null}
