@@ -372,6 +372,7 @@ instrument_roster:
     atomicfile_mutants.tsv: 'planted faults for atomicfile; the mutation runner reads them, nothing runs them'
     callshape_mutants.tsv: 'planted faults for callshape; the mutation runner reads them, nothing runs them'
     gitobject_mutants.tsv: 'planted faults for gitobject; the mutation runner reads them, nothing runs them'
+    crosscache_mutants.tsv: 'planted faults for the execution cache''s hit, read, prune and stat paths; the mutation runner reads them, nothing runs them'
     claude_hook_mutants.tsv: 'planted faults for the hook payload read; the mutation runner reads them, nothing runs them'
     callshape_oid_mutants.tsv: 'planted faults for the object-id guard; the mutation runner reads them, nothing runs them'
     receipt_oid_mutants.tsv: 'planted faults for the object id shape receipt.py spells itself; the mutation runner reads them, nothing runs them'

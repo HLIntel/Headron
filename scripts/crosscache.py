@@ -78,8 +78,9 @@ def toolchain_identity(command: Sequence[str] | None) -> str:
     exe = shutil.which(str(command[0]))
     probe = "unresolved"
     if exe is not None:
-        meta = Path(exe).stat()
-        probe = f"{exe}:{meta.st_size}:{meta.st_mtime_ns}"
+        with contextlib.suppress(FileNotFoundError):
+            meta = Path(exe).stat()
+            probe = f"{exe}:{meta.st_size}:{meta.st_mtime_ns}"
     return hashlib.sha256(f"{probe}:{shlex.join(command)}".encode("utf-8")).hexdigest()
 
 
@@ -105,7 +106,8 @@ def _read_cache(repo: Path = ROOT) -> dict[str, Any]:
         if not isinstance(data, dict) or data.get("schema") != SCHEMA or not isinstance(data.get("entries"), dict):
             return {"schema": SCHEMA, "entries": {}}
         return data
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
+        # ValueError covers a malformed document and bytes that are not UTF-8: neither is a cache.
         return {"schema": SCHEMA, "entries": {}}
 
 
@@ -133,7 +135,10 @@ def _locked(repo: Path = ROOT) -> Iterator[None]:
 
 def _prune_to(entries: dict[str, Any], max_entries: int) -> int:
     """Drop the lowest keys past the cap and return how many fell: keys are digests, so this is a
-    deterministic arbitrary eviction, not least-recently-used."""
+    deterministic arbitrary eviction, not least-recently-used. A negative cap is refused, not read as
+    "drop everything and report more than there was"."""
+    if max_entries < 0:
+        raise ValueError(f"max_entries must be >= 0, got {max_entries}")
     excess = len(entries) - max_entries
     if excess <= 0:
         return 0
@@ -154,7 +159,13 @@ def get_cached_node(
     cache = _read_cache(repo)
     key = compute_node_key(contract_hash, gate, tree, inputs_digest, command)
     entry = cache.get("entries", {}).get(key)
-    if isinstance(entry, dict) and entry.get("exit_code") == 0:
+    # A hit is a row that RAN and passed under this gate: a row that never ran proves nothing.
+    if (
+        isinstance(entry, dict)
+        and entry.get("exit_code") == 0
+        and entry.get("ran") is True
+        and entry.get("gate") == gate
+    ):
         return entry
     return None
 
@@ -202,7 +213,11 @@ def cache_stats(repo: Path = ROOT) -> dict[str, int]:
     """Report execution cache entry count and byte footprint."""
     path = cache_path(repo)
     cache = _read_cache(repo)
-    size = path.stat().st_size if path.is_file() else 0
+    try:
+        size = path.stat().st_size
+    except FileNotFoundError:
+        # The file may be absent, or vanish between the read and the stat: either way it holds 0 bytes.
+        size = 0
     return {"entries": len(cache.get("entries", {})), "bytes": size}
 
 
