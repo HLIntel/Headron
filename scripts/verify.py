@@ -159,6 +159,8 @@ def gate_key(gate: dict, root: Path = ROOT) -> str:
         "prefix": sys.prefix,
         "env": {name: os.environ.get(name) for name in gate.get("env") or []},
         "deps": _dependency_digest(root),
+        # ONLY WHEN DECLARED: a key every gate carried would re-run every gate once for no change in what it measures.
+        **({"shards": gate["shards"]} if gate.get("shards") else {}),
     }
     return hashlib.sha256(json.dumps(seen, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
@@ -209,9 +211,48 @@ def write_evidence(passed: dict[str, dict]) -> None:
     atomicfile.write_text(target, json.dumps({"schema": EVIDENCE_SCHEMA, "rows": passed}, indent=1) + "\n")
 
 
-def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
-    argv = [sys.executable if gate["argv"][0] == "python" else gate["argv"][0], *gate["argv"][1:]]
-    row = {
+SLOT_WAIT_RAN_OUT = "queue wait ran out for the machine slot"
+
+
+def _machine_slot(gate: dict, env: dict | None):
+    """The slot a planted-suite gate holds, None when not needed or inherited; SystemExit past the queue wait."""
+    if not any("atlas_test" in str(part) for part in gate["argv"]):
+        return None
+    held = __import__("slot").take(f"verify {gate['id']}", wait=float(os.environ.get("HEADRON_SLOT_WAIT", "3600")))
+    if env is not None and "HEADRON_SLOT_HELD" in os.environ:
+        env["HEADRON_SLOT_HELD"] = os.environ["HEADRON_SLOT_HELD"]
+    return held
+
+
+def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
+    """Run a gate once per declared shard, each its own process under the gate's budget, under ONE machine slot.
+
+    MEASURED at 3.66.1: planted_suite ran 878.6 s of the 900 s budget as one process, a standing NOT RUN under
+    load; the cap stays and the total may exceed it. PASS only when every shard passed; the first that did not
+    stops and names the rest. Scheduler only: impact and onboard pass their own argv to run_gate."""
+    if not gate.get("shards"):
+        return run_gate(gate, cwd, env)
+    ((name, values),) = gate["shards"].items()
+    one, rows, said = {key: value for key, value in gate.items() if key != "shards"}, [], []
+    try:  # held across every shard, so no other suite takes the machine between two
+        _held = None if one.get("mutates") and os.environ.get("HEADRON_READ_ONLY") else _machine_slot(one, env)  # noqa: F841
+    except SystemExit:
+        return _gate_row(gate) | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT}
+    for value in values:
+        rows.append(run_gate(one, cwd, {**(os.environ if env is None else env), name: value}))
+        said += [f"{name}={value} {rows[-1].get('seconds', 0)}s: {x}" for x in rows[-1].get("self_report") or []]
+        if rows[-1]["verdict"] != "PASS":
+            break
+    last, unrun = rows[-1], ", ".join(values[len(rows) :])
+    why = "" if last["verdict"] == "PASS" else f"{name}={values[len(rows) - 1]}: {last.get('why')}"
+    total = {key: sum(r.get(key, 0) for r in rows) for key in ("calls", "output_bytes")}
+    seconds = round(sum(r.get("seconds", 0) for r in rows), 1)
+    why = (why + (unrun and f"; not run: {unrun}"))[:240]
+    return last | total | {"seconds": seconds, "self_report": said, "why": why}
+
+
+def _gate_row(gate: dict) -> dict:
+    return {
         "id": gate["id"],
         "argv": gate["argv"],
         "mutates": bool(gate.get("mutates")),
@@ -219,21 +260,20 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
         # a consumer reading the record must be able to tell those apart without re-reading atlas.yaml.
         "machine_dependent": bool(gate.get("machine_dependent")),
     }
+
+
+def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
+    argv = [sys.executable if gate["argv"][0] == "python" else gate["argv"][0], *gate["argv"][1:]]
+    row = _gate_row(gate)
     if row["mutates"] and os.environ.get("HEADRON_READ_ONLY"):
         return row | {"verdict": "NOT RUN", "why": "mutating gate under HEADRON_READ_ONLY"}
     if not (tool := find_tool(argv[0], cwd)):
         return row | {"verdict": "NOT RUN", "why": f"{argv[0]} is not installed here"}
     # THE QUEUE WAIT IS NOT THE GATE'S TIME: taken before the timed run; the suite inherits HEADRON_SLOT_HELD.
-    _held = None  # noqa: F841 — held to return, past the timed run
-    if any("atlas_test" in part for part in argv):
-        try:
-            _held = __import__("slot").take(
-                f"verify {row['id']}", wait=float(os.environ.get("HEADRON_SLOT_WAIT", "3600"))
-            )
-            if env is not None and "HEADRON_SLOT_HELD" in os.environ:
-                env["HEADRON_SLOT_HELD"] = os.environ["HEADRON_SLOT_HELD"]
-        except SystemExit:
-            return row | {"verdict": "NOT RUN", "why": "queue wait ran out for the machine slot"}
+    try:
+        _held = _machine_slot(gate, env)  # noqa: F841 — held to return, past the timed run
+    except SystemExit:
+        return row | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT}
     raw = gate.get("timeout_ms")  # the record's own budget, else TIMEOUT; declcheck refuses any bad value
     budget = raw / 1000 if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else TIMEOUT
     start = time.monotonic()
@@ -391,7 +431,7 @@ def run_declared_gates(
                 for r_idx, index in enumerate(readers):
                     if r_idx > 0 and jobs > 1:
                         resilience.space(0.008)
-                    fut = pool.submit(run_gate, gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"))
+                    fut = pool.submit(run_sharded, gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"))
                     futures[fut] = index
                 for future in as_completed(futures):
                     index = futures[future]
@@ -403,7 +443,7 @@ def run_declared_gates(
             continue
         if ready:
             index = ready[0]
-            rows[index] = run_gate(gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"))
+            rows[index] = run_sharded(gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"))
             pending.remove(index)
             if on_row:
                 on_row(rows[index])

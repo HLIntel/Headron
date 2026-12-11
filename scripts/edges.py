@@ -148,13 +148,21 @@ def coverage(cases: int) -> None:
 
     # LOCAL, never tracked: a derived artefact; `verify --changed` reads it to name a touched enforcer's cases
     # Bounded storage: cap the ledger size to prevent unbounded growth
-    payload = json.dumps(EDGES, indent=1, sort_keys=True)
+    # A SHARD MERGES INTO THE LEDGER, never replaces it: verify runs the shards one after another in this clone,
+    # and a ledger holding only the last shard's cases made `verify --changed` fail an enforcer the others name.
+    # A deleted case's entry stays until the next whole-suite run rewrites the ledger.
+    ledger = _git_path(LEDGER)
+    try:
+        held = json.loads(ledger.read_text(encoding="utf-8")) if shard != "all" and ledger.is_file() else {}
+    except ValueError:  # a damaged ledger is a cache: this shard's cases rewrite it
+        held = {}
+    payload = json.dumps(held | EDGES, indent=1, sort_keys=True)
     if len(payload.encode("utf-8")) > MAX_LEDGER_BYTES:
         # Prune to keep only the most recent cases (by insertion order, keep last N)
         max_cases = MAX_LEDGER_BYTES // 100  # rough estimate: 100 bytes per case entry
-        pruned = dict(list(EDGES.items())[-max_cases:])
+        pruned = dict(list((held | EDGES).items())[-max_cases:])
         payload = json.dumps(pruned, indent=1, sort_keys=True)
-    _git_path(LEDGER).write_text(payload, encoding="utf-8")
+    ledger.write_text(payload, encoding="utf-8")
     # A SHARD SEES ONLY ITS OWN CASES, so its unnamed list is not the suite's and judging it would fail a healthy
     # half. CI's edge-coverage job judges the union of the shard ledgers with `--merge` below.
     if shard == "all":
