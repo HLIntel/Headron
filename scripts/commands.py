@@ -53,6 +53,17 @@ def _inside_triple_quote(prefix: str) -> bool:
     return prefix.count('"""') % 2 == 1 or prefix.count("'''") % 2 == 1
 
 
+def _is_main_guard(test: object) -> bool:
+    """`__name__ == "__main__"` either way round. A test that merely MENTIONS `__main__` (`!=`, `in`) runs nothing
+    when executed, which is the blind pass this check exists to refuse."""
+    import ast
+
+    if not (isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)):
+        return False
+    sides = {ast.unparse(test.left), ast.unparse(test.comparators[0])}
+    return sides in ({"__name__", "'__main__'"}, {"__name__", '"__main__"'})
+
+
 @functools.lru_cache(maxsize=512)  # keyed by the source TEXT, so a planted edit is never served stale
 def runs_when_executed(source: str) -> bool:
     """A LIBRARY IS NOT AN INSTRUMENT: `headron atlascore` ran a module that only defines, printed nothing and
@@ -69,7 +80,7 @@ def runs_when_executed(source: str) -> bool:
     tree = parsed_python(source, "instrument")
     return tree is not None and any(
         isinstance(node, ast.If)
-        and "__main__" in ast.unparse(node.test)
+        and _is_main_guard(node.test)
         or isinstance(node, (ast.For, ast.While, ast.With))
         or isinstance(node, ast.Expr)
         and isinstance(node.value, ast.Call)
