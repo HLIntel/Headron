@@ -570,8 +570,8 @@ def surface_cases() -> None:
         holes = agreement.agreement_errors()
     finally:
         agreement._file_of = honest_file_of
-    assert any("resolves to no file" in problem for problem in holes), \
-        "the agreement graph reported no hole while nothing resolved to a file"
+    assert any("resolves to no file" in problem for problem in holes) and not agreement._file_of(
+        "agreement.no_such_function"), "a hole went unreported, or a missing function resolved to its module's file"
     CASES.append(("a declaration implemented by no file FAILS",
                   "a roster pointing one way only, so a change lands against declarations nobody "
                   "listed and the only way to find out is to break something"))
