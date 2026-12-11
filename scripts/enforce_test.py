@@ -46,5 +46,35 @@ def tree_claim_case(module: ModuleType) -> None:
     print("  ok    overlapping enforcement trees never run at once")
 
 
+def index_store_case(module: ModuleType) -> None:
+    """Gate Check refused .agent/bootstrap.json: a concurrent gate built .agent/index while jq checked it."""
+    agent = enforce.resolved_once(enforce.ROOT) / ".agent"
+    store = enforce.resolved_once(enforce.ROOT) / enforce.INDEX_STORE
+    planted = store / "enforce_test.planted"
+    before = enforce._listing(agent)
+    store.mkdir(parents=True, exist_ok=True)
+    try:
+        planted.write_text("x")
+        if enforce._listing(agent) - before:
+            raise SystemExit("FAIL index store: a concurrent search-index build was read as a check's litter")
+    finally:
+        planted.unlink(missing_ok=True)
+    stray = agent / "enforce_test.stray"
+    try:
+        stray.write_text("x")
+        if "enforce_test.stray" not in enforce._listing(agent) - before:
+            raise SystemExit("FAIL index store: a stray file beside the source was no longer litter")
+    finally:
+        stray.unlink(missing_ok=True)
+    module.CASES.append(
+        (
+            "the search-index store is a shared cache, never a check's litter; any other new file still is",
+            "Gate Check refused bootstrap.json for .agent/index/chunks.jsonl a concurrent gate built",
+        )
+    )
+    print("  ok    a concurrent search-index build is not a check's litter")
+
+
 def run(module: ModuleType) -> None:
     tree_claim_case(module)
+    index_store_case(module)
