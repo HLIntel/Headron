@@ -214,6 +214,39 @@ def test_cache_identity_provenance() -> None:
             assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
 
 
+def test_cache_refuses_unproven_and_corrupt() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        (repo / ".git").mkdir()
+        key = crosscache.compute_node_key("h", "g", "t")
+
+        # A row that never ran, or that names another gate, is not a hit even under the right key
+        for row in ({"gate": "g", "exit_code": 0, "ran": False}, {"gate": "other", "exit_code": 0, "ran": True}):
+            doc = {"schema": crosscache.SCHEMA, "entries": {key: row}}
+            crosscache.cache_path(repo).write_text(json.dumps(doc))
+            assert crosscache.get_cached_node("h", "g", "t", repo=repo) is None, row
+
+        # Bytes that are not UTF-8 are an empty cache, never UnicodeDecodeError
+        crosscache.cache_path(repo).write_bytes(b'{"schema": \xff}')
+        assert crosscache.get_cached_node("h", "g", "t", repo=repo) is None
+
+        # A negative cap is refused and the cache is left whole
+        crosscache.cache_path(repo).unlink()
+        for i in range(3):
+            crosscache.put_cached_node(f"c-{i}", "g", "t", {"ran": True, "exit_code": 0}, repo=repo)
+        try:
+            crosscache.prune_cache(max_entries=-1, repo=repo)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("prune_cache(-1) must refuse")
+        assert crosscache.cache_stats(repo=repo)["entries"] == 3
+
+        # No cache file is 0 bytes, not FileNotFoundError
+        crosscache.cache_path(repo).unlink()
+        assert crosscache.cache_stats(repo=repo) == {"entries": 0, "bytes": 0}
+
+
 if __name__ == "__main__":
     test_crosscache_node_key()
     test_crosscache_put_and_get()
@@ -222,4 +255,5 @@ if __name__ == "__main__":
     test_cache_path_linked_worktree()
     test_cache_lock_excludes_writer()
     test_cache_identity_provenance()
+    test_cache_refuses_unproven_and_corrupt()
     print("crosscache_test: PASS")
