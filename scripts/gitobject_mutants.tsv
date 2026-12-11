@@ -1,6 +1,5 @@
 # Each row weakens gitobject.py in one way; gitobject_test.py must fail on every one.
 is_oid_prefix	OID.fullmatch(value)	OID.match(value)
-absent_needs_real_length	return is_oid(oid) and not oid.strip("0")	return not oid.strip("0")
 absent_fixed_forty	"0" * OID_HEX[object_format]	"0" * 40
 wrong_header	b"blob %d\0" % size	b"blob %d " % size
 symlink_followed	if stat.S_ISLNK(info.st_mode):	if False:
@@ -15,11 +14,11 @@ refuses_skip_hash	if trailer != whole and trailer.strip(b"\0"):	if trailer != wh
 no_magic	or raw[:4] != b"DIRC":	:
 ignores_extended	(2 if flags & 0x4000 else 0)	0
 short_padding	(end - at + 8) & ~7	(end - at + 7) & ~7
-reads_split	if b"link" == raw[at : at + 4]:	if False:
+reads_split	if b"link" == body[at : at + 4]:	if False:
 no_stage	(flags >> 12) & 3	0
-truncated_passes	if not inflater.eof:	if False:
+truncated_passes	if not inflater.eof or inflater.unused_data:	if inflater.unused_data:
 any_kind	rb"blob (\d+)"	rb"\w+ (\d+)"
-any_length	total == int(declared[1]) + len(kind) + 1 and h	h
+any_length	return total == expected and h	return h
 hash_ignored	 and hasher.hexdigest() == oid\n\n    d	\n\n    d
 gitlink_checked	if entry.mode == GITLINK or stat.S_ISDIR(entry.mode):	if False:
 unchecked_as_checked	                unchecked += 1\n                continue\n	                checked += 1\n                continue\n
@@ -30,3 +29,9 @@ unjudged_exits_zero	use git fsck", file=sys.stderr)\n        return 2	use git fs
 any_section	section == "extensions" and s	s
 unknown_format_kept	if value not in OID_HEX:	if False:
 no_gitfile	if dot_git.is_file():	if False:
+trailing_kept	if not inflater.eof or inflater.unused_data:	if not inflater.eof:
+second_stream_kept	            if inflater.eof:\n                return False\n	            if False:\n                return False\n
+unbounded_inflate	inflater.decompress(data, _CHUNK)	inflater.decompress(data)
+no_early_cut	if expected >= 0 and total > expected:	if False:
+fields_overrun	if at + 42 + size > len(body):	if False:
+padding_overrun	            if at > len(body):	            if False:

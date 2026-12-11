@@ -28,7 +28,7 @@ import struct
 import sys
 import zlib
 from pathlib import Path
-from typing import NamedTuple
+from typing import BinaryIO, NamedTuple
 
 OID_HEX = {"sha1": 40, "sha256": 64}
 OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
@@ -134,17 +134,25 @@ class Repo(BlobIdentity):
         whole = hashlib.new(self.object_format, raw[:-size], usedforsecurity=False).digest()
         if trailer != whole and trailer.strip(b"\0"):  # all zero: index.skipHash, Git's own way of not checking
             raise Unsupported("the index checksum does not match its bytes")
-        at, out = 12, []
+        body, at, out = raw[:-size], 12, []
         for _ in range(count):
-            mode = struct.unpack(">I", raw[at + 24 : at + 28])[0]
-            flags = struct.unpack(">H", raw[at + 40 + size : at + 42 + size])[0]
+            # Every read stays inside the body: the trailer is not an entry, and a short index is refused,
+            # never a struct.error or a name that runs on into the checksum.
+            if at + 42 + size > len(body):
+                raise Unsupported("the index ends inside an entry")
+            mode = struct.unpack(">I", body[at + 24 : at + 28])[0]
+            flags = struct.unpack(">H", body[at + 40 + size : at + 42 + size])[0]
             name_at = at + 42 + size + (2 if flags & 0x4000 else 0)
-            end = raw.index(b"\0", name_at)
+            end = body.find(b"\0", name_at)
+            if end < 0:
+                raise Unsupported("the index ends inside an entry")
             out.append(
                 IndexEntry(os.fsdecode(raw[name_at:end]), mode, raw[at + 40 : at + 40 + size].hex(), (flags >> 12) & 3)
             )
             at += (end - at + 8) & ~7  # NUL-padded to a multiple of eight, always at least one NUL
-        if b"link" == raw[at : at + 4]:
+            if at > len(body):
+                raise Unsupported("the index ends inside an entry")
+        if b"link" == body[at : at + 4]:
             raise Unsupported("a split index keeps its entries in another file")
         return out
 
@@ -154,22 +162,47 @@ class Repo(BlobIdentity):
             handle = (self.objects / oid[:2] / oid[2:]).open("rb")
         except FileNotFoundError:
             return None
-        hasher = hashlib.new(self.object_format, usedforsecurity=False)
-        inflater, head, total = zlib.decompressobj(), b"", 0
         with handle:
             try:
-                while chunk := handle.read(_CHUNK):
-                    plain = inflater.decompress(chunk)
-                    hasher.update(plain)
-                    total += len(plain)
-                    head = head or plain[:64]
-                if not inflater.eof:
-                    return False
+                return self._inflates_to(handle, oid)
             except zlib.error:
                 return False
-        kind = head.partition(b"\0")[0]
-        declared = re.fullmatch(rb"blob (\d+)", kind)
-        return declared is not None and total == int(declared[1]) + len(kind) + 1 and hasher.hexdigest() == oid
+
+    def _inflates_to(self, handle: BinaryIO, oid: str) -> bool:
+        """Inflate at most _CHUNK at a time and stop once the bytes outrun the header's length.
+
+        A small object can inflate a thousandfold: reading it whole is a memory bomb, so the header is
+        judged first and the stream is cut as soon as it says more than it declared. Bytes after the
+        stream's end are damage too, as `git fsck` says: one object is one stream.
+        """
+        hasher = hashlib.new(self.object_format, usedforsecurity=False)
+        inflater, head, total, expected = zlib.decompressobj(), b"", 0, -1
+        while chunk := handle.read(_CHUNK):
+            if inflater.eof:
+                return False
+            data = chunk
+            while True:
+                plain = inflater.decompress(data, _CHUNK)
+                data = inflater.unconsumed_tail
+                hasher.update(plain)
+                total += len(plain)
+                if expected < 0:
+                    head += plain[: 64 - len(head)]
+                    kind, nul, _ = head.partition(b"\0")
+                    declared = re.fullmatch(rb"blob (\d+)", kind) if nul else None
+                    if nul and declared is None or not nul and len(head) >= 64:
+                        return False
+                    if declared is not None:
+                        expected = int(declared[1]) + len(kind) + 1
+                if expected >= 0 and total > expected:
+                    return False
+                # No drain call: the 4-byte adler32 trailer stays in unconsumed_tail until the last output is
+                # out, so an empty tail with output still pending cannot strand eof at the end of the file.
+                if inflater.eof or not data:
+                    break
+        if not inflater.eof or inflater.unused_data:
+            return False
+        return total == expected and hasher.hexdigest() == oid
 
     def verify_staged(self) -> Staged:
         """Every staged blob stored loose is re-hashed. A gitlink names a commit elsewhere and a pack is not read."""

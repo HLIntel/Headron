@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import zlib
 from pathlib import Path
 from types import ModuleType
@@ -181,6 +182,8 @@ def verify_staged_case(directory: Path) -> None:
             ],  # every byte inflates: only the stream's end says so
             "other kind": zlib.compress(b"tree 7\0damage\n"),
             "wrong length": zlib.compress(b"blob 9\0damage\n"),
+            "trailing bytes": zlib.compress(b"blob 7\0damage\n") + b"junk",
+            "trailing stream": zlib.compress(b"blob 7\0damage\n") + zlib.compress(b"more"),
         }.items():
             stored.write_bytes(raw)
             if repo.verify_staged() != gitobject.Staged(2, ["damage"], 0):
@@ -376,6 +379,84 @@ def guard_case(directory: Path) -> None:
     print("  ok    a forty-only id is refused in Python, shell and JSON; the two-format shape and the tests are not")
 
 
+_DECOMPRESSOBJ = zlib.decompressobj  # held before a case patches it
+
+
+class _Counted:
+    """A decompressor that records, per call, whether the stream had already ended and how much came out."""
+
+    def __init__(self, calls: list[tuple[bool, int]]) -> None:
+        self.inner, self.calls = _DECOMPRESSOBJ(), calls
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.inner, name)
+
+    def decompress(self, data: bytes, max_length: int = 0) -> bytes:
+        ended = self.inner.eof
+        plain = self.inner.decompress(data, max_length)
+        self.calls.append((ended, len(plain)))
+        return plain
+
+
+def bounded_inflate_case(directory: Path) -> None:
+    """A small object that inflates a thousandfold is judged by its header, not read whole into memory."""
+    root = _repo(directory, "sha1")
+    big = bytes(range(256)) * (3 << 12)  # 3 MiB, more than one inflate step: a whole large blob still verifies
+    oid = _stage(root, "big", big)
+    repo = gitobject.Repo.discover(root)
+    if repo.loose_matches(oid) is not True:
+        raise SystemExit("FAIL a whole blob larger than one inflate step must verify")
+    stored = repo.objects / oid[:2] / oid[2:]
+    stored.chmod(0o600)
+    stored.write_bytes(zlib.compress(b"blob 7\0damage\n" + bytes(64 << 20), 9))
+    calls: list[tuple[bool, int]] = []
+    tracemalloc.start()
+    try:
+        with mock.patch.object(gitobject.zlib, "decompressobj", lambda: _Counted(calls)):
+            verdict = repo.loose_matches(oid)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    if verdict is not False or peak > 16 << 20 or sum(n for _, n in calls) > 2 << 20:
+        raise SystemExit(
+            f"FAIL an object past its declared length: verdict {verdict}, peak {peak >> 20} MiB, "
+            f"{sum(n for _, n in calls) >> 20} MiB inflated"
+        )
+    # Bytes past the stream's end in a later read are refused there, not inflated or held
+    stored.write_bytes(zlib.compress(b"blob 7\0damage\n") + bytes(4096))
+    calls.clear()
+    with (
+        mock.patch.object(gitobject, "_CHUNK", 64),
+        mock.patch.object(gitobject.zlib, "decompressobj", lambda: _Counted(calls)),
+    ):
+        verdict = repo.loose_matches(oid)
+    if verdict is not False or any(eof for eof, _ in calls):
+        raise SystemExit(f"FAIL bytes after the stream: verdict {verdict}, inflated after its end {calls}")
+    print("  ok    an object is inflated a step at a time and cut once it outruns its header or its stream")
+
+
+def truncated_index_case(directory: Path) -> None:
+    """A short index is refused as Unsupported, never a struct.error or a name read on into the trailer."""
+    root = _repo(directory, "sha1")
+    _stage(root, "dd", b"x\n")  # 62 fixed bytes + a 2-byte name: eight NULs of padding
+    repo = gitobject.Repo.discover(root)
+    raw = repo.index.read_bytes()
+    for label, body in {
+        "cut inside the fixed fields": raw[:40],
+        "cut inside the name": raw[: 12 + 62 + 1],
+        "a count past the end": raw[:8] + (5).to_bytes(4, "big") + raw[12:-20],
+        "a name with no NUL": raw[: 12 + 62] + b"dddd",
+        "padding cut short": raw[: 12 + 62 + 3],
+    }.items():
+        repo.index.write_bytes(body + bytes(20))  # an all-zero trailer: index.skipHash, so only the parse can refuse
+        try:
+            got = repo.entries()
+        except gitobject.Unsupported:
+            continue
+        raise SystemExit(f"FAIL {label}: read as {got}")
+    print("  ok    a truncated index is refused, not parsed past its end")
+
+
 def run(module: ModuleType | None) -> None:
     for case in (
         agrees_with_git_case,
@@ -383,6 +464,8 @@ def run(module: ModuleType | None) -> None:
         index_case,
         refuses_unknown_index_case,
         verify_staged_case,
+        bounded_inflate_case,
+        truncated_index_case,
         consistent_lie_case,
         stage_case,
         command_case,
