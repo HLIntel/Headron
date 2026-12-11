@@ -1,7 +1,8 @@
-# Headron receipt specification 0.1
+# Headron receipt specification 0.2
 
 How to read a Headron receipt and decide whether it is intact, using only this document.
-Contract v3.65.0. A receipt carrying `schema` 1 or 2 is covered.
+Contract v3.66.1. A receipt carrying `schema` 1 or 2 is covered, of kind `headron.receipt` or
+`headron.computation_receipt`.
 
 MUST, MUST NOT, SHOULD and MAY carry their usual requirement meanings.
 
@@ -10,7 +11,8 @@ Companion files: the [JSON Schema](../tools/receipt.schema.json), the
 [reference verifier](../scripts/receipt.py). Where they disagree with this document, that is a defect
 to report; none of them silently wins.
 
-Not covered: records of `kind` `headron.computation_receipt`.
+A receipt of kind `headron.receipt` records one verify run; a receipt of kind
+`headron.computation_receipt` records one program's status. Both are covered below.
 
 ## States and verdict
 
@@ -148,6 +150,51 @@ MAY stop at the first. The name in the first column is how the
 | `evidence` | schema 2, and any `evidence_digest` does not match |
 | `unpinned` | `verdict` is `PASS` and `policy.digest` or `base_commit` is null |
 
+## Computation receipts
+
+A computation receipt records the status of one program run. It is a JSON object of `kind`
+`headron.computation_receipt` and carries `schema` 1 or 2. The canonical bytes of [Digests](#digests)
+and the `receipt_id` rule are the same as for an execution receipt. A verifier treats `input_digest`,
+`output_digest` and every `evidence_refs` entry as opaque values.
+
+### computation_receipt
+
+| Field | Presence | Value |
+|---|---|---|
+| `schema` | required | the integer 1 or 2 |
+| `kind` | required | the string `headron.computation_receipt` |
+| `receipt_id` | required | digest of the receipt, see [Digests](#digests) |
+| `program` | required | non-empty string naming the program |
+| `version` | required | non-empty string naming the program's version |
+| `status` | required | one of `ok`, `unknown`, `refused`, `error` |
+| `provenance` | schema 2 | `fresh` when the program ran, `reused` when the answer came from a cache; MUST be present in schema 2 and absent in schema 1 |
+| `input_digest` | required | digest of the inputs |
+| `output_digest` | required | digest of the outputs, or null when there are none; MUST be non-null when `status` is `ok` |
+| `verification` | required | a [computation verification](#computation-verification) object in schema 2, re-derived from its checks; an object in schema 1, not inspected |
+| `evidence_refs` | required | array of strings; MAY be empty |
+
+### computation verification
+
+| Field | Presence | Value |
+|---|---|---|
+| `verdict` | required | `PASS`, `FAIL` or `NOT RUN`, derived from `checks` as [above](#states-and-verdict) |
+| `checks` | required | non-empty array of [check](#check) objects; a computation check carries no `evidence_digest`, at either schema |
+
+A schema 1 computation receipt predates `provenance` and is verified on shape and `receipt_id` alone:
+`verification` MUST be an object, and its members are not inspected. A schema 2 receipt's verdict and
+status are re-derived from its checks, so a `receipt_id` recomputed over a contradiction no longer
+verifies.
+
+### Verifying a computation receipt
+
+The [parse](#verifying) and `receipt_id` rules are the execution receipt's. The rest:
+
+| Rule | Refuse when |
+|---|---|
+| `shape` | a field is missing, unlisted, or holds a value its table does not allow; a schema 2 receipt lacks `provenance`, or a schema 1 receipt carries it |
+| `verdict` | schema 2, and `verification.verdict` is not the one derived from its `checks` |
+| `status` | schema 2, and `status` is `ok` while the derived verdict is not `PASS`, or the derived verdict is `PASS` while `status` is not `ok` |
+
 ## Conformance
 
 [The vector generator](../scripts/receiptvectors.py) writes a JSON list of cases:
@@ -173,3 +220,12 @@ name is not required. The oversize input is left out of the file; test it by pad
   needs the repository.
 - **That nothing was left out.** Whether every check the policy requires is listed needs the policy.
 - **That the code is correct.** `PASS` says the listed checks held, and nothing beyond what they test.
+
+## What an intact computation receipt does not prove
+
+- **That the program ran.** `provenance` `reused` says the answer came from a cache; `fresh` is the
+  producer's claim.
+- **That the inputs are the ones the program read.** `input_digest` is the digest of the declared
+  inputs, not of what the program touched.
+- **That the status is true.** A schema 2 status is derived from the receipt's own checks, and those
+  checks are the producer's record.
