@@ -32,6 +32,7 @@ import zlib
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from types import CodeType
+from typing import Any
 
 import atomicfile
 
@@ -46,6 +47,9 @@ _PREFIX = str(ROOT) + os.sep
 _STACK: list[set[str]] = []  # one dependency set per open group; a nested group's set merges into its parent
 _RECORDS: dict[str, dict | None] = {}  # top-level group -> {"deps": [...], "secs": n}, or None when it failed
 _ON: list[bool] = []
+# sys.monitoring arrived in 3.12; on 3.11 this is None and start() records nothing. Typed Any so the
+# floor's checker reads the guarded uses below without a version branch at each one.
+_MON: Any = getattr(sys, "monitoring", None)
 
 
 def store_path() -> Path:
@@ -68,7 +72,7 @@ def _note(path: str) -> None:
 
 def _on_start(code: CodeType, _offset: int):
     _note(code.co_filename)
-    return sys.monitoring.DISABLE  # one event per code object per group: restart_events re-arms it
+    return _MON.DISABLE  # one event per code object per group: restart_events re-arms it
 
 
 def _audit(event: str, args: tuple) -> None:
@@ -112,7 +116,7 @@ def start() -> bool:
     sys.monitoring: the map is then not refreshed, and selection reads whatever record exists."""
     if _ON:
         return _ON[0]
-    mon = getattr(sys, "monitoring", None)
+    mon = _MON
     tool = next((t for t in (5, 4, 3, 2) if mon and mon.get_tool(t) is None), None)
     _ON.append(tool is not None)
     if mon and tool is not None:
@@ -141,7 +145,7 @@ def enter() -> None:
         if not _STACK:
             _clear_caches()
         _STACK.append(set())
-        sys.monitoring.restart_events()
+        _MON.restart_events()
 
 
 def leave(name: str, ok: bool, secs: float) -> None:
