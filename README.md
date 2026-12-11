@@ -19,7 +19,7 @@
     <a href="#quickstart">Quickstart</a> ·
     <a href="docs/INDEX.md">Docs</a> ·
     <a href="#agent-entry-points">Agents</a> ·
-    <a href="docs/CONSUMING.md#any-mcp-client">MCP</a> ·
+    <a href="https://github.com/mcp/HLIntel/headron">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
     <a href="https://headron.tech/harness.html">Workspace</a>
@@ -98,6 +98,8 @@ headron verify && headron proof <file> --verify   # verdicts, then owed gates an
 {"mcpServers": {"headron": {"command": "headron", "args": ["mcp"]}}}
 ```
 
+Hosted: `https://headron.tech/mcp`.
+
 17 read-only tools:
 
 - **File:** `brief_file` · `route_context` · `list_file_gates` · `get_file_gate` · `plan_file_steps`
@@ -108,7 +110,7 @@ headron verify && headron proof <file> --verify   # verdicts, then owed gates an
 
 ## Agent entry points
 
-- [`llms.txt`](llms.txt) · [`CHAT.md`](CHAT.md) · [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
+- [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
 - [`.agent/bootstrap.json`](.agent/bootstrap.json) · [`.headron` language](docs/HEADRON-LANGUAGE.md)
 
 <!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
