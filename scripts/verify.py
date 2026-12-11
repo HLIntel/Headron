@@ -26,7 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import IO, Any
@@ -181,11 +181,15 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
     }
 
 
-def write_evidence(passed: dict[str, dict]) -> None:
-    """The PASS rows, each carrying its proof scope; bounded by the done set, never by runs. A FAIL never becomes proof."""
+def write_evidence(passed: Mapping[str, dict] | Mapping[str | None, dict]) -> None:
+    """The PASS rows, each carrying its proof scope; bounded by the done set, never by runs.
+
+    A FAIL never becomes proof, nor does an unkeyed gate (a shim's program has no stable identity).
+    """
+    rows = {k: r for k, r in passed.items() if k is not None}
     target = _evidence_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    atomicfile.write_text(target, json.dumps({"schema": EVIDENCE_SCHEMA, "rows": passed}, indent=1) + "\n")
+    atomicfile.write_text(target, json.dumps({"schema": EVIDENCE_SCHEMA, "rows": rows}, indent=1) + "\n")
 
 
 SLOT_WAIT_RAN_OUT = "queue wait ran out for the machine slot"
@@ -822,7 +826,7 @@ def main(argv: list[str]) -> int:
     proven = {
         k: g | r | {"scope": proof_scope(g, tree), "measured_tree": tree}
         for k, g, r in zip(keys, gates, rows, strict=True)
-        if r["verdict"] == "PASS" and k is not None
+        if r["verdict"] == "PASS"
     }
     passed = saved | proven
     measured = any(r["verdict"] != "REUSED" for r in rows)
