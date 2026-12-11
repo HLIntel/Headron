@@ -322,13 +322,25 @@ def ignored_directory_case(module: ModuleType) -> None:
         raise SystemExit(
             f"FAIL tree_directories: ignored build counted={'build' in found}, new directory missed={'headron_plant_unscoped' not in found}"
         )
+    # ONE PLACE PER PATH, HOWEVER IT IS SPELLED: read off raw text, `./x` had no scope and a `..` that
+    # lands in scripts/ answered with the first directory written.
+    places = {
+        "./scripts/atlas.py": "scripts",
+        "scripts//atlas.py": "scripts",
+        "scripts\\atlas.py": "scripts",
+        "examples/../scripts/atlas.py": "scripts",
+        "../scripts/atlas.py": "",
+    }
+    spelled = {path: dirscope.scope_for(path)[0] for path in places}
+    if spelled != places:
+        raise SystemExit(f"FAIL scope_for: one path, several places by spelling: {spelled}")
     module.CASES.append(
         (
-            "a gitignored directory is not in the tree, and a new unignored one still is",
-            "an install leftover failing the contract for every consumer",
+            "a gitignored directory is not in the tree, a new unignored one still is, and a path finds one place however spelled",
+            "an install leftover failing the contract for every consumer, or a scope read off `./` or `..` text",
         )
     )
-    print("  ok    dirscope: a gitignored directory is not scoped; a new one still fails loudly")
+    print("  ok    dirscope: a gitignored directory is not scoped; a new one still fails loudly; spellings agree")
 
 
 def documented_install_cases(module: ModuleType) -> None:

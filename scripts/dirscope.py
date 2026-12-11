@@ -30,6 +30,7 @@ carries what that place declares.
 from __future__ import annotations
 
 import functools
+import posixpath
 import re
 import sys
 from pathlib import Path
@@ -62,9 +63,18 @@ def tree_directories() -> list[str]:
     return sorted(plain | dotted)
 
 
+def _canonical(path_value: str) -> str:
+    """One spelling per place. `./scripts/x`, `scripts//x` and `scripts\\x` are `scripts/x`, and
+    `examples/../scripts/x` is in `scripts`, not `examples`: read off the raw text, the scope was the
+    first directory written rather than the place the path lands. A path that climbs out keeps its
+    `..`, and no scope matches it."""
+    folded = posixpath.normpath(str(path_value).replace("\\", "/").strip("/") or ".")
+    return "" if folded == "." else folded
+
+
 def _reaches(allow: str, prefix: str) -> bool:
     """Does an allowed path touch this prefix — as it, inside it, or containing it?"""
-    allow, prefix = allow.rstrip("/"), prefix.rstrip("/")
+    allow, prefix = _canonical(allow), _canonical(prefix)
     return allow == prefix or prefix.startswith(allow + "/") or allow.startswith(prefix + "/")
 
 
@@ -75,7 +85,7 @@ def scope_for(path_value: str) -> tuple[str, dict]:
     that returned the shallower one would answer with the less useful of two true answers.
     """
     candidate, row = "", {}
-    cleaned = str(path_value).strip("/")
+    cleaned = _canonical(path_value)
     for name, spec in scopes().items():
         if (cleaned == name or cleaned.startswith(name + "/")) and len(name) > len(candidate):
             candidate, row = name, spec or {}
