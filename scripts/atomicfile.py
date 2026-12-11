@@ -9,7 +9,8 @@ the line now: this module owns `os.replace`.
 THE SHAPE. A private temporary beside the destination (same filesystem, or the rename is a copy), written, flushed
 and fsynced, renamed over the destination, then the directory fsynced. The temporary never outlives the call unless
 the process is killed, and the `.tmp` suffix leaves that orphan to the sweeps that already look for it. New files
-are 0600: nothing here is read by another user.
+are 0600: nothing here is read by another user. A replaced file keeps its mode: the temporary is born 0600, so
+without the copy every rewrite silently made a 0644 file private and stripped an executable's x bit.
 
 WHAT IT DOES NOT PROVE. That concurrent writers are serialised: last rename wins, and an update can still be lost.
 Or that the bytes reached the platter: on macOS fsync stops at the drive cache, and F_FULLFSYNC is not used.
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import stat
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -53,6 +55,8 @@ def write_bytes(path: Path | str, data: bytes) -> None:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
+        with contextlib.suppress(FileNotFoundError):
+            os.chmod(scratch, stat.S_IMODE(os.stat(target).st_mode))
         os.replace(scratch, target)
         _sync_directory(target.parent)
     finally:

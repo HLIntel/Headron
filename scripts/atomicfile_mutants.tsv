@@ -7,3 +7,4 @@ swallow_failure	        os.replace(scratch, target)	        try:\n            os
 wrong_encoding	text.encode("utf-8")	text.encode("latin-1")
 move_hides_race	    os.replace(source, target)\n	    if os.path.exists(source):\n        os.replace(source, target)\n
 truncating_write	        with os.fdopen(descriptor, "wb") as handle:	        scratch = target\n        with open(target, "wb") as handle:
+drops_mode	            os.chmod(scratch, stat.S_IMODE(os.stat(target).st_mode))	            pass

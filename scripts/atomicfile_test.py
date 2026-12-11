@@ -35,6 +35,17 @@ def replaced_whole_case(directory: Path) -> None:
     print("  ok    a write replaces the file whole, private, with no temporary left")
 
 
+def replace_keeps_mode_case(directory: Path) -> None:
+    target = directory / "state.json"
+    for mode in (0o644, 0o755):
+        target.write_bytes(b"old")
+        target.chmod(mode)
+        atomicfile.write_bytes(target, b"new")
+        if stat.S_IMODE(target.stat().st_mode) != mode or target.read_bytes() != b"new":
+            raise SystemExit(f"FAIL replacing a {oct(mode)} file left {oct(stat.S_IMODE(target.stat().st_mode))}")
+    print("  ok    a replaced file keeps its mode (0644, 0755)")
+
+
 def failure_keeps_old_case(directory: Path) -> None:
     target = directory / "state.json"
     atomicfile.write_bytes(target, b"old")
@@ -159,6 +170,7 @@ def guard_case(directory: Path) -> None:
 def run(module: ModuleType | None) -> None:
     for case in (
         replaced_whole_case,
+        replace_keeps_mode_case,
         failure_keeps_old_case,
         synced_before_rename_case,
         concurrent_writers_case,
