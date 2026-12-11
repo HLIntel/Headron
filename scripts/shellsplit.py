@@ -75,8 +75,23 @@ def _first_word(fragment: str) -> str:
     return match.group(1).rsplit("/", 1)[-1] if match else ""
 
 
+# A `#` opens a comment only where a word could start; `a#b`, `$#` and `${#x}` are not comments. The comment is
+# dropped, not kept: an apostrophe in `# don't` opened a quote that swallowed every later line, so a
+# `make test | tail` after it was never judged, and `# was: pytest | tail` was judged as a pipeline it is not.
+_WORD_BREAKS = " \t\n;&|()"
+
+
+def _comment_end(cmd: str, i: int) -> int:
+    """The index of the newline ending a comment opened at `i`, or `i` itself when `cmd[i]` opens none."""
+    if cmd[i] != "#" or (i and cmd[i - 1] not in _WORD_BREAKS):
+        return i
+    newline = cmd.find("\n", i)
+    return len(cmd) if newline < 0 else newline
+
+
 def _top_level_split(cmd: str, separator: Callable[[str, int], tuple[int, bool]]) -> list[str]:
-    """Split `cmd` wherever `separator(cmd, i)` names one OUTSIDE quotes, (), {} and $(); never shlex.
+    """Split `cmd` wherever `separator(cmd, i)` names one OUTSIDE quotes, backticks, (), {} and $(), with
+    comments dropped; never shlex. A backtick is held like a quote: its body is a substitution, as `$()` is.
 
     `separator` returns (width, splits): how many characters the token at i spans, and whether it
     ends a part. A token that does not split (`||` to a pipeline) is still consumed whole.
@@ -95,6 +110,9 @@ def _top_level_split(cmd: str, separator: Callable[[str, int], tuple[int, bool]]
             buf.append(cmd[i : i + width])
             i += width
             continue
+        if (end := _comment_end(cmd, i)) > i:
+            i = end
+            continue
         width, splits = separator(cmd, i) if depth == 0 else (0, False)
         if splits:
             parts.append("".join(buf))
@@ -102,7 +120,7 @@ def _top_level_split(cmd: str, separator: Callable[[str, int], tuple[int, bool]]
         elif width:
             buf.append(cmd[i : i + width])
         else:
-            quote = char if char in "'\"" else ""
+            quote = char if char in "'\"`" else ""
             depth = depth + (char in "({") - (char in ")}" and depth > 0)
             buf.append(char)
             width = 1

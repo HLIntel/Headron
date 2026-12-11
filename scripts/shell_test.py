@@ -87,6 +87,8 @@ def shell_verdict_cases(module: ModuleType) -> None:
         "$? two statements after the filter": "ls | head -1; make lint; echo $?",
         "$? after a later unpiped python": "ls x | grep y ; python3 foo.py >/dev/null; printf 'rc=%s\\n' $?",
         "a verdict file NAME read by a reader": "wc -l guards.test.sh | tail -1",
+        "a pipe inside a backtick substitution": f"cp {tick}ls tests | tail -1{tick} dst",
+        "a pipeline written in a comment": "cp a b  # was: pytest | tail",
     }
     refused.update(
         {
@@ -94,6 +96,8 @@ def shell_verdict_cases(module: ModuleType) -> None:
             "$? read from a non-verdict filter": "ls src | grep -c py; echo rc=$?",
             "a verdict after a cd": "cd repo && python scripts/atlas.py check 2>&1 | grep -c FAIL",
             "a heredoc does not hide the pipeline after it": "cat > n <<'EOF'\nx\nEOF\npytest -q | tail -2",
+            "an apostrophe in a comment does not hide the pipeline after it": "ls  # don't\nmake test | tail -3",
+            "a `#` inside a word opens no comment": "python scripts/verify.py --tag a#1 | tail -3",
         }
     )
     for row in policy().get("shell_shapes") or []:  # each row carries its plant and near-miss (3.49.0)
