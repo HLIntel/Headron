@@ -410,6 +410,8 @@ instrument_roster:
     ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is receiptsign_test.py (ron_cases)'
     trustbundle.py: 'an Agent Trust Bundle: distribution and verification of authorized agent keys and pinned policy; its proof is receiptsign_test.py (trust_bundle_cases)'
     receiptsign.py: 'who wrote a receipt: a detached signature over its exact bytes, checked against the reader''s trust and revocation lists; receiptsign_test.py plants a rewritten receipt, a wrong signer, a wrong namespace, a revoked key and a missing tool, and it does not prove the checks ran as claimed'
+    receiptexport.py: 'a verified receipt as an in-toto Statement v1 or a SARIF 2.1.0 log; it exports nothing that receipt.verify_bytes refuses, and its proof is receiptexport_test.py'
+    receiptexport_test.py: 'a case module that receipt_test.py runs without a case row; its proof and limits are receiptexport''s'
     edit_version_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     vanish_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     deps_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'

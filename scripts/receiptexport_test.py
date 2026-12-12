@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Receipt export cases: an in-toto Statement or SARIF log is made only from a receipt that verifies.
+
+proves: receiptexport.py refuses a tampered and a computation receipt, and a Statement for one with no commit; its
+  Statement names the head commit, else the base, and carries a predicate that verifies again; its SARIF log has
+  one result per check that did not PASS at the declared level, and a location only for a relative path
+does_not_prove: that an attestation store or code scanning accepts the output; it imports only receipt and
+  receiptexport, and receipt_test.py runs it in the planted suite without adding a case row
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+
+import receipt
+import receiptexport
+
+ROWS = [
+    {"id": "lint", "verdict": "PASS"},
+    {"id": "types:scripts/a.py", "verdict": "FAIL", "why": "1 error"},
+    {"id": "deps", "verdict": "NOT RUN", "why": "tool missing"},
+    {"id": "docs", "verdict": "SKIP", "why": "no docs changed"},
+    {"id": "abs:/etc/passwd", "verdict": "FAIL", "why": "planted"},
+    {"id": "up:../outside.py", "verdict": "FAIL", "why": "planted"},
+]
+
+
+def _bytes(base: str | None = "a" * 40, head: str | None = None, repo: str | None = None) -> bytes:
+    built = receipt.build(
+        ROWS, base_commit=base, policy_digest="b" * 64, input_digest="c" * 64, head_commit=head, repo=repo
+    )
+    return receipt.canonical(built)
+
+
+def test_refuses_what_does_not_verify() -> None:
+    tampered = _bytes().replace(b'"verdict":"FAIL"', b'"verdict":"PASS"', 1)
+    computation = receipt.canonical(
+        receipt.build_computation_receipt(program="p", version="1", inputs={}, outputs={}, status="ok")
+    )
+    for name, data in (("tampered", tampered), ("computation", computation)):
+        for export in (receiptexport.statement, receiptexport.sarif):
+            made, findings = export(data)
+            assert made is None and findings, f"{export.__name__} exported a {name} receipt"
+    made, findings = receiptexport.statement(_bytes(base=None))
+    assert made is None and findings, "a Statement with no commit as its subject"
+
+
+def test_statement_subject_and_predicate() -> None:
+    statement, findings = receiptexport.statement(_bytes(head="d" * 40, repo="o/r"))
+    assert not findings and statement, findings
+    assert statement["_type"] == "https://in-toto.io/Statement/v1"
+    assert statement["subject"] == [{"name": "o/r", "digest": {"gitCommit": "d" * 40}}], statement["subject"]
+    assert not receipt.verify_bytes(receipt.canonical(statement["predicate"])), "the predicate no longer verifies"
+    base_only, _ = receiptexport.statement(_bytes())
+    assert base_only and base_only["subject"][0]["digest"] == {"gitCommit": "a" * 40}, "base commit not the subject"
+
+
+def test_sarif_results() -> None:
+    log, findings = receiptexport.sarif(_bytes())
+    assert not findings and log, findings
+    run = log["runs"][0]
+    got = {
+        r["ruleId"]: (r["level"], [loc["physicalLocation"]["artifactLocation"]["uri"] for loc in r["locations"]])
+        for r in run["results"]
+    }
+    want = {
+        "types:scripts/a.py": ("error", ["scripts/a.py"]),
+        "deps": ("warning", []),
+        "docs": ("note", []),
+        "abs:/etc/passwd": ("error", []),
+        "up:../outside.py": ("error", []),
+    }
+    assert got == want, got
+    assert len(run["tool"]["driver"]["rules"]) == len(ROWS), "one rule per check"
+    assert run["properties"]["verdict"] == "FAIL", run["properties"]
+
+
+def main() -> int:
+    failed = 0
+    cases: tuple[Callable[[], None], ...] = (
+        test_refuses_what_does_not_verify,
+        test_statement_subject_and_predicate,
+        test_sarif_results,
+    )
+    for case in cases:
+        try:
+            case()
+            print(f"  ok    {case.__name__}")
+        except AssertionError as error:
+            failed += 1
+            print(f"  FAIL  {case.__name__}: {error}")
+    return 1 if failed else 0
+
+
+def run_cases() -> None:
+    """The planted suite's entry: receipt_test.py calls it. It adds no CASES row, so the shard pins do not move."""
+    if main():
+        raise SystemExit("FAIL receipt export")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
