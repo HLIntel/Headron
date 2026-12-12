@@ -22,9 +22,15 @@
 > Headron is an AI agent infrastructure and software verification platform built to help developers and enterprises execute complex workflows with greater speed, efficiency, and confidence. Connect AI agents, GitHub repositories, and development tools through an adaptive system that optimizes context and token usage, coordinates tasks, enforces execution controls, and verifies changes with traceable evidence. From automated code review to enterprise-scale AI orchestration, Headron is building the foundation for more capable, reliable, and autonomous AI systems.
 
 ### Redirect, Callback & Webhook URLs
-- **Callback URL:** `https://headron.tech/github/callback`
-- **Setup URL (Install redirect):** `https://headron.tech/docs.html`
-- **Webhook URL:** `https://headron.tech/github/webhook`
+- **Setup URL (Install redirect):** `https://headron.tech/github/setup`, with Redirect on update on
+- **Callback URL:** blank; the App does not use user authorization
+- **Webhook URL:** `https://headron.tech/github/webhook`, active, SSL verification on
+- **Install link:** `https://headron.tech/github/install`
+
+The setup return binds an installation to a Headron account only after the hosted site checks it
+with GitHub: the visitor must be signed in with GitHub and be the installation's owner. The
+`installation_id` in the return URL is never trusted. Organization installs bind only for an active
+organization admin, which needs the App's Members: read permission.
 
 For a webhook-free integration, a repository can call the reusable workflow described in
 [CONSUMING.md](../docs/CONSUMING.md#as-a-reusable-workflow-in-your-ci). It runs in the calling
