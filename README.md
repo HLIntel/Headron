@@ -119,9 +119,9 @@ Hosted: `https://headron.tech/mcp`.
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟271 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟273 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟299 ⠿3 │ → headron check
+○ . │ ⠟301 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
