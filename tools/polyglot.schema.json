@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/HLIntel/Headron/tools/polyglot.schema.json",
+  "$id": "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/polyglot.schema.json",
   "title": "Headron polyglot fingerprint v1",
   "description": "Computed structural language fingerprint and cross-language contract links for a project repository.",
   "type": "object",
