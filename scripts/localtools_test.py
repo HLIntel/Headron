@@ -7,11 +7,11 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 from types import ModuleType
 
 from localtools import SHEBANG_DEPTH, find_tool, local_bin_dirs, program_identity
+from resilience import wait_until
 
 TOOL = "headron-localtools-probe"
 HERE = Path(__file__).resolve().parent
@@ -146,13 +146,13 @@ def _past_ctime_tick(made: Path) -> None:
     would look like no change at all: the case would test the clock, not the identity."""
     first = made.stat().st_ctime_ns
     probe = made.parent / ".ctime-probe"
-    deadline = time.monotonic() + 3
+
+    def later() -> bool:
+        probe.write_bytes(b"")
+        return probe.stat().st_ctime_ns > first
+
     try:
-        while time.monotonic() < deadline:
-            probe.write_bytes(b"")
-            if probe.stat().st_ctime_ns > first:
-                return
-            time.sleep(0.005)
+        wait_until(later, timeout=3, interval=0.005)
     finally:
         probe.unlink(missing_ok=True)
 

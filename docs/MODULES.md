@@ -14,7 +14,7 @@
 | [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 |  | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [gateplace](../scripts/gateplace.py) | Where one gate runs for one file, and… | 11 | agentpolicy | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +4 |
 | [receipt](../scripts/receipt.py) | Headron receipt v2: one verify run as a… | 10 | receiptsign, safeedit | [computation_receipt_test](../scripts/computation_receipt_test.py), [compute_compose_test](../scripts/compute_compose_test.py) +7 |
-| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 10 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +6 |
+| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 10 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +7 |
 | [safeedit](../scripts/safeedit.py) | Edits that cannot fail silently: an anchor… | 9 |  | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +3 |
 | [commands](../scripts/commands.py) | What Headron answers, in one place: the… | 8 |  | [cli_test](../scripts/cli_test.py), [clihelp_test](../scripts/clihelp_test.py) +1 |
 | [contextcost](../scripts/contextcost.py) | What this repository HANDS OVER before it is… | 8 | importgraph, intake | [deps_test](../scripts/deps_test.py) |
