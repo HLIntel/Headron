@@ -248,7 +248,7 @@ def owed(contract: dict[str, Any], root: Path) -> tuple[dict[str, dict[str, Any]
     not adopt (unplaced) is not owed. A gate the atlas declares has no tool for that language (absent) is listed as
     unprovable: named, never a pass, never an obligation, since no run could close it. A file no route reads
     (undeclared) is a GAP: the task touched something the contract cannot see. acceptance.required_checks are owed."""
-    from gateplace import gate_record, pasteable  # noqa: PLC0415 -- as agentpolicy, read only when a contract is checked
+    from gateplace import gate_record, pasteable  # noqa: PLC0415 -- as agentpolicy, read only when checked
 
     owe: dict[str, dict[str, Any]] = {}
     gaps: list[str] = []
