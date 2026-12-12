@@ -1,19 +1,9 @@
-# Headron — Python project declaration.
-#
-# Package metadata and the Python harness's checked configuration live here.
-
-# THIS FILE DESCRIBES THE HARNESS, NOT THE REPOSITORY.
-# The atlas is polyglot and is not a Python project; Python is simply what the contract
-# harness happens to be written in. A `pyproject.toml` at the root of a polyglot repository reads
-# as "this is a Python package" to both humans and tooling, so the name says otherwise explicitly.
-# The languages themselves declare their own authority in languages/<lang>/tools.yaml — that is
-# the roster, and it is not Python-shaped. Only the harness CLI installs (see [project.scripts]); the atlas is pointed at.
+# Package metadata and configuration for the Python harness. Language-specific authorities live in
+# languages/<route>/tools.yaml; the installed launcher resolves the atlas separately.
 
 [project]
-name = "headron-software"                # 3.53.0: the index name a stranger types; formerly headron-harness
-dynamic = ["version"]                 # READ FROM VERSION, never typed here: a second declaration goes
-                                      # stale first. The installed version is the release tag the CLI
-                                      # fetches its atlas from when no root is declared.
+name = "headron-software"
+dynamic = ["version"]                 # Read from VERSION.
 description = "The verification standard for AI coding agents: each changed file maps to the checks it owes, and an unrun check never passes."
 readme = "README.md"                   # the PyPI page; carries the registry ownership marker (server.json)
 license = "MIT"
@@ -27,8 +17,6 @@ classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developer
                "Programming Language :: Python :: 3", "Topic :: Software Development :: Quality Assurance",
                "Topic :: Software Development :: Testing", "Topic :: Scientific/Engineering :: Artificial Intelligence"]
 
-# FOUND FROM AN INSTALL. Before 2.28.0 an installed package named no link at all, so an agent
-# handed only `pip show` had no route back to the atlas, its entry or its instructions.
 [project.urls]
 Homepage = "https://headron.tech"
 Documentation = "https://github.com/HLIntel/Headron/blob/main/llms.txt"
@@ -42,12 +30,7 @@ Changelog = "https://github.com/HLIntel/Headron/blob/main/docs/VERSIONING.md"
 quality = ["ruff>=0.6"]
 crosscheck = ["jsonschema>=4"]       # optional: the reference validator atlas_test and doctor use when present
 
-# THE HARNESS IS INSTALLABLE; THE ATLAS IS POINTED AT. This is the whole external interface, and
-# the split is deliberate. Shipping the policy content inside the wheel would create a second copy
-# that ages exactly like a vendored tree — so the CLI resolves WHICH atlas it is running against
-# (--atlas-root, HEADRON_ROOT, or a pinned `atlas: root:` in a consumer's .atlas.yaml) and PRINTS
-# the rule that decided it. An explicit pin and a lucky fall-through are the same answer with very
-# different trust, and `atlas --where` is how a consumer tells them apart.
+# The launcher resolves the selected atlas instead of bundling a second copy of its policy content.
 [project.scripts]
 headron = "atlas_cli:main"
 headron-mcp = "atlas_cli:mcp_main"   # Headron's commands as MCP tools on stdio, read-only
@@ -63,12 +46,7 @@ version = {file = "VERSION"}
 
 [tool.setuptools]
 package-dir = {"" = "scripts"}
-# WHAT SHIPS: THE LAUNCHER, AND NOTHING THE ATLAS ALREADY HOLDS (3.7.0). Eleven harness modules used
-# to ship, and `atlas check` then died in an install with "No module named 'identity'": the wheel
-# carried a SECOND COPY of the harness, one version old or new against the pinned atlas it ran on,
-# and missing whatever the check needed next. The launcher now resolves the atlas and runs THAT
-# atlas's own scripts/, so a consumer's pinned ref governs the code as well as the data, and there
-# is no roster of shipped modules left to drift. `atlas.py check` refuses any module added here.
+# Ship the launcher; the selected atlas supplies its own scripts and policy data.
 py-modules = ["atlas_cli"]
 
 [tool.ruff]
