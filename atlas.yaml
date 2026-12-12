@@ -376,7 +376,10 @@ instrument_roster:
     claude_hook_mutants.tsv: 'planted faults for the hook payload read; the mutation runner reads them, nothing runs them'
     callshape_oid_mutants.tsv: 'planted faults for the object-id guard; the mutation runner reads them, nothing runs them'
     receipt_oid_mutants.tsv: 'planted faults for the object id shape receipt.py spells itself; the mutation runner reads them, nothing runs them'
-    receipt_conformance_mutants.tsv: 'planted faults for the receipt verifier''s parse, shape, digest and verdict checks; the mutation runner reads them against receipt_conformance_test.py, nothing runs them'
+    receipt_conformance_mutants.tsv: 'planted faults for the receipt verifier''s parse, shape, digest and verdict checks; mutants.py runs them against receipt_conformance_test.py, and mutants_test.py requires every row killed'
+    mutants.py: 'the mutation runner: plants each *_mutants.tsv row into a copy of its target, after a control that passed, and counts a kill only by a named failure; its proof is mutants_test.py'
+    mutants_test.py: 'a case module that receipt_conformance_test.py runs without a case row; its proof and limits are mutants''s'
+    mutants_mutants.tsv: 'planted faults for the mutation runner itself; python scripts/mutants.py scripts/mutants_mutants.tsv kills every row'
     receipt_conformance_test.py: 'the receipt conformance cases: every receiptvectors.py vector answers as labelled and every computation-receipt case as expected; receipt_test.py runs it in the planted suite; it does not prove another implementation agrees'
     testgroups.py: 'independent test group reporting; readiness_test exercises continuation after fixture failure'
     readiness_test.py: 'product-readiness regressions loaded by atlas_guards_test'
@@ -3089,7 +3092,7 @@ agent_failure_modes:
       verifying each record by parsing the file after the write rather than by the script's exit
   a_mutation_harness_scored_over_zero_runs:
     tell: 'every mutant is scored killed, or every one survived, though no test actually executed'
-    enforced_by: [edges.verdict, atlas_test.case]
+    enforced_by: [edges.verdict, atlas_test.case, mutants.classify]
     closed_by: a shipped mutation runner that requires a passing control and counts a kill only by a named assertion
     shape: a harness that reads an exit code as a verdict, so a run that never happened scores
       exactly like a run that failed — and a probe run in a different process vouches for it

@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Mutation runner cases: a kill is counted only by a named failure, after a control that passed.
+
+proves: mutants.py refuses a table whose test fails unweakened, scores a row that does not match as ERROR, a row
+  the test passes as SURVIVED, a row that crashes the test on a NameError as ERROR rather than KILLED, a named
+  failure as KILLED, a row whose old text occurs twice as ERROR, reads \\n and a doubled backslash in a cell, and kills every row of
+  receipt_conformance_mutants.tsv
+does_not_prove: that the other tables run standalone; receipt_conformance_test.py runs this without a case row
+"""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+
+import mutants
+
+TARGET = "def f():\n    return 1\n\n\ndef g():\n    return 1\n"
+TEST = (
+    "import sys\nimport t\n"
+    "if t.f() != 1:\n    print('  FAIL  f_returns_one')\n    sys.exit(1)\n"
+    "print('  ok    f_returns_one')\n"
+)
+HEADER = "# Each row weakens t.py in one way; t_test.py must fail on every one.\n"
+ROWS = (
+    "killed\tdef f():\\n    return 1\tdef f():\\n    return 2\n"
+    "survived\tdef g():\tdef g():  # same\n"
+    "crashed\tdef f():\\n    return 1\tdef f():\\n    return nope\n"
+    "stale\treturn 9\treturn 8\n"
+    "twice\treturn 1\treturn 3\n"
+)
+
+
+def _fixture(top: Path, test: str) -> Path:
+    (top / "t.py").write_text(TARGET, encoding="utf-8")
+    (top / "t_test.py").write_text(test, encoding="utf-8")
+    (top / "t_mutants.tsv").write_text(HEADER + ROWS, encoding="utf-8")
+    return top / "t_mutants.tsv"
+
+
+def test_scores_only_a_named_failure() -> None:
+    with tempfile.TemporaryDirectory() as scratch:
+        control, results = mutants.run_table(_fixture(Path(scratch), TEST), Path(scratch))
+    assert control, "a passing control was refused"
+    got = {name: verdict.split(":")[0] for name, verdict in results}
+    assert got == {
+        "killed": "KILLED",
+        "survived": "SURVIVED",
+        "crashed": "ERROR",
+        "stale": "ERROR",
+        "twice": "ERROR",
+    }, got
+
+
+def test_refuses_a_failing_control() -> None:
+    with tempfile.TemporaryDirectory() as scratch:
+        failing = TEST.replace("!= 1", "!= 3")
+        control, results = mutants.run_table(_fixture(Path(scratch), failing), Path(scratch))
+    assert not control and [name for name, _ in results] == ["control"], results
+
+
+def test_reads_escapes() -> None:
+    assert mutants._unescape("a\\nb\\tc\\\\nd") == "a\nb\tc\\nd"
+    assert mutants.read_table(Path(mutants.SCRIPTS / "privacy_guard_mutants.tsv"))[:2] == (
+        "privacy_guard.py",
+        "privacy_guard_test.py",
+    )
+
+
+def test_receipt_conformance_table_is_all_killed() -> None:
+    control, results = mutants.run_table(mutants.SCRIPTS / "receipt_conformance_mutants.tsv")
+    survivors = [(name, verdict) for name, verdict in results if verdict != "KILLED"]
+    assert control and results and not survivors, survivors or "control failed"
+
+
+def main() -> int:
+    failed = 0
+    cases: tuple[Callable[[], None], ...] = (
+        test_scores_only_a_named_failure,
+        test_refuses_a_failing_control,
+        test_reads_escapes,
+        test_receipt_conformance_table_is_all_killed,
+    )
+    for case in cases:
+        try:
+            case()
+            print(f"  ok    {case.__name__}")
+        except AssertionError as error:
+            failed += 1
+            print(f"  FAIL  {case.__name__}: {error}")
+    return 1 if failed else 0
+
+
+def run_cases() -> None:
+    """The planted suite's entry: receipt_conformance_test.run_cases calls it, with no case row."""
+    if main():
+        raise SystemExit("FAIL mutation runner")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
