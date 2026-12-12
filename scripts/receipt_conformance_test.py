@@ -116,10 +116,13 @@ def main() -> int:
 
 
 def run_cases() -> None:
-    """The planted suite's entry: receipt_test.py calls it. It adds no CASES row, so the shard pins in testgroups.py
-    do not move."""
+    """The planted suite's entry: receipt_test.py calls it, and it runs the mutation runner's cases, which kill every
+    row of receipt_conformance_mutants.tsv. It adds no CASES row, so the shard pins in testgroups.py do not move."""
     if main():
         raise SystemExit("FAIL receipt conformance")
+    import mutants_test  # noqa: PLC0415 - kept out of a standalone run, which the mutation runner makes
+
+    mutants_test.run_cases()
 
 
 if __name__ == "__main__":

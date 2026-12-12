@@ -1,0 +1,4 @@
+# Each row weakens mutants.py in one way; mutants_test.py must fail on every one.
+exit_code_is_a_kill	    if code is not None and NAMED_FAIL.search(output):	    if code is not None:
+no_control	        if code != 0 or NAMED_FAIL.search(output):	        if False:
+stale_row_planted	            if original.count(old) != 1:	            if old not in original:

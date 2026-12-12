@@ -17,7 +17,7 @@
   "sections": {
     "absent_input_owners": "dc1bf9aeba73ccf0",
     "adaptive_recovery": "3091ec1dc9d0a93c",
-    "agent_failure_modes": "c26459b70291029f",
+    "agent_failure_modes": "ae29d0145874ff14",
     "agent_policy": "ff44c58eaca35715",
     "agent_roles": "59062529286c0008",
     "agent_success_patterns": "ff9428dc3694e5e6",
@@ -60,7 +60,7 @@
     "host_shapes": "7f67347de672e978",
     "identity": "f6b2a4897b1dc510",
     "install_commands": "a165d7b3c78cc831",
-    "instrument_roster": "10e01aff7ba9d885",
+    "instrument_roster": "577d8fd7152f5954",
     "instruments": "90a48521b53d0ae2",
     "intents": "bdc178b851e1ea46",
     "issue_route_terms": "1eb7ea6cabea5e64",
