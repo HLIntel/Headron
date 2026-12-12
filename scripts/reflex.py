@@ -102,10 +102,11 @@ def classify_change(change_class: str, files: list[str], diff_metadata: dict[str
     if not profile:
         return GateVerdict.PASS
 
-    # A source_change with only instant gates can fast-track
-    required = (profile if isinstance(profile, dict) else {}).get("required", [])
-    if not required:
-        return GateVerdict.FAST_TRACK
+    # A profile whose required gates cannot be read is refused, as `atlas.py invariants` refuses it at
+    # check time; reading it as "nothing required" would fast-track the change past verification.
+    required = profile.get("required") if isinstance(profile, dict) else None
+    if not isinstance(required, list) or not required:
+        return GateVerdict.FAIL
 
     return GateVerdict.PASS
 

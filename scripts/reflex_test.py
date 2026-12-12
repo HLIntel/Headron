@@ -82,6 +82,23 @@ def main() -> int:
         raise SystemExit(f"FAIL clean change\n  unexpected {result}")
     case("classify_change passes a clean change", "a classifier that isolates a clean change")
 
+    # A change-class profile whose required gates cannot be read is refused, never fast-tracked.
+    real_atlas = reflex.atlas
+    for broken in ({"extends": "source_change"}, {"required": []}, {"required": "lint"}, ["lint"]):
+        loaded = real_atlas()
+        policy = {**loaded["verification_policy"], "profiles": {"source_change": broken}}
+        reflex.atlas = lambda loaded=loaded, policy=policy: {**loaded, "verification_policy": policy}
+        try:
+            result = reflex.classify_change("source_change", ["README.md"])
+        finally:
+            reflex.atlas = real_atlas
+        if result != GateVerdict.FAIL:
+            raise SystemExit(f"FAIL unreadable profile {broken!r}\n  expected FAIL, got {result}")
+    case(
+        "classify_change refuses a profile whose required gates cannot be read",
+        "a reader that takes a missing or malformed required list as nothing to verify and fast-tracks the change",
+    )
+
     # Forbidden path touched check.
     if not reflex.forbidden_path_touched("scripts/atlas.py"):
         raise SystemExit("FAIL forbidden path touched")
@@ -119,7 +136,7 @@ def main() -> int:
         raise SystemExit("FAIL a file named like an exempted one inherited its exemption")
     case("a roster reads a directory and its Python files, not a prefix", "a reader the call walk would disagree with")
 
-    expected = 12
+    expected = 13
     if len(CASES) != expected:
         raise SystemExit(f"FAIL case count: {len(CASES)} cases, expected {expected}")
     print(f"\n{len(CASES)}/{expected} cases passed")
