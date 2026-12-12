@@ -25,7 +25,7 @@ Rule of thumb: anything that runs on the user's machine or defines an open forma
 The platform organizes capabilities into five distinct modules:
 
 1. **Headron Core (`headron-core`):** Deterministic verification engine, contract evaluator, change-class gating, and mutation defense.
-2. **Headron Workspace (`headron-harness`):** Agent coordination workspace, execution telemetry, human-in-the-loop approvals, and multi-repo orchestration.
+2. **Headron Workspace:** Agent coordination workspace, execution telemetry, human-in-the-loop approvals, and multi-repo orchestration.
 3. **Headron Mind (`headron-mind`):** Contextual intelligence, graph planning, risk projection, and execution optimization.
 4. **Headron Proof (`headron-proof`):** Tamper-evident execution receipts, cryptographic proof chaining, and policy certificates.
 5. **Headron Connect (`headron-connect`):** Unified gateway across MCP, CLI, REST API, GitHub Apps, and OAuth.
