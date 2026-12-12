@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -139,10 +140,28 @@ def symlink_swap_case(top: Path) -> None:
     _expect(before is not None and before != program_identity(str(link)), True, "a swapped symlink is a new identity")
 
 
+def _past_ctime_tick(made: Path) -> None:
+    """Wait until a write here stamps a later ctime than made's. The kernel stamps ctime from a coarse clock
+    (a jiffy on Linux, a second on some filesystems), so two writes inside one tick share a ctime and a rewrite
+    would look like no change at all: the case would test the clock, not the identity."""
+    first = made.stat().st_ctime_ns
+    probe = made.parent / ".ctime-probe"
+    deadline = time.monotonic() + 3
+    try:
+        while time.monotonic() < deadline:
+            probe.write_bytes(b"")
+            if probe.stat().st_ctime_ns > first:
+                return
+            time.sleep(0.005)
+    finally:
+        probe.unlink(missing_ok=True)
+
+
 def rewrite_in_place_case(top: Path) -> None:
     """Same inode, size and restored mtime: only ctime shows the rewrite, so it is in the identity."""
     tool = _same_size(top, "tool", b"\x7fELF-old")
     before = program_identity(str(tool))
+    _past_ctime_tick(tool)
     tool.write_bytes(b"\x7fELF-new")
     os.utime(tool, ns=(1_700_000_000_000_000_000, 1_700_000_000_000_000_000))
     _expect(before != program_identity(str(tool)), True, "a rewrite that keeps size and mtime is a new identity")
