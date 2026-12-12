@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/HLIntel/Headron/tools/headron-commands.schema.json",
+  "$id": "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/headron-commands.schema.json",
   "title": "headron commands --json",
   "description": "Every command and instrument Headron answers. The roster a CLI wrapper, the MCP server and a front end read, so none keeps its own list.",
   "type": "object",

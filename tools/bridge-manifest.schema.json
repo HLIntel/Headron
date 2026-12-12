@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/HLIntel/Headron/tools/bridge-manifest.schema.json",
+  "$id": "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/bridge-manifest.schema.json",
   "title": "Headron interaction bridge provider manifest v1",
   "description": "One keyless public source: where it is fetched from, which transport reads it, what a summary extracts, and the policy every request obeys. The shape is checked here; scripts/bridge.py checks what a schema cannot (literal hosts, declared placeholders, the file name).",
   "type": "object",
