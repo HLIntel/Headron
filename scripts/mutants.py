@@ -116,8 +116,12 @@ def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str,
 
 
 def main(argv: list[str]) -> int:
+    usage = "usage: python scripts/mutants.py <table.tsv> [...]   (-h/--help prints this)"
+    if argv in (["-h"], ["--help"]):
+        print(usage)
+        return 0
     if not argv:
-        print("usage: python scripts/mutants.py <table.tsv> [...]", file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
     ok = True
     for arg in argv:
