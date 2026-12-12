@@ -12,3 +12,19 @@ The public receipt format and verification requirements are defined in [SPEC.md]
 repository's verification commands to establish which checks actually ran; an unrun check is not a
 pass. Independent executors and receipt readers are responsible for checking their own compatibility
 with that contract.
+
+## Terms
+
+One meaning per word, so a document, a route and an agent reading them agree.
+
+| Term | Meaning here |
+|---|---|
+| verifier | Headron Core. It decides pass or fail and owns receipts, their freshness and the evidence they bind. Internal shorthand: VPU. |
+| executor | Any system that does the work and proposes a change. It never owns a verdict, a receipt or evidence. Internal shorthand: EPU. |
+| System 1 | An executor step that makes no model call: a deterministic program, table or cache lookup. |
+| System 2 | An executor step that makes a model call. |
+| route depth | Mind's `system_mode`: `reflex` or `deliberate`. A deterministic routing label, not System 1 or System 2. |
+
+The verifier is neither System 1 nor System 2: it judges the output of both the same way.
+Claim labels (`claims.py` `LABELS`) are defined here once; an executor that uses other names keeps a
+named mapping to these and a drift test against them.

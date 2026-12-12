@@ -494,13 +494,13 @@ def test_route_deep_attributes():
     r = route(c)
     assert r.tier == "backend"  # dirscope.tier_of: a .py suffix under no declared path pattern
     assert r.shard in ("core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs")
-    assert r.system_mode == "reflex"  # Low risk + 1 file = System 1 reflex
+    assert r.system_mode == "reflex"  # Low risk + 1 file = reflex depth
     assert r.blast_radius >= 1
     assert len(r.invariants) >= 2
     assert "code_blobs_are_bounded" in r.invariants
     assert len(r.edges) >= 2
 
-    # High risk or broad files triggers System 2 deliberate
+    # High risk or broad files triggers deliberate depth
     high = Classification(
         "security_sensitive", 4, (), "hash", False, files=("atlas.yaml", "scripts/verify.py", "scripts/agentpolicy.py")
     )
