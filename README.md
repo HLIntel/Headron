@@ -22,7 +22,7 @@
     <a href="https://github.com/mcp/HLIntel/headron">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
-    <a href="https://headron.tech/harness.html">Workspace</a>
+    <a href="https://headron.tech/">Website</a>
   </p>
 </div>
 
