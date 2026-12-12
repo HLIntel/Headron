@@ -195,6 +195,15 @@ The [parse](#verifying) and `receipt_id` rules are the execution receipt's. The 
 | `verdict` | schema 2, and `verification.verdict` is not the one derived from its `checks` |
 | `status` | schema 2, and `status` is `ok` while the derived verdict is not `PASS`, or the derived verdict is `PASS` while `status` is not `ok` |
 
+## Exports
+
+[receiptexport.py](../scripts/receiptexport.py) turns an intact execution receipt into an in-toto
+Statement v1 or a SARIF 2.1.0 log, and refuses one that is not intact. The Statement's `predicateType` is
+this page, its `predicate` is the receipt, and its subject is `head_commit`, else `base_commit`, as a
+`gitCommit` digest. SARIF has one result per check that is not `PASS`: `FAIL` is `error`, `NOT RUN` is
+`warning`, `SKIP` is `note`. A check id of the form `gate:path` locates its result at that relative path.
+Neither export is signed.
+
 ## Conformance
 
 [The vector generator](../scripts/receiptvectors.py) writes a JSON list of cases:
