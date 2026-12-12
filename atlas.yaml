@@ -6469,6 +6469,7 @@ pointers:
 # A symbol named only by its own definition is deleted or declared here WITH its reason (orphans.py).
 orphan_exemptions:
   scripts/receiptvectors.py: 'writes the conformance vectors for another implementation of docs/SPEC.md; run on demand and by receipt_test.py'
+  scripts/receiptexport.py: 'exports a verified receipt as an in-toto Statement or a SARIF log; run on demand and by receiptexport_test.py'
   scripts/trustbundle.py: 'Agent Trust Bundle creation, verification, and signer export; run on demand or via tests'
   scripts/economic_benchmark.py: 'analytical economic benchmark engine comparing assisted vs unassisted agents; run on demand'
   scripts/multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; run on demand'

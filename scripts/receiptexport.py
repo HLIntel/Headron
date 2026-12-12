@@ -33,7 +33,7 @@ STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 PREDICATE_TYPE = "https://github.com/HLIntel/Headron/blob/main/docs/SPEC.md"
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 LEVELS = {"FAIL": "error", "NOT RUN": "warning", "SKIP": "note"}
-USAGE = "usage: python scripts/receiptexport.py intoto|sarif <receipt.json>"
+USAGE = "usage: python scripts/receiptexport.py intoto|sarif <receipt.json>   (-h/--help prints this)"
 
 
 def _verified(data: bytes) -> tuple[dict[str, Any] | None, list[str]]:
@@ -102,6 +102,9 @@ def sarif(data: bytes) -> tuple[dict[str, Any] | None, list[str]]:
 
 
 def main(argv: list[str]) -> int:
+    if argv in (["-h"], ["--help"]):
+        print(USAGE)
+        return 0
     if len(argv) != 2 or argv[0] not in ("intoto", "sarif"):
         print(USAGE, file=sys.stderr)
         return 2
