@@ -296,7 +296,19 @@ def idle_gate_case() -> None:
     print("  ok    idle gate: ticks not load, no reader no grant, wrapped counters, one grant per settle")
 
 
+def missing_command_case() -> None:
+    """A missing worktree interpreter surfaced as taskpolicy's opaque `posix_spawn` error, blamed on the suite."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "HEADRON_SLOT_LOCK": str(Path(tmp) / "suite.lock"), "HEADRON_SLOTS": "1"}
+        env.pop("HEADRON_SLOT_HELD", None)
+        done = _run(env, "--wait", "0", "--", f"{tmp}/.venv/bin/python", "-c", "pass")
+    if done.returncode != 127 or "NOT RUN" not in done.stderr or "has no" not in done.stderr:
+        raise SystemExit(f"FAIL a missing .venv interpreter was not named: rc={done.returncode} {done.stderr!r}")
+    print("  ok    a missing interpreter is named NOT RUN (127) before the slot, never an opaque spawn error")
+
+
 def run(module: ModuleType | None) -> None:
+    missing_command_case()
     slot_case(module)
     unknown_queue_case()
     second_slot_case()

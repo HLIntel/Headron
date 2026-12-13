@@ -390,6 +390,20 @@ def capped_env(workers: int) -> dict[str, str]:
     return env
 
 
+def missing_command(program: str) -> str:
+    """Why `program` cannot start, or "" when it can. A `.venv` path names the usual cause: this tree has none."""
+    if "/" not in program:
+        return "" if shutil.which(program) else f"command not found on PATH: {program}"
+    if os.access(program, os.X_OK) and Path(program).is_file():
+        return ""
+    venv = "/.venv/" in f"/{program}"
+    return f"no executable at {program}" + (
+        f" — this tree has no {program.split('.venv/')[0]}.venv; create it, or run the interpreter of a checkout that has one"
+        if venv
+        else ""
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="headron slot", description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--wait", type=float, default=3600.0, help="seconds to wait for a busy slot, then BUSY (75)")
@@ -417,6 +431,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not command:
         parser.error("a command to run is required: headron slot -- <command>")
+    if missing := missing_command(command[0]):
+        # Checked BEFORE the slot and the QoS wrapper: wrapped, a missing interpreter surfaced as taskpolicy's
+        # opaque `posix_spawn` error, and an agent blamed the suite (a worktree that has no `.venv`).
+        print(f"slot: NOT RUN — {missing}", file=sys.stderr)
+        return 127
     _held = take(" ".join(command)[:200], args.wait)  # noqa: F841 — held until exit
     env = capped_env(workers())
     # QoS: macOS uses taskpolicy for utility class; Linux uses nice for lower priority.

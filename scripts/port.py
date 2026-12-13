@@ -35,6 +35,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import contextcost
 from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, worktree
 from dirscope import stack_tiers, tier_of
 from gateplace import gate_record, plan_record
@@ -97,7 +98,27 @@ def narrow(tree: Path, rel: str) -> dict:
         "labels": labels,
         "gates": gates,
         "lessons": knowledge.lessons_for(rel),
+        "traps": edit_traps(tree, rel) if tree == resolved_once(ROOT) else [],
     }
+
+
+def edit_traps(tree: Path, rel: str) -> list[str]:
+    """Gate failures an edit to `rel` can cause, said BEFORE the edit: an entry path's byte budget and
+    the generated facts a new file changes. Both were found only at commit, after the work was done."""
+    traps = []
+    for name, row in contextcost.measure().items():
+        files = [str(f).split(" (one of ")[0] for f, _ in row["files"]]
+        if rel in files and row["budget"]:
+            traps.append(
+                f"entry path '{name}' is {row['bytes']} of {row['budget']} B ({row['budget'] - row['bytes']} left): "
+                f"growing {rel} past it fails python scripts/atlas.py check — take bytes out, never raise the budget"
+            )
+    if (tree / rel).is_file() and rel not in _tracked(tree, rel):
+        traps.append(
+            f"{rel} is untracked: a new file changes generated facts — run python scripts/atlas.py index --write "
+            "before committing"
+        )
+    return traps
 
 
 def code(tree: Path, rel: str) -> dict:
