@@ -2,7 +2,7 @@
 # No version or date is typed here: VERSION is the one declaration, and a copy would go stale first.
 cff-version: 1.2.0
 message: "If you use Headron Software, cite the repository."
-title: "Headron Software — rules and build checks for AI coding agents"
+title: "Headron Software — code verification for developers and AI agents"
 type: software
 authors:
   - name: "HLIntel LLC"
@@ -10,6 +10,6 @@ repository-code: "https://github.com/HLIntel/Headron"
 url: "https://github.com/HLIntel/Headron"
 license: MIT
 abstract: >-
-  The verification standard for AI coding agents: a machine-readable contract that tells any agent, chat or model which commands prove a change to a
-  file, enforced by a commit hook, CI and a verification runner that reports PASS, FAIL or NOT RUN.
-keywords: [ai-agents, llm, agent-harness, code-verification, polyglot, mcp, agents-md, developer-tools]
+  Headron maps changed files to checks and records which checks passed, failed or never ran.
+  Developers and AI agents can inspect the same verification receipts locally or in continuous integration.
+keywords: [code-verification, ai-agents, continuous-integration, testing, polyglot, mcp, developer-tools]

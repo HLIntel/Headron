@@ -37,10 +37,10 @@ in [MODEL.md](../MODEL.md). See [ROUTING.md](ROUTING.md) for task and host routi
 | Codex | `AGENTS.md` | 951 |
 | Cursor | `AGENTS.md` | 951 |
 | opencode | `AGENTS.md` | 951 |
-| Hermes | `.agent/bootstrap.json` | 678 |
-| any model given a link | `llms.txt` | 885 |
+| Hermes | `.agent/bootstrap.json` | 684 |
+| any model given a link | `llms.txt` | 919 |
 | any chat assistant | `CHAT.md` | 3,153 |
-| Headron Desktop | `llms.txt` | 885 |
+| Headron Desktop | `llms.txt` | 919 |
 | Junie | `AGENTS.md` | 951 |
 | Google Antigravity | `AGENTS.md` | 951 |
 | Muse | `AGENTS.md` | 951 |

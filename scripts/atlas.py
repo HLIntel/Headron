@@ -76,6 +76,7 @@ from contextcost import (
 from dateclaims import dated_claim_errors
 from decide import decision_table_errors
 from doctor import main as doctor_main
+from entryglance import distribution_errors
 from gateplace import gate_record, operating_card_ref, pasteable, plan_record
 from headronlang import compile_command, plan_program
 from knowledge import decide, knowledge_errors, pick, why
@@ -185,6 +186,8 @@ def declaration_errors() -> tuple[list[str], list[str]]:
                           f"scripts/requirements.txt (>={floor.group(1)},<{ceiling.group(1)})")
         if f'"{name}>=' not in read("pyproject.toml").lower():
             warnings.append(f"pyproject.toml does not mirror the {name} range")
+
+    errors.extend(distribution_errors())
 
     # THE WHEEL SHIPS THE LAUNCHER ALONE (3.7.0). It used to ship eleven harness modules, a second copy
     # of the harness that `check` crashed in; the launcher now runs the resolved atlas's own scripts/.

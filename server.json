@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.HLIntel/headron",
   "title": "Headron: verification for AI coding agents",
-  "description": "Verification MCP server for AI coding agents: each changed file owes checks; unrun never passes.",
+  "description": "Find checks for changed files and inspect verification receipts from your MCP client.",
   "websiteUrl": "https://headron.tech",
   "icons": [
     {

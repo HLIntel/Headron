@@ -1,6 +1,6 @@
 # Headron Software by HLIntel LLC (contract v3.66.1)
 
-> The verification standard for AI coding agents: each changed file maps to the checks it owes, and an unrun check never passes.
+> Code verification for developers and AI agents. Select checks by file and record what passed, failed or never ran.
 
 <!-- GENERATED from atlas.yaml by `atlas.py index --write`; do not edit. -->
 
@@ -51,6 +51,8 @@ Run `headron <command>`. From source, start with `python scripts/atlas.py port <
 ## Files
 
 - [简体中文](translations/llms-zh.txt) · [日本語](translations/llms-ja.txt) · [한국어](translations/llms-ko.txt)
+- [docs/MODULES.md](docs/MODULES.md): find a module and its dependencies
+- [tools/receipt.schema.json](tools/receipt.schema.json): validate a receipt
 - [MODEL.md](MODEL.md): operating model
 - [llms-install.md](llms-install.md): install as an MCP server
 - [atlas.yaml](atlas.yaml): single source of truth

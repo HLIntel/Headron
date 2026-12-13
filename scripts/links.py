@@ -26,7 +26,18 @@ import sys
 from atlascore import atlas
 
 RAW = "https://raw.githubusercontent.com"
-DOCUMENTS = ("README.md", "CHAT.md", "SECURITY.md", "LICENSE", "llms.txt")
+DOCUMENTS = (
+    "README.md",
+    "CHAT.md",
+    "SECURITY.md",
+    "LICENSE",
+    "llms.txt",
+    ".agent/bootstrap.json",
+    "docs/MODULES.md",
+    "tools/receipt.schema.json",
+    "server.json",
+    "docs/VERSIONING.md",
+)
 
 
 def release() -> dict:
