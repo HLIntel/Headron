@@ -11,7 +11,7 @@
     <a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
-    <a href="docs/OPENSSF.md"><img src="https://img.shields.io/badge/OpenSSF-Scorecard-blue" alt="OpenSSF Scorecard"></a>
+    <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Glama"></a>
   </p>
   <p><strong>Check code changes from people, scripts, or AI agents.</strong></p>
   <p>Headron picks checks for the files you changed and records what passed, failed, or never ran.</p>
@@ -22,7 +22,8 @@
     <a href="https://github.com/mcp/HLIntel/headron">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
-    <a href="https://headron.tech/">Website</a>
+    <a href="https://headron.tech/">Website</a> ·
+    <a href="https://codespaces.new/HLIntel/Headron">Codespaces</a>
   </p>
 </div>
 
@@ -85,13 +86,14 @@ git clone --depth 1 --branch v3.66.1 https://github.com/HLIntel/Headron ~/headro
 <!-- END generated: install -->
 
 ```bash
+uvx --from headron-software headron port .
 cd path/to/your-repo && headron init   # wire agents, install hook, run once (--dry-run previews)
 headron verify && headron proof <file> --verify   # verdicts, then owed gates and evidence
 ```
 
 `headron verify --changed` checks modified files; `headron ci` runs the CI gate; [CI & Actions](docs/CONSUMING.md).
 
-[Browse releases](https://github.com/HLIntel/Headron/releases) · [Find a module](docs/MODULES.md) · [Read the receipt format](tools/receipt.schema.json) · [Report a security issue](SECURITY.md)
+[Browse releases](https://github.com/HLIntel/Headron/releases) · [Read the receipt format](tools/receipt.schema.json) · [Report a security issue](SECURITY.md)
 
 ## MCP server
 

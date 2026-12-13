@@ -1,0 +1,46 @@
+# publiccode.yml: metadata for public software catalogues (https://yml.publiccode.tools).
+# No version or release date is typed here: VERSION is the one declaration, and a copy would go stale first.
+publiccodeYmlVersion: "0"
+
+name: Headron Software
+url: "https://github.com/HLIntel/Headron.git"
+landingURL: "https://headron.tech"
+platforms:
+  - linux
+  - mac
+
+developmentStatus: beta
+
+softwareType: "standalone/other"
+
+description:
+  en:
+    shortDescription: >-
+      Code verification for developers and AI agents: picks checks for changed
+      files and records what passed, failed or never ran.
+    longDescription: >-
+      Headron maps each changed file to the checks that apply to it (formatter,
+      type checker, linter, tests) and runs them. Every result is recorded in a
+      verification receipt, and a check that could not run is never counted as
+      a pass. Developers, scripts and AI coding agents use the same command line
+      tool, MCP server and GitHub Action, locally or in continuous integration,
+      without an account. Hosted verification at https://headron.tech is optional.
+    documentation: "https://github.com/HLIntel/Headron/blob/main/docs/INDEX.md"
+    features:
+      - Selects checks per changed file across many languages
+      - Records passed, failed and skipped checks in a receipt
+      - Never counts a skipped check as a pass
+      - Command line tool, read-only MCP server and GitHub Action
+
+legal:
+  license: MIT
+
+maintenance:
+  type: "community"
+  contacts:
+    - name: HLIntel LLC
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - en
