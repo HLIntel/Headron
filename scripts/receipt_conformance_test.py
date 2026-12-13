@@ -10,6 +10,7 @@ does_not_prove: that another implementation agrees; run it against `python scrip
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Callable
 
@@ -85,6 +86,18 @@ def computation_cases() -> list[tuple[str, bytes, str]]:
     ]
 
 
+def test_compact_receipt_fits_reader_limit() -> None:
+    body = receiptvectors.make(diff_summary="")
+    # Fill the byte budget, including the writer's trailing newline.
+    body["diff_summary"] = "x" * (receipt.MAX_RECEIPT_BYTES - len(receipt.canonical(body)) - 1)
+    body = receiptvectors.seal(body)
+    assert len(json.dumps(body, indent=2).encode()) > receipt.MAX_RECEIPT_BYTES
+    wire = receipt.dumps(body).encode()
+    assert len(wire) == receipt.MAX_RECEIPT_BYTES
+    assert json.loads(wire) == body
+    assert not receipt.verify_bytes(wire)
+
+
 def test_every_vector_answers_as_labelled() -> None:
     wrong = misanswered()
     assert not wrong, f"misanswered vectors: {wrong}"
@@ -105,7 +118,11 @@ def test_every_computation_case_answers_as_expected() -> None:
 
 def main() -> int:
     failed = 0
-    for case in (test_every_vector_answers_as_labelled, test_every_computation_case_answers_as_expected):
+    for case in (
+        test_every_vector_answers_as_labelled,
+        test_every_computation_case_answers_as_expected,
+        test_compact_receipt_fits_reader_limit,
+    ):
         try:
             case()
             print(f"  ok    {case.__name__}")
