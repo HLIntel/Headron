@@ -338,19 +338,19 @@ def external_api_cases() -> None:
     assert len(_records) == 8 + len(atlas.atlas()["processes"]), "the record sweep shrank"
     assert [r["state"] for r in _records[-3:]] == ["runnable", "absent", "undeclared"], \
         f"gate records did not cover all three states: {[r['state'] for r in _records[-3:]]}"
-    CASES.append((f"all {len(_records)} machine records satisfy the frozen output schema",
-                  "an external API that is whatever the producer emitted today"))
+    CASES.append((f"all {len(_records)} machine records match the schema", "output format drift"))
     print(f"  ok    {len(_records)} machine records validate against tools/atlas-output.schema.json")
 
+    with mutated("server.json", lambda s: s.replace('      "version": "', '      "version": "wrong-', 1)):
+        case("a registry package pinned to another release fails", "the listing installs an older server",
+             True, "server.json must match", by="declaration_errors")
     with mutated("pyproject.toml", lambda s: s.replace('py-modules = ["atlas_cli"]', 'py-modules = ["atlas_cli", "atlas"]', 1)):
-        case("a harness module shipped in the wheel FAILS", "a second copy of the harness, pinned by pip "
-             "rather than by the atlas it runs against, one version apart and missing what check imports",
+        case("a harness module shipped in the wheel FAILS", "the launcher runs a stale copy of the harness",
              True, "a harness module in the wheel", by="declaration_errors")
     with mutated("atlas.yaml", lambda s: s.replace(
             "    stop_when: [gate_refused, scope_expanded, budget_exhausted]",
             "    stop_when: []", 1)):
-        case("a process with no stopping condition FAILS", "a process that expands until something "
-             "else notices, which is what the agent controls were built for", True, "declares no stop_when", by='processpolicy.process_errors')
+        case("a process with no stopping condition FAILS", "unbounded work", True, "declares no stop_when", by="processpolicy.process_errors")
 
 
 def route_ambiguity_cases() -> None:

@@ -292,6 +292,8 @@ def llms_txt() -> str:
         *i18n.links(),
     ]
     lines += [ln for ln in (
+        link("docs/MODULES.md", "find a module and its dependencies"),
+        link("tools/receipt.schema.json", "validate a receipt"),
         link("MODEL.md", "operating model"),
         link("llms-install.md", "install as an MCP server"),
         link("atlas.yaml", "single source of truth"),
@@ -640,13 +642,15 @@ def agent_bootstrap() -> str:
         "intents": "/".join(data.get("intents") or {}) + ": llms.txt, When asked to",
         "hooks": dict((data.get("port") or {}).get("hooks") or {}),
         "output_schema": "tools/atlas-output.schema.json",
+        "resources": {"modules": "docs/MODULES.md", "receipts": "tools/receipt.schema.json",
+                      "security": "SECURITY.md", "mcp": "server.json", "releases": "docs/VERSIONING.md"},
         # EVERY RUNTIME READS THIS RECORD, so the rename lives here rather than in one editor's
         # notes: opencode, hermes, cursor and any future session get the same answer about
         # who owns this tree and what is staged.
         "identity": {
             "owner": (data.get("identity") or {}).get("owner"),
             "repository": (data.get("identity") or {}).get("repository"),
-            "rule": "display renames; what RESOLVES does not — identity/published_interfaces",
+            "rule": "see identity/published_interfaces",
         },
         # an agent picks among these; a process with host_calls is run BY a host around the agent (3.55.0)
         "processes": sorted(k for k, v in (data.get("processes") or {}).items() if not (v or {}).get("host_calls")),
@@ -656,10 +660,10 @@ def agent_bootstrap() -> str:
         "change_classes": sorted((data.get("verification_policy") or {}).get("profiles") or {}),
         "task_profiles": sorted(data.get("task_profiles") or {}),
         "forbidden_context": list((data.get("context_policy") or {}).get("forbidden_default") or []),
-        "failure_modes": "headron failures --for <path>: mistakes made here and their refusals; headron successes: the moves",
+        "failure_modes": "headron failures --for <path> and headron successes",
         "not_a_security_boundary": (
-            "the runner refuses what it is asked about; an agent that does not ask is bounded by "
-            "the host, per atlas.yaml/agent_policy/sandbox_requirements"),
+            "Only the host can enforce checks an agent skips. See "
+            "atlas.yaml/agent_policy/sandbox_requirements"),
         "verify_on": "the exit code, never a line of output",
     }
     # ONE KEY A LINE, EACH VALUE COMPACT: the record parses the same, diffs by key, and the pretty-printed

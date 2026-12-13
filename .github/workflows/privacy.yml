@@ -58,5 +58,34 @@ jobs:
           HEADRON_PRIVACY_DENY: ${{ runner.temp }}/headron-privacy-deny-unconfigured
         run: python ../.privacy-guard/scripts/privacy_guard.py --range "$BASE_SHA"
 
+      # Results are a guessing oracle. Never give the secret or its result to fork PRs.
+      - name: Report unavailable private-name coverage
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: echo '::warning::Private-name scan skipped for fork PR; a maintainer must scan locally.'
+
+      - name: Check private names on trusted branches
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DENYLIST: ${{ secrets.HEADRON_PRIVACY_DENYLIST }}
+        run: |
+          umask 077
+          export HEADRON_PRIVACY_DENY="$RUNNER_TEMP/headron-privacy-deny"
+          export HEADRON_PRIVACY_REQUIRE_DENY=1
+          printf '%s' "$DENYLIST" > "$HEADRON_PRIVACY_DENY"
+          unset DENYLIST
+          trap 'python -I -c "import os; from pathlib import Path; Path(os.environ[\"HEADRON_PRIVACY_DENY\"]).unlink(missing_ok=True)"' EXIT
+          if ! python -I -c 'import os; from pathlib import Path; s = Path(os.environ["HEADRON_PRIVACY_DENY"]).read_text(); raise SystemExit(not any(line.strip() and not line.lstrip().startswith("#") for line in s.splitlines()))'; then
+            echo 'Private-name denylist is unavailable or empty.' >&2
+            exit 1
+          fi
+          guard='import os, sys; sys.path.insert(0, sys.argv.pop(1)); os.chdir(sys.argv.pop(1)); import privacy_guard; raise SystemExit(privacy_guard.main(sys.argv[1:]))'
+          if ! python -I -c "$guard" "$GITHUB_WORKSPACE/.privacy-guard/scripts" "$GITHUB_WORKSPACE" --tree > /dev/null 2>&1 ||
+             ! python -I -c "$guard" "$GITHUB_WORKSPACE/.privacy-guard/scripts" "$GITHUB_WORKSPACE/.privacy-head" --range "$BASE_SHA" > /dev/null 2>&1; then
+            echo 'Private-name check failed or denylist is unavailable; inspect locally.' >&2
+            exit 1
+          fi
+          echo 'Private-name check passed.'
+
       - name: Check guard fixtures
         run: python .privacy-guard/scripts/privacy_guard_test.py

@@ -4,15 +4,14 @@
 [project]
 name = "headron-software"
 dynamic = ["version"]                 # Read from VERSION.
-description = "The verification standard for AI coding agents: each changed file maps to the checks it owes, and an unrun check never passes."
+description = "Code verification for developers and AI agents. Select checks by file and record what passed, failed or never ran."
 readme = "README.md"                   # the PyPI page; carries the registry ownership marker (server.json)
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["pyyaml>=6.0.3,<7", "defusedxml>=0.7.1,<0.8"]  # runtime deps, mirrored from scripts/requirements.txt
-keywords = ["headron", "headron-software", "headron-layer-intelligence", "hlintel",
-            "engineering-atlas", "polyglot", "contract-verification", "policy-as-code", "ai-agents",
-            "ai-coding-agents", "mcp", "llm", "agent-harness", "code-verification", "developer-tools",
-            "static-analysis", "supply-chain-security", "claude-code", "codex", "github-copilot", "agents-md"]
+keywords = ["headron", "code-verification", "ai-agents", "developer-tools", "mcp", "agents-md",
+            "code-quality", "continuous-integration", "testing", "static-analysis", "polyglot",
+            "policy-as-code", "software-supply-chain", "verification-receipts"]
 classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developers",
                "Programming Language :: Python :: 3", "Topic :: Software Development :: Quality Assurance",
                "Topic :: Software Development :: Testing", "Topic :: Scientific/Engineering :: Artificial Intelligence"]
@@ -24,7 +23,10 @@ Issues = "https://github.com/HLIntel/Headron/issues"
 Source = "https://github.com/HLIntel/Headron"
 "Agent entry" = "https://raw.githubusercontent.com/HLIntel/Headron/main/.agent/bootstrap.json"
 "LLM instructions" = "https://raw.githubusercontent.com/HLIntel/Headron/main/llms.txt"
-Changelog = "https://github.com/HLIntel/Headron/blob/main/docs/VERSIONING.md"
+Releases = "https://github.com/HLIntel/Headron/releases"
+Security = "https://github.com/HLIntel/Headron/security/policy"
+"Module map" = "https://github.com/HLIntel/Headron/blob/main/docs/MODULES.md"
+"Receipt schema" = "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/receipt.schema.json"
 
 [project.optional-dependencies]
 quality = ["ruff>=0.6"]

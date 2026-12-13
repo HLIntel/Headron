@@ -1470,7 +1470,7 @@ version_sites:
   .atlas.yaml: '^\s*ref: v(\S+)$'
   .claude-plugin/plugin.json: '^  "version": "(\S+)",$'
   # ADDED AT 3.56.0: the MCP Registry advertisement drifted behind because no site
-  # named it. The top-level line is checked; the packages entry carries the same value by schema.
+  # named it. The release check also compares the nested package with the installed launcher.
   server.json: '^  "version": "(\S+)",$'
   # ADDED AT 3.61.0: both headers sat at v3.60.0 a release later because no site named them.
   docs/PRODUCT-STRATEGY.md: '^\*\*Repository contract: v(\S+)\*\*'
@@ -6322,6 +6322,7 @@ delegation_contract:
 # Names only; a value never enters this tree. `set_by` says who supplies it, so an absent one is diagnosable.
 declared_inputs:
   HEADRON_PRIVACY_DENY: {why: 'the file of personal terms privacy_guard.py refuses; the terms stay outside the repository', set_by: 'a test, or the operator', absent: '~/.config/headron/privacy-deny.txt; with no file the name rule is off and says so on stderr'}
+  HEADRON_PRIVACY_REQUIRE_DENY: {why: 'require privacy_guard.py to fail when the personal denylist is missing or empty', set_by: 'trusted CI and tests', absent: 'the name rule is optional and its absence is reported'}
   CI_LOCAL_WORKERS: {why: 'how many CI units a whole clean `headron ci` run starts at once; 1 runs them in place, one after another', set_by: 'the operator', absent: 'cilocal.WIDTH, and a unit past the first only while the machine has spare cores'}
   HEADRON_CI_ARTIFACTS: {why: 'the artifact store a CI unit shares with the units beside it', set_by: 'cilocal.py, for the units it fans out', absent: 'the run own runner temp'}
   CI_LOCAL_JOBS: {why: 'the job names `headron ci` runs, as ~/.claude/bin/ci-local -j exports them', set_by: 'the ci-local launcher, or the operator', absent: 'every unit of the CONTRACT jobs in scripts/cipipeline.py'}

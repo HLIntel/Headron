@@ -11,9 +11,9 @@ MODES
   --staged        added lines in the index, and the identity the next commit will carry
   --range A..B    author and committer, message, and added lines of every commit in A..B
                   (no argument: A is the merge-base of origin/main and HEAD)
-  --tree          every tracked text file as it stands
+  --tree          tracked paths, symlink targets and readable content, including binary-marked files
 
-RULES (a finding prints file:line and a redacted value, never the whole value)
+RULES (findings omit filenames and redact matched values)
   identity  an author or committer email that is not a GitHub noreply address
   email     an email address outside the placeholder domains and noreply addresses
   home      a /Users/<name> or /home/<name> path outside the placeholder names
@@ -22,13 +22,13 @@ RULES (a finding prints file:line and a redacted value, never the whole value)
   name      a term from the personal denylist (see DENYLIST below)
 
 ESCAPE. A line that carries the marker `privacy: allow` excuses benign fixture paths and placeholder
-text in tests. It NEVER excuses cryptographic secrets (AWS, GitHub, Stripe, PEM keys, etc.), which are
-always refused and must be rotated.
+text in tests. It NEVER excuses personal denylist terms or cryptographic secrets, which are always refused.
 
 DENYLIST. The personal terms are NEVER written into this repository, because a list of them is
 itself the leak. They live in the file named by $HEADRON_PRIVACY_DENY, or else
 ~/.config/headron/privacy-deny.txt: one term per line, `#` for comments. When that file is missing
-the name rule is off, and the guard says so on stderr. The other rules always run.
+the name rule is off, and the guard says so on stderr. Set HEADRON_PRIVACY_REQUIRE_DENY=1 to
+fail closed when the denylist is missing or contains no terms. The other rules always run.
 
 Exit 0 is clean. Exit 1 names every finding. Exit 2 is a usage or git error.
 
@@ -41,6 +41,8 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 from atlascore import git_run, ls_files, text_of
@@ -79,6 +81,7 @@ HOME = re.compile(r"/(?:Users|home)/([A-Za-z0-9._-]+)")
 
 
 GIT_TIMEOUT_S = 60
+GIT_DIFF_MAX_BYTES = 16 * 1024 * 1024
 
 
 def git(*args: str, check: bool = True) -> str:
@@ -96,8 +99,41 @@ def git(*args: str, check: bool = True) -> str:
     return done.stdout
 
 
+def git_diff(*args: str) -> str:
+    """Bound forced-text diffs in memory and time; incomplete scans refuse rather than pass."""
+    proc = subprocess.Popen(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # noqa: S603, S607
+    assert proc.stdout is not None
+    output: list[bytes] = []
+    reader = threading.Thread(target=lambda: output.append(proc.stdout.read(GIT_DIFF_MAX_BYTES + 1)), daemon=True)
+    start = time.monotonic()
+    reader.start()
+    reader.join(GIT_TIMEOUT_S)
+    if reader.is_alive():
+        proc.kill()
+        reader.join(timeout=1)
+        proc.wait()
+        sys.stderr.write("privacy_guard: git diff timed out; range not checked\n")
+        raise SystemExit(2)
+    if not output or len(output[0]) > GIT_DIFF_MAX_BYTES:
+        proc.kill()
+        proc.wait()
+        sys.stderr.write("privacy_guard: git diff exceeds size limit; scan not completed\n")
+        raise SystemExit(2)
+    try:
+        rc = proc.wait(timeout=max(0.01, GIT_TIMEOUT_S - (time.monotonic() - start)))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        sys.stderr.write("privacy_guard: git diff timed out; range not checked\n")
+        raise SystemExit(2) from None
+    if rc:
+        sys.stderr.write("privacy_guard: git diff failed; scan not completed\n")
+        raise SystemExit(2)
+    return output[0].decode("utf-8", "replace")
+
+
 def redact(value: str) -> str:
-    return value[:3] + "***" if len(value) > 3 else "***"
+    return "***"
 
 
 def is_noreply(email: str) -> bool:
@@ -135,11 +171,14 @@ def load_denylist() -> list[re.Pattern[str]] | None:
 
 
 def scan_line(where: str, text: str, names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
-    # Secrets can NEVER be escaped by an inline marker: an active credential must be rotated, not excused.
+    # Secrets and denylisted terms cannot be escaped by an inline marker.
     for label, rx in SECRET_SHAPES:
         for m in rx.finditer(text):
             findings.append(f"{where}: secret ({label}): {redact(m.group(0))}")
-    if ESCAPE in text:
+    for rx in names or []:
+        for m in rx.finditer(text):
+            findings.append(f"{where}: name: {redact(m.group(0))}")
+    if ESCAPE in text and where.startswith("change:"):
         return
     for m in EMAIL.finditer(text):
         if not email_ok(m.group(0)):
@@ -147,9 +186,6 @@ def scan_line(where: str, text: str, names: list[re.Pattern[str]] | None, findin
     for m in HOME.finditer(text):
         if m.group(1).lower() not in PLACEHOLDER_HOMES:
             findings.append(f"{where}: home path: {redact(m.group(0))}")
-    for rx in names or []:
-        for m in rx.finditer(text):
-            findings.append(f"{where}: name: {redact(m.group(0))}")
 
 
 def check_identity(where: str, ident: str, findings: list[str]) -> None:
@@ -161,27 +197,30 @@ def check_identity(where: str, ident: str, findings: list[str]) -> None:
 
 
 def added_lines(diff: str):
-    """Yield (path, line_no, text) for each added line of a unified diff with -U0."""
-    path, line_no = "?", 0
-    for raw in diff.splitlines():
-        if raw.startswith("+++ "):
-            path = raw[6:] if raw.startswith("+++ b/") else raw[4:]
+    """Yield (line_no, text) for each added line of a unified diff with -U0."""
+    line_no = 0
+    for raw in diff.split("\n"):
+        if raw.startswith("diff --git "):
+            line_no = 0
         elif raw.startswith("@@"):
             m = re.search(r"\+(\d+)", raw)
             line_no = int(m.group(1)) if m else 0
-        elif raw.startswith("+") and not raw.startswith("+++"):
-            yield path, line_no, raw[1:]
+        elif line_no and raw.startswith("+"):
+            yield line_no, raw[1:]
             line_no += 1
 
 
 def mode_staged(names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
-    for line in git("var", "GIT_AUTHOR_IDENT", check=False).splitlines()[:1]:
-        check_identity("next commit author", line, findings)
-    for line in git("var", "GIT_COMMITTER_IDENT", check=False).splitlines()[:1]:
-        check_identity("next commit committer", line, findings)
-    diff = git("diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR")
-    for path, n, text in added_lines(diff):
-        scan_line(f"{path}:{n}", text, names, findings)
+    for role in ("author", "committer"):
+        ident = git("var", f"GIT_{role.upper()}_IDENT")
+        check_identity(f"next commit {role}", ident, findings)
+        scan_line("identity name", ident.partition("<")[0], names, findings)
+    for path in git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR").split("\0"):
+        if path:
+            scan_line("staged path", path, names, findings)
+    diff = git_diff("diff", "--cached", "--text", "-U0", "--no-color", "--diff-filter=ACMR")
+    for n, text in added_lines(diff):
+        scan_line(f"change:{n}", text, names, findings)
 
 
 def mode_range(base: str, names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
@@ -192,21 +231,32 @@ def mode_range(base: str, names: list[re.Pattern[str]] | None, findings: list[st
         sha, an, ae, cn, ce, body = (record.lstrip("\n").split("\x00") + [""] * 6)[:6]
         check_identity(f"{sha[:7]} author", ae, findings)
         check_identity(f"{sha[:7]} committer", ce, findings)
-        scan_line(f"{sha[:7]} message", body, names, findings)
-    diff = git("log", "-p", "-U0", "--no-color", "--format=", f"{base}..HEAD")
-    for path, n, text in added_lines(diff):
-        scan_line(f"{path}:{n}", text, names, findings)
+        for field in (an, cn, *body.splitlines()):
+            scan_line(f"{sha[:7]} metadata", field.replace(ESCAPE, ""), names, findings)
+    for path in git(
+        "log", "--name-only", "-z", "--format=", "--no-renames", "--diff-merges=first-parent", f"{base}..HEAD"
+    ).split("\0"):
+        if path:
+            scan_line("history path", path.lstrip("\n"), names, findings)
+    diff = git_diff(
+        "log", "-p", "--text", "-U0", "--no-color", "--format=", "--diff-merges=first-parent", f"{base}..HEAD"
+    )
+    for n, text in added_lines(diff):
+        scan_line(f"change:{n}", text, names, findings)
 
 
 def mode_tree(names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
     for path in ls_files(Path.cwd()):
+        scan_line("tracked path", path, names, findings)
+        if Path(path).is_symlink():
+            scan_line("symlink target", os.readlink(path), names, findings)
+            continue
         if not Path(path).is_file():
+            findings.append("tracked file missing or not regular")
             continue
         data = Path(path).read_bytes()
-        if b"\x00" in data[:8000]:
-            continue
         for n, text in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
-            scan_line(f"{path}:{n}", text, names, findings)
+            scan_line(f"change:{n}", text, names, findings)
 
 
 def default_base() -> str | None:
@@ -229,6 +279,9 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(__doc__ or "usage: privacy_guard.py --staged | --range [A..B] | --tree\n")
         return 2
     names = load_denylist()
+    if os.environ.get("HEADRON_PRIVACY_REQUIRE_DENY") == "1" and not names:
+        sys.stderr.write("privacy_guard: required denylist missing or empty; name rule not checked\n")
+        return 2
     if names is None:
         sys.stderr.write("privacy_guard: name rule OFF (no denylist file; set HEADRON_PRIVACY_DENY)\n")
     findings: list[str] = []
@@ -247,8 +300,7 @@ def main(argv: list[str]) -> int:
         print(f"privacy_guard: REFUSED {f}", file=sys.stderr)
     if findings:
         print(
-            f"privacy_guard: {len(findings)} finding(s). Fix the value, or mark a fixture line `{ESCAPE}`.",
-            file=sys.stderr,
+            f"privacy_guard: {len(findings)} finding(s). Fix the reported content before publishing.", file=sys.stderr
         )
         return 1
     print(f"privacy_guard: clean ({argv[0]})")

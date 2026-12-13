@@ -1,14 +1,25 @@
 # Each row weakens privacy_guard.py in one way; privacy_guard_test.py must fail on every one.
-escape ignored	if ESCAPE in text:	if False:
-no redaction	return value[:3] + "***" if len(value) > 3 else "***"	return value
+escape ignored	if ESCAPE in text and where.startswith("change:"):	if False:
+no redaction	return "***"	return value
 home placeholder ignored	if m.group(1).lower() not in PLACEHOLDER_HOMES:	if True:
 identity unchecked	if email and not is_noreply(email):	if False:
 email unchecked	if not email_ok(m.group(0)):	if False:
 secrets unchecked	for label, rx in SECRET_SHAPES:	for label, rx in []:
-binary not skipped	if b"\x00" in data[:8000]:	if False:
 names unchecked	for rx in names or []:	for rx in []:
+names escaped by marker	for rx in names or []:	for rx in ([] if ESCAPE in text else names or []):
+required denylist ignored	if os.environ.get("HEADRON_PRIVACY_REQUIRE_DENY") == "1" and not names:	if False:
+staged paths unchecked	scan_line("staged path", path, names, findings)	pass
+history paths unchecked	scan_line("history path", path.lstrip("\\n"), names, findings)	pass
+tree paths unchecked	scan_line("tracked path", path, names, findings)	pass
+symlink followed	if Path(path).is_symlink():	if False:
+staged binary-marked text hidden	git_diff("diff", "--cached", "--text",	git_diff("diff", "--cached",
+historical binary-marked text hidden	"log", "-p", "--text",	"log", "-p",
+oversized diff accepted	if not output or len(output[0]) > GIT_DIFF_MAX_BYTES:	if False:
 noreply local widened	local == "noreply"	local == "noreplyX"
 noreply domain boundary ignored	domain.endswith(".noreply.github.com")	domain.endswith("noreply.github.com")
 help falls through	if {"-h", "--help"} & set(argv):	if False:
 non-utf8 decoded strictly	git_run(None, *args, errors="replace", timeout=GIT_TIMEOUT_S)	git_run(None, *args, timeout=GIT_TIMEOUT_S)
 hung git escapes as traceback	timed out after {GIT_TIMEOUT_S}s\\n")\n        raise SystemExit(2) from None	timed out after {GIT_TIMEOUT_S}s\\n")\n        raise
+plus content skipped	elif line_no and raw.startswith("+"):	elif line_no and raw.startswith("+") and not raw.startswith("+++"):
+author name skipped	scan_line("identity name", ident.partition("<")[0], names, findings)	pass
+missing tracked file skipped	findings.append("tracked file missing or not regular")	pass
