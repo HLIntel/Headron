@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/HLIntel/Headron/tools/headron-core-inventory.schema.json",
+  "$id": "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/headron-core-inventory.schema.json",
   "title": "Installed Core inventory",
   "description": "A read-only catalog of CLI operations and protocol definitions. Implementations must obtain the local project context, execution permissions and native tools required by an operation before invoking it.",
   "type": "object",

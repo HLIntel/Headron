@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/HLIntel/Headron/tools/receipt.schema.json",
+  "$id": "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/receipt.schema.json",
   "title": "Headron receipt v2",
   "description": "One verify run as a record that verifies from its own bytes. A verdict is PASS only when every check PASSED and the policy was read from the base commit; NOT RUN and FAIL are never a pass; SKIP is counted apart and is never a pass. Separate from tools/atlas-output.schema.json, which is the frozen --json contract and is not changed by this file. Schema 2 adds evidence_digest to every check; a schema 1 receipt has none and still verifies.",
   "type": "object",

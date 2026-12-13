@@ -19,7 +19,7 @@ classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developer
 
 [project.urls]
 Homepage = "https://headron.tech"
-Documentation = "https://github.com/HLIntel/Headron/blob/main/llms.txt"
+Documentation = "https://headron.tech/docs.html"
 Issues = "https://github.com/HLIntel/Headron/issues"
 Source = "https://github.com/HLIntel/Headron"
 "Agent entry" = "https://raw.githubusercontent.com/HLIntel/Headron/main/.agent/bootstrap.json"

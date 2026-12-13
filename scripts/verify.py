@@ -218,7 +218,7 @@ def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
     try:  # held across every shard, so no other suite takes the machine between two
         _held = None if one.get("mutates") and os.environ.get("HEADRON_READ_ONLY") else _machine_slot(one, env)  # noqa: F841
     except SystemExit:
-        return _gate_row(gate) | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT}
+        return _gate_row(gate) | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT, "reason_code": "slot_wait_timeout"}
     for value in values:
         rows.append(run_gate(one, cwd, {**(os.environ if env is None else env), name: value}))
         said += [f"{name}={value} {rows[-1].get('seconds', 0)}s: {x}" for x in rows[-1].get("self_report") or []]
@@ -254,7 +254,7 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
     try:
         _held = _machine_slot(gate, env)  # noqa: F841 — held to return, past the timed run
     except SystemExit:
-        return row | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT}
+        return row | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT, "reason_code": "slot_wait_timeout"}
     raw = gate.get("timeout_ms")  # the record's own budget, else TIMEOUT; declcheck refuses any bad value
     budget = raw / 1000 if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else TIMEOUT
     start = time.monotonic()
@@ -263,7 +263,13 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
     except subprocess.TimeoutExpired:
         # NO VERDICT, NOT A FAIL: an overrun under load says nothing about the change. branchstate already
         # read it NOT RUN; FAIL here blamed the change and fed learn() a cause that was the machine's.
-        return row | {"verdict": "NOT RUN", "why": f"timed out after {budget:g}s", "seconds": budget}
+        return row | {
+            "verdict": "NOT RUN",
+            "why": f"timed out after {budget:g}s",
+            "seconds": budget,
+            "timeout_ms": round(budget * 1000),
+            "reason_code": "timeout",
+        }
     except OSError as exc:
         return row | {"verdict": "NOT RUN", "why": f"could not start {tool}: {exc}"}
     lines = [ln for ln in text.splitlines() if ln.strip()]

@@ -13,8 +13,8 @@
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
     <a href="docs/OPENSSF.md"><img src="https://img.shields.io/badge/OpenSSF-Scorecard-blue" alt="OpenSSF Scorecard"></a>
   </p>
-  <p><strong>The verification standard for AI coding agents.</strong></p>
-  <p>Each changed file owes checks; an unrun check never passes.</p>
+  <p><strong>Check code changes from people, scripts, or AI agents.</strong></p>
+  <p>Headron picks checks for the files you changed and records what passed, failed, or never ran.</p>
   <p>
     <a href="#quickstart">Quickstart</a> ·
     <a href="docs/INDEX.md">Docs</a> ·
@@ -22,7 +22,7 @@
     <a href="https://github.com/mcp/HLIntel/headron">MCP</a> ·
     <a href="docs/VERIFY.md">Receipts</a> ·
     <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
-    <a href="https://headron.tech/harness.html">Workspace</a>
+    <a href="https://headron.tech/">Website</a>
   </p>
 </div>
 
@@ -56,10 +56,9 @@ Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). [Evidence](#recorded-re
 
 <!-- END generated: proof-flow -->
 
-1. **Declare obligations:** `headron port <file>` names what a file owes before editing.
-2. **Run checks:** `headron verify` reports `PASS`, `FAIL`, `SKIP`, `NOT RUN` or `REUSED`; unrun never counts as pass.
-3. **Record results:** `--receipt verify.json` binds checks by digest; [`weakening.py`](scripts/weakening.py) checks diffs against base.
-4. **Carry proof forward:** seal a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle) (`headron mind --micro ron.verify`). [Task map](docs/INDEX.md#task-to-evidence).
+1. Run `headron port <file>` to see which checks apply.
+2. Run `headron verify --receipt verify.json` to save the results. Look for skipped or missing checks before relying on a pass.
+3. Review [changes to the checks](scripts/weakening.py) and share a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle) (`headron mind --micro ron.verify`). [Task map](docs/INDEX.md#task-to-evidence).
 
 <!-- BEGIN generated: gate-example (python scripts/atlas.py index --write) -->
 
@@ -119,9 +118,9 @@ Hosted: `https://headron.tech/mcp`.
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟271 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟275 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟299 ⠿3 │ → headron check
+○ . │ ⠟303 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -137,7 +136,7 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- prettier-ignore -->
 | Instrument | Recorded result |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **963** declared planted cases |
+| Enforcement | 31/31 breaks refused across 20 toolchains; **964** declared planted cases |
 | Verification outcomes | 23,267 checks: 11,385 PASS, 1,321 REUSED, 1,608 FAIL, 8,953 NOT RUN. Of 1,217 runs, 220 were clean, 708 failed, and 289 were incomplete. 289 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |

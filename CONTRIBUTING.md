@@ -3,6 +3,7 @@
 Thanks for helping. Headron Software holds itself to the rules it hands agents, so a change lands the same way
 whether a person or an agent wrote it. House words (receipt, ledger, pack, ratchet and the rest)
 are defined once in the [glossary](docs/VERIFY.md#glossary).
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Three steps
 

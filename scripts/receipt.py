@@ -394,7 +394,10 @@ def build_computation_receipt(
 
 
 def dumps(receipt: Mapping[str, object]) -> str:
-    return json.dumps(receipt, separators=(",", ":"), allow_nan=False) + "\n"
+    wire = json.dumps(receipt, separators=(",", ":"), ensure_ascii=True, allow_nan=False) + "\n"
+    if len(wire) > MAX_RECEIPT_BYTES:  # ASCII makes the character and byte lengths identical.
+        raise ValueError(f"receipt exceeds {MAX_RECEIPT_BYTES} bytes")
+    return wire
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict:
@@ -610,6 +613,7 @@ def gather_receipts(limit: int = 20) -> list[dict]:
 
 USAGE = (
     "usage: headron receipt snapshot   (one-screen background brain: totals, pass rate, touched files, open gates)\n"
+    "       headron receipt features <file>   (verified check-pattern vector as JSON)\n"
     "       headron receipt verify <file> [--signed-by <identity> --trust <file> [--revoked <file>]]\n"
     "       headron receipt sign <file> --key <private key>   (-h/--help prints this)"
 )
@@ -628,6 +632,12 @@ def _signing_options(argv: list[str]) -> dict[str, str] | None:
     return options if set(options) in wanted and len(options) == len(pairs) // 2 else None
 
 
+def read_receipt(path: Path) -> bytes:
+    """Keep one excess byte so verify_bytes can distinguish oversize input from a valid prefix."""
+    with path.open("rb") as stream:
+        return stream.read(MAX_RECEIPT_BYTES + 1)
+
+
 def _findings(command: str, path: Path, data: bytes, options: dict[str, str]) -> list[str]:
     """Only the signing paths load receiptsign, so a plain verify stays this one file."""
     if not options:
@@ -635,9 +645,9 @@ def _findings(command: str, path: Path, data: bytes, options: dict[str, str]) ->
     import receiptsign  # noqa: PLC0415
 
     if command == "sign":
-        return receiptsign.sign(path, Path(options["--key"]))
+        return receiptsign.sign(path, Path(options["--key"]), data=data)
     revoked = Path(options["--revoked"]) if "--revoked" in options else None
-    return receiptsign.verify_signed(path, options["--signed-by"], Path(options["--trust"]), revoked)
+    return receiptsign.verify_signed(path, options["--signed-by"], Path(options["--trust"]), revoked, data=data)
 
 
 def snapshot(top_files: int = 10) -> dict:
@@ -703,6 +713,24 @@ def snapshot(top_files: int = 10) -> dict:
     }
 
 
+def _features(body: dict) -> dict:
+    """Fixed-width check-pattern embedding for retrieval. Only called after integrity verification."""
+    verification = body
+    if body["kind"] == COMPUTATION_KIND:
+        verification = body["verification"] if body["schema"] == 2 else {}
+    vector = [0] * 64
+    for check in verification.get("checks", []):
+        slot = hashlib.sha256(canonical([check["id"], check["state"]])).digest()[0] % len(vector)
+        vector[slot] += 1
+    return {
+        "encoding": "headron.check_histogram.v1",
+        "receipt_id": body["receipt_id"],
+        "kind": body["kind"],
+        "verdict": verification.get("verdict"),
+        "vector": vector,
+    }
+
+
 def main(argv: list[str]) -> int:
     if argv in (["-h"], ["--help"]):
         print(USAGE)
@@ -710,17 +738,34 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["snapshot"]:
         print(json.dumps(snapshot(), indent=2))
         return 0
-    options = _signing_options(argv)
+    features = len(argv) == 2 and argv[0] == "features"
+    options = {} if features else _signing_options(argv)
     if options is None:
         print(USAGE, file=sys.stderr)
         return 2
-    data = Path(argv[1]).read_bytes()
-    findings = _findings(argv[0], Path(argv[1]), data, options)
+    path = Path(argv[1])
+    try:
+        data = read_receipt(path)
+    except OSError:
+        if features:
+            print('{"error":"unreadable_receipt"}')
+        else:
+            print("FAIL  cannot read receipt", file=sys.stderr)
+        return 1
+    findings = _findings(argv[0], path, data, options)
     if findings:
+        if features:
+            # Machine output carries no receipt text: findings echo receipt fields and tool output,
+            # and this channel is read by other machines (clear-text logging of sensitive data).
+            print(json.dumps({"error": "invalid_receipt", "finding_count": len(findings)}, separators=(",", ":")))
+            return 1
         for finding in findings:
             print(f"FAIL  {finding}")
         return 1
     receipt = json.loads(data)
+    if features:
+        print(json.dumps(_features(receipt), separators=(",", ":")))
+        return 0
     signed = f"  signed by {options['--signed-by']}" if "--signed-by" in options else ""
     wrote = f"  wrote {argv[1]}.sig" if argv[0] == "sign" else ""
     if receipt.get("kind") == COMPUTATION_KIND:
