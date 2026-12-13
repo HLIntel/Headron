@@ -110,6 +110,10 @@ def test_features_cli() -> None:
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "receipt.json"
 
+        with redirect_stdout(io.StringIO()) as out:
+            assert receipt.main(["features", str(path)]) == 1
+        assert json.loads(out.getvalue()) == {"error": "unreadable_receipt"}
+
         def features(data: bytes, expected: int = 0) -> dict:
             path.write_bytes(data)
             with redirect_stdout(io.StringIO()) as out:

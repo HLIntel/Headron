@@ -632,6 +632,12 @@ def _signing_options(argv: list[str]) -> dict[str, str] | None:
     return options if set(options) in wanted and len(options) == len(pairs) // 2 else None
 
 
+def read_receipt(path: Path) -> bytes:
+    """Keep one excess byte so verify_bytes can distinguish oversize input from a valid prefix."""
+    with path.open("rb") as stream:
+        return stream.read(MAX_RECEIPT_BYTES + 1)
+
+
 def _findings(command: str, path: Path, data: bytes, options: dict[str, str]) -> list[str]:
     """Only the signing paths load receiptsign, so a plain verify stays this one file."""
     if not options:
@@ -639,9 +645,9 @@ def _findings(command: str, path: Path, data: bytes, options: dict[str, str]) ->
     import receiptsign  # noqa: PLC0415
 
     if command == "sign":
-        return receiptsign.sign(path, Path(options["--key"]))
+        return receiptsign.sign(path, Path(options["--key"]), data=data)
     revoked = Path(options["--revoked"]) if "--revoked" in options else None
-    return receiptsign.verify_signed(path, options["--signed-by"], Path(options["--trust"]), revoked)
+    return receiptsign.verify_signed(path, options["--signed-by"], Path(options["--trust"]), revoked, data=data)
 
 
 def snapshot(top_files: int = 10) -> dict:
@@ -737,9 +743,16 @@ def main(argv: list[str]) -> int:
     if options is None:
         print(USAGE, file=sys.stderr)
         return 2
-    with Path(argv[1]).open("rb") as stream:
-        data = stream.read(MAX_RECEIPT_BYTES + 1)
-    findings = verify_bytes(data) if len(data) > MAX_RECEIPT_BYTES else _findings(argv[0], Path(argv[1]), data, options)
+    path = Path(argv[1])
+    try:
+        data = read_receipt(path)
+    except OSError:
+        if features:
+            print('{"error":"unreadable_receipt"}')
+        else:
+            print("FAIL  cannot read receipt", file=sys.stderr)
+        return 1
+    findings = _findings(argv[0], path, data, options)
     if findings:
         if features:
             # Machine output carries no receipt text: findings echo receipt fields and tool output,

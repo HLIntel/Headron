@@ -63,6 +63,17 @@ def run(module: ModuleType) -> None:
         signed = receiptsign.sign(receipt_file, signer)
         genuine = receiptsign.verify_signed(receipt_file, "signer@example.test", trusted)
         bytes_kept = receipt_file.read_text(encoding="utf-8") == original
+        # A replacement between the CLI read and signing must never change which bytes are attested.
+        _rewrite_to_pass(receipt_module, receipt_file)
+        with mock.patch.object(receipt_module, "read_receipt", return_value=original.encode()) as read:
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert receipt_module.main(["sign", str(receipt_file), "--key", str(signer)]) == 0
+                args = ["--signed-by", "signer@example.test", "--trust", str(trusted)]
+                assert receipt_module.main(["verify", str(receipt_file), *args]) == 0
+            assert read.call_count == 2
+        assert receiptsign.verify_signed(receipt_file, "signer@example.test", trusted)
+        receipt_file.write_text(original, encoding="utf-8")
+        assert not receiptsign.verify_signed(receipt_file, "signer@example.test", trusted)
         wrong_identity = receiptsign.verify_signed(receipt_file, "someone@example.test", trusted)
         empty_identity = receiptsign.verify_signed(receipt_file, "", trusted)
         other_signer = receiptsign.verify_signed(
