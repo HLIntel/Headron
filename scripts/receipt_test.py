@@ -21,6 +21,7 @@ from unittest.mock import patch
 
 import mind_verifier
 import receipt_conformance_test
+import receiptexport_test
 import receiptvectors
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -681,3 +682,4 @@ def run(module: ModuleType) -> None:
         module.CASES.append((name, kills))
         print(f"  ok    {name}")
     receipt_conformance_test.run_cases()
+    receiptexport_test.run_cases()

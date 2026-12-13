@@ -97,15 +97,19 @@ def classify_change(change_class: str, files: list[str], diff_metadata: dict[str
         return GateVerdict.FAIL
 
     # Check verification_policy profiles for fast-track eligibility
-    profiles = (atlas().get("verification_policy") or {}).get("profiles") or {}
-    profile = profiles.get(change_class)
-    if not profile:
+    policy = atlas().get("verification_policy")
+    profiles = policy.get("profiles") if isinstance(policy, dict) else None
+    if not isinstance(profiles, dict):
+        return GateVerdict.FAIL
+    if change_class not in profiles:
         return GateVerdict.PASS
+    profile = profiles[change_class]
 
-    # A source_change with only instant gates can fast-track
-    required = (profile if isinstance(profile, dict) else {}).get("required", [])
-    if not required:
-        return GateVerdict.FAST_TRACK
+    # A profile whose required gates cannot be read is refused, as `atlas.py invariants` refuses it at
+    # check time; reading it as "nothing required" would fast-track the change past verification.
+    required = profile.get("required") if isinstance(profile, dict) else None
+    if not isinstance(required, list) or not required or not all(isinstance(g, str) and g.strip() for g in required):
+        return GateVerdict.FAIL
 
     return GateVerdict.PASS
 

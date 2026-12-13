@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/HLIntel/Headron/tools/capabilities.schema.json",
+  "$id": "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/capabilities.schema.json",
   "title": "Headron capability catalog v1",
   "description": "Stable numerical capability IDs for language-independent verification and Help dispatch. Operations retain permanent semantic identity across tool releases.",
   "type": "object",

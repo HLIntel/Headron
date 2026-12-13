@@ -422,14 +422,15 @@ def route(
     """Select an authorized agent or tool for the classified change with deep routing.
 
     Connects stack tier, architectural shard, graph edges, and hard invariants.
-    Computes whether System 1 (reflex fast-track) or System 2 (deliberate planning) applies.
+    Computes route depth: `reflex` (fast track) or `deliberate`. Both are deterministic; neither
+    calls a model, so neither is System 1 or System 2 in docs/EPU-VPU.md's sense.
 
-    proves: agent selection follows declared permissions in agent_policy
-    does_not_prove: that the selected agent will complete the task
+    proves: agent selection follows the fixed risk and category ladder below, with capabilities
+        from the process's task profile
+    does_not_prove: that the selected agent will complete the task, or that it is permitted by
+        atlas.yaml/agent_policy, which governs shell shapes and is not read here
     closed_by: mind_test.py, which verifies agent selection and deep routing logic
     """
-    _ = atlas().get("agent_policy") or {}
-
     risk = classification.risk
     category = classification.category
     target_files = tuple(files) if files is not None else classification.files
@@ -452,8 +453,8 @@ def route(
     profile = (atlas().get("task_profiles") or {}).get(profile_name) or {}
     context_mode = dec_mode or profile.get("context") or "focused"
 
-    # System 1 reflex: bounded risk, focused context mode
-    # System 2 deliberate: critical risk, security/dependency boundaries, or wide/isolated context
+    # Reflex depth: known category, bounded risk, focused context.
+    # Deliberate depth: unknown, critical, security or dependency boundaries, or wide/isolated context.
     fast_track = (
         not classification.unknown
         and category != "unknown"
@@ -463,7 +464,7 @@ def route(
     )
     system_mode = "reflex" if fast_track else "deliberate"
 
-    # Agent selection resolved from declared policy, roles, and model routes
+    # Agent ladder: fixed by risk and category; capabilities come from the task profile.
     if risk >= RiskLevel.CRITICAL.value:
         agent_id, capabilities, permissions, fallback = (
             "human-review",
@@ -880,7 +881,7 @@ def _cli_pipeline(args: argparse.Namespace, files: list[str], as_json: bool) -> 
         if r is not None:
             print(f"Agent: {r.agent_id}")
             print(f"Capabilities: {', '.join(r.capabilities)}")
-            print(f"Mode: {r.system_mode} (System 1/2)")
+            print(f"Mode: {r.system_mode}")
             print(f"Tier: {r.tier} | Shard: {r.shard}")
             print(f"Blast radius: {r.blast_radius} | Edges: {', '.join(r.edges)}")
     return 0

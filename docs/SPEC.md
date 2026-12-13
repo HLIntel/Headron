@@ -150,6 +150,17 @@ MAY stop at the first. The name in the first column is how the
 | `evidence` | schema 2, and any `evidence_digest` does not match |
 | `unpinned` | `verdict` is `PASS` and `policy.digest` or `base_commit` is null |
 
+## Check-pattern retrieval
+
+Run `headron receipt features <file>` to emit a compact JSON record for an intact receipt.
+The `headron.check_histogram.v1` encoding starts with an array of 64 zeroes. For each check,
+hash the canonical JSON array `[id, state]` with SHA-256 and increment the bin at the first
+digest byte modulo 64. This preserves multiplicity and ignores check order, timing and prose.
+Readers can rank similar runs by comparing their vectors. Bins can collide. Use the receipt
+ID to retrieve the full evidence and its explicit verdict when deciding an outcome.
+A legacy computation receipt carries an all-zero vector and a null verdict because its checks
+have no defined shape. A refused input exits with a failure and emits no vector.
+
 ## Computation receipts
 
 A computation receipt records the status of one program run. It is a JSON object of `kind`
@@ -194,6 +205,15 @@ The [parse](#verifying) and `receipt_id` rules are the execution receipt's. The 
 | `shape` | a field is missing, unlisted, or holds a value its table does not allow; a schema 2 receipt lacks `provenance`, or a schema 1 receipt carries it |
 | `verdict` | schema 2, and `verification.verdict` is not the one derived from its `checks` |
 | `status` | schema 2, and `status` is `ok` while the derived verdict is not `PASS`, or the derived verdict is `PASS` while `status` is not `ok` |
+
+## Exports
+
+[receiptexport.py](../scripts/receiptexport.py) turns an intact execution receipt into an in-toto
+Statement v1 or a SARIF 2.1.0 log, and refuses one that is not intact. The Statement's `predicateType` is
+this page, its `predicate` is the receipt, and its subject is `head_commit`, else `base_commit`, as a
+`gitCommit` digest. SARIF has one result per check that is not `PASS`: `FAIL` is `error`, `NOT RUN` is
+`warning`, `SKIP` is `note`. A check id of the form `gate:path` locates its result at that relative path.
+Neither export is signed.
 
 ## Conformance
 
