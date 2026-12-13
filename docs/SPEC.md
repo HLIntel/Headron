@@ -150,6 +150,17 @@ MAY stop at the first. The name in the first column is how the
 | `evidence` | schema 2, and any `evidence_digest` does not match |
 | `unpinned` | `verdict` is `PASS` and `policy.digest` or `base_commit` is null |
 
+## Check-pattern retrieval
+
+Run `headron receipt features <file>` to emit a compact JSON record for an intact receipt.
+The `headron.check_histogram.v1` encoding starts with an array of 64 zeroes. For each check,
+hash the canonical JSON array `[id, state]` with SHA-256 and increment the bin at the first
+digest byte modulo 64. This preserves multiplicity and ignores check order, timing and prose.
+Readers can rank similar runs by comparing their vectors. Bins can collide. Use the receipt
+ID to retrieve the full evidence and its explicit verdict when deciding an outcome.
+A legacy computation receipt carries an all-zero vector and a null verdict because its checks
+have no defined shape. A refused input exits with a failure and emits no vector.
+
 ## Computation receipts
 
 A computation receipt records the status of one program run. It is a JSON object of `kind`

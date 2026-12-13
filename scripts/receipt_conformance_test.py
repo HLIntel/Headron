@@ -10,9 +10,13 @@ does_not_prove: that another implementation agrees; run it against `python scrip
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from collections.abc import Callable
+from contextlib import redirect_stdout, suppress
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import receipt
 import receiptvectors
@@ -96,6 +100,48 @@ def test_compact_receipt_fits_reader_limit() -> None:
     assert len(wire) == receipt.MAX_RECEIPT_BYTES
     assert json.loads(wire) == body
     assert not receipt.verify_bytes(wire)
+    body["diff_summary"] += "x"
+    with suppress(ValueError):
+        receipt.dumps(body)
+        raise AssertionError("writer emitted an oversized receipt")
+
+
+def test_features_cli() -> None:
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "receipt.json"
+
+        with redirect_stdout(io.StringIO()) as out:
+            assert receipt.main(["features", str(path)]) == 1
+        assert json.loads(out.getvalue()) == {"error": "unreadable_receipt"}
+
+        def features(data: bytes, expected: int = 0) -> dict:
+            path.write_bytes(data)
+            with redirect_stdout(io.StringIO()) as out:
+                assert receipt.main(["features", str(path)]) == expected
+            return json.loads(out.getvalue())
+
+        body = receiptvectors.make(("PASS", "FAIL"))
+        row = features(receipt.canonical(body))
+        assert row["verdict"] == "FAIL" and row["receipt_id"] == body["receipt_id"]
+        assert len(row["vector"]) == 64 and sum(row["vector"]) == 2
+        changed = receiptvectors.make(("PASS", "FAIL"), diff_summary="different")
+        changed["checks"].reverse()
+        reordered = features(receipt.canonical(receiptvectors.seal(receiptvectors.evidence(changed))))
+        assert reordered["vector"] == row["vector"] and reordered["receipt_id"] != row["receipt_id"]
+        assert features(receipt.canonical(_legacy()))["verdict"] is None
+        assert features(receipt.canonical(_legacy()))["vector"] == [0] * 64
+        assert sum(features(receipt.canonical(_computation()))["vector"]) == 2
+        for invalid in (b"{}", b" " * (receipt.MAX_RECEIPT_BYTES + 1)):
+            refused = features(invalid, 1)
+            assert refused["error"] == "invalid_receipt" and "vector" not in refused
+            assert set(refused) == {"error", "finding_count"} and refused["finding_count"] >= 1
+        # Planted leak: findings echo a check id, so a refusal must carry none of it into machine output.
+        sentinel = "planted-leak-marker"
+        leaky = receiptvectors.seal(receiptvectors.evidence(receiptvectors.make(("PASS", "FAIL"))))
+        leaky["checks"][0]["id"] = sentinel
+        refused = features(json.dumps(leaky, separators=(",", ":")).encode(), 1)
+        assert refused["error"] == "invalid_receipt" and sentinel not in json.dumps(refused)
+        assert set(refused) == {"error", "finding_count"} and refused["finding_count"] >= 1
 
 
 def test_every_vector_answers_as_labelled() -> None:
@@ -122,6 +168,7 @@ def main() -> int:
         test_every_vector_answers_as_labelled,
         test_every_computation_case_answers_as_expected,
         test_compact_receipt_fits_reader_limit,
+        test_features_cli,
     ):
         try:
             case()

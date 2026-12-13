@@ -20,7 +20,7 @@ import subprocess
 from pathlib import Path
 
 import atomicfile
-from receipt import verify_bytes
+from receipt import read_receipt, verify_bytes
 
 # A signature for one purpose must not verify for another, so it is bound to this name.
 NAMESPACE = "headron-receipt"
@@ -81,15 +81,19 @@ def verify_detached(
     return [f"signature refused for {signed_by!r}: {reason}"] if reason else []
 
 
-def sign(receipt: Path, key: Path) -> list[str]:
+def sign(receipt: Path, key: Path, *, data: bytes | None = None) -> list[str]:
     """Write <receipt>.sig. A receipt that does not verify is not signed."""
-    data = receipt.read_bytes()
+    if data is None:
+        data = read_receipt(receipt)
     return verify_bytes(data) or sign_detached(data, key, signature_path(receipt), NAMESPACE)
 
 
-def verify_signed(receipt: Path, signed_by: str, trust: Path, revoked: Path | None = None) -> list[str]:
+def verify_signed(
+    receipt: Path, signed_by: str, trust: Path, revoked: Path | None = None, *, data: bytes | None = None
+) -> list[str]:
     """Findings, empty only when the receipt is intact and this identity's listed, unrevoked key signed these bytes."""
-    data = receipt.read_bytes()
+    if data is None:
+        data = read_receipt(receipt)
     findings = verify_bytes(data)
     if findings:
         return findings
