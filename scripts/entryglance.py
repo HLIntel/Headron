@@ -29,11 +29,14 @@ def distribution_errors() -> list[str]:
         packages = [p for p in registry["packages"] if p["registryType"] == "pypi"]
         (package,) = packages
         entry = project["scripts"]["headron-mcp"]
-        if (package["identifier"] == project["name"] and package["version"] == registry["version"]
-                == read("VERSION").strip() and package["transport"]["type"] == "stdio"
-                and project["scripts"][project["name"]] == entry == "atlas_cli:mcp_main"
-                and registry["repository"]["url"] == project["urls"]["Source"]
-                and registry["websiteUrl"] == project["urls"]["Homepage"]):
+        if (
+            package["identifier"] == project["name"]
+            and package["version"] == registry["version"] == read("VERSION").strip()
+            and package["transport"]["type"] == "stdio"
+            and project["scripts"][project["name"]] == entry == "atlas_cli:mcp_main"
+            and registry["repository"]["url"] == project["urls"]["Source"]
+            and registry["websiteUrl"] == project["urls"]["Homepage"]
+        ):
             return []
     except (KeyError, TypeError, ValueError):
         pass
