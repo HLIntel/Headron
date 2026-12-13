@@ -88,7 +88,8 @@ def _yaml_runner_cases(module: ModuleType) -> None:
         good, doubled = Path(tmp) / "good.yaml", Path(tmp) / "doubled.yaml"
         good.write_text("a: 1\n", encoding="utf-8")
         doubled.write_text("a: 1\na: 2\n", encoding="utf-8")
-        verdicts = exrun.run_one(good, steps)[0], exrun.run_one(doubled, steps)[0]
+        with patch.dict("os.environ", {"PATH": str(tmp)}):
+            verdicts = exrun.run_one(good, steps)[0], exrun.run_one(doubled, steps)[0]
     name, kills = (
         "the YAML example runner passes a clean file and refuses a duplicate key",
         "a parser that keeps the last key",

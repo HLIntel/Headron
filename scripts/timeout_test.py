@@ -22,7 +22,11 @@ def timeout_case(module: ModuleType) -> None:
         raise SystemExit("FAIL a timed-out gate did not hold verify at exit 2 (incomplete is not done)")
     # THE RECORD'S OWN BUDGET: a gate declaring timeout_ms is held to it, not to the runner's default.
     declared = verify.run_gate({"id": "t", "argv": ["python", "-c", "import time; time.sleep(5)"], "timeout_ms": 1000})
-    if declared["verdict"] != "NOT RUN" or declared.get("seconds") != 1:
+    if declared["verdict"] != "NOT RUN" or (
+        declared.get("seconds"),
+        declared.get("reason_code"),
+        declared.get("timeout_ms"),
+    ) != (1, "timeout", 1000):
         raise SystemExit(f"FAIL a gate declaring timeout_ms: 1000 was not stopped at 1 s: {declared!r}")
     import declcheck
 

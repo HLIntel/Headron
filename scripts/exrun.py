@@ -76,6 +76,8 @@ def run_one(path: Path, steps: list[list[str]]) -> tuple[str, str]:
                 word.replace("{file}", str(path)).replace("{out}", out).replace("{scripts}", str(ROOT / "scripts"))
                 for word in step
             ]
+            if argv[0] == "python3":
+                argv[0] = sys.executable
             if not shutil.which(argv[0]) and not argv[0].startswith("/"):
                 return "SKIP", f"{argv[0]} is not on PATH — absent is not wrong"
             try:
