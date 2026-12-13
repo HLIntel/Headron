@@ -766,8 +766,8 @@ def main(argv: list[str]) -> int:
     if features:
         print(json.dumps(_features(receipt), separators=(",", ":")))
         return 0
-    signed = f"  signed by {options['--signed-by']}" if "--signed-by" in options else ""
-    wrote = f"  wrote {argv[1]}.sig" if argv[0] == "sign" else ""
+    signed = "  signature verified" if "--signed-by" in options else ""
+    wrote = "  signature written" if argv[0] == "sign" else ""
     if receipt.get("kind") == COMPUTATION_KIND:
         print(
             f"ok    {receipt['receipt_id']}  computation {receipt['program']} v{receipt['version']}  status {receipt['status']}{signed}{wrote}"
