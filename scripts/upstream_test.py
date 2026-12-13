@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Planted upstream-count cases (3.53.0): a lane behind its default branch past the bound is refused."""
+"""Planted upstream-count cases (3.53.0): a lane behind its default branch past the bound is refused; and the
+port says the gate failures an edit can cause before the edit."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 POLICY = {"default_base": "main", "upstream_bound": {"max_behind_commits": 2, "why": "planted"}}
 
@@ -71,3 +73,24 @@ def run(module: ModuleType) -> None:
         if want not in port.line(rec, color=False):
             raise SystemExit(f"FAIL {name}: want {want!r} in {port.line(rec, color=False)!r}")
         module.CASES.append((name, "an agent that starts on a lane blind to how far the default branch moved"))
+    edit_trap_cases(module, port)
+
+
+def edit_trap_cases(module: ModuleType, port: ModuleType) -> None:
+    root = port.resolved_once(port.ROOT)
+    entry, plain = port.edit_traps(root, "README.md"), port.edit_traps(root, "scripts/port.py")
+    with mock.patch.object(port, "_tracked", lambda tree, under="": []):  # planted: scripts/port.py read as new
+        fresh = port.edit_traps(root, "scripts/port.py")
+    if (
+        not any("entry path" in t and "B (" in t for t in entry)
+        or plain
+        or not any("index --write" in t for t in fresh)
+    ):
+        raise SystemExit(f"FAIL port edit traps: entry={entry} plain={plain} fresh={fresh}")
+    module.CASES.append(
+        (
+            "the port names an entry path's byte headroom and a new file's index rewrite before the edit",
+            "a README grown past its budget, or a new file committed without regenerated facts, found only at commit",
+        )
+    )
+    print("  ok    the port warns of entry-path budget and untracked-file index drift before the edit")
