@@ -102,9 +102,10 @@ def git(*args: str, check: bool = True) -> str:
 def git_diff(*args: str) -> str:
     """Bound forced-text diffs in memory and time; incomplete scans refuse rather than pass."""
     proc = subprocess.Popen(["git", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # noqa: S603, S607
-    assert proc.stdout is not None
+    stream = proc.stdout
+    assert stream is not None
     output: list[bytes] = []
-    reader = threading.Thread(target=lambda: output.append(proc.stdout.read(GIT_DIFF_MAX_BYTES + 1)), daemon=True)
+    reader = threading.Thread(target=lambda: output.append(stream.read(GIT_DIFF_MAX_BYTES + 1)), daemon=True)
     start = time.monotonic()
     reader.start()
     reader.join(GIT_TIMEOUT_S)
