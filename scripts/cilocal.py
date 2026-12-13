@@ -264,7 +264,8 @@ def refuse(reason: str, refused: str = "") -> int:
         raise ValueError(f"land: undeclared refusal reason {reason!r}; declare it in LAND_REFUSALS")
     refusal.clear()
     refusal.update({"reason": reason, **({"gate": gate_name(refused)} if reason == "gate" else {})})
-    refusal.update({"exit": refused} if reason == "replay" and refused else {})
+    if reason == "replay" and refused.isascii() and refused.removeprefix("-").isdigit():
+        refusal["exit"] = refused
     return 65
 
 

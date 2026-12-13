@@ -20,6 +20,7 @@ import tomllib
 from pathlib import Path
 from types import ModuleType
 
+import onboard
 from consumer_test import _git
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -264,8 +265,7 @@ def _clean_env(home: Path) -> dict:
 
 
 def codex_config_cases() -> None:
-    import onboard
-
+    assert tuple(onboard.WIRING) == tuple(onboard.INIT_FILES.values())
     original = "# example: [mcp_servers.headron]\n[features]\nfeature = true\n"
     updated = onboard._codex(original)
     assert tomllib.loads(updated)["mcp_servers"]["headron"]["command"] == "headron-mcp"
@@ -283,8 +283,41 @@ def codex_config_cases() -> None:
     print("  ok    Codex config: comments, existing server, invalid and conflicting TOML")
 
 
+def isolated_settings_cases() -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        tree = Path(directory)
+        guide = tree / "AGENTS.md"
+        config = tree / ".mcp.json"
+        config.write_bytes(b"\xff")
+        for marks in (
+            (onboard.END,),
+            (onboard.BEGIN,),
+            (onboard.END, onboard.BEGIN),
+            (onboard.BEGIN, onboard.BEGIN, onboard.END),
+        ):
+            original = "\nkeep this\n".join(marks).encode()
+            guide.write_bytes(original)
+            rows = {r["file"]: r["result"] for r in onboard.wire(tree, True)}
+            assert rows["AGENTS.md"] == rows[".mcp.json"] == "skipped"
+            assert guide.read_bytes() == original and config.read_bytes() == b"\xff"
+            assert rows[".cursor/mcp.json"] in {"written", "unchanged"}
+        guide.write_bytes(b"mine\r\n")
+        config.write_text('{"mcpServers": []}')
+        onboard.wire(tree, True)
+        assert config.read_text() == '{"mcpServers": []}'
+        assert guide.read_bytes().startswith(b"mine\r\n")
+        before = guide.read_bytes()
+        try:
+            onboard._publish(guide, b"outdated", "replacement")
+        except ValueError:
+            pass
+        assert guide.read_bytes() == before
+    print("  ok    malformed or changed settings are preserved independently")
+
+
 def fixture_cases() -> None:
     codex_config_cases()
+    isolated_settings_cases()
     top = Path(tempfile.mkdtemp(prefix="headron-onboard-"))
     try:
         env = _clean_env(top / "home") | {"HEADRON_ROOT": str(ROOT), "PYTHONPATH": str(ROOT / "scripts")}

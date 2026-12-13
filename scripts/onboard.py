@@ -33,9 +33,11 @@ from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from atlascore import atlas, ls_files, text_of
+import atomicfile
+from atlascore import atlas, ls_files
 from entryglance import INIT_FILES
 from localtools import find_tool
+from textguard import valid_sections
 from verifyinputs import is_atlas_checkout
 
 if TYPE_CHECKING:
@@ -148,7 +150,9 @@ def _state(rec: dict, tool: str, found: bool) -> str:
 def _block(text: str, block: str) -> str:
     """`text` with the Headron block in place: replaced between the markers, appended when there are none."""
     framed = f"{BEGIN}\n{block}\n{END}"
-    if BEGIN in text and END in text:
+    if BEGIN in text or END in text:
+        if not valid_sections(text, [(BEGIN, END)]):
+            raise ValueError("ambiguous Headron markers")
         head, rest = text.split(BEGIN, 1)
         return head + framed + rest.split(END, 1)[1]
     return (text.rstrip("\n") + "\n\n" if text.strip() else "") + framed + "\n"
@@ -156,6 +160,8 @@ def _block(text: str, block: str) -> str:
 
 def _mcp(text: str, entry: dict) -> str:
     data = json.loads(text) if text.strip() else {}
+    if not isinstance(data, dict) or not isinstance(data.get("mcpServers", {}), dict):
+        raise ValueError("expected a server table")
     servers = data.setdefault("mcpServers", {})
     if "headron" in servers:
         return text  # the user's own entry wins, whatever it says
@@ -165,6 +171,8 @@ def _mcp(text: str, entry: dict) -> str:
 
 def _codex(text: str) -> str:
     data = tomllib.loads(text)
+    if not isinstance(data.get("mcp_servers", {}), dict):
+        raise ValueError("expected a server table")
     if "headron" in data.get("mcp_servers", {}):
         return text
     result = (text.rstrip("\n") + "\n\n" if text.strip() else "") + CODEX_BLOCK
@@ -172,36 +180,46 @@ def _codex(text: str) -> str:
     return result
 
 
-WIRING = dict(
-    zip(
-        INIT_FILES,
-        (
-            lambda t: _block(t, AGENTS_BLOCK),
-            lambda t: _block(t, CLAUDE_BLOCK),
-            lambda t: _mcp(t, CLAUDE_MCP),
-            _codex,
-            lambda t: _mcp(t, CURSOR_MCP),
-        ),
-        strict=True,
-    )
-)
+WIRING = {
+    INIT_FILES["instructions"]: lambda t: _block(t, AGENTS_BLOCK),
+    INIT_FILES["include"]: lambda t: _block(t, CLAUDE_BLOCK),
+    INIT_FILES["server"]: lambda t: _mcp(t, CLAUDE_MCP),
+    INIT_FILES["server_toml"]: _codex,
+    INIT_FILES["workspace_server"]: lambda t: _mcp(t, CURSOR_MCP),
+}
+
+
+def _publish(path: Path, old: bytes | None, new: str) -> None:
+    """Stage beside the target so a write failure cannot truncate existing settings."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink() or path.parent.is_symlink() or (path.read_bytes() if path.exists() else None) != old:
+        raise ValueError("settings changed during setup")
+    atomicfile.write_text(path, new)
 
 
 def wire(tree: Path, write: bool) -> list[dict]:
-    """Each wiring file and what happened to it: written, updated, unchanged, or skipped (unreadable)."""
+    """A broken optional integration must leave the other files usable."""
     out = []
     for rel, edit in WIRING.items():
         path = tree / rel
-        old = text_of(path) if path.is_file() else ""
         try:
+            if path.is_symlink() or path.parent.is_symlink():
+                raise ValueError("linked configuration")
+            original = path.read_bytes() if path.exists() else None
+            old = (original or b"").decode()
             new = edit(old)
-        except (json.JSONDecodeError, tomllib.TOMLDecodeError, AttributeError, TypeError) as error:
-            out.append({"file": rel, "result": "skipped", "why": f"cannot safely update configuration: {error}"[:120]})
+            result = "unchanged" if new == old else "updated" if path.is_file() else "written"
+            if write and new != old:
+                _publish(path, original, new)
+        except (ValueError, OSError) as error:
+            out.append(
+                {
+                    "file": rel,
+                    "result": "skipped",
+                    "why": f"cannot safely update configuration ({type(error).__name__})",
+                }
+            )
             continue
-        result = "unchanged" if new == old else "updated" if path.is_file() else "written"
-        if write and new != old:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(new, encoding="utf-8")
         out.append({"file": rel, "result": result if write else f"would be {result}"})
     return out
 
@@ -259,10 +277,7 @@ def text(rec: dict, hooks: str) -> str:
     for c in rec["checks"]:
         how = shlex.join(c["argv"]) if c["argv"] else f"no established tool does this for {c['language']}"
         out.append(f"   {c['language']:<12} {c['check']:<24} {c['state']:<16} {how}")
-    out += [
-        "",
-        "4. Agents (Claude Code: CLAUDE.md, .mcp.json; Codex: AGENTS.md, .codex/config.toml; Cursor: .cursor/mcp.json)",
-    ]
+    out += ["", "4. Agents and project settings"]
     out += [f"   {w['result']:<10} {w['file']}{'  ' + w['why'] if w.get('why') else ''}" for w in rec["wiring"]]
     out += ["", "5. Git hooks", f"   {hooks}"]
     if rec["first_run"]:

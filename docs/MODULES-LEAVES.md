@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-97 modules that at most one other module imports: 36 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+96 modules that at most one other module imports: 36 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -49,7 +49,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [model](../scripts/model.py) | `headron model` — which rung answers each typed judgment, read from the attached student bundle | 1 | modelpack | [model_test](../scripts/model_test.py) |
 | [modelpack](../scripts/modelpack.py) | modelpack — the student rung's loader: read a verified micro-pack bundle and answer from it | 1 |  | [model_test](../scripts/model_test.py) |
 | [nativetools](../scripts/nativetools.py) | native_agent_tools_are_kept: Headron is ADDED to an agent runtime's layer and never removes a… | 1 |  | [atlas_guards_test](../scripts/atlas_guards_test.py) |
-| [onboard](../scripts/onboard.py) | `headron init`: the first five minutes in a repository, in one command | 1 | consumergates, dirscope, enforce, entryglance, localtools, verify, verifyinputs | [onboard_test](../scripts/onboard_test.py) |
+| [onboard](../scripts/onboard.py) | `headron init`: the first five minutes in a repository, in one command | 1 | atomicfile, consumergates, dirscope, enforce, entryglance, localtools, textguard, verify, verifyinputs | [onboard_test](../scripts/onboard_test.py) |
 | [orphans](../scripts/orphans.py) | Dead harness code: a top-level function or class that nothing in the tree names but its own… | 1 | importgraph | [atlas_guards_test](../scripts/atlas_guards_test.py) |
 | [parsegate](../scripts/parsegate.py) | Every tracked artifact parses: the first thing the contract asks, since nothing after it means… | 1 | headronlang, treeformat |  |
 | [pipeline](../scripts/pipeline.py) | State-to-action pipeline — finite state machine: INGEST → CLASSIFY → VERIFY → EXIT | 1 | decide, reflex | [pipeline_test](../scripts/pipeline_test.py) |
@@ -62,7 +62,6 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [scoreboard](../scripts/scoreboard.py) | What the benchmarks measure, as a floor that only rises: one row per metric, simple enough to… | 1 |  |  |
 | [shellsplit](../scripts/shellsplit.py) | The shell-string helpers shell_verdict reads: top-level statements, pipeline stages, heredoc… | 1 |  |  |
 | [taskbench](../scripts/taskbench.py) | Does Headron make a model better at work OTHER than routing? Blind against with-Headron, per… | 1 | abtest, agentpolicy, providers |  |
-| [textguard](../scripts/textguard.py) | Characters in tracked text that a reader cannot see, or cannot tell apart | 1 |  |  |
 | [toolchaininv](../scripts/toolchaininv.py) | The toolchain invariant: every typed pin equals the atlas.yaml/toolchain declaration | 1 |  |  |
 | [toolpins](../scripts/toolpins.py) | Drift guard: a tool the done set pins by version is pinned to that one version everywhere | 1 |  |  |
 | [workflow_runner](../scripts/workflow_runner.py) | One task through Connect -> Context -> Gates -> Receipt, with every declared gate's verdict as… | 1 | agentpolicy, agentrun, gateplace, obligations, receipt, runtime, verify | [verifyrun_test](../scripts/verifyrun_test.py), [workflow_runner_test](../scripts/workflow_runner_test.py) |

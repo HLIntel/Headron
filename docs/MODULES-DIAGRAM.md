@@ -8,7 +8,7 @@
 ```mermaid
 flowchart LR
   m_agentpolicy["agentpolicy (33)"]
-  m_atomicfile["atomicfile (15)"]
+  m_atomicfile["atomicfile (17)"]
   m_commands["commands (8)"]
   m_contextcost["contextcost (8)"]
   m_dirscope["dirscope (16)"]

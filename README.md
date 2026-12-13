@@ -36,10 +36,10 @@
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-- **Is:** a rule contract and CLI mapping changed files to checks. Hooks are optional; `headron verify` runs done gates.
-- **Is not:** a coding agent or model. An unrun check reports SKIP or NOT RUN, never a pass; hooks allow missing local tools (override: `--strict`), CI verifies all.
-- **`headron init` writes:** AGENTS.md, CLAUDE.md, .mcp.json, .codex/config.toml, .cursor/mcp.json, .git/hooks/pre-commit. `--dry-run` previews; `--no-wiring` skips hooks/config; `headron enforce uninstall` restores hooks.
-- **Mind API:** optional hosted verifier at https://headron.tech. CLI and local MCP: offline, free, keyless.
+- Headron picks checks for the files you change. Run `headron verify` to see which passed, failed or could not run.
+- A skipped check never counts as a pass. Use `--strict` to require local tools in hooks.
+- Preview files and hooks with `headron init --dry-run`. Use `--no-wiring` to leave project settings alone.
+- Run checks locally without an account. Hosted verification is optional at https://headron.tech.
 
 Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). [Evidence](#recorded-results).
 
@@ -136,13 +136,13 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- prettier-ignore -->
 | Instrument | Recorded result |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **964** declared planted cases |
+| Enforcement | 31/31 breaks refused across 20 toolchains; **965** declared planted cases |
 | Verification outcomes | 23,267 checks: 11,385 PASS, 1,321 REUSED, 1,608 FAIL, 8,953 NOT RUN. Of 1,217 runs, 220 were clean, 708 failed, and 289 were incomplete. 289 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | Free-model screen, 18 lanes answered (contract 3.63.0, 22 tasks) | on the 138 tasks both arms answered: with Headron 115/138; blind 58/138 |
 
-Entry context: ~1,647 tokens. Each experiment uses its own contract and task set.
+Entry context: ~1,629 tokens. Each experiment uses its own contract and task set.
 [Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screen](benchmarks/screen-universal.json). [Per model, per record](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->

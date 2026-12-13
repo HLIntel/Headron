@@ -18,6 +18,21 @@ import re
 from atlascore import rel, text_of, tracked
 
 
+def valid_sections(text: str, pairs: list[tuple[str, str]]) -> bool:
+    """Each owned section needs one start and one end, in order and outside every other section."""
+    spans = []
+    for start, end in pairs:
+        if text.count(start) != 1 or text.count(end) != 1:
+            return False
+        spans.append((text.index(start), text.index(end)))
+    previous = -1
+    for left, right in sorted(spans):
+        if not previous < left < right:
+            return False
+        previous = right
+    return True
+
+
 def hidden_unicode_errors() -> list[str]:
     """No invisible character in any tracked text file: zero-width, bidirectional control, or tag.
 

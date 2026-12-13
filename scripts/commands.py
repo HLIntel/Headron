@@ -347,11 +347,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         "emit the setup as a record",
         (
             _arg("--dry-run", **_ON, help="preview setup without modifying files or installing hooks"),
-            _arg(
-                "--no-wiring",
-                **_ON,
-                help="write no AGENTS.md, CLAUDE.md, .mcp.json, .codex/config.toml or .cursor/mcp.json",
-            ),
+            _arg("--no-wiring", **_ON, help="leave agent instructions, settings and Git hooks unchanged"),
             _arg("--no-run", **_ON, help="list the checks without running them"),
         ),
     ),

@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import atlascore
+import atomicfile
 import chatskill
 import dirscope
 import i18n
@@ -248,14 +249,7 @@ def pyproject_field(key: str) -> str:
 
 
 def llms_txt() -> str:
-    """llms.txt — the machine-readable entry point, in the convention agents already look for.
-
-    WHY A GENERATED FILE AND NOT A HAND-WRITTEN ONE: an index an agent reads is a roster, and a
-    roster maintained by hand narrows silently the first time something is added beside it. Every
-    line below is derived from atlas.yaml, the CLI parser and files confirmed to exist, so this
-    file cannot name a document or a verb the repository does not have. check() fails on any drift.
-    It is the worst-case runtime entry, so every line is an answer: verbs, records, rules, routes.
-    """
+    """Build the guide from the commands and documents that ship with Headron."""
     def link(path: str, note: str) -> str:
         return f"- [{path}]({path}): {note}" if (ROOT / path).exists() else ""
 
@@ -269,16 +263,14 @@ def llms_txt() -> str:
         "",
         *glance_lines(),
         "",
-        # HOSTED FIRST: a host such as Headron Desktop attaches the `headron` MCP tool to every agent it runs;
-        # the link-reader's first reply would open each session with a pitch, so a hosted agent skips it.
-        "**First reply**: act; ask for a task only if none was given. "
-        "MCP: `[\"port\", \"<file>\"]` before edits, `[\"proof\", \"<file>\"]` for gates; read-only; "
-        "`headron verify` on the CLI before done. No shell: [CHAT.md](CHAT.md), skill first.",
+        "Start with `headron port <file>` to see what applies. Run `headron verify` after editing. "
+        'Read-only MCP: use `["port", "<file>"]` and `["proof", "<file>"]`. '
+        "Without a shell, see [CHAT.md](CHAT.md).",
         "",
-        "## Verbs",
+        "## Commands",
         "",
-        "`headron <verb>`, in a clone `python scripts/atlas.py <verb>` (`atlas.py port <file>`), or MCP (read-only). "
-        "Exit code is the verdict; JSON: `tools/atlas-output.schema.json`.",
+        "Run `headron <command>`. From source, start with `python scripts/atlas.py port <file>`. "
+        "JSON format: `tools/atlas-output.schema.json`.",
         "",
         *_verb_lines(),
         "",
@@ -764,7 +756,7 @@ BLOCKS: dict[str, tuple[tuple[str, ...], Callable[[], str]]] = {
 
 def document_errors() -> list[str]:
     """The document rules that live beside the generator, so the SHIPPED harness pays one call for all."""
-    checks = (generated_file_errors, merge_attribute_errors, relative_link_errors, current_version_errors,
+    checks = (section_errors, generated_file_errors, merge_attribute_errors, relative_link_errors, current_version_errors,
               typed_size_errors,
               textguard.hidden_unicode_errors, textguard.confusable_command_errors,
               missing_path_errors)
@@ -936,12 +928,12 @@ def _recurring_mistakes() -> str:
 def _write_generated_files(write: bool) -> int:
     wrote = 0
     for rel_path, generator in GENERATED_FILES.items():
-        (ROOT / rel_path).parent.mkdir(parents=True, exist_ok=True)
         path = ROOT / rel_path
         text = generator()
         current = text_of(path) if path.exists() else None
         if write and text != current:
-            path.write_text(text, encoding="utf-8")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            atomicfile.write_text(path, text)
             print(f"wrote {rel_path} (generated file)")
             wrote += 1
         elif not write:
@@ -949,48 +941,48 @@ def _write_generated_files(write: bool) -> int:
     return wrote
 
 
-def _write_blocks(write: bool) -> tuple[int, int]:
-    missing = wrote = 0
+def section_errors() -> list[str]:
+    sections: dict[str, list[tuple[str, str]]] = {}
+    for name, (files, _) in BLOCKS.items():
+        for path in files:
+            sections.setdefault(path, []).append((_begin(name), _end(name)))
+    return [f"{path}: missing, repeated or overlapping generated section markers"
+            for path, pairs in sections.items() if not (ROOT / path).is_file()
+            or not textguard.valid_sections(read(path), pairs)]
+
+
+def _write_blocks(write: bool) -> int:
+    wrote = 0
     for name, (files, _) in BLOCKS.items():
         for rel_path in files:
             block = rendered(name, "\n\n" if rel_path == "README.md" else "\n")
             path = ROOT / rel_path
             text = text_of(path)
-            if _begin(name) not in text or _end(name) not in text:
-                print(f"markers missing for {name} in {rel_path}")
-                missing += 1
-                continue
             pre, rest = text.split(_begin(name), 1)
             _, post = rest.split(_end(name), 1)
             new = pre + block + post
             if write and new != text:
-                path.write_text(new, encoding="utf-8")
+                atomicfile.write_text(path, new)
                 print(f"wrote {name} -> {rel_path}")
                 wrote += 1
             elif not write:
                 print(f"--- {name} -> {rel_path}\n{block}")
-    return missing, wrote
+    return wrote
 
 
 def index(write: bool) -> int:
-    """Regenerate every generated file, THEN every block. Markers must already exist.
-
-    FILES FIRST (2.28.0): runtime-entry measures CLAUDE.md, AGENTS.md and llms.txt. BLOCKS UNTIL STILL
-    (3.49.0): measured-benefits sizes lazy docs whose blocks are written after it, so one pass left
-    README a build behind and `check` red after a clean `index --write`. FILES TOO (3.53.0):
-    `.agent/facts.json` sizes files the blocks write, so it was the one left a pass behind.
-
-    NEVER INTO ANOTHER TREE (3.64.x): HEADRON_ROOT naming another checkout wrote into its dirty tree.
-    """
+    """Check boundaries first. Generated files and measured sections depend on each other."""
     if write and (incoherent := atlascore.root_coherence_error()):
         print(f"index --write refused: {incoherent}", file=sys.stderr)
         return 2
-    missing = 0
+    if errors := section_errors():
+        print("\n".join(errors), file=sys.stderr)
+        return 1
     for _ in range(3):
-        wrote = _write_generated_files(write)
-        missing, blocks = _write_blocks(write)
-        if not (wrote or blocks):
-            break
-    print(f"generated blocks: {len(BLOCKS)} ({sum(len(f) for f, _ in BLOCKS.values())} sites), "
-          f"{len(GENERATED_FILES)} generated file(s), {missing} missing markers")
-    return 1 if missing else 0
+        wrote = _write_generated_files(write) + _write_blocks(write)
+        if not wrote:
+            print(f"generated blocks: {len(BLOCKS)} ({sum(len(f) for f, _ in BLOCKS.values())} sites), "
+                  f"{len(GENERATED_FILES)} generated file(s), 0 missing markers")
+            return 0
+    print("generated files still changing after repeated updates", file=sys.stderr)
+    return 1
