@@ -130,6 +130,14 @@ def test_features_cli() -> None:
         for invalid in (b"{}", b" " * (receipt.MAX_RECEIPT_BYTES + 1)):
             refused = features(invalid, 1)
             assert refused["error"] == "invalid_receipt" and "vector" not in refused
+            assert set(refused) == {"error", "finding_count"} and refused["finding_count"] >= 1
+        # Planted leak: findings echo a check id, so a refusal must carry none of it into machine output.
+        sentinel = "planted-leak-marker"
+        leaky = receiptvectors.seal(receiptvectors.evidence(receiptvectors.make(("PASS", "FAIL"))))
+        leaky["checks"][0]["id"] = sentinel
+        refused = features(json.dumps(leaky, separators=(",", ":")).encode(), 1)
+        assert refused["error"] == "invalid_receipt" and sentinel not in json.dumps(refused)
+        assert set(refused) == {"error", "finding_count"} and refused["finding_count"] >= 1
 
 
 def test_every_vector_answers_as_labelled() -> None:

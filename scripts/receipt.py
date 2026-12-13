@@ -742,7 +742,9 @@ def main(argv: list[str]) -> int:
     findings = verify_bytes(data) if len(data) > MAX_RECEIPT_BYTES else _findings(argv[0], Path(argv[1]), data, options)
     if findings:
         if features:
-            print(json.dumps({"error": "invalid_receipt", "findings": findings}, separators=(",", ":")))
+            # Machine output carries no receipt text: findings echo receipt fields and tool output,
+            # and this channel is read by other machines (clear-text logging of sensitive data).
+            print(json.dumps({"error": "invalid_receipt", "finding_count": len(findings)}, separators=(",", ":")))
             return 1
         for finding in findings:
             print(f"FAIL  {finding}")
