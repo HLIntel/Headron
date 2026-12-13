@@ -1,0 +1,33 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "Headron Software",
+  "description": "Code verification for developers and AI agents. Headron maps changed files to checks and records which checks passed, failed or never ran.",
+  "codeRepository": "https://github.com/HLIntel/Headron",
+  "url": "https://headron.tech",
+  "issueTracker": "https://github.com/HLIntel/Headron/issues",
+  "downloadUrl": "https://pypi.org/project/headron-software/",
+  "license": "https://spdx.org/licenses/MIT",
+  "programmingLanguage": "Python",
+  "runtimePlatform": "Python 3.11+",
+  "applicationCategory": "Software Development :: Quality Assurance",
+  "developmentStatus": "https://www.repostatus.org/#active",
+  "author": [
+    {
+      "@type": "Organization",
+      "name": "HLIntel LLC"
+    }
+  ],
+  "keywords": [
+    "code-verification",
+    "ai-agents",
+    "continuous-integration",
+    "testing",
+    "polyglot",
+    "mcp",
+    "model-context-protocol",
+    "developer-tools",
+    "code-quality",
+    "verification-receipts"
+  ]
+}
