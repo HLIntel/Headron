@@ -567,8 +567,8 @@ def run(module: ModuleType) -> None:
         malformed = _malformed_receipts(receipt)
         valid_json = receipt.dumps(_build(receipt, PASS_ROWS))
         duplicates = [
-            valid_json.replace('"verdict": "PASS"', '"verdict": "FAIL", "verdict": "PASS"'),
-            valid_json.replace('"source": "base"', '"source": "other", "source": "base"'),
+            valid_json.replace('"verdict":"PASS"', '"verdict":"FAIL","verdict":"PASS"'),
+            valid_json.replace('"source":"base"', '"source":"other","source":"base"'),
         ]
         cases = [
             _consumer_binding_case(verify, top, same_repo, same_base),

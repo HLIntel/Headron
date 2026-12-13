@@ -394,7 +394,7 @@ def build_computation_receipt(
 
 
 def dumps(receipt: Mapping[str, object]) -> str:
-    return json.dumps(receipt, indent=2) + "\n"
+    return json.dumps(receipt, separators=(",", ":"), allow_nan=False) + "\n"
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> dict:
