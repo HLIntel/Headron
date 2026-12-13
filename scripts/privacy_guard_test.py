@@ -157,6 +157,26 @@ def git_diff_size_exits_2() -> None:
         privacy_guard.GIT_DIFF_MAX_BYTES = old_limit
 
 
+def check_commit_identity() -> None:
+    # identity: a non-noreply author is refused on the next commit
+    root, env = repo_with({"a.txt": b"ok\n"})
+    git(root, "config", "user.email", "jane" + AT + "acme.io")
+    done = subprocess.run(
+        [sys.executable, str(GUARD), "--staged"], cwd=root, env=env, capture_output=True, text=True, timeout=TIMEOUT_S
+    )
+    if done.returncode != 1 or "identity" not in done.stderr:
+        FAILED.append(f"identity refused: rc={done.returncode} out={done.stderr[-200:]!r}")
+    root, env = repo_with({"a.txt": b"ok\n"}, "zorblax\n")
+    git(root, "config", "user.name", "Zorblax")
+    (root / "a.txt").unlink()
+    for mode, reason in (("--staged", "identity name"), ("--tree", "tracked file missing")):
+        done = subprocess.run(
+            [sys.executable, str(GUARD), mode], cwd=root, env=env, capture_output=True, text=True, timeout=TIMEOUT_S
+        )
+        if done.returncode != 1 or reason not in done.stderr or "Zorblax" in done.stderr:
+            FAILED.append(f"{mode} failed to refuse {reason} privately")
+
+
 def main() -> int:
     hook_env_stays_out()
     # email: a real-looking address is refused, a placeholder domain is not
@@ -182,23 +202,7 @@ def main() -> int:
     expect(
         "secret with escape still refused", 1, "--staged", {"a.txt": key + b"  # privacy: allow\n"}, "AWS access key"
     )
-    # identity: a non-noreply author is refused on the next commit
-    root, env = repo_with({"a.txt": b"ok\n"})
-    git(root, "config", "user.email", "jane" + AT + "acme.io")
-    done = subprocess.run(
-        [sys.executable, str(GUARD), "--staged"], cwd=root, env=env, capture_output=True, text=True, timeout=TIMEOUT_S
-    )
-    if done.returncode != 1 or "identity" not in done.stderr:
-        FAILED.append(f"identity refused: rc={done.returncode} out={done.stderr[-200:]!r}")
-    root, env = repo_with({"a.txt": b"ok\n"}, "zorblax\n")
-    git(root, "config", "user.name", "Zorblax")
-    (root / "a.txt").unlink()
-    for mode, reason in (("--staged", "identity name"), ("--tree", "tracked file missing")):
-        done = subprocess.run(
-            [sys.executable, str(GUARD), mode], cwd=root, env=env, capture_output=True, text=True, timeout=TIMEOUT_S
-        )
-        if done.returncode != 1 or reason not in done.stderr or "Zorblax" in done.stderr:
-            FAILED.append(f"{mode} failed to refuse {reason} privately")
+    check_commit_identity()
     # the Co-Authored-By trailer of the coding agent is a noreply address and passes
     expect(
         "noreply trailer clean",
