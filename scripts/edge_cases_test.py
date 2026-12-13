@@ -679,6 +679,32 @@ def merge_driver_cases() -> None:
     )
 
 
+def section_cases() -> None:
+    """Never write a different document before detecting an ambiguous section."""
+    start, end = atlasgen._begin("headline"), atlasgen._end("headline")
+    for change in (
+        lambda t: t + start + end,
+        lambda t: t.replace(end, ""),
+        lambda t: end + t.replace(end, ""),
+        lambda t: t.replace(end, "").replace(atlasgen._begin("proof-flow"), atlasgen._begin("proof-flow") + end),
+    ):
+        with mutated("README.md", change), mock.patch.object(atlasgen, "_write_generated_files") as write:
+            assert atlasgen.section_errors()
+            assert atlasgen.index(write=True) == 1
+            write.assert_not_called()
+    with (
+        mock.patch.object(atlasgen, "_write_generated_files", return_value=1),
+        mock.patch.object(atlasgen, "_write_blocks", return_value=0),
+    ):
+        assert atlasgen.index(write=True) == 1
+    CASES.append(
+        (
+            "instruction updates require unambiguous sections and stable output",
+            "overwriting user text or reporting drift as success",
+        )
+    )
+
+
 def run(module: ModuleType) -> None:
     global ROOT, CASES, case, mutated, atlas, _VERSION
     ROOT, CASES, case, mutated, atlas, _VERSION = (
@@ -700,3 +726,4 @@ def run(module: ModuleType) -> None:
     flow_prose_cases()
     leak_anchor_cases()
     merge_driver_cases()
+    section_cases()

@@ -411,18 +411,20 @@ def landing_reason_cases() -> None:
 
     # Through land() onto a ledger: the cause reaches the event, and an attempt that names none never
     # inherits the previous attempt's cause.
+    cilocal.refuse("replay", red_gate)
+    assert cilocal.refusal == {"reason": "replay"}
     saved = branchstate._land_once
     with scratch_home():
         try:
-            for stub in (lambda b: cilocal.refuse("replay"), lambda b: 65, lambda b: 0):
+            for stub in (lambda b: cilocal.refuse("replay", "2"), lambda b: 65, lambda b: 0):
                 branchstate._land_once = stub
                 branchstate.land("lane")
         finally:
             branchstate._land_once = saved
         text = agents.field_stream().read_text(encoding="utf-8")
     bodies = [e["body"] for e in map(json.loads, text.splitlines()) if e.get("event") == "field_landed"]
-    recorded = [(b.get("result_code"), b.get("reason")) for b in bodies]
-    if recorded != [(65, "replay"), (65, "unattributed"), (0, None)]:
+    recorded = [(b.get("result_code"), b.get("reason"), b.get("exit")) for b in bodies]
+    if recorded != [(65, "replay", "2"), (65, "unattributed", None), (0, None, None)]:
         raise SystemExit(f"FAIL field_landed recorded {recorded}, want the cause on each 65 and none on a 0")
     CASES.append(
         (

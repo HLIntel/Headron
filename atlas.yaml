@@ -4676,11 +4676,11 @@ drift_review:
 # and .agent/bootstrap.json, and by scripts/chatskill.py into CHAT.md. The Python floor and dependency names come
 # from pyproject.toml and init's file list from scripts/onboard.py, so neither is typed here.
 glance:
-  is: a rule contract and CLI mapping changed files to checks. Hooks are optional; `headron verify` runs done gates.
-  is_not: 'a coding agent or model. An unrun check reports SKIP or NOT RUN, never a pass; hooks allow missing local tools (override: `--strict`), CI verifies all.'
-  needs: No account or key. A package install fetches its matching release from GitHub on first run.
-  init: '`--dry-run` previews; `--no-wiring` skips hooks/config; `headron enforce uninstall` restores hooks.'
-  mind: "optional hosted verifier at https://headron.tech. CLI and local MCP: offline, free, keyless."
+  is: Headron picks checks for the files you change. Run `headron verify` to see which passed, failed or could not run.
+  is_not: A skipped check never counts as a pass. Use `--strict` to require local tools in hooks.
+  needs: No account or key. A package install fetches its matching release on first run.
+  init: 'Preview files and hooks with `headron init --dry-run`. Use `--no-wiring` to leave project settings alone.'
+  mind: Run checks locally without an account. Hosted verification is optional at https://headron.tech.
 
 intents:
   use:
@@ -5722,7 +5722,7 @@ agent_policy:
                      duplicate_checks_avoided: null}
       field_lesson: {route: routes, failures: null}
       field_landed: {armed: [true, false], result_code: null, attempts: null, reason: land_reasons,
-                     gate: null}
+                     gate: null, exit: null}
       field_handoff: {pending_gates: null}
       field_compaction: {phase: [due, done], usage_ratio: null, tokens_used: null, compaction_count: null}
       session_ended: {source: sources}
