@@ -3,6 +3,8 @@
 import os
 import sys
 import tempfile
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 
@@ -145,7 +147,7 @@ def gate_root_cases(CASES: list) -> None:
     print("  ok    a landing gate runs with HEADRON_ROOT pinned to its clean checkout")
 
 
-def own_test_cases(CASES: list, mutated) -> None:
+def own_test_cases(CASES: list, mutated: Callable[[str, Callable[[str], str]], AbstractContextManager[object]]) -> None:
     """A per-file runner gets the changed file's OWN test, never the whole suite and never a stranger's."""
     import importlib  # noqa: PLC0415
 
