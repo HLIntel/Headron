@@ -51,6 +51,7 @@ from cilocal import close_landing, merged_head, post_local_ci, record_landing, r
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
 from dirscope import consumer_pin
+from landregen import regenerate_derived
 
 
 def merged_by_patch(branch: str, base_ref: str) -> bool:
@@ -596,6 +597,9 @@ def _land_once(branch: str) -> int:
             subprocess.run(["git", step[1], "--abort"], cwd=_tree(), capture_output=True, check=False, timeout=600)
             print(f"land: the {step[1]} onto origin/{base} failed — aborted and REFUSING; reconcile by hand, then land")
             return refuse(step[1])  # "merge" on a published lane, "rebase" on an unpublished one
+    regen = regenerate_derived(base, _tree(), subprocess.run, _git) if _is_atlas() else None
+    if regen:
+        return refuse("gate", regen)
     if _git("rev-list", "--count", f"origin/{base}..{branch}") == "0":
         print(f"land: nothing to land — {branch} is ahead=0 of origin/{base}; FINISHED, remove the worktree and branch")
         return 0

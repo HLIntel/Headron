@@ -72,7 +72,7 @@ def _inv_dependency_count_is_the_closure() -> str | None:
             requires = md.requires(name) or []
         except md.PackageNotFoundError:
             if name in pinned and name not in absent_ok:
-                return f"{name} is locked but not installed, so its closure cannot be read — install the lock first"
+                return f"{name} is locked but not installed, so its closure cannot be read — install the lock first: `uv sync --all-extras`"
             continue  # required upstream and absent here: still outside the lock, reported below
         queue += [
             norm(re.split(r"[\s;<>=!~\[(]", r, maxsplit=1)[0])
