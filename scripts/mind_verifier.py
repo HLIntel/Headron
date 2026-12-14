@@ -478,108 +478,23 @@ def appended_gates(policy: object, head: object) -> list[str]:
     return [str(gate) for gate in ids[len(old) :]]
 
 
-def policy_at(root: Path, commit: str) -> object:
-    """The verification_policy atlas.yaml held at `commit`, as JSON values; ValueError when it cannot be read."""
-    done = subprocess.run(
-        ["git", "-C", str(root), "show", f"{commit}:atlas.yaml"],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
-    if done.returncode:
-        raise ValueError(f"atlas.yaml is not readable at {commit[:12]}: {done.stderr.strip()[:160]}")
-    return receipt.json_values(policy_of(done.stdout))
-
-
-def _policy_refusal(receipt_data: dict[str, Any], policy: object) -> str | None:
-    """THE POLICY TRAVELS WITH THE RECEIPT THAT PINS IT. Without it the server records completeness as unchecked,
-    so a receipt missing a required gate's row reads like a complete one. A pinned receipt is never sent alone."""
-    pinned = (receipt_data.get("policy") or {}).get("digest") if isinstance(receipt_data.get("policy"), dict) else None
-    if pinned is None:
-        return None
-    if policy is None:
-        return "receipt pins a verification_policy but none was given; the server could not check completeness"
-    if receipt.digest(policy) != pinned:
-        return "the given verification_policy is not the one the receipt pins (digest differs)"
-    return None
-
-
-def upload_receipt(
-    receipt_data: dict[str, Any], *, url: str | None = None, subject: str | None = None, policy: object = None
-) -> tuple[bool, str]:
-    """Upload a verified receipt, with the verification_policy it pins, via paired DPoP device or
-    HEADRON_MIND_KEY / HEADRON_MIND_TOKEN."""
-    if refusal := _policy_refusal(receipt_data, policy):
-        return False, refusal
-    extra = {
-        **({"subject": subject} if subject else {}),
-        **({"policy": receipt.json_values(policy)} if policy is not None else {}),
-    }
-    origin = (url or os.environ.get("HEADRON_MIND_URL") or SITE_ORIGIN).strip().rstrip("/")
-    parsed = urllib.parse.urlsplit(origin)
-    base_origin = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else origin
-    if refusal := url_refusal(base_origin):
-        return False, f"upload url {refusal}"
-    if device := paired_device():
-        fresh = _ensure_dpop_token(device, base_origin)
-        if not fresh:
-            return False, "paired device token renewal failed; run `headron` connect again"
-        target = f"{base_origin}/api/trust/receipts"
-        proof = _dpop_proof(fresh["private_pem"], fresh["jwk"], "POST", target, fresh["access_token"])
-        body = {"receipt": receipt_data, **extra}
-        status, data = _json_request(
-            target, body, headers={"Authorization": f"DPoP {fresh['access_token']}", "DPoP": proof}
-        )
-        if status == 200 and data:
-            kind = "already recorded" if data.get("duplicate") else "recorded"
-            return True, f"uploaded via paired device ({kind}: {str(data.get('id') or '')[:12]})"
-        err = (data or {}).get("error_description") or (data or {}).get("error") or f"HTTP {status}"
-        return False, f"device upload refused: {err}"
-    key = (os.environ.get("HEADRON_MIND_TOKEN") or os.environ.get("HEADRON_MIND_KEY") or "").strip()
-    if key:
-        mcp_url = f"{base_origin}/mcp"
-        rpc = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": "receipt.upload", "arguments": {"receipt": receipt_data, **extra}},
-        }
-        status, data = _json_request(
-            mcp_url, rpc, headers={"Authorization": f"Bearer {key}", "Accept": "application/json, text/event-stream"}
-        )
-        res = (data or {}).get("result") or {}
-        if status == 200 and not res.get("isError") and not (data or {}).get("error"):
-            return True, f"uploaded via Mind key ({str(receipt_data.get('receipt_id') or '')[:12]})"
-        msg = ((res.get("content") or [{}])[0] or {}).get("text") or ((data or {}).get("error") or {}).get("message")
-        return False, f"Mind key upload failed: {msg or f'HTTP {status}'}"
-    return False, "not configured: pair a device (`mind_verifier.py connect`) or set HEADRON_MIND_KEY"
-
-
 def finish_verify_receipt(
     receipt_to: Path | None,
-    push: bool,
-    live_stream: bool,
     rows: list[dict[str, Any]],
     pin: dict[str, Any] | None,
     tree: str,
     tree_root: Path,
     changed: list[str],
 ) -> dict[str, Any]:
-    """Build, optionally write to disk, and optionally push the run's receipt, returning the report binding."""
+    """Write a local receipt when requested and return the report binding."""
     rid = None
-    if (receipt_to or push) and pin:
+    if receipt_to is not None and pin:
         extra = receipt.verify_context(tree_root, rows, changed)
         body = receipt.build(
             rows, base_commit=pin["base_commit"], policy_digest=pin["digest"], input_digest=tree, **extra
         )
         rid = body["receipt_id"]
-        if receipt_to is not None:
-            receipt_to.write_text(receipt.dumps(body), encoding="utf-8")
-        if push:
-            ok, msg = upload_receipt(dict(body), policy=pin.get("policy"))
-            if live_stream:
-                print(f"verify push: {'OK' if ok else 'FAIL'} — {msg}", file=sys.stdout if ok else sys.stderr)
+        receipt_to.write_text(receipt.dumps(body), encoding="utf-8")
     return {
         "base": pin["base_commit"] if pin else None,
         "policy_digest": pin["digest"] if pin else None,
@@ -639,36 +554,6 @@ def _connect(args: argparse.Namespace) -> int:
         if args.apps:
             print(APPS_REFUSED, file=sys.stderr)
     return int(outcome["code"])
-
-
-def _pushed_policy(args: argparse.Namespace, data: object) -> object:
-    """The policy a pushed receipt pins: --policy <json file>, else atlas.yaml at the receipt's base_commit in --root.
-    None only when the receipt pins nothing; upload_receipt refuses a pinned receipt sent without it."""
-    if args.policy:
-        return json.loads(_read_text(Path(args.policy)))
-    if not isinstance(data, dict) or not isinstance(data.get("policy"), dict) or data["policy"].get("digest") is None:
-        return None
-    base = data.get("base_commit")
-    if not isinstance(base, str) or not base:
-        raise ValueError("the receipt has no base_commit to read its policy at; pass --policy <file>")
-    return policy_at(Path(args.root), base)
-
-
-def _push(args: argparse.Namespace) -> int:
-    path = Path(args.file)
-    try:
-        data = json.loads(_read_text(path))
-    except (OSError, ValueError) as exc:
-        print(f"cannot read receipt {path}: {exc}", file=sys.stderr)
-        return 1
-    try:
-        policy = _pushed_policy(args, data)
-    except (OSError, ValueError) as exc:
-        print(f"cannot read the policy receipt {path} pins: {exc}", file=sys.stderr)
-        return 1
-    ok, msg = upload_receipt(data, url=args.url or None, subject=args.subject or None, policy=policy)
-    print(msg, file=sys.stdout if ok else sys.stderr)
-    return 0 if ok else 1
 
 
 def _gh_api(token: str, method: str, path: str, body: dict | None = None) -> object:
@@ -774,21 +659,11 @@ def main(argv: list[str] | None = None) -> int:
     connect.add_argument(
         "--apps", action="store_true", help="also let paired agents read your connected Harness apps (Pro/Team)"
     )
-    push = commands.add_parser("push", help="upload a receipt JSON file to hosted Headron workspace")
-    push.add_argument("file", help="path to verify.json receipt")
-    push.add_argument("--url", default="", help="hosted Headron origin override")
-    push.add_argument("--subject", default="", help="optional subject label")
-    push.add_argument(
-        "--policy", default="", help="verification_policy JSON the receipt pins (default: base atlas.yaml)"
-    )
-    push.add_argument("--root", default=".", help="repository to read atlas.yaml at the receipt's base_commit from")
     parsed = parser.parse_args(argv)
     if parsed.command == "action":
         return _run_action(parsed)
     if parsed.command == "connect":
         return _connect(parsed)
-    if parsed.command == "push":
-        return _push(parsed)
     return _activate(parsed)
 
 
