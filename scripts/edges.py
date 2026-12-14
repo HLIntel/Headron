@@ -96,7 +96,7 @@ def verdict(
     if not (expect_fail and needle):
         raise SystemExit(f"FAIL {name}\n  by={by!r} needs a failing plant and a needle: an edge proves who refused")
     staged = [_staged(b) for b in named(by)]
-    for b, (_, out) in zip(named(by), staged):
+    for b, (_, out) in zip(named(by), staged, strict=True):
         if needle not in out:
             raise SystemExit(f"FAIL {name}\n  declares by={b!r}, and that enforcer did not emit {needle!r}")
     rc, out = run_check() if os.environ.get("HEADRON_CASES_FULL") else staged[0]

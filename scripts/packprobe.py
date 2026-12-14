@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
                     all_resolved.add(entry)
         sorted_resolved = sorted(all_resolved)
         with ThreadPoolExecutor(max_workers=16) as pool:
-            for entry, res in zip(sorted_resolved, pool.map(executes, sorted_resolved)):
+            for entry, res in zip(sorted_resolved, pool.map(executes, sorted_resolved), strict=True):
                 executed_cache[entry] = res
 
     rows = []
