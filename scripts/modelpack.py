@@ -152,7 +152,7 @@ def answer(pack: dict, x: dict[int, float], contract: str | None) -> dict:
             f"{str(pack.get('contract_sha'))[:12]}; rebuild"
         )
     head = pack["head"]
-    dist = dict(zip(head["answers"], predict(head, x)))
+    dist = dict(zip(head["answers"], predict(head, x), strict=True))
     best = max(dist, key=lambda k: dist[k])
     return {"answer": best, "p": round(dist[best], 4), "dist": dist}
 

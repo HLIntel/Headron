@@ -356,7 +356,7 @@ def precommit_cases() -> None:
     # user.email (a fresh VPS) would refuse the clean tree for the machine, not for the tree. The address
     # is joined at run time, as privacy_guard_test.py does: the public-tree scan reads every literal.
     who = "t", "t" + chr(64) + "users.noreply.github.com"
-    env = os.environ | dict(zip(("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"), who * 2))
+    env = os.environ | dict(zip(("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"), who * 2, strict=True))
     with mutated("scripts/doctor.py", lambda s: s + "\n\ndef main():\n    return 0\n"):
         red = subprocess.run(["sh", str(hook)], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=600)
     clean = subprocess.run(["sh", str(hook)], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=600)

@@ -104,8 +104,11 @@ def _table_anchors(rel: str, tree: ast.AST) -> list[tuple[str, str, str]]:
                     a.arg: getattr(d, "id", "")
                     for lam in walked(call)
                     if isinstance(lam, ast.Lambda)
+                    # defaults cover the LAST positional parameters, positional-only ones included
                     for a, d in zip(
-                        lam.args.args[-len(lam.args.defaults) :] if lam.args.defaults else [], lam.args.defaults
+                        [*lam.args.posonlyargs, *lam.args.args][-len(lam.args.defaults) :] if lam.args.defaults else [],
+                        lam.args.defaults,
+                        strict=True,
                     )
                 }
                 for sub in walked(call):

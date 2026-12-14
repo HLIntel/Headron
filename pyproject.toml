@@ -92,7 +92,10 @@ select = ["E", "F", "I",              # pycodestyle errors, pyflakes, import sor
           "C4", "SIM102", "SIM103", "SIM108", "SIM110", "RET505", "RET506", "RET508",
           # S110, an `except Exception: pass` that hides a programming error. Four hits
           # (mind.py x3, mind_diagnostics.py x1) were narrowed to the errors each expects, so zero.
-          "S110"]
+          "S110",
+          # B905, zip() without strict=: 13 hits at 3.68.0, each made strict=True. One was a real
+          # mis-pairing (plantcheck.py read lambda defaults past positional-only parameters).
+          "B905"]
 ignore = ["E501"]                     # line length is governed by line-length above, not by a lint error
 
 [tool.ruff.lint.isort]
