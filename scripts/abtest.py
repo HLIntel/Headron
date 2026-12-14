@@ -418,7 +418,7 @@ def task_rows() -> list[str]:
         p = doc["paired"]
         rows.append(
             f"| {doc.get('label', 'Free-model screen')}, {len(doc['lanes'])} lanes (contract {doc['ingested_at']}, "
-            f"{doc['tasks']} tasks) | {p['n']} tasks both arms answered: Headron {p['headron']}/{p['n']}; "
+            f"{doc['tasks']} tasks) | both arms answered: Headron {p['headron']}/{p['n']}; "
             f"blind {p['blind']}/{p['n']} |"
         )
     return rows

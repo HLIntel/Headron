@@ -128,10 +128,11 @@ These records include past failures and incomplete runs. They measure neither cu
 | Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **968** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
-| Free-model screen, 18 lanes answered (contract 3.63.0, 22 tasks) | on the 138 tasks both arms answered: with Headron 115/138; blind 58/138 |
+| OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |
+| Free-model screen, 18 lanes (contract 3.63.0, 22 tasks) | both arms answered: Headron 115/138; blind 58/138 |
 
 Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
-[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screen](benchmarks/screen-universal.json). [Per model, per record](docs/RESULTS.md).
+[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, per record](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->
 

@@ -34,7 +34,7 @@
     "failures_host_only": 25,
     "failures_recurred": 55,
     "failures_recurring_host_only": 4,
-    "failures_sightings": 238,
+    "failures_sightings": 239,
     "field_headline": {
       "clean_verifications": 413,
       "landings": 797,
@@ -92,7 +92,7 @@
     "invariants": 53,
     "languages": 40,
     "lazy_docs": 176,
-    "lazy_kib": 814,
+    "lazy_kib": 815,
     "pair_checks": 9,
     "pairs": 360,
     "pairs_absent": 250,
