@@ -23,6 +23,9 @@
 
 <!-- END generated: headline -->
 
+Headron tells a coding agent which checks a changed file needs, runs them, and writes a receipt of
+what passed, failed or never ran. A run with an unrun check is never reported clean.
+
 ## Quickstart
 
 <!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
@@ -75,19 +78,14 @@ $ headron gate scripts/doctor.py
 
 ## MCP server
 
-```json
-{"mcpServers": {"headron": {"command": "headron-mcp", "args": []}}}
+17 read-only tools over stdio; `uvx` needs no install step.
+
+```bash
+claude mcp add headron -- uvx headron-software
 ```
 
-Hosted: `https://headron.tech/mcp`.
-
-17 read-only tools:
-
-- **File:** `brief_file` · `route_context` · `list_file_gates` · `get_file_gate` · `plan_file_steps`
-- **Changes:** `classify_changed_files` · `plan_changed_files` · `recommend_agent`
-- **Search:** `search_code` · `search_failures` · `search_practices`
-- **Sources:** `search_sources` · `fetch_source` · `read_source`
-- **Evidence:** `list_receipts` · `get_health` · `headron`
+Any client: `{"mcpServers": {"headron": {"command": "uvx", "args": ["headron-software"]}}}`.
+Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Code plugin, the tool list](llms-install.md#clients).
 
 ## Agent entry points
 
@@ -155,7 +153,7 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 <a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
 <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Glama"></a>
 
-[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [Glama](https://glama.ai/mcp/servers/HLIntel/Headron) · [contributing](CONTRIBUTING.md)
+[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [Glama](https://glama.ai/mcp/servers/HLIntel/Headron) · [mcp.so](https://mcp.so/servers/headron) · [contributing](CONTRIBUTING.md)
 
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
