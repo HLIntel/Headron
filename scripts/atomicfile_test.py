@@ -32,6 +32,15 @@ def replaced_whole_case(directory: Path) -> None:
         raise SystemExit(f"FAIL replace left {target.read_bytes()!r} and strays {_strays(directory)}")
     if stat.S_IMODE(target.stat().st_mode) != 0o600:
         raise SystemExit(f"FAIL a new file is not private: {oct(target.stat().st_mode)}")
+    lock = directory / "state.lock"
+    with atomicfile.locked(lock):
+        try:
+            with atomicfile.locked(lock, timeout=0.05):
+                raise AssertionError("second writer entered a locked transaction")
+        except TimeoutError:
+            pass
+    with atomicfile.locked(lock):
+        assert lock.exists()
     print("  ok    a write replaces the file whole, private, with no temporary left")
 
 

@@ -211,12 +211,12 @@ def _policy_repo(top: Path, head_atlas: str | None) -> str:
     return base
 
 
-def _without_repo_access(receipt_file: Path) -> subprocess.CompletedProcess:
+def _without_repo_access(receipt_file: Path, *options: str) -> subprocess.CompletedProcess:
     """The verifier run isolated: isolated mode, a cwd outside any repository, and no PYTHONPATH."""
     with tempfile.TemporaryDirectory(prefix="headron-receipt-cwd-") as outside:
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "GIT_DIR", "GIT_WORK_TREE")}
         return subprocess.run(
-            [sys.executable, "-I", str(ROOT / "scripts" / "receipt.py"), "verify", str(receipt_file)],
+            [sys.executable, "-I", str(ROOT / "scripts" / "receipt.py"), "verify", str(receipt_file), *options],
             cwd=outside,
             env=env,
             capture_output=True,
@@ -224,6 +224,20 @@ def _without_repo_access(receipt_file: Path) -> subprocess.CompletedProcess:
             timeout=120,
             check=False,
         )
+
+
+def _expectations(path: Path) -> None:
+    expected = json.loads(path.read_bytes())["receipt_id"]
+    for args, code in (
+        (["--expect-id", expected, "--expect-verdict", "PASS"], 0),
+        (["--expect-id", "0" * 64], 1),
+        (["--expect-verdict", "FAIL"], 1),
+        (["--expect-id", "bad"], 2),
+        (["--expect-verdict", "PASS", "--expect-verdict", "PASS"], 2),
+        (["--expect-id", expected, "--signed-by", "unknown"], 2),
+    ):
+        if _without_repo_access(path, *args).returncode != code:
+            raise SystemExit("FAIL standalone receipt expectation")
 
 
 def _verdict_case(verify: ModuleType, receipt: ModuleType, module: ModuleType) -> tuple:
@@ -516,6 +530,7 @@ def run(module: ModuleType) -> None:
         receipt_file = top / "receipt.json"
         receipt_file.write_text(json.dumps(_build(receipt, PASS_ROWS), indent=2) + "\n", encoding="utf-8")
         intact = _without_repo_access(receipt_file)
+        _expectations(receipt_file)
         tampered = top / "tampered.json"
         tampered.write_text(receipt_file.read_text().replace('"verdict": "PASS"', '"verdict": "FAIL"', 1))
         tamper = _without_repo_access(tampered)

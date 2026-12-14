@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """The mutation runner: each row of a *_mutants.tsv weakens one file, and the table's test must fail on every one.
 
-WHY. A test that passes says nothing until it has been seen to fail on the defect it guards. The tables under
-scripts/ name those defects, and the contract's failure mode a_mutation_harness_scored_over_zero_runs names how a
-runner lies: an exit code read as a verdict scores a run that never happened as a kill, a sys.path insert shadows
-the mutant, and a child that cannot import scores KILLED. So this runner copies scripts/*.py and the tables into a
-fresh directory, where the test's own imports resolve to the copies; runs the test there unweakened first and refuses
-the table unless that control passes; and counts a kill only when the test exits non-zero AND prints a line that
-names the case that failed (`FAIL <name>`, `<suite>: FAILED`, or its own AssertionError). A crash, a timeout or a silent non-zero exit is an ERROR, never a
-kill. A row whose old text does not occur exactly once in the target is an ERROR too: a mutation that did not
-mutate scores nothing.
+Every trial runs in a separate directory. An unmodified control must pass first.
+The runner checks the exit status and a bounded record from the named test. An assertion
+or explicit FAIL must originate in that test. A crash, missing record or timeout is an error.
+Stdout and stderr are discarded. This isolates ordinary tests, not hostile code.
 
   python scripts/mutants.py scripts/receipt_conformance_mutants.tsv [...]
 
@@ -27,6 +22,7 @@ closed_by: mutants_test.py, which plants a control that fails, a row that does n
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -39,9 +35,26 @@ from atlascore import text_of
 
 SCRIPTS = Path(__file__).resolve().parent
 TIMEOUT_S = 60
-# A named failure: a `FAIL <case>` line, a `<suite>: FAILED` line before its named cases, or the test's own
-# assert as the traceback's last word. An ImportError, a SyntaxError or a NameError is none of these.
-NAMED_FAIL = re.compile(r"^(?:[ \t]*FAIL[ \t]+\S|[\w.]+: FAILED\b|AssertionError\b)", re.MULTILINE)
+# Ignore stdout entirely. Only an assertion or explicit FAIL originating in the named
+# test module is a kill. The subprocess writes one small record after unwinding.
+_RUNNER = """
+import json, runpy, sys, traceback
+from pathlib import Path
+test = Path(sys.argv[1]).resolve()
+sys.argv = [str(test)]
+try:
+    runpy.run_path(str(test), run_name="__main__")
+except (SystemExit, AssertionError) as exc:
+    frame = traceback.extract_tb(exc.__traceback__)[-1]
+    if isinstance(exc, SystemExit) and exc.code in (None, 0):
+        pass
+    elif Path(frame.filename).resolve() == test and (isinstance(exc, AssertionError) or str(exc).startswith("FAIL ")):
+        Path(".outcome").write_text(json.dumps([test.name, "FAIL", frame.name]))
+        sys.exit(1)
+    else:
+        sys.exit(2)
+Path(".outcome").write_text(json.dumps([test.name, "PASS", "main"]))
+"""
 _ESCAPES = {"\\n": "\n", "\\t": "\t", "\\\\": "\\"}
 
 
@@ -68,52 +81,61 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
     return f"{target.group(1)}.py", test.group(1), rows
 
 
-def _run(top: Path, test: str) -> tuple[int | None, str]:
-    """The test as a fresh process in `top`, with no inherited PYTHONPATH; None is a timeout."""
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+def _run(top: Path, test: str) -> str:
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         done = subprocess.run(
-            [sys.executable, str(top / test)],
+            [sys.executable, "-c", _RUNNER, test],
             cwd=top,
             env=env,
-            capture_output=True,
-            text=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
             timeout=TIMEOUT_S,
             check=False,
         )
-    except subprocess.TimeoutExpired:
-        return None, "timeout"
-    return done.returncode, done.stdout + done.stderr
+        with (top / ".outcome").open("rb") as result:
+            data = result.read(1025)
+        if len(data) > 1024:
+            return "ERROR"
+        record = json.loads(data)
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        return "ERROR"
+    return classify(test, done.returncode, record)
 
 
-def classify(code: int | None, output: str) -> str:
-    if code == 0:
-        return "SURVIVED"
-    if code is not None and NAMED_FAIL.search(output):
+def classify(test: str, code: int, record: object) -> str:
+    if not isinstance(record, list) or len(record) != 3 or record[0] != test or not record[2]:
+        return "ERROR"
+    if code == 1 and record[1] == "FAIL":
         return "KILLED"
-    return "ERROR"
+    return "SURVIVED" if code == 0 and record[1] == "PASS" else "ERROR"
 
 
 def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str, str]]]:
     """Whether the control passed, and each row's (name, KILLED/SURVIVED/ERROR...) in table order."""
     target, test, rows = read_table(tsv)
-    with tempfile.TemporaryDirectory(prefix="headron-mutants-") as scratch:
-        top = Path(scratch)
-        for source in (*scripts.glob("*.py"), *scripts.glob("*_mutants.tsv")):
-            shutil.copyfile(source, top / source.name)
-        code, output = _run(top, test)
-        if code != 0 or NAMED_FAIL.search(output):
-            return False, [("control", f"ERROR: {test} does not pass unweakened here")]
-        original = text_of(top / target)
-        results = []
-        for name, old, new in rows:
-            if original.count(old) != 1:
-                results.append((name, f"ERROR: old text occurs {original.count(old)} times in {target}"))
-                continue
-            (top / target).write_text(original.replace(old, new), encoding="utf-8")
-            results.append((name, classify(*_run(top, test))))
-        (top / target).write_text(original, encoding="utf-8")
+    original = text_of(scripts / target)
+    sources = (*scripts.glob("*.py"), *scripts.glob("*_mutants.tsv"))
+
+    def trial(source_text: str) -> str:
+        with tempfile.TemporaryDirectory(prefix="headron-mutants-") as scratch:
+            top = Path(scratch)
+            for source in sources:
+                if source.name != target:
+                    shutil.copyfile(source, top / source.name)
+            (top / target).write_text(source_text, encoding="utf-8")
+            return _run(top, test)
+
+    if trial(original) != "SURVIVED":
+        return False, [("control", f"ERROR: {test} does not pass unweakened here")]
+    results = []
+    for name, old, new in rows:
+        if old == new or original.count(old) != 1:
+            results.append((name, f"ERROR: expected one effective replacement in {target}"))
+            continue
+        results.append((name, trial(original.replace(old, new))))
     return True, results
 
 

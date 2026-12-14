@@ -6,6 +6,15 @@
 
 ## Use it
 
+| Goal | Start here |
+|---|---|
+| Get started | [Install, initialize and verify](../README.md#quickstart) |
+| Connect an agent | [Claude, Codex and other runtimes](../README.md#agent-entry-points) · [MCP](../README.md#mcp-server) |
+| Enforce in CI | [Repository gates and Actions](CONSUMING.md) |
+| Verify evidence | [Receipts and signatures](VERIFY.md) · [Independent implementations](SPEC.md) |
+| Explore architecture | [Task to evidence](#task-to-evidence) · [Language packs](../languages/ATLAS.md) |
+| Research and benchmarks | [Results](RESULTS.md) · [Scope and limitations](CERTIFICATION.md) |
+
 ## Task to evidence
 
 Follow a [task](HEADRON-LANGUAGE.md) through the [contract](../atlas.yaml),

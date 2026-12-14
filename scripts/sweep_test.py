@@ -309,6 +309,11 @@ def test_port_sweep_integration():
     assert "sweep" in rec
     assert rec["sweep"]["schema"] == "headron-sweep/1"
     text = port.text(rec, color=False)
+    narrow = port.record("scripts/port.py", None, "codebase", None)
+    line = port.line(narrow, color=False)
+    assert "✓" not in line and "req:" in line
+    summary = port.text(narrow, color=False)
+    assert "Required checks" in summary and "headron gate scripts/port.py" in summary
     assert "sweep:" in text
     assert "instant search:" in text
 

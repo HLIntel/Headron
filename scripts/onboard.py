@@ -22,6 +22,7 @@ Exit 0 when the repository is set up (a failing check on today's code is informa
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import shlex
@@ -199,6 +200,21 @@ def _publish(path: Path, old: bytes | None, new: str) -> None:
 
 def wire(tree: Path, write: bool) -> list[dict]:
     """A broken optional integration must leave the other files usable."""
+    if not write:
+        return _wire(tree, False)
+    key = hashlib.sha256(bytes(tree.resolve())).hexdigest()
+    lock = Path.home() / ".headron" / "locks" / f"wire-{key}.lock"
+    try:
+        with atomicfile.locked(lock):
+            return _wire(tree, True)
+    except OSError as error:
+        return [
+            {"file": rel, "result": "skipped", "why": f"setup lock unavailable ({type(error).__name__})"}
+            for rel in WIRING
+        ]
+
+
+def _wire(tree: Path, write: bool) -> list[dict]:
     out = []
     for rel, edit in WIRING.items():
         path = tree / rel

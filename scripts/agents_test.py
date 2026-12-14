@@ -577,8 +577,41 @@ def _lifecycle(agents: ModuleType, home: str, now: float) -> dict:
     return out
 
 
+def _costs(agents: ModuleType) -> None:
+    with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"HEADRON_TASK_ID": "private-task"}):
+        stream = Path(folder) / "events"
+        with patch.object(agents, "field_stream", return_value=stream):
+            for ts, state, wall in ((3, "PASS", 2), (2, "FAIL", 4), (1, "NOT RUN", 6)):
+                agents.field(
+                    "field_verify",
+                    {
+                        "ts": ts,
+                        "exit": int(state != "PASS"),
+                        "full": True,
+                        "failed": [],
+                        "not_run": [],
+                        "planted_suite": state,
+                        "wall_seconds": wall,
+                    },
+                )
+            agents.field("field_verify", {"ts": 4, "exit": 1, "full": False, "planted_suite": "REUSED"})
+            agents.field("field_landed", {"armed": True})
+        rows = [json.loads(line)["body"] for line in stream.read_bytes().splitlines()]
+        assert len(rows) == 5 and len({r["task"] for r in rows}) == 1 and b"private-task" not in stream.read_bytes()
+        report = agents.field_summary([stream])
+        recent, costs = report["verify_recent_planted_suite"], report["verify_task_costs"]
+        assert recent["executed"] == 2 and recent["failure_rate"] == 0.5 and recent["window"] == 4
+        assert costs["wall_seconds"] == {"tasks": 1, "mean": 12} and costs["cpu_seconds"]["mean"] is None
+        stream.write_bytes(stream.read_bytes().replace(b'"PASS"', b'"FAIL"', 1))
+        broken = agents.field_summary([stream])
+        assert broken["broken_chains"] == 1 and broken["verify_intact_stream_runs"] == 0
+        assert broken["verify_recent_planted_suite"]["failure_rate"] is None
+        assert broken["verify_task_costs"]["verified"] == 0
+
+
 def _joins(agents: ModuleType, stream: Path) -> dict:
     """Two sessions: one re-fires a shape and recovers a failed verify, one does neither."""
+    _costs(agents)
     stream.unlink()
     saved = os.environ.get("CLAUDE_CODE_SESSION_ID")
     try:

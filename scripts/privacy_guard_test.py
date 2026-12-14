@@ -234,6 +234,15 @@ def main() -> int:
     (root / "Zorblax.txt").write_bytes(b"")
     git(root, "add", "Zorblax.txt")
     git(root, "commit", "-qm", "add file")
+    empty = subprocess.run(
+        [sys.executable, str(GUARD), "--range", "HEAD~1..HEAD~1"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        timeout=TIMEOUT_S,
+    )
+    if empty.returncode:
+        FAILED.append("explicit range scanned past its end")
     git(root, "rm", "-q", "Zorblax.txt")
     git(root, "commit", "-qm", "remove file")
     done = subprocess.run(
@@ -260,6 +269,15 @@ def main() -> int:
     (root / "Zorblax.txt").write_bytes(b"Zorblax\n")
     git(root, "add", "Zorblax.txt")
     git(root, "commit", "-qm", "merge")
+    empty = subprocess.run(
+        [sys.executable, str(GUARD), "--range", "HEAD~1..HEAD~1"],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        timeout=TIMEOUT_S,
+    )
+    if empty.returncode:
+        FAILED.append("explicit range scanned past its end")
     git(root, "rm", "-q", "Zorblax.txt")
     git(root, "commit", "-qm", "remove")
     done = subprocess.run(
@@ -346,6 +364,7 @@ def main() -> int:
     expect("short sk-ant clean", 0, "--staged", {"a.txt": b"sk-" + b"ant-abc\n"})
     expect("task-proj word clean", 0, "--staged", {"a.txt": b"desk-proj-" + fill + b"\n"})
     expect("short api key clean", 0, "--staged", {"a.txt": b"api_" + b'key = "abc"\n'})
+    expect("oversized tree line", 2, "--tree", {"oversize": b"x" * ((1 << 20) + 1)}, "incomplete")
     git_timeout_exits_2()
     git_diff_size_exits_2()
     # --help answers and scans nothing: the leak below would refuse if the flag fell through to a mode
@@ -358,4 +377,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if main():
+        raise SystemExit("FAIL privacy_guard")

@@ -40,6 +40,7 @@ from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
 from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import finish_verify_receipt, policy_of
+from presentation import colors, heading, print_row
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
@@ -439,28 +440,6 @@ def run_declared_gates(
     return [rows[index] for index in range(len(gates))]
 
 
-def print_row(r: dict, first_seen: dict[str, str] | None = None) -> None:
-    """Format and print one gate verdict immediately to provide real-time verification feedback."""
-    why = r.get("why") or ""
-    if first_seen is not None:
-        if why and why in first_seen:
-            why = f"same {'evidence' if r['verdict'] == 'REUSED' else 'cause'} as {first_seen[why]}"
-        elif why:
-            first_seen[why] = r["id"]
-    local = "  [this machine only]" if r.get("machine_dependent") and r["verdict"] == "PASS" else ""
-    print(f"{_paint(r['verdict'])}{r['id']:<16}{str(r.get('seconds', '-')) + 's':>7}  {why}{local}", flush=True)
-    for said in r.get("self_report") or []:
-        print(f"{'':<24}{said[:110]}", flush=True)
-
-
-def _paint(verdict: str) -> str:
-    """Colour only where a person reads it: a terminal, and never when NO_COLOR is set (no-color.org)."""
-    text = f"{verdict:<8}"
-    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
-        return text
-    return f"\033[{ {'PASS': '32', 'FAIL': '31', 'NOT RUN': '33'}.get(verdict, '0') }m{text}\033[0m"
-
-
 def verdict_code(rows: list[dict]) -> int:
     """1 on any FAIL; 2 when nothing failed but something did not run; 0 only when every gate PASSED."""
     return {"PASS": 0, "FAIL": 1, "NOT RUN": 2}[
@@ -777,13 +756,15 @@ def policy_pin(tree: Path, argv: list[str]) -> dict:
 
 def main(argv: list[str]) -> int:
     overall_start = time.monotonic()
+    cpu_start = _cpu_time()
     tree_root = target_tree()
     receipt_to = _receipt_path(argv)
     push = "--push" in argv
     need_receipt = bool(receipt_to or push)
-    live_stream = "--json" not in argv
+    show = not {"--json", "--line", "--quiet"}.intersection(argv)
+    live_stream = show and "--verbose" in argv
     first_seen: dict[str, str] = {}
-    on_row = (lambda r: print_row(r, first_seen)) if live_stream else None
+    on_row = (lambda r: print_row(r, first_seen, "--plain" in argv)) if live_stream else None
     change_class = _parse_change(argv) or "source_change"
     if not is_atlas_checkout(tree_root):
         tree = input_digest(tree_root)
@@ -795,15 +776,14 @@ def main(argv: list[str]) -> int:
             rows.append(
                 {"id": "input_stability", "verdict": "FAIL", "why": "repository inputs changed during verification"}
             )
-        binding = finish_verify_receipt(
-            receipt_to, push, live_stream, rows, pin, tree, tree_root, changed_paths(tree_root)
-        )
+        binding = finish_verify_receipt(receipt_to, push, show, rows, pin, tree, tree_root, changed_paths(tree_root))
         return report(
             rows,
             argv,
             _store(tree_root, "headron-last-verify.json"),
             measured=True,
             overall_start=overall_start,
+            cpu_start=cpu_start,
             binding=binding,
         )
     changed = "--changed" in argv
@@ -866,7 +846,7 @@ def main(argv: list[str]) -> int:
             on_row(row)
     elif passed != saved:
         write_evidence(passed)
-    binding = finish_verify_receipt(receipt_to, push, live_stream, rows, pin, tree, tree_root, changed_paths(tree_root))
+    binding = finish_verify_receipt(receipt_to, push, show, rows, pin, tree, tree_root, changed_paths(tree_root))
     return report(
         rows,
         argv,
@@ -876,6 +856,7 @@ def main(argv: list[str]) -> int:
         learn(rows),
         streamed=live_stream,
         overall_start=overall_start,
+        cpu_start=cpu_start,
         jobs=jobs,
         binding=binding,
     )
@@ -907,6 +888,11 @@ def _gate_env(tag: str = "") -> dict:
     return {**os.environ, "HEADRON_HOME": home, "PYTHONDONTWRITEBYTECODE": "1"}
 
 
+def _cpu_time() -> float:
+    """Process and waited children on POSIX. Windows omits child usage."""
+    return sum(os.times()[:4])
+
+
 def report(
     rows: list[dict],
     argv: list[str],
@@ -918,18 +904,19 @@ def report(
     overall_start: float | None = None,
     jobs: int = 1,
     binding: dict | None = None,
+    cpu_start: float | None = None,
 ) -> int:
     """Write the last verdict to `marker` and print it; the verdict is the returned code.
 
     `binding` (base, policy_digest, input_digest) is what the verdict was measured over; receipt.py reads it back."""
     tally = {v: sum(r.get("verdict") == v for r in rows) for v in ("PASS", "REUSED", "FAIL", "NOT RUN")}
-    tally["FAIL"] = sum(receipt.check_state(r.get("verdict")) == "FAIL" for r in rows)
+    failed = [r["id"] for r in rows if receipt.check_state(r.get("verdict")) == "FAIL"]
+    tally["FAIL"] = len(failed)
     tally["NOT RUN"] += sum(r.get("verdict") == "SKIP" for r in rows)
     local_only = sum(1 for r in rows if r.get("machine_dependent") and r["verdict"] == "PASS")
     code = verdict_code(rows)
-    wall_seconds = round(time.monotonic() - overall_start, 2) if overall_start is not None else 0.0
-    cpu_seconds = round(sum(r.get("seconds") or 0 for r in rows if r.get("verdict") == "PASS"), 2)
-    speedup = round(cpu_seconds / max(0.1, wall_seconds), 2) if wall_seconds > 0 else 1.0
+    wall_seconds = round(time.monotonic() - overall_start, 2) if overall_start is not None else None
+    cpu_seconds = round(_cpu_time() - cpu_start, 3) if cpu_start is not None and os.name == "posix" else None
     # THE DENOMINATOR FOR spared_seconds: gate-seconds this run actually spent (PASS and FAIL), so the field
     # report can say what share of verification time reuse spared, not only how many seconds.
     ran_seconds = round(
@@ -943,9 +930,10 @@ def report(
     telemetry = {
         "wall_seconds": wall_seconds,
         "cpu_seconds": cpu_seconds,
+        "ran_seconds": ran_seconds,
         "spared_seconds": spared,
         "duplicate_checks_avoided": sum(row.get("duplicate_checks_avoided", 0) for row in rows),
-        "speedup": speedup,
+        "speedup": round(ran_seconds / wall_seconds, 2) if wall_seconds else None,
         "jobs": jobs,
     }
     # THE LAST VERDICT OUTLIVES THE PROCESS (3.19.0): `headron resume` reads it, so an agent picking up a lane
@@ -958,35 +946,37 @@ def report(
         )
         import agents  # noqa: PLC0415
 
-        agents.field(
-            "field_verify",
-            {
-                "exit": code,
-                "tally": tally,
-                "failed": [r["id"] for r in rows if receipt.check_state(r.get("verdict")) == "FAIL"],
-                "not_run": [r["id"] for r in rows if r.get("verdict") in ("NOT RUN", "SKIP")],
-                "input_digest": (binding or {}).get("input_digest"),
-                "wall_seconds": wall_seconds,
-                "spared_seconds": spared,
-                "ran_seconds": ran_seconds,
-                "duplicate_checks_avoided": telemetry["duplicate_checks_avoided"],
-            },
-        )
+        agents.record_verify(rows, code, tally, binding or {}, telemetry, failed, "--changed" not in argv)
     if "--json" in argv:
         print(json.dumps(record(rows, tally, code), indent=2))
         return code
-    if not streamed:
-        first_seen: dict[str, str] = {}
-        for r in rows:
-            print_row(r, first_seen)
-    for lesson in recurring[:3]:
-        print(f"RECURRING  {lesson} — seen before: write the rule and its guard (`headron failures` shows the shape)")
-    print(
-        f"verify: {tally['PASS']} PASS, {tally['REUSED']} REUSED, {tally['FAIL']} FAIL, {tally['NOT RUN']} NOT RUN of {len(rows)} declared gates"
+    outcome = ("VERIFIED", "VERIFICATION REFUSED", "VERIFICATION INCOMPLETE")[code]
+    if "--quiet" in argv:
+        print(outcome)
+        return code
+    summary = (
+        f"{tally['PASS']} PASS, {tally['REUSED']} REUSED, {tally['FAIL']} FAIL, {tally['NOT RUN']} NOT RUN of {len(rows)} declared gates"
         f"{f'; {local_only} of those passes are this machine only' if local_only else ''}"
         f"{f'; reuse spared {spared}s' if spared else ''}"
         + ("" if code == 0 else " — NOT done" + (" (incomplete: a NOT RUN is never a pass)" if code == 2 else ""))
     )
+    if "--line" in argv:
+        print(f"{outcome}  {summary}")
+        return code
+    print(heading("VERIFY", colors("--plain" in argv)), outcome)
+    print(summary)
+    if not streamed:
+        first_seen: dict[str, str] = {}
+        for r in rows:
+            print_row(r, first_seen, "--plain" in argv)
+    for lesson in recurring[:3]:
+        print(f"RECURRING  {lesson} — seen before: write the rule and its guard (`headron failures` shows the shape)")
+    if code:
+        blocker = next((r["id"] for r in rows if r["verdict"] == ("FAIL" if code == 1 else "NOT RUN")), None)
+        if blocker:
+            print(f"Resolve {blocker} and verify again.")
+    if (binding or {}).get("receipt_id") and "--receipt" in argv:
+        print(f"Evidence: {_receipt_path(argv)}")
     return code
 
 

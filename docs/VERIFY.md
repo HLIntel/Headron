@@ -143,3 +143,29 @@ file or JSON key) and keeps its spelling; the prose around it uses the plain ter
 | toolchain probe (`packprobe.py`) | runs each pack's real toolchain to show it exists and executes on this machine |
 | example run (`exrun.py`) | the `examples` instrument: runs every example this machine can and says why it skipped the rest |
 | self-check (`own_enforcement`) | the commit-time rule (every file passes its own toolchain's check) run on Headron's own tracked files |
+
+## Evidence for external executors
+
+Keep the expected receipt ID on a trusted channel separate from the file.
+The [standalone checker](../scripts/receipt.py) can require both identity and outcome.
+
+```bash
+python scripts/receipt.py verify "$receipt" --expect-id "$expected" --expect-verdict PASS
+```
+
+Plain verification accepts intact failure reports. For signer authentication add
+`--signed-by "$identity" --trust "$signers"` and, when applicable, `--revoked "$revocations"`.
+Check the expected input, policy and required gates against the [contract](SPEC.md).
+A signature identifies the signer. Execution still requires an independently trusted runner or replay.
+
+Set `HEADRON_TASK_ID` to a fresh random identifier per task. Keep it across retries and landing.
+The local ledger hashes it for correlation. Avoid names and prompts because guesses can be hashed too.
+Use `--receipt` during verification to link the verification event to the portable record.
+
+Read `python scripts/agents.py --field` as [aggregate observations](../scripts/fieldstats.py).
+`verify_recent_planted_suite` counts explicit states by timestamp. Only actual passes and failures
+enter the failure rate. Check `last_ts` and `executed` before interpreting it.
+`verify_task_costs` includes retries of full verification for tasks whose latest full run passed.
+Each mean includes only tasks measured on every attempt. CPU covers the process and waited children
+where supported. Missing observations remain unknown. Executors can use this history to prioritize
+work. It grants no permission to skip a required gate.

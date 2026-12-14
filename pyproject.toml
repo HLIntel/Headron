@@ -5,7 +5,23 @@
 name = "headron-software"
 dynamic = ["version"]                 # Read from VERSION.
 description = "Code verification for developers and AI agents. Select checks by file and record what passed, failed or never ran."
-readme = "README.md"                   # the PyPI page; carries the registry ownership marker (server.json)
+readme = {content-type = "text/markdown", text = """
+<!-- mcp-name: io.github.HLIntel/headron -->
+# Headron
+
+Independent verification for agentic software. Inspect required checks, run them locally and share a receipt.
+
+```sh
+uv tool install headron-software
+headron doctor
+headron port .
+headron init --dry-run
+```
+
+Review the preview before running `headron init`. Run `headron verify --receipt verify.json` to record the outcome.
+
+[Documentation](https://headron.tech/docs.html) · [Evidence](https://github.com/HLIntel/Headron#recorded-results)
+"""}
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = ["pyyaml>=6.0.3,<7", "defusedxml>=0.7.1,<0.8"]  # runtime deps, mirrored from scripts/requirements.txt

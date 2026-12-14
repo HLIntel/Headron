@@ -614,7 +614,7 @@ def gather_receipts(limit: int = 20) -> list[dict]:
 USAGE = (
     "usage: headron receipt snapshot   (one-screen background brain: totals, pass rate, touched files, open gates)\n"
     "       headron receipt features <file>   (verified check-pattern vector as JSON)\n"
-    "       headron receipt verify <file> [--signed-by <identity> --trust <file> [--revoked <file>]]\n"
+    "       headron receipt verify <file> [--expect-id <sha256>] [--expect-verdict <state>] [--signed-by <identity> --trust <file> [--revoked <file>]]\n"
     "       headron receipt sign <file> --key <private key>   (-h/--help prints this)"
 )
 
@@ -628,8 +628,16 @@ def _signing_options(argv: list[str]) -> dict[str, str] | None:
         return None
     options = dict(zip(pairs[::2], pairs[1::2], strict=True))
     signer = {"--signed-by", "--trust"}
-    wanted = {"sign": [{"--key"}], "verify": [set(), signer, signer | {"--revoked"}]}[argv[0]]
-    return options if set(options) in wanted and len(options) == len(pairs) // 2 else None
+    if len(options) != len(pairs) // 2:
+        return None
+    if argv[0] == "sign":
+        return options if options.keys() == {"--key"} else None
+    if "--expect-id" in options and not _is_sha_hex(options["--expect-id"], 64):
+        return None
+    if options.get("--expect-verdict", "PASS") not in ("PASS", "FAIL", "NOT RUN"):
+        return None
+    keys = options.keys() - {"--expect-id", "--expect-verdict"}
+    return options if keys in (set(), signer, signer | {"--revoked"}) else None
 
 
 def read_receipt(path: Path) -> bytes:
@@ -640,7 +648,7 @@ def read_receipt(path: Path) -> bytes:
 
 def _findings(command: str, path: Path, data: bytes, options: dict[str, str]) -> list[str]:
     """Only the signing paths load receiptsign, so a plain verify stays this one file."""
-    if not options:
+    if command != "sign" and "--signed-by" not in options:
         return verify_bytes(data)
     import receiptsign  # noqa: PLC0415
 
@@ -763,6 +771,12 @@ def main(argv: list[str]) -> int:
             print(f"FAIL  {finding}")
         return 1
     receipt = json.loads(data)
+    if "--expect-verdict" in options and receipt.get("verdict") != options["--expect-verdict"]:
+        print("FAIL  receipt differs from the expected verdict", file=sys.stderr)
+        return 1
+    if "--expect-id" in options and receipt["receipt_id"] != options["--expect-id"]:
+        print("FAIL  receipt differs from the expected id", file=sys.stderr)
+        return 1
     if features:
         print(json.dumps(_features(receipt), separators=(",", ":")))
         return 0

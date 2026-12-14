@@ -390,9 +390,9 @@ def verification_row() -> str:
     shown = ", ".join(f"{verdicts[state]:,} {state}" for state in states)
     total = sum(verdicts[state] for state in states)
     return (
-        f"| Verification outcomes | {total:,} checks: {shown}. "
-        f"Of {sum(codes.values()):,} runs, {codes.get('0', 0):,} were clean, {codes.get('1', 0):,} failed, "
-        f"and {codes.get('2', 0):,} were incomplete. {held:,} stopped with an unrun check. "
+        f"| Recorded checks | **{total:,}** · {shown} |\n"
+        f"| Verification runs | **{sum(codes.values()):,}** · {codes.get('0', 0):,} clean, {codes.get('1', 0):,} failed, "
+        f"{codes.get('2', 0):,} incomplete |\n| Coverage | {held:,} stopped with an unrun check. "
         f"{gapped} reported clean despite a failed or unrun check |"
     )
 
@@ -491,10 +491,18 @@ def measured_block() -> str:
     f = measured_figures()
     lines = [
         "<!-- prettier-ignore -->",
-        "| Instrument | Recorded result |",
+        "| Field evidence | Owner-operated history |",
         "| :--- | :--- |",
-        f"| Enforcement | {f.get('enf_refused', 'not recorded')}/{f.get('enf_planted', 'not recorded')} breaks refused across {f.get('enf_langs', 'not recorded')} toolchains; **{f['planted']}** declared planted cases |",
         verification_row(),
+        f"| Operations | **{f['field_lands']:,}** recorded landings · **{f['field_refusals']:,}** refusals |"
+        if all(type(f.get(key)) is int for key in ("field_lands", "field_refusals"))
+        else "| Operations | unavailable |",
+        "",
+        "These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.",
+        "",
+        "| Controlled experiments | Results within the tested scope |",
+        "| :--- | :--- |",
+        f"| Enforcement | **{f.get('enf_refused', 'unknown')}/{f.get('enf_planted', 'unknown')}** introduced breaks refused across {f.get('enf_langs', 'unknown')} tested toolchains · **{f['planted']}** declared planted cases |",
         f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted, across identified models |",
         *task_rows(),
         "",
