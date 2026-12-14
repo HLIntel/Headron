@@ -2583,7 +2583,7 @@ agent_failure_modes:
     looks_like: a pre-commit refusal nobody can reproduce, because re-running the check after the refusal passes — the index moved between the two
     tell: the same block named twice in one session, each time after staging
     prevented_by: regenerate AFTER staging and stage again — stage, `check --fix`, stage. The index is an input, so it is part of the run rather than something done to the run
-    sightings: 4
+    sightings: 5
   a_restore_from_a_stale_journal:
     enforced_by: [safeedit.restore_leftovers, atlas_guards_test.plant_journal_cases]
     shape: a plant journal left by a killed run is applied AFTER its tree was refreshed from elsewhere, writing pre-plant bytes over newer content that the journal knows nothing about

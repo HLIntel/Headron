@@ -10,7 +10,7 @@
   Independent checks. Deterministic enforcement. Portable evidence.</p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
-    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI"></a>
+    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software?label=PyPI" alt="PyPI"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
   </p>
 </div>

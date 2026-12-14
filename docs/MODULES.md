@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-175 modules and 545 imports between them, read from the source; 99 test modules are left out of the rows. `atlascore` is left out of the imports column, because 118 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 80 rows are the modules at least 2 others use; the other 95, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+175 modules and 546 imports between them, read from the source; 99 test modules are left out of the rows. `atlascore` is left out of the imports column, because 118 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 81 rows are the modules at least 2 others use; the other 94, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -24,7 +24,7 @@
 | [capability_catalog](../scripts/capability_catalog.py) | Headron permanent numerical capability… | 6 |  | [help_cap_auth_test](../scripts/help_cap_auth_test.py), [help_intent_test](../scripts/help_intent_test.py) +2 |
 | [runtime](../scripts/runtime.py) | Which agent runtime produced a change —… | 6 |  | [runtime_test](../scripts/runtime_test.py) |
 | [verifyinputs](../scripts/verifyinputs.py) | Content identities for verification evidence | 6 |  | [verifyrun_test](../scripts/verifyrun_test.py) |
-| [abtest](../scripts/abtest.py) | Does the atlas actually help a model? Three… | 5 | agentpolicy, contextcost, providers, resilience, testgroups | [agent_test](../scripts/agent_test.py), [bounds_test](../scripts/bounds_test.py) +1 |
+| [abtest](../scripts/abtest.py) | Does the atlas actually help a model? Three… | 5 | agentbench, agentpolicy, contextcost, providers, resilience, testgroups | [agent_test](../scripts/agent_test.py), [bounds_test](../scripts/bounds_test.py) +1 |
 | [agentaudit](../scripts/agentaudit.py) | The audit stream: a hash chain, not a log | 5 |  | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +2 |
 | [decide](../scripts/decide.py) | Compiled decision table engine — the System… | 5 |  | [decide_test](../scripts/decide_test.py), [reflex_test](../scripts/reflex_test.py) |
 | [localtools](../scripts/localtools.py) | The tool a project installed for itself,… | 5 |  | [localtools_test](../scripts/localtools_test.py) |
@@ -62,6 +62,7 @@
 | [sweep](../scripts/sweep.py) | Fast semantic sweep: repo-wide… | 3 | dirscope, graph | [sweep_test](../scripts/sweep_test.py) |
 | [testgroups](../scripts/testgroups.py) | Run independent planted groups without… | 3 | impact | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +12 |
 | [adaptive](../scripts/adaptive.py) | Deterministic second-stage process selection… | 2 | mind, mind_diagnostics | [adaptive_scheduling_test](../scripts/adaptive_scheduling_test.py) |
+| [agentbench](../scripts/agentbench.py) | Does an agent FINISH more real tasks with… | 2 | agentpolicy, gateplace, knowledge | [agentbench_test](../scripts/agentbench_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
 | [agentrun](../scripts/agentrun.py) | The reference runner: the one caller in this… | 2 | agentaudit, agenteffects, agentpolicy, crosscache, headronlang, knowledge, obligations, runtime | [agent_test](../scripts/agent_test.py), [isolation_test](../scripts/isolation_test.py) +1 |
 | [branchstate](../scripts/branchstate.py) | Unpushed work, bounded by what actually… | 2 | atomicfile, cilocal, consumergates, crosscache, dirscope, doctor, gaterunner, ghaudit, verify | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +8 |
 | [callshape](../scripts/callshape.py) | forbidden_calls_are_refused: "no module… | 2 | agentpolicy | [atlas_rules_test](../scripts/atlas_rules_test.py), [atomicfile_test](../scripts/atomicfile_test.py) +1 |

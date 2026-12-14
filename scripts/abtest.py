@@ -35,6 +35,7 @@ import urllib.request
 from pathlib import Path
 
 import resilience
+from agentbench import SCREEN_RECORDS
 from agentpolicy import role_coverage
 from atlascore import ROOT, route_targets, text_of
 from testgroups import declared_case_total
@@ -412,13 +413,12 @@ def task_rows() -> list[str]:
             f"| Task bench, {len(models)} Claude models (contract {versions}) | with Headron "
             f"{got['headron']}/{asked}; blind {got['blind']}/{asked}; every task answered by both arms |"
         )
-    path = ROOT / "benchmarks" / "screen-universal.json"
-    if path.exists():
+    for path in sorted(ROOT.glob(SCREEN_RECORDS)):
         doc = json.loads(text_of(path))
         p = doc["paired"]
         rows.append(
-            f"| Free-model screen, {len(doc['lanes'])} lanes answered (contract {doc['ingested_at']}, "
-            f"{doc['tasks']} tasks) | on the {p['n']} tasks both arms answered: with Headron {p['headron']}/{p['n']}; "
+            f"| {doc.get('label', 'Free-model screen')}, {len(doc['lanes'])} lanes (contract {doc['ingested_at']}, "
+            f"{doc['tasks']} tasks) | {p['n']} tasks both arms answered: Headron {p['headron']}/{p['n']}; "
             f"blind {p['blind']}/{p['n']} |"
         )
     return rows
@@ -467,10 +467,10 @@ def model_details() -> str:
                     f"{cell['blind']['asked']} | {cell['headron']['correct']}/{cell['headron']['asked']} |"
                 )
         out.append("")
-    screen = _record("screen-universal.json")
-    if screen:
+    for path in sorted(ROOT.glob(SCREEN_RECORDS)):
+        screen = json.loads(text_of(path))
         out += [
-            "Free-model screen (paired tasks only; tokens are the lane's whole run):",
+            f"{screen.get('label', 'Free-model screen')} (paired tasks only; tokens are the lane's whole run):",
             "",
             "| Lane | Paired | Blind | With Headron | Tokens blind / Headron |",
             "| :--- | :--- | :--- | :--- | :--- |",
@@ -508,7 +508,7 @@ def measured_block() -> str:
         "",
         f"Entry context: ~{f['pre_tokens']:,} tokens. Each experiment uses its own contract and task set.",
         "[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
-        "[screen](benchmarks/screen-universal.json). [Per model, per record](docs/RESULTS.md).",
+        "[screens](benchmarks/). [Per model, per record](docs/RESULTS.md).",
     ]
     return "\n".join(lines)
 

@@ -4,9 +4,9 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 
 - `a_check_proven_on_one_shape_of_input` (any): a correct example fails the check while a planted break in it is refused too
 - `a_quote_that_outlived_its_text` (any): the failing line is an .index( or .replace( on a literal that no longer occurs in the file it reads
+- `a_generated_block_whose_input_is_the_index` (any): the same block named twice in one session, each time after staging
 - `a_pushed_lane_nothing_will_merge` (headron): the branch is pushed and its pull request is open, but nothing is armed to merge it, so it sits unmerged
 - `an_interpreter_below_the_declared_floor` (headron): the traceback's interpreter path is a system Python (3.9) while pyproject.toml says >=3.11
-- `a_generated_block_whose_input_is_the_index` (any): the same block named twice in one session, each time after staging
 - `an_allowed_binary_whose_argument_nothing_adjudicated` (any): the sandbox function is correct and complete, and grep finds no call site that passes it a command argument
 - `a_success_rendering_read_as_an_answer` (any): one answer path in the same file refuses an empty payload and another returns it, so the predicate was written twice and one copy is missing a clause
 - `a_non_answer_scored_as_wrong` (any): a blind arm scores near zero on a yes/no question, below a coin flip, because the model declined to guess
