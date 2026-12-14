@@ -3,8 +3,8 @@
 
 The done set names its tools as `uvx --from ruff==X` or `uvx zizmor@X`. The same tool is pinned again in
 the native CI steps (scripts/cipipeline.py), the land pre-check (scripts/branchstate.py), the hosted
-workflows and the lockfiles — five hand-typed copies. Before this guard uv.lock resolved ruff 0.17.3 while
-every gate ran 0.16.8, so a `uv sync --extra quality` lint and the gate's lint were two different rulers.
+workflows, the commit hook and the lockfiles — six hand-typed copies. Before this guard uv.lock resolved
+ruff 0.17.3 while every gate ran 0.16.8, so a `uv sync --extra quality` lint and the gate's lint were two different rulers.
 
 Every `name==V` or `name@V` for a done-set-pinned tool in the files below must name the same V; uv.lock's
 resolved version counts as one more copy. Test modules are not read: a planted case may carry a stale pin.
@@ -40,9 +40,10 @@ def done_pins(done_set: list[dict]) -> dict[str, dict[str, str]]:
 
 
 def sources(root: Path) -> list[Path]:
-    """The files that pin a gate tool by hand: harness scripts (not their cases), workflows, lockfiles."""
+    """The files that pin a gate tool by hand: harness scripts (not their cases), workflows, hooks, lockfiles."""
     found = [p for p in sorted((root / "scripts").glob("*.py")) if not p.name.endswith("_test.py")]
     found += sorted((root / ".github" / "workflows").glob("*.y*ml"))
+    found += sorted(p for p in (root / ".githooks").glob("*") if p.is_file())  # the commit hook lints too
     return found + sorted((root / "scripts").glob("*requirements*.lock.txt"))
 
 
