@@ -227,6 +227,71 @@ class TestMultiModelBench(unittest.TestCase):
         ):
             self.assertTrue(providers.canary("groq", "m")["error"].startswith("exhausted:"))
 
+    def test_openai_body_uses_completion_tokens_and_no_temperature(self) -> None:
+        import providers
+
+        body = providers.request_body("openai", "gpt-x", "q", 300)
+        self.assertEqual(body["max_completion_tokens"], 300)
+        self.assertNotIn("max_tokens", body)
+        self.assertNotIn("temperature", body)
+        self.assertIn("reasoning_effort", body)
+        plain = providers.request_body("groq", "m", "q", 120)
+        self.assertEqual((plain["max_tokens"], plain["temperature"]), (120, 0))
+        self.assertNotIn("reasoning_effort", plain)
+
+    def test_canary_and_live_send_the_declared_body(self) -> None:
+        import io
+        import json as _json
+
+        import providers
+
+        sent: list[dict] = []
+        reply = {"model": "gpt-x", "choices": [{"message": {"content": "HEADRON-0"}}], "usage": {}}
+
+        def fake(request: Any, timeout: float = 0) -> Any:
+            sent.append(_json.loads(request.data))
+            resp = io.BytesIO(_json.dumps(reply).encode())
+            resp.__enter__ = lambda *a: resp  # type: ignore[method-assign]
+            resp.__exit__ = lambda *a: None  # type: ignore[method-assign]
+            return resp
+
+        with (
+            patch("providers.endpoint", return_value=("http://x", {})),
+            patch("urllib.request.urlopen", side_effect=fake),
+        ):
+            providers.canary("openai", "gpt-x")
+            providers._live_on("openai", "gpt-x", "q", 5, 64, 0)
+        self.assertEqual(len(sent), 2)
+        for body in sent:
+            self.assertIn("max_completion_tokens", body)
+            self.assertNotIn("temperature", body)
+
+    def test_reasoning_effort_joins_the_replay_key_only_where_declared(self) -> None:
+        import providers
+
+        with patch.dict(providers.PROVIDERS["openai"]["body"], {"extra": {"reasoning_effort": "low"}}):
+            low = providers._replay_key("openai", "m", "q", 10)
+        with patch.dict(providers.PROVIDERS["openai"]["body"], {"extra": {"reasoning_effort": "high"}}):
+            high = providers._replay_key("openai", "m", "q", 10)
+        self.assertNotEqual(low, high)
+        import hashlib
+        import json as _json
+
+        v1 = {"v": 1, "provider": "groq", "model": "m", "prompt": "q", "max_tokens": 10}
+        want = hashlib.sha256(_json.dumps(v1, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(providers._replay_key("groq", "m", "q", 10), want)
+
+    def test_openai_ring_names_join_and_are_redacted(self) -> None:
+        import urllib.error
+
+        import providers
+
+        env = {"OPENAI_API_KEY": "", "HEADRON_RING_OPENAI": "OAI_SECOND", "OAI_SECOND": "sk-test-ring-value-1234"}
+        with patch.dict("os.environ", env):
+            self.assertEqual(providers.credentials("openai"), ["OAI_SECOND"])
+            err = urllib.error.HTTPError("u", 401, "bad key sk-test-ring-value-1234", {}, None)  # type: ignore[arg-type]
+            self.assertNotIn("sk-test-ring-value-1234", providers.error_text(err))
+
     @patch("providers.complete")
     def test_an_open_breaker_is_not_run_not_a_crash(self, mock_complete: Any) -> None:
         import resilience
