@@ -649,8 +649,6 @@ def read_receipt(path: Path) -> bytes:
 
 def _findings(command: str, path: Path, data: bytes, options: dict[str, str]) -> list[str]:
     """Only the signing paths load receiptsign, so a plain verify stays this one file."""
-    if command != "sign" and "--signed-by" not in options:
-        return verify_bytes(data)
     import receiptsign  # noqa: PLC0415
 
     if command == "sign":
@@ -821,7 +819,14 @@ def main(argv: list[str]) -> int:
         else:
             print("FAIL  cannot read receipt", file=sys.stderr)
         return 1
-    findings = _findings(argv[0], path, data, options)
+    if argv[0] == "sign" or "--signed-by" in options:
+        # Signing findings carry the key and trust-list paths and ssh-keygen's own output, so only a count
+        # is printed (clear-text logging of sensitive data); `ssh-keygen -Y` run by hand shows the reason.
+        signing_count = len(_findings(argv[0], path, data, options))
+        if signing_count:
+            print(f"FAIL  signature check refused ({signing_count} finding(s))")
+            return 1
+    findings = verify_bytes(data)
     if findings:
         if features:
             # Machine output carries no receipt text: findings echo receipt fields and tool output,
