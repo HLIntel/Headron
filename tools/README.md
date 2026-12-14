@@ -28,5 +28,5 @@ and enforced from there. See [docs/VERIFY.md](../docs/VERIFY.md).
 | `python scripts/atlas.py check` | does every manifest conform to the schema? |
 | `python scripts/packprobe.py` | which declared commands does PATH resolve on THIS machine? |
 
-Neither proves a pack was exercised against its toolchain. That is what `provenance.verify` and a
-codespace are for — see [.devcontainer/README.md](../.devcontainer/README.md).
+Neither proves a pack was exercised against its toolchain. That is what `provenance.verify` and CI are
+for — see [docs/VERIFY.md](../docs/VERIFY.md).

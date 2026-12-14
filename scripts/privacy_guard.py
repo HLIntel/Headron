@@ -287,6 +287,21 @@ def default_base() -> str | None:
     return done.stdout.strip() or None
 
 
+def _range_commits(argv: list[str]) -> str | None:
+    base = argv[1] if len(argv) > 1 else default_base()
+    if len(argv) > 2 or (len(argv) == 2 and not base):
+        raise ValueError("usage")
+    if not base:
+        return None
+    left, sep, right = base.partition("..")
+    right = right if sep else "HEAD"
+    if not left or not right or ".." in right or right.startswith("."):
+        sys.stderr.write("privacy_guard: expected A..B\n")
+        raise ValueError("expected A..B")
+    commits = [git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip() for ref in (left, right)]
+    return "..".join(commits)
+
+
 def main(argv: list[str]) -> int:
     if {"-h", "--help"} & set(argv):  # a script with no parser would RUN on --help
         print(__doc__)
@@ -304,23 +319,15 @@ def main(argv: list[str]) -> int:
     if argv[0] == "--staged":
         mode_staged(names, findings)
     elif argv[0] == "--range":
-        base = argv[1] if len(argv) > 1 else default_base()
-        if len(argv) > 2 or (len(argv) == 2 and not base):
+        try:
+            spec = _range_commits(argv)
+        except ValueError:
             return 2
-        if not base:
+        if spec is None:
             sys.stderr.write("privacy_guard: no origin/main to diff against; range skipped, tree swept\n")
             mode_tree(names, findings)
         else:
-            left, sep, right = base.partition("..")
-            if not sep:
-                right = "HEAD"
-            if not left or not right or ".." in right or right.startswith("."):
-                sys.stderr.write("privacy_guard: expected A..B\n")
-                return 2
-            commits = [
-                git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip() for ref in (left, right)
-            ]
-            mode_range("..".join(commits), names, findings)
+            mode_range(spec, names, findings)
     else:
         mode_tree(names, findings)
     for f in findings:
