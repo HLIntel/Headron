@@ -349,6 +349,16 @@ JOBS: tuple[Job, ...] = (
             Step("Prove the agent controls refuse what they claim to", "python scripts/agent_test.py", timeout_s=600),
             Step("Run the reference task contract under the policy", "python scripts/agentrun.py", timeout_s=600),
             Step("Report hard-invariant ownership", "python scripts/atlas.py invariants", timeout_s=600),
+        ),
+    ),
+    Job(
+        "mutants",
+        pipeline="atlas",
+        budget_s=600,
+        needs=("fast",),
+        steps=(
+            PYTHON,
+            install(timeout_s=600),
             Step("Execute every declared mutation table", "python scripts/mutants.py --all", timeout_s=600),
         ),
     ),

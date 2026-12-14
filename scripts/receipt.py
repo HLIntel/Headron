@@ -799,10 +799,10 @@ def main(argv: list[str]) -> int:
             try:
                 raw = read_receipt(Path(item))
             except OSError:
-                print(f"FAIL  cannot read {item}", file=sys.stderr)
+                print("FAIL  cannot read receipt", file=sys.stderr)
                 return 1
             if item_findings := verify_bytes(raw):
-                print(f"FAIL  {item}: {item_findings[0]}", file=sys.stderr)
+                print(f"FAIL  invalid receipt ({len(item_findings)} finding(s))", file=sys.stderr)
                 return 1
             bodies.append(json.loads(raw))
         print(json.dumps(retrieval_benchmark(bodies), separators=(",", ":")))
