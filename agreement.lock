@@ -60,7 +60,7 @@
     "host_shapes": "7f67347de672e978",
     "identity": "f6b2a4897b1dc510",
     "install_commands": "a165d7b3c78cc831",
-    "instrument_roster": "9eabffe155c7a2bc",
+    "instrument_roster": "b63bc8a29f111a7e",
     "instruments": "c4f02ba3ab09e58c",
     "intents": "bdc178b851e1ea46",
     "issue_route_terms": "1eb7ea6cabea5e64",
@@ -99,7 +99,7 @@
     "tool_profiles": "04870283b3c355ed",
     "toolchain": "a59776c2571c2304",
     "topologies": "91fdccb3f35e1f72",
-    "verification_policy": "7a7b5fbdc8a01953",
+    "verification_policy": "804e280ac8da97c3",
     "version": "89145e6a6edc88cf",
     "version_sites": "946cbb758f92d46a",
     "worktree_policy": "4189b7544a992b94"
