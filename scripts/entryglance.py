@@ -18,6 +18,8 @@ INIT_FILES = {
     "server": ".mcp.json",
     "server_toml": ".codex/config.toml",
     "workspace_server": ".cursor/mcp.json",
+    "workflow": ".github/workflows/headron.yml",
+    "badge": "README.md",
 }
 
 

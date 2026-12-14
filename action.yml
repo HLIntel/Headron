@@ -29,6 +29,10 @@ inputs:
     description: 'Risk modifiers to declare with the plan, comma separated'
     required: false
     default: ''
+  comment-pr:
+    description: 'Post or update a sticky HEADRON REPORT comment on the pull request (requires pull-requests: write)'
+    required: false
+    default: 'false'
 outputs:
   mind-status:
     description: 'inactive when no key is set, otherwise active, invalid key, no active plan, or unavailable'
@@ -67,10 +71,14 @@ runs:
       env:
         HEADRON_CMD: ${{ inputs.command }}
         HEADRON_ARGS: ${{ inputs.args }}
+        HEADRON_COMMENT_PR: ${{ inputs.comment-pr }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         export HEADRON_ROOT="$GITHUB_ACTION_PATH"
         if [ -n "${INPUT_TRUST_BUNDLE:-}${INPUT_TRUST_FILE:-}${INPUT_SIGNER:-}" ]; then
           echo '::error::Receipt signature and Trust Bundle verification are not supported by this Action.'
           exit 1
         fi
-        python3 -c "import os, shlex, subprocess, sys; cmd = [os.environ.get('HEADRON_CMD', 'verify')]; args = os.environ.get('HEADRON_ARGS', '').strip(); sys.exit(subprocess.run(['headron'] + cmd + (shlex.split(args) if args else [])).returncode)"
+        python3 "$GITHUB_ACTION_PATH/scripts/mind_verifier.py" action \
+          --summary "$GITHUB_STEP_SUMMARY" --event "$GITHUB_EVENT_PATH" \
+          --repo "$GITHUB_REPOSITORY" --comment-pr "$HEADRON_COMMENT_PR"

@@ -6332,6 +6332,9 @@ declared_inputs:
   HEADRON_GITHUB_APP_STATE: {why: 'the GitHub App queue, done records and timeline.jsonl directory', set_by: 'the App host operator', absent: '$XDG_STATE_HOME/headron-github-app'}
   XDG_STATE_HOME: {why: 'the base of the GitHub App default state directory', set_by: 'the host session', absent: '~/.local/state'}
   HEADRON_GITHUB_API: {why: 'the GitHub API base, for Enterprise Server', set_by: 'the App host operator', absent: 'https://api.github.com'}
+  HEADRON_CMD: {why: 'the Headron subcommand the GitHub Action executes', set_by: 'action.yml from inputs.command', absent: 'verify'}
+  HEADRON_ARGS: {why: 'additional CLI arguments forwarded by the GitHub Action', set_by: 'action.yml from inputs.args', absent: 'no extra arguments'}
+  GH_TOKEN: {why: 'GitHub token used by the Action only when comment-pr is true', set_by: 'GitHub Actions workflow env', absent: 'PR comment posting is skipped'}
   HEADRON_SLOT_LOCK: {why: 'the file the machine suite slot flocks, so a test plants its own', set_by: 'a test, or the operator', absent: '~/.headron/suite.lock'}
   HEADRON_SLOT_HELD: {why: 'the pid of a live ancestor holding the machine suite slot, so a nested suite runs inside it', set_by: 'headron slot and atlas_test.host_lock, for their children', absent: 'the slot is taken, or BUSY (75) names its holder'}
   HEADRON_SLOTS: {why: 'how many heavy suites the machine runs at once; slot n flocks HEADRON_SLOT_LOCK + `.n`', set_by: the operator, absent: 'cores / (2 x HEADRON_SLOT_WORKERS), at least 1'}
@@ -6469,7 +6472,6 @@ pointers:
 # A symbol named only by its own definition is deleted or declared here WITH its reason (orphans.py).
 orphan_exemptions:
   scripts/receiptvectors.py: 'writes the conformance vectors for another implementation of docs/SPEC.md; run on demand and by receipt_test.py'
-  scripts/receiptexport.py: 'exports a verified receipt as an in-toto Statement or a SARIF log; run on demand and by receiptexport_test.py'
   scripts/trustbundle.py: 'Agent Trust Bundle creation, verification, and signer export; run on demand or via tests'
   scripts/economic_benchmark.py: 'analytical economic benchmark engine comparing assisted vs unassisted agents; run on demand'
   scripts/multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; run on demand'

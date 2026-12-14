@@ -181,12 +181,53 @@ def _codex(text: str) -> str:
     return result
 
 
+HEADRON_BADGE = (
+    "[![Gated by Headron](https://headron.tech/assets/gated-by-headron.svg)]"
+    "(https://headron.tech/coding-agent-quality-gates.html)"
+)
+
+
+def _workflow(text: str) -> str:
+    if text.strip() and "headron" in text.lower():
+        return text
+    version = str(atlas().get("version") or "3.67.0")
+    block = (
+        "name: Headron\n\n"
+        "on:\n"
+        "  pull_request:\n\n"
+        "permissions:\n"
+        "  contents: read\n\n"
+        "jobs:\n"
+        "  verify:\n"
+        "    runs-on: ubuntu-latest\n"
+        "    timeout-minutes: 15\n"
+        "    steps:\n"
+        "      - uses: actions/checkout@v4\n"
+        f"      - uses: HLIntel/Headron@v{version}\n"
+    )
+    return (text.rstrip("\n") + "\n\n" if text.strip() else "") + block
+
+
+def _badge(text: str) -> str:
+    if "gated-by-headron.svg" in text:
+        return text
+    lines = text.splitlines(keepends=True)
+    for idx, line in enumerate(lines):
+        if line.lstrip().startswith("# "):
+            suffix = "\n" if line.endswith("\n") else "\n"
+            lines.insert(idx + 1, f"\n{HEADRON_BADGE}{suffix}")
+            return "".join(lines)
+    return f"{HEADRON_BADGE}\n\n" + text
+
+
 WIRING = {
     INIT_FILES["instructions"]: lambda t: _block(t, AGENTS_BLOCK),
     INIT_FILES["include"]: lambda t: _block(t, CLAUDE_BLOCK),
     INIT_FILES["server"]: lambda t: _mcp(t, CLAUDE_MCP),
     INIT_FILES["server_toml"]: _codex,
     INIT_FILES["workspace_server"]: lambda t: _mcp(t, CURSOR_MCP),
+    INIT_FILES["workflow"]: _workflow,
+    INIT_FILES["badge"]: _badge,
 }
 
 
@@ -221,6 +262,9 @@ def _wire(tree: Path, write: bool) -> list[dict]:
         try:
             if path.is_symlink() or path.parent.is_symlink():
                 raise ValueError("linked configuration")
+            if rel == INIT_FILES["badge"] and not path.is_file():
+                out.append({"file": rel, "result": "skipped", "why": "no README.md"})
+                continue
             original = path.read_bytes() if path.exists() else None
             old = (original or b"").decode()
             new = edit(old)
