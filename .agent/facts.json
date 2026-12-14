@@ -36,49 +36,53 @@
     "failures_recurring_host_only": 4,
     "failures_sightings": 238,
     "field_headline": {
-      "clean_verifications": 220,
-      "landings": 720,
+      "clean_verifications": 413,
+      "landings": 797,
       "lessons": 1016,
-      "refusals": 1235,
-      "sessions": 858,
-      "verifications": 1217
+      "refusals": 1246,
+      "sessions": 943,
+      "verifications": 1691
     },
-    "field_lands": 720,
-    "field_lands_armed": 481,
+    "field_lands": 797,
+    "field_lands_armed": 548,
     "field_lessons": 1503,
     "field_lessons_served": 1016,
-    "field_refires": 695,
+    "field_refires": 705,
     "field_refusal_shapes": 38,
-    "field_refusals": 1235,
-    "field_sessions": 858,
+    "field_refusals": 1246,
+    "field_sessions": 943,
     "field_verify_check_verdicts": {
-      "FAIL": 1608,
-      "NOT RUN": 8953,
-      "PASS": 11385,
-      "REUSED": 1321
+      "FAIL": 1933,
+      "NOT RUN": 10084,
+      "PASS": 21121,
+      "REUSED": 1464
     },
     "field_verify_exit_codes": {
-      "0": 220,
-      "1": 708,
-      "2": 289
+      "0": 413,
+      "1": 965,
+      "2": 313
     },
-    "field_verify_fail": 997,
+    "field_verify_fail": 1278,
     "field_verify_measurements": {
       "duplicate_checks_avoided": {
-        "runs": 33,
+        "runs": 174,
         "total": 2
       },
+      "ran_seconds": {
+        "runs": 52,
+        "total": 41606.1
+      },
       "spared_seconds": {
-        "runs": 33,
-        "total": 455.9
+        "runs": 174,
+        "total": 3395.0
       },
       "wall_seconds": {
-        "runs": 355,
-        "total": 74152.1
+        "runs": 814,
+        "total": 392768.88
       }
     },
-    "field_verify_pass": 220,
-    "field_verify_runs": 1217,
+    "field_verify_pass": 413,
+    "field_verify_runs": 1691,
     "gate_classes": 7,
     "gates": 64,
     "harness_py": 273,
