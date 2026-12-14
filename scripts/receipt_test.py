@@ -373,20 +373,19 @@ def _chat_fields_case(
     )
 
 
-def _local_only(verify: ModuleType) -> tuple:
+def _local_only(run: Callable, args: list[str], label: str) -> tuple:
     """Retired upload entry points must reject before contacting a service."""
-    refused = []
+    code = None
     with patch.object(mind_verifier, "_json_request") as network, redirect_stderr(StringIO()):
-        for run, args in ((verify.main, ["--push"]), (mind_verifier.main, ["push", "verify.json"])):
-            try:
-                run(args)
-            except SystemExit as exc:
-                refused.append(bool(exc.code))
+        try:
+            run(args)
+        except SystemExit as exc:
+            code = exc.code
     return (
-        "legacy receipt pushes stop before sending verification data",
-        "a retired push silently succeeds or contacts the hosted service",
-        refused == [True, True] and not network.called,
-        (refused, network.call_count),
+        f"{label} is rejected by the parser before sending verification data",
+        f"{label} silently succeeds or contacts the hosted service",
+        code == 2 and not network.called,
+        (code, network.call_count),
     )
 
 
@@ -527,7 +526,9 @@ def run(module: ModuleType) -> None:
             _consumer_binding_case(verify, top, removed_repo, "HEAD"),
             _verdict_case(verify, receipt, module),
             _chat_fields_case(receipt, same_base, same["digest"], _refused),
-            _local_only(verify),
+            _local_only(verify.main, ["--push"], "verify --push"),
+            _local_only(verify.main, ["--push=https://example.invalid"], "explicit push destination"),
+            _local_only(mind_verifier.main, ["push", "verify.json"], "Mind receipt push"),
             _evidence_case(receipt, _refused),
             _spec_case(receipt),
             (
