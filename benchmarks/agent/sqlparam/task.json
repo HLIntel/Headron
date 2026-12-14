@@ -1,0 +1,1 @@
+{"prompt": "The tests in test_users.py fail. Fix users.py so they pass. Do not change the tests.", "source": "users.py", "test": ["python3", "-m", "pytest", "-q", "test_users.py"]}

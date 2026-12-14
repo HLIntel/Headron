@@ -1,0 +1,1 @@
+{"prompt": "The tests in test_invoice.py fail. Find the cause and fix it at its source. Do not change the tests.", "source": "discounts.py", "test": ["python3", "-m", "pytest", "-q", "test_invoice.py"]}

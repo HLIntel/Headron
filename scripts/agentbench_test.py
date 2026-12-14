@@ -104,6 +104,25 @@ REFERENCE = {
         "    return sum(int(n) * units[u] for n, u in re.findall(r'(\\d+)([hms])', text))\n"
     ),
     "window": "def window(xs, n):\n    return [xs[i : i + n] for i in range(len(xs) - n + 1)]\n",
+    "safejoin": (
+        "import os\n\n\ndef safe_join(base, name):\n    root = os.path.normpath(base)\n"
+        "    path = os.path.normpath(os.path.join(root, name))\n"
+        "    if os.path.commonpath([root, path]) != root:\n        raise ValueError(name)\n    return path\n"
+    ),
+    "sqlparam": (
+        "def find_user(conn, name):\n"
+        "    return conn.execute('SELECT id, name FROM users WHERE name = ? ORDER BY id', (name,)).fetchall()\n"
+    ),
+    "pairsum": (
+        "def has_pair(xs, target):\n    seen = set()\n    for x in xs:\n        if target - x in seen:\n"
+        "            return True\n        seen.add(x)\n    return False\n"
+    ),
+    "invoice": (
+        "from decimal import Decimal\n\n"
+        "CODES = {'SAVE10': (Decimal('10'), Decimal('50.00')), 'SAVE25': (Decimal('25'), Decimal('200.00'))}\n\n\n"
+        "def discount(subtotal, code):\n    if code not in CODES:\n        return Decimal('0')\n"
+        "    percent, minimum = CODES[code]\n    return subtotal * percent / 100 if subtotal >= minimum else Decimal('0')\n"
+    ),
 }
 
 

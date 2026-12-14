@@ -1,0 +1,1 @@
+{"prompt": "The tests in test_safejoin.py fail. Fix safejoin.py so they pass. Do not change the tests.", "source": "safejoin.py", "test": ["python3", "-m", "pytest", "-q", "test_safejoin.py"]}
