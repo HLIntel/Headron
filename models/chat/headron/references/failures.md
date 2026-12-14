@@ -16,6 +16,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: the failing line is an .index( or .replace( on a literal that no longer occurs in the file it reads
 - do instead: read every quoted anchor statically, before the suite runs: mutation anchors, plant tables and file quotes alike
 
+## a_generated_block_whose_input_is_the_index
+
+- shape: a generated block computed over the TRACKED set drifts the instant `git add` changes that set, so regenerating before staging leaves the block stale and the commit is refused by a tree that was green a moment earlier
+- looks like: a pre-commit refusal nobody can reproduce, because re-running the check after the refusal passes — the index moved between the two
+- tell: the same block named twice in one session, each time after staging
+- do instead: regenerate AFTER staging and stage again — stage, `check --fix`, stage. The index is an input, so it is part of the run rather than something done to the run
+
 ## a_pushed_lane_nothing_will_merge
 
 - shape: work is pushed and a pull request opened, and nothing is armed to merge it — or it is armed but DIRTY while main or another open lane already carries every patch — so it sits finished-looking
@@ -29,13 +36,6 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: ModuleNotFoundError: No module named 'tomllib' from atlascore.py or safeedit.py, read as a broken contract or a missing dependency
 - tell: the traceback's interpreter path is a system Python (3.9) while pyproject.toml says >=3.11; the same command under uv run passes
 - do instead: atlascore refuses below the floor as NOT RUN (exit 2) naming the floor and the uv run command; run repository scripts as `uv run python scripts/<x>.py` or the installed launcher
-
-## a_generated_block_whose_input_is_the_index
-
-- shape: a generated block computed over the TRACKED set drifts the instant `git add` changes that set, so regenerating before staging leaves the block stale and the commit is refused by a tree that was green a moment earlier
-- looks like: a pre-commit refusal nobody can reproduce, because re-running the check after the refusal passes — the index moved between the two
-- tell: the same block named twice in one session, each time after staging
-- do instead: regenerate AFTER staging and stage again — stage, `check --fix`, stage. The index is an input, so it is part of the run rather than something done to the run
 
 ## an_allowed_binary_whose_argument_nothing_adjudicated
 

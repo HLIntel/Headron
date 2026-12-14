@@ -278,7 +278,11 @@ def screen_case(module: ModuleType) -> None:
     for path in kept:
         if bad := agentbench.screen_record_errors(json.loads(path.read_text(encoding="utf-8"))):
             raise SystemExit(f"FAIL {path.name}: {bad}")
-    base = json.loads(kept[0].read_text(encoding="utf-8"))
+    # the plants need an excluded lane; a record whose every lane answered has none, so plant on one that does
+    docs = [json.loads(p.read_text(encoding="utf-8")) for p in kept]
+    base = next((d for d in docs if d.get("excluded")), None)
+    if base is None:
+        raise SystemExit("FAIL no screen record has an excluded lane: the excluded-lane plants would prove nothing")
     lane = next(iter(base["lanes"]))
     arm = next(iter(base["lanes"][lane]["arms"]))
     gone = next(iter(base["excluded"]))

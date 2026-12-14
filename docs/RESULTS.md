@@ -31,6 +31,20 @@ Task bench (blind vs with Headron, by kind):
 | `claude-cli:sonnet` | 2.29.0 | hygiene | 6/10 | 10/10 |
 | `claude-cli:sonnet` | 2.29.0 | plan | 1/8 | 8/8 |
 
+OpenAI screen (paired tasks only; tokens are the lane's whole run):
+
+| Lane | Paired | Blind | With Headron | Tokens blind / Headron |
+| :--- | :--- | :--- | :--- | :--- |
+| `openai:gpt-5.4-mini` | 20 | 11 | 20 | 8,420 / 29,417 |
+| `openai:gpt-5.4-nano` | 16 | 9 | 16 | 6,043 / 29,417 |
+| `openai:gpt-5.6-luna` | 17 | 11 | 17 | 7,501 / 29,417 |
+| `openai:gpt-5.6-sol` | 20 | 8 | 20 | 8,418 / 29,417 |
+| `openai:gpt-5.6-terra` | 21 | 10 | 21 | 8,724 / 29,417 |
+| `openai:gpt-6-luna` | 17 | 7 | 17 | 7,501 / 29,417 |
+| `openai:gpt-6.1-terra` | 21 | 8 | 20 | 8,724 / 29,417 |
+| `openai:gpt-6.2-sol` | 21 | 10 | 21 | 8,724 / 29,417 |
+| `openai:gpt-6.3-astra` | 21 | 9 | 21 | 8,724 / 29,417 |
+
 Free-model screen (paired tasks only; tokens are the lane's whole run):
 
 | Lane | Paired | Blind | With Headron | Tokens blind / Headron |
@@ -54,5 +68,5 @@ Free-model screen (paired tasks only; tokens are the lane's whole run):
 | `kilo:particle-ai/particle-1:free` | 6 | 5 | 6 | 7,581 / 38,439 |
 | `openrouter:inclusionai/ling-3.2-flash:free` | 1 | 1 | 1 | 1,499 / 28,438 |
 
-1,937 graded answers across these records (a count, not a score).
+2,300 graded answers across these records (a count, not a score).
 <!-- END generated: model-details -->
