@@ -608,7 +608,7 @@ def _costs(agents: ModuleType) -> None:
         broken = agents.field_summary([stream])
         assert broken["broken_chains"] == 1 and broken["verify_intact_stream_runs"] == 0
         assert broken["intact_events"] == 0 and broken["compromised_events"] == 5
-        assert broken["compromised_verify_runs"] == 3
+        assert broken["compromised_verify_runs"] == 4
         assert broken["verify_recent_planted_suite"]["failure_rate"] is None
         assert broken["verify_task_costs"]["verified"] == 0
 
