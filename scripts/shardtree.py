@@ -14,74 +14,131 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from atlascore import ls_files
 
-def _git_out(cwd: Path, *args: str, env: dict | None = None) -> str:
+
+def _clean(env: dict) -> dict:
+    return {
+        k: v
+        for k, v in env.items()
+        if not k.startswith("GIT_")
+        and k not in {"HEADRON_ROOT", "HEADRON_CLIENT_DIR", "VIRTUAL_ENV", "PYTHONPATH", "PWD"}
+    }
+
+
+def _git(cwd: Path, deadline: float, *args: str) -> bytes:
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("shard setup deadline")
     return subprocess.run(
-        ["git", *args], cwd=cwd, env=env, capture_output=True, text=True, check=True, timeout=600
-    ).stdout.strip()
+        ["git", *args], cwd=cwd, env=_clean(dict(os.environ)), capture_output=True, check=True, timeout=min(600, left)
+    ).stdout
 
 
-def _tree_snapshot(cwd: Path) -> str:
-    """A commit of the tree AS IT STANDS: HEAD when clean, else HEAD plus every uncommitted and untracked edit.
-
-    Built in a scratch index, so the owner's index, refs and the shared stash stack are never touched: a
-    worktree of bare HEAD would pass a dirty tree on bytes the receipt never measured."""
-    head = _git_out(cwd, "rev-parse", "HEAD")
-    if not _git_out(cwd, "status", "--porcelain"):
-        return head
-    with tempfile.TemporaryDirectory(prefix="headron-snapshot-") as scratch:
-        index, own = Path(scratch) / "index", cwd / _git_out(cwd, "rev-parse", "--git-path", "index")
-        if own.is_file():
-            shutil.copyfile(own, index)
-        who = {
-            f"GIT_{role}_{part}": value
-            for role in ("AUTHOR", "COMMITTER")
-            for part, value in (("NAME", "verify"), ("EMAIL", ""))
-        }
-        env = {**os.environ, "GIT_INDEX_FILE": str(index), **who}  # an ident of its own: a CI runner has none
-        _git_out(cwd, "add", "-A", env=env)
-        tree = _git_out(cwd, "write-tree", env=env)
-        return _git_out(cwd, "commit-tree", tree, "-p", head, "-m", "verify shard snapshot", env=env)
+def _populate(cwd: Path, tree: Path, names: list[str], deadline: float) -> None:
+    # No add, checkout filters or temporary commit. Copy the bytes the input digest reads.
+    _git(cwd, deadline, "worktree", "add", "-q", "--no-checkout", "--detach", str(tree), "HEAD")
+    _git(tree, deadline, "read-tree", "HEAD")
+    for name in names:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("shard copy deadline")
+        source, target = cwd / name, tree / name
+        if not name or not os.path.lexists(source):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.is_symlink():
+            link = os.readlink(source)
+            if os.path.isabs(link) or not source.resolve().is_relative_to(cwd.resolve()):
+                raise ValueError("external shard symlink")
+            target.symlink_to(link)
+        else:
+            shutil.copy2(source, target)
 
 
-def shard_trees(cwd: Path, count: int) -> list[Path]:
-    """`count` detached worktrees of the tree as it stands: a mutating shard plants only into its own."""
-    sha, trees = _tree_snapshot(cwd), []
+def shard_trees(cwd: Path, count: int, deadline: float | None = None) -> list[Path]:
+    """Build detached trees with independent working files and no shared .venv link."""
+    deadline = deadline if deadline is not None else time.monotonic() + 600
+    names = ls_files(
+        cwd,
+        flags=("--cached", "--others", "--exclude-standard"),
+        env=_clean(dict(os.environ)),
+        timeout=max(0, deadline - time.monotonic()),
+    )
+    trees: list[Path] = []
     try:
         for _ in range(count):
             trees.append(Path(tempfile.mkdtemp(prefix="headron-shard-")))
-            _git_out(cwd, "worktree", "add", "-q", "--force", "--detach", str(trees[-1]), sha)
-            if (cwd / ".venv").is_dir():  # the tools the tree resolves, never a second install per shard
-                (trees[-1] / ".venv").symlink_to(cwd / ".venv")
+            _populate(cwd, trees[-1], names, deadline)
     except BaseException:
-        drop_trees(cwd, trees)
+        drop_trees(cwd, trees, deadline)
         raise
     return trees
 
 
-def drop_trees(cwd: Path, trees: Sequence[Path]) -> None:
+def drop_trees(cwd: Path, trees: Sequence[Path], deadline: float | None = None) -> None:
+    errors = []
+    cleanup_until = max(deadline or 0, time.monotonic() + 5)
     for tree in trees:
-        git = ["git", "worktree", "remove", "--force", str(tree)]
-        subprocess.run(git, cwd=cwd, capture_output=True, check=False, timeout=600)
-        shutil.rmtree(tree, ignore_errors=True)
-    subprocess.run(["git", "worktree", "prune"], cwd=cwd, capture_output=True, check=False, timeout=600)
+        try:
+            if (tree / ".git").is_file():
+                _git(cwd, cleanup_until, "worktree", "remove", "--force", str(tree))
+            elif tree.exists():
+                tree.rmdir()
+            if tree.exists():
+                errors.append(str(tree))
+        except (OSError, subprocess.SubprocessError):
+            errors.append(str(tree))
+    if errors:
+        raise OSError("shard cleanup incomplete: " + ", ".join(errors))
 
 
 def pinned(tree: Path, env: dict) -> dict:
-    """The shard's own scripts first on PYTHONPATH: never the root checkout the editable install names."""
-    return {"PYTHONPATH": os.pathsep.join(filter(None, [str(tree / "scripts"), env.get("PYTHONPATH", "")]))}
+    return _clean(env) | {"HEADRON_ROOT": str(tree), "PYTHONPATH": str(tree / "scripts"), "PWD": str(tree)}
 
 
-def fan_out(cwd: Path, values: Sequence[str], isolate: bool, run: Callable[[Path, str], dict]) -> list[dict]:
-    """Every shard at once, each in its own tree when it plants; the trees go whatever the shards did."""
-    trees = shard_trees(cwd, len(values)) if isolate else [cwd] * len(values)
-    try:
-        with ThreadPoolExecutor(max_workers=len(values)) as pool:
-            return list(pool.map(run, trees, values))
-    finally:
-        if isolate:
-            drop_trees(cwd, trees)
+def fan_out(
+    cwd: Path, values: Sequence[str], isolate: bool, run: Callable[[Path, str], dict], workers: int, deadline: float
+) -> list[dict]:
+    """Record one result per value even on setup, execution or cleanup failure."""
+
+    def attempt(value: str) -> dict:
+        trees: list[Path] = []
+        row: dict = {"verdict": "NOT RUN"}
+        try:
+            if isolate:
+                trees = shard_trees(cwd, 1, deadline)
+            row = run(trees[0] if trees else cwd, value)
+        except (Exception, SystemExit) as exc:  # noqa: BLE001
+            row = {
+                "verdict": "NOT RUN",
+                "why": f"shard infrastructure: {type(exc).__name__}: {exc}",
+                "reason_code": "shard_error",
+            }
+        finally:
+            try:
+                drop_trees(cwd, trees, deadline)
+            except OSError as exc:
+                row["why"] = f"{row.get('why', '')} {exc}".strip()
+                if row["verdict"] != "FAIL":
+                    row.update(verdict="NOT RUN", reason_code="shard_cleanup")
+        return row | {"shard": value}
+
+    with ThreadPoolExecutor(max_workers=min(workers, len(values))) as pool:
+        return list(pool.map(attempt, values))
+
+
+def aggregate(name: str, values: Sequence[str], rows: list[dict], began: float) -> dict:
+    pairs = list(zip(values, rows, strict=True))
+    said = [f"{name}={v} {r.get('seconds', 0)}s: {x}" for v, r in pairs for x in r.get("self_report") or []]
+    bad = sorted((r["verdict"] != "FAIL", k) for k, (_, r) in enumerate(pairs) if r["verdict"] != "PASS")
+    last = rows[bad[0][1]] if bad else rows[-1]
+    why = "; ".join(f"{name}={values[k]}: {rows[k].get('why')}" for _, k in bad)[:240]
+    total = {key: sum(r.get(key, 0) for r in rows) for key in ("calls", "output_bytes")}
+    each = "shards: " + ", ".join(f"{name}={v} {r.get('seconds', 0)}s" for v, r in pairs)
+    seconds = round(time.monotonic() - began, 1)
+    return last | total | {"shard_rows": rows, "seconds": seconds, "self_report": [each, *said], "why": why}

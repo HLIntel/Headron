@@ -774,10 +774,18 @@ CONTEXT = {
 def _guarded(handler: Callable[[dict], dict | None], message: object) -> dict | None:
     """ONE BAD MESSAGE MUST NOT END THE SESSION: a batch, a bare value or a handler's exception killed the
     stdio loop, and the client saw only a dropped connection. Each now answers as a JSON-RPC error."""
-    if not isinstance(message, dict) or not isinstance(message.get("params", {}), (dict, type(None))):
+    request_id = message.get("id") if isinstance(message, dict) else None
+    valid_id = request_id is None or type(request_id) in (int, str)
+    if (
+        not isinstance(message, dict)
+        or message.get("jsonrpc") != "2.0"
+        or not isinstance(message.get("method"), str)
+        or not valid_id
+        or not isinstance(message.get("params", {}), (dict, type(None)))
+    ):
         return {
             "jsonrpc": "2.0",
-            "id": message.get("id") if isinstance(message, dict) else None,
+            "id": request_id if valid_id else None,
             "error": {"code": -32600, "message": "invalid request: one JSON object with object params"},
         }
     try:
@@ -869,7 +877,7 @@ def serve(handler: Callable[[dict], dict | None] | None = None) -> int:
             print(f"headron-mcp: HEADRON_CLIENT_DIR '{base}' is not a usable directory: {exc}", file=sys.stderr)
             return 2
     while line := sys.stdin.readline(MAX_RPC_BYTES + 1):
-        if len(line) > MAX_RPC_BYTES:
+        if len(line.encode("utf-8")) > MAX_RPC_BYTES:
             if not line.endswith("\n"):
                 while (tail := sys.stdin.readline(MAX_RPC_BYTES + 1)) and not tail.endswith("\n"):
                     pass

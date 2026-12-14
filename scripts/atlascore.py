@@ -662,7 +662,9 @@ def diff_names(tree: Path, *revs: str) -> list[str]:
     return sorted(f for f in done.stdout.split("\0") if f)
 
 
-def ls_files(tree: Path, *pathspec: str, flags: tuple[str, ...] = (), env: dict | None = None) -> list[str]:
+def ls_files(
+    tree: Path, *pathspec: str, flags: tuple[str, ...] = (), env: dict | None = None, timeout: float = 600
+) -> list[str]:
     """Every path `tree` tracks, NUL-split: ONE reader for every caller. A git that cannot answer REFUSES —
     the inline copies this replaced split it differently, and two returned [] outside a repository."""
     done = subprocess.run(
@@ -673,7 +675,7 @@ def ls_files(tree: Path, *pathspec: str, flags: tuple[str, ...] = (), env: dict 
         text=True,
         errors="surrogateescape",
         check=False,
-        timeout=600,
+        timeout=timeout,
     )
     if done.returncode:
         raise SystemExit(f"git ls-files failed in {tree}: {done.stderr.strip()}")
@@ -727,21 +729,15 @@ def tracked() -> list[Path]:
     return list(found)
 
 
-@functools.lru_cache(maxsize=8)
 def resolved_once(root: Path) -> Path:
-    """A root's real path, walked once a process: `.resolve()` costs one lstat per part, and on this
-    tree `ROOT.resolve()` ran thousands of times per check to compare against one unmoving answer."""
+    """Resolve at use time because a symlink can change during a session."""
     return root.resolve()
 
 
-@functools.lru_cache(
-    maxsize=8192
-)  # resolve() is a syscall per part; check() asks for the same paths thousands of times
 def rel(path: Path, root: Path = ROOT) -> str:
     return path.resolve().relative_to(resolved_once(root)).as_posix()
 
 
-@functools.lru_cache(maxsize=8192)
 def within_root(path: Path, root: Path = ROOT) -> bool:
     """Is `path` inside `root`? The predicate `rel()` raises on — so a caller that would DROP a
     declaration on ValueError asks this first and reports the mismatch, rather than manufacturing a

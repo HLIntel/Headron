@@ -1,4 +1,4 @@
-version: 3.67.0
+version: 3.68.0
 
 # WHO OWNS THIS TREE, DECLARED ONCE SO A RENAME IS ONE LINE RATHER THAN A SWEEP.
 #
@@ -2044,6 +2044,7 @@ verification_policy:
   - {id: workflow_audit, argv: [uvx, 'zizmor@1.14.2', --offline, .], mutates: false, machine_dependent: true, depends_on: [contract],
      why_machine_dependent: 'the auditor is fetched by version on first run, so a machine with no package
        runner or no network reports NOT RUN where another one runs it'}
+  - {id: policy_mutations, argv: [python, scripts/mutants.py, scripts/policy_pin_mutants.tsv], mutates: true, machine_dependent: false, depends_on: [contract]}
   severity:
     blocker: merge_blocking
     error: merge_blocking
@@ -6491,7 +6492,6 @@ orphan_exemptions:
   capability_catalog.is_valid_capability: 'validation helper for permanent capability IDs (100..500); called on demand or via tests'
   help_redact.redact_record: 'nested credential redaction for structured objects; called by Help or tests'
   help_provenance.verify_provenance: 'verification helper for cached provenance records; called by Help verification or tests'
-  scripts/mutants.py: 'the mutation runner: run on demand against a *_mutants.tsv table, and by mutants_test.py in the planted suite'
 
 issue_route_terms: [atlas, binary_artifact, compatibility, context7, database, dbhub, dependencies, dependency_scan, environment, extension, fuzz, generated_artifact, github, http, integration_test, issue_labels, language_debugger, language_lane, links, manifest, merge, migration, module_size, mutation_test, orphans, ownership, payload_size, playwright, polyglot, property_test, query_plan, regression, routes, runtime_debugger, schema, semgrep, serena, task_profile, topic_branch, transaction, versions, webhook, worktree]
 

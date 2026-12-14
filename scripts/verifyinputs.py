@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import stat
 import subprocess
 from pathlib import Path
 
+import atomicfile
 from atlascore import ROOT, atlas, ls_files, resolved_once
 
 CHUNK_BYTES = 65536
@@ -107,3 +109,54 @@ def target_tree() -> Path:
 
 def is_atlas_checkout(tree: Path) -> bool:
     return (tree / "atlas.yaml").is_file() and (tree / "scripts" / "verify.py").is_file()
+
+
+def gate_dependencies(gates: list[dict]) -> dict[str, tuple[str, ...]]:
+    """Validate the declared gate DAG and return each gate's prerequisite IDs."""
+    ids = [str(gate.get("id") or "") for gate in gates]
+    if not all(ids) or len(ids) != len(set(ids)):
+        raise ValueError("done_set gate ids must be non-empty and unique")
+    known = set(ids)
+    dependencies: dict[str, tuple[str, ...]] = {}
+    for gate in gates:
+        gate_id = str(gate["id"])
+        raw = gate.get("depends_on") or []
+        if not isinstance(raw, list) or not all(isinstance(dep, str) and dep for dep in raw):
+            raise ValueError(f"gate {gate_id!r} depends_on must be a list of non-empty gate ids")
+        if len(raw) != len(set(raw)):
+            raise ValueError(f"gate {gate_id!r} names a prerequisite more than once")
+        absent = set(raw) - known
+        if absent:
+            raise ValueError(f"gate {gate_id!r} depends on undeclared gate {sorted(absent)[0]!r}")
+        if gate_id in raw:
+            raise ValueError(f"gate {gate_id!r} depends on itself")
+        dependencies[gate_id] = tuple(raw)
+    pending = {gate_id: set(deps) for gate_id, deps in dependencies.items()}
+    while pending:
+        ready = {gate_id for gate_id, deps in pending.items() if not deps}
+        if not ready:
+            raise ValueError(f"done_set gate dependency cycle: {', '.join(sorted(pending))}")
+        for gate_id in ready:
+            pending.pop(gate_id)
+        for deps in pending.values():
+            deps.difference_update(ready)
+    return dependencies
+
+
+def merge_evidence(target: Path, rows: dict, attempted: set[str] | None, schema: object) -> None:
+    """Replace a full snapshot or update only attempted gates, invalidating missing passes."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with atomicfile.locked(target.with_suffix(".lock")):
+        try:
+            old = json.loads(target.read_bytes())
+        except (OSError, ValueError):
+            old = {}
+        if (
+            attempted is not None
+            and isinstance(old, dict)
+            and old.get("schema") == schema
+            and isinstance(old.get("rows"), dict)
+        ):
+            updated = attempted | {r.get("id") for r in rows.values()}
+            rows = {k: r for k, r in old["rows"].items() if isinstance(r, dict) and r.get("id") not in updated} | rows
+        atomicfile.write_text(target, json.dumps({"schema": schema, "rows": rows}, indent=1) + "\n")

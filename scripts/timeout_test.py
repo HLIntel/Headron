@@ -8,9 +8,11 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import patch
 
 import edges
 import shardtree
@@ -73,7 +75,9 @@ def shard_case(module: ModuleType) -> None:
             "end = time.monotonic() + 10\nwhile len(list(d.iterdir())) < 3 and time.monotonic() < end: time.sleep(0.05)\n"
             "sys.exit(len(list(d.iterdir())) < 3)"
         )
-        met = verify.run_sharded({"id": "t", "argv": ["python", "-c", meet], "shards": {"S": ["a", "b", "c"]}})
+        met = verify.run_sharded(
+            {"id": "t", "argv": ["python", "-c", meet], "shards": {"S": ["a", "b", "c"]}}, workers=3
+        )
     if met["verdict"] != "PASS":
         raise SystemExit(f"FAIL the shards of one gate ran one after another, not at once: {met!r}")
     pick = ["python", "-c", "import os, sys; sys.exit(os.environ['S'] in 'bc')"]
@@ -106,6 +110,36 @@ def shard_case(module: ModuleType) -> None:
 def run(module: ModuleType) -> None:
     timeout_case(module)
     shard_case(module)
+    infrastructure_case()
+
+
+def infrastructure_case() -> None:
+    import verify
+
+    gate = {
+        "id": "test",
+        "argv": ["python", "-c", "import os; print('SCOPE',os.environ['HEADRON_HOME'])"],
+        "shards": {"S": ["a", "b"]},
+    }
+    rows = verify.run_sharded(gate, workers=1)["shard_rows"]
+    if len({r["self_report"][0] for r in rows}) != 2:
+        raise SystemExit("FAIL shards shared an evidence home")
+    with patch.object(shardtree, "shard_trees", side_effect=OSError("setup")):
+        result = verify.run_sharded(gate | {"mutates": True})
+        if [r["verdict"] for r in result["shard_rows"]] != ["NOT RUN"] * 2:
+            raise SystemExit("FAIL setup failure lost shard outcomes")
+
+    def attempt(tree: Path, value: str) -> dict:
+        if value == "a":
+            raise RuntimeError(value)
+        return {"verdict": "PASS"}
+
+    rows = shardtree.fan_out(Path.cwd(), ["a", "b"], False, attempt, 1, time.monotonic() + 10)
+    if [r["verdict"] for r in rows] != ["NOT RUN", "PASS"]:
+        raise SystemExit("FAIL shard exception interrupted aggregation")
+    with patch.object(shardtree, "drop_trees", side_effect=OSError("orphan")):
+        if verify.run_sharded(gate)["verdict"] != "NOT RUN":
+            raise SystemExit("FAIL cleanup failure hidden")
 
 
 def _isolated_shards(verify: ModuleType) -> None:
@@ -142,9 +176,20 @@ def _ledgers_home() -> None:
         ident = ["-c", "user.name=t", "-c", "user.email=", "-c", "commit.gpgsign=false"]
         for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
             subprocess.run(["git", *ident, *args], cwd=repo, capture_output=True, check=True, timeout=600)
-        trees = shardtree.shard_trees(repo, 2)
+        (repo / ".gitattributes").write_text("probe text eol=lf\n")
+        (repo / "probe").write_bytes(b"line\r\n")
+        (repo / ".venv").mkdir()
+        before = _objects(repo)
+        with patch.dict(os.environ, {"GIT_DIR": "invalid", "GIT_WORK_TREE": "invalid", "HEADRON_ROOT": "invalid"}):
+            trees = shardtree.shard_trees(repo, 2)
         try:
             for n, tree in enumerate(trees):
+                if (
+                    (tree / "probe").read_bytes() != b"line\r\n"
+                    or (tree / ".venv").is_symlink()
+                    or _objects(repo) != before
+                ):
+                    raise SystemExit("FAIL shard snapshot changed bytes, linked dependencies or created objects")
                 edges.absorb(edges.ledger_path(tree), {f"case-{n}": ["e"]})
         finally:
             shardtree.drop_trees(repo, trees)
@@ -164,3 +209,7 @@ def _worktrees(root: Path) -> str:
     git = ["git", "worktree", "list", "--porcelain"]
     out = subprocess.run(git, cwd=root, capture_output=True, text=True, check=True, timeout=600).stdout
     return "\n".join(str(Path(line[9:]).resolve()) for line in out.splitlines() if line.startswith("worktree "))
+
+
+def _objects(repo: Path) -> bytes:
+    return subprocess.run(["git", "count-objects", "-v"], cwd=repo, check=True, capture_output=True, timeout=10).stdout

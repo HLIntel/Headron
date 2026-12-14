@@ -34,7 +34,7 @@ what passed, failed or never ran. A run with an unrun check is never reported cl
 # install
 uv tool install headron-software && headron doctor
 # editable, to change Headron itself
-git clone --depth 1 --branch v3.67.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+git clone --depth 1 --branch v3.68.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 
 <!-- END generated: install -->
@@ -147,7 +147,7 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
 
-**Contract 3.67.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
+**Contract 3.68.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
 
 <!-- END generated: badges -->
 
@@ -159,4 +159,4 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
 
-Updated: contract v3.67.0
+Updated: contract v3.68.0
