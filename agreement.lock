@@ -17,7 +17,7 @@
   "sections": {
     "absent_input_owners": "dc1bf9aeba73ccf0",
     "adaptive_recovery": "3091ec1dc9d0a93c",
-    "agent_failure_modes": "ae29d0145874ff14",
+    "agent_failure_modes": "bba05bd3665b7b3c",
     "agent_policy": "d593fe9058b6fce0",
     "agent_roles": "59062529286c0008",
     "agent_success_patterns": "ff9428dc3694e5e6",
