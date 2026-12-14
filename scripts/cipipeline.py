@@ -185,6 +185,7 @@ JOBS: tuple[Job, ...] = (
                 "python scripts/cli_test.py --brief-smoke",
                 timeout_s=480,
             ),
+            Step("Test policy mutations", "python scripts/mutants.py scripts/policy_pin_mutants.tsv", timeout_s=480),
             Step("Check CI and the done set name the same gates", "python scripts/cidrift.py check", timeout_s=480),
             UV,
             Step(

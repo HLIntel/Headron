@@ -41,8 +41,10 @@ from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import appended_gates, finish_verify_receipt, policy_of
 from presentation import colors, heading, print_row
-from shardtree import fan_out, pinned
+from shardtree import aggregate, fan_out, pinned
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
+from verifyinputs import gate_dependencies as gate_dependencies
+from verifyinputs import merge_evidence as merge_evidence
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
 # A cap leaves capacity for the gates themselves: more Python launchers than this only contend.
@@ -183,15 +185,13 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
     }
 
 
-def write_evidence(passed: Mapping[str, dict] | Mapping[str | None, dict]) -> None:
+def write_evidence(passed: Mapping[str, dict] | Mapping[str | None, dict], attempted: set[str] | None = None) -> None:
     """The PASS rows, each carrying its proof scope; bounded by the done set, never by runs.
 
     A FAIL never becomes proof, nor does an unkeyed gate (a shim's program has no stable identity).
     """
     rows = {k: r for k, r in passed.items() if k is not None}
-    target = _evidence_path()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    atomicfile.write_text(target, json.dumps({"schema": EVIDENCE_SCHEMA, "rows": rows}, indent=1) + "\n")
+    merge_evidence(_evidence_path(), rows, attempted, EVIDENCE_SCHEMA)
 
 
 SLOT_WAIT_RAN_OUT = "queue wait ran out for the machine slot"
@@ -207,8 +207,8 @@ def _machine_slot(gate: dict, env: dict | None):
     return held
 
 
-def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
-    """Run a gate once per declared shard, ALL AT ONCE (shardtree.py), each under the gate's budget, under ONE slot.
+def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None, workers: int = DEFAULT_JOBS) -> dict:
+    """Run a gate in one slot with a shared deadline and a bounded worker pool.
 
     MEASURED at 3.66.1: planted_suite ran 878.6 s of the 900 s budget as one process; the cap stays. Every shard
     runs; PASS only when every one passed, and each that did not is named. Impact and onboard call run_gate."""
@@ -224,19 +224,19 @@ def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
     isolate = bool(one.get("mutates")) and not os.environ.get("HEADRON_READ_ONLY")
     began = time.monotonic()
 
-    def shard(tree: Path, value: str) -> dict:
-        return run_gate(one, tree, base | {name: value} | (pinned(tree, base) if isolate else {}))
+    deadline = began + one.get("timeout_ms", TIMEOUT * 1000) / 1000
 
-    rows = fan_out(cwd, values, isolate, shard)
-    pairs = list(zip(values, rows, strict=True))
-    said = [f"{name}={v} {r.get('seconds', 0)}s: {x}" for v, r in pairs for x in r.get("self_report") or []]
-    bad = sorted((r["verdict"] != "FAIL", k) for k, (_, r) in enumerate(pairs) if r["verdict"] != "PASS")
-    last = rows[bad[0][1]] if bad else rows[-1]
-    why = "; ".join(f"{name}={values[k]}: {rows[k].get('why')}" for _, k in bad)[:240]
-    total = {key: sum(r.get(key, 0) for r in rows) for key in ("calls", "output_bytes")}
-    each = "at once: " + ", ".join(f"{name}={v} {r.get('seconds', 0)}s" for v, r in pairs)
-    seconds = round(time.monotonic() - began, 1)
-    return last | total | {"seconds": seconds, "self_report": [each, *said], "why": why}
+    def shard(tree: Path, value: str) -> dict:
+        with tempfile.TemporaryDirectory(prefix="headron-home-") as home:
+            child = pinned(tree, base) if isolate else base.copy()
+            child.update({name: value, "HEADRON_HOME": home})
+            remaining = int(1000 * (deadline - time.monotonic()))
+            if remaining <= 0:
+                raise TimeoutError("shard deadline")
+            return run_gate(one | {"timeout_ms": remaining}, tree, child)
+
+    rows = fan_out(cwd, values, isolate, shard, workers, deadline)
+    return _gate_row(gate) | aggregate(name, values, rows, began)
 
 
 def _gate_row(gate: dict) -> dict:
@@ -324,38 +324,6 @@ def _jobs(argv: list[str]) -> int:
     return jobs
 
 
-def gate_dependencies(gates: list[dict]) -> dict[str, tuple[str, ...]]:
-    """Validate the declared gate DAG and return each gate's prerequisite IDs."""
-    ids = [str(gate.get("id") or "") for gate in gates]
-    if not all(ids) or len(ids) != len(set(ids)):
-        raise ValueError("done_set gate ids must be non-empty and unique")
-    known = set(ids)
-    dependencies: dict[str, tuple[str, ...]] = {}
-    for gate in gates:
-        gate_id = str(gate["id"])
-        raw = gate.get("depends_on") or []
-        if not isinstance(raw, list) or not all(isinstance(dep, str) and dep for dep in raw):
-            raise ValueError(f"gate {gate_id!r} depends_on must be a list of non-empty gate ids")
-        if len(raw) != len(set(raw)):
-            raise ValueError(f"gate {gate_id!r} names a prerequisite more than once")
-        absent = set(raw) - known
-        if absent:
-            raise ValueError(f"gate {gate_id!r} depends on undeclared gate {sorted(absent)[0]!r}")
-        if gate_id in raw:
-            raise ValueError(f"gate {gate_id!r} depends on itself")
-        dependencies[gate_id] = tuple(raw)
-    pending = {gate_id: set(deps) for gate_id, deps in dependencies.items()}
-    while pending:
-        ready = {gate_id for gate_id, deps in pending.items() if not deps}
-        if not ready:
-            raise ValueError(f"done_set gate dependency cycle: {', '.join(sorted(pending))}")
-        for gate_id in ready:
-            pending.pop(gate_id)
-        for deps in pending.values():
-            deps.difference_update(ready)
-    return dependencies
-
-
 def run_declared_gates(
     gates: list[dict],
     cwd: Path,
@@ -369,15 +337,8 @@ def run_declared_gates(
     runs alone. A blocked descendant is visible rather than silently omitted from the verdict.
     """
     dependencies = gate_dependencies(gates)
-    rows: dict[int, dict] = {
-        index: completed[str(gate["id"])]
-        for index, gate in enumerate(gates)
-        if completed and str(gate["id"]) in completed
-    }
-    if on_row and completed:
-        for index in sorted(rows):
-            on_row(rows[index])
-    pending = set(range(len(gates))) - set(rows)
+    rows: dict[int, dict] = {}
+    pending = set(range(len(gates)))
     ids = {str(gate["id"]): index for index, gate in enumerate(gates)}
     while pending:
         blocked = [
@@ -419,6 +380,14 @@ def run_declared_gates(
                 for dep in dependencies[str(gates[index]["id"])]
             )
         ]
+        cached = [i for i in ready if completed and str(gates[i]["id"]) in completed]
+        if cached and completed:
+            for i in cached:
+                rows[i] = completed[str(gates[i]["id"])]
+                pending.remove(i)
+                if on_row:
+                    on_row(rows[i])
+            continue
         readers = [index for index in ready if not gates[index].get("mutates")]
         if readers:
             with ThreadPoolExecutor(max_workers=min(jobs, len(readers))) as pool:
@@ -426,7 +395,13 @@ def run_declared_gates(
                 for r_idx, index in enumerate(readers):
                     if r_idx > 0 and jobs > 1:
                         resilience.space(0.008)
-                    fut = pool.submit(run_sharded, gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"))
+                    fut = pool.submit(
+                        run_sharded,
+                        gates[index],
+                        cwd,
+                        _gate_env(f"{index}-{gates[index]['id']}"),
+                        max(1, jobs // len(readers)),
+                    )
                     futures[fut] = index
                 for future in as_completed(futures):
                     index = futures[future]
@@ -438,7 +413,7 @@ def run_declared_gates(
             continue
         if ready:
             index = ready[0]
-            rows[index] = run_sharded(gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"))
+            rows[index] = run_sharded(gates[index], cwd, _gate_env(f"{index}-{gates[index]['id']}"), jobs)
             pending.remove(index)
             if on_row:
                 on_row(rows[index])
@@ -766,6 +741,28 @@ def policy_pin(tree: Path, argv: list[str]) -> dict:
     return _pin(True, f"verification_policy unchanged from base {commit[:12]}", commit, digest, policy)
 
 
+def consumer_pin(tree: Path, argv: list[str]) -> dict:
+    pin = policy_pin(tree, argv)
+    commit = pin["base_commit"]
+    if not commit and not _parse_base(argv):
+        commit = _commit_of(tree, "HEAD")
+    if commit and not (tree / "atlas.yaml").exists() and _git_text(tree, "ls-tree", commit, "--", "atlas.yaml") == "":
+        local = tree / ".atlas.yaml"
+        policy = {
+            "routing": receipt.digest(receipt.json_values(atlas())),
+            "change": _parse_change(argv) or "source_change",
+            "config": receipt.digest(text_of(local)) if local.is_file() else None,
+        }
+        return _pin(
+            True,
+            "consumer routing from installed atlas and local configuration",
+            commit,
+            receipt.digest(policy),
+            policy,
+        )
+    return pin
+
+
 def main(argv: list[str]) -> int:
     overall_start = time.monotonic()
     cpu_start = _cpu_time()
@@ -781,7 +778,7 @@ def main(argv: list[str]) -> int:
     if not is_atlas_checkout(tree_root):
         tree = input_digest(tree_root)
         rows = consumer_rows(tree_root, _parse_base(argv), change_class)
-        pin = policy_pin(tree_root, argv) if need_receipt else None
+        pin = consumer_pin(tree_root, argv) if need_receipt else None
         if pin:
             rows.append(pin["row"])
         if input_digest(tree_root) != tree:
@@ -826,7 +823,7 @@ def main(argv: list[str]) -> int:
         for k, g, r in zip(keys, gates, rows, strict=True)
         if r["verdict"] == "PASS"
     }
-    passed = saved | proven
+    attempted = {str(g["id"]) for g, r in zip(gates, rows, strict=True) if r["verdict"] != "REUSED"}
     measured = any(r["verdict"] != "REUSED" for r in rows)
     spared = round(sum(r.get("seconds") or 0 for r in rows if r["verdict"] == "REUSED"), 1)
     if changed:  # a fact read from the last suite's ledger, never run: the fast loop stays seconds
@@ -856,8 +853,8 @@ def main(argv: list[str]) -> int:
         rows.append(row)
         if on_row:
             on_row(row)
-    elif passed != saved:
-        write_evidence(passed)
+    elif attempted:
+        write_evidence(proven, attempted)
     binding = finish_verify_receipt(receipt_to, push, show, rows, pin, tree, tree_root, changed_paths(tree_root))
     return report(
         rows,

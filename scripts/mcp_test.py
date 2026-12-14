@@ -908,10 +908,13 @@ def _check_mind_key_child_isolation() -> None:
 
 def _check_bad_json_recovery() -> None:
     root = Path(__file__).resolve().parent.parent
-    # The deep array is left UNCLOSED, measured at 3.64.0: a balanced 20000-deep array raises RecursionError on
-    # 3.13.18 but PARSES on 3.14.8 and 3.15.2 (server answers -32600, not -32700). Unclosed, it raises
-    # RecursionError on 3.13 and ValueError on 3.14+, so every version reaches the parse-error arm. Do not rebalance.
     bad = ['{"id":' + "9" * 5000 + "}", "[" * 20000 + "0", '{"jsonrpc":"2.0","id":1,"pad":"' + "a" * (1 << 20) + '"}']
+    bad.append(json.dumps({"jsonrpc": "2.0", "method": "ping", "id": 1, "pad": "界" * 400000}, ensure_ascii=False))
+    bad += [
+        '{"id":1,"method":"ping"}',
+        '{"jsonrpc":"2.0","id":true,"method":"ping"}',
+        '{"jsonrpc":"2.0","id":1,"method":7}',
+    ]
     ping = json.dumps({"jsonrpc": "2.0", "id": 42, "method": "ping"})
     done = subprocess.run(
         [sys.executable, str(root / "scripts" / "headron_mcp.py")],
@@ -924,14 +927,13 @@ def _check_bad_json_recovery() -> None:
         check=False,
     )
     replies = [json.loads(line) for line in done.stdout.splitlines()]
-    if done.returncode != 0 or len(replies) != 4:
+    if done.returncode != 0 or len(replies) != len(bad) + 1:
         raise SystemExit(f"FAIL bad JSON ended the session: rc={done.returncode}, replies={len(replies)}")
-    if (
-        any(reply.get("error", {}).get("code") != -32700 for reply in replies[:2])
-        or replies[2].get("error", {}).get("code") != -32600
+    if any(reply.get("error", {}).get("code") != -32700 for reply in replies[:2]) or any(
+        r.get("error", {}).get("code") != -32600 for r in replies[2:-1]
     ):
         raise SystemExit("FAIL bad or oversized JSON did not return expected error codes")
-    if replies[3].get("id") != 42 or "result" not in replies[3]:
+    if replies[-1].get("id") != 42 or "result" not in replies[-1]:
         raise SystemExit("FAIL valid request after bad JSON did not succeed")
     print("PASS  bad JSON is refused and the next request succeeds")
 

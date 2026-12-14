@@ -34,8 +34,9 @@ from typing import Any
 from urllib.parse import quote
 
 import receiptsign
-from receipt import KIND, canonical, read_receipt, verify_bytes
+from receipt import KIND, MAX_RECEIPT_BYTES, canonical, read_receipt, verify_bytes
 
+MAX_ENVELOPE_BYTES = 4 * ((MAX_RECEIPT_BYTES + 2) // 3) + 65536
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 PREDICATE_TYPE = "https://github.com/HLIntel/Headron/blob/main/docs/SPEC.md"
 DSSE_PAYLOAD_TYPE = "application/vnd.in-toto+json"
@@ -91,10 +92,11 @@ def _location(check_id: str, why: str = "", fallback_paths: tuple[str, ...] = ()
     _, sep, name = check_id.partition(":")
     if sep:
         stem, line_sep, line_no = name.rpartition(":")
-        line = int(line_no) if line_sep and line_no.isdigit() else None
+        line = int(line_no) if line_sep and re.fullmatch(r"[0-9]{1,9}", line_no) else None
         target = stem if line is not None else name
-        loc = _safe_physical_location(target, line)
-        return [loc] if loc else []
+        if ":" not in target and ("/" in target or PurePosixPath(target).suffix):
+            loc = _safe_physical_location(target, line)
+            return [loc] if loc else []
     if why:
         found: list[dict[str, Any]] = []
         seen: set[tuple[str, int | None]] = set()
@@ -127,38 +129,54 @@ def signed_envelope(data: bytes, key: Path) -> tuple[dict[str, Any] | None, list
     sig, reason = receiptsign._ssh_keygen(["sign", "-f", str(key)], pae, ATTESTATION_NAMESPACE)
     if sig is None:
         return None, [f"not signed: {reason}"]
+    # SSHSIG v1 carries the signing public key as its first length-prefixed string.
+    wire = base64.b64decode(b"".join(sig.splitlines()[1:-1]), validate=True)
+    size = int.from_bytes(wire[10:14], "big")
+    if not wire.startswith(b"SSHSIG\x00\x00\x00\x01") or not 0 < size <= len(wire) - 14:
+        return None, ["invalid SSH signature"]
+    keyid = hashlib.sha256(wire[14 : 14 + size]).hexdigest()
     return {
         "payloadType": DSSE_PAYLOAD_TYPE,
         "payload": base64.b64encode(payload).decode("ascii"),
-        "signatures": [{"keyid": hashlib.sha256(sig).hexdigest()[:16], "sig": base64.b64encode(sig).decode("ascii")}],
+        "signatures": [{"keyid": keyid, "sig": base64.b64encode(sig).decode("ascii")}],
     }, []
 
 
 def verify_envelope(envelope_bytes: bytes, signed_by: str, trust: Path, revoked: Path | None = None) -> list[str]:
     """Verify a signed DSSE envelope and the execution receipt inside its Statement predicate."""
     try:
+        if len(envelope_bytes) > MAX_ENVELOPE_BYTES:
+            return ["DSSE envelope exceeds size limit"]
         envelope = json.loads(envelope_bytes)
         payload = base64.b64decode(envelope["payload"], validate=True)
         sigs = envelope["signatures"]
         if envelope.get("payloadType") != DSSE_PAYLOAD_TYPE or not isinstance(sigs, list) or len(sigs) != 1:
             return ["invalid DSSE envelope shape"]
         sig = base64.b64decode(sigs[0]["sig"], validate=True)
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, RecursionError):
         return ["malformed DSSE envelope"]
 
-    with tempfile.NamedTemporaryFile(suffix=".sig") as sig_file:
-        Path(sig_file.name).write_bytes(sig)
+    with tempfile.TemporaryDirectory() as folder:
+        signature = Path(folder) / "statement.sig"
+        signature.write_bytes(sig)
         findings = receiptsign.verify_detached(
-            _dsse_pae(DSSE_PAYLOAD_TYPE, payload), Path(sig_file.name), signed_by, trust, revoked, ATTESTATION_NAMESPACE
+            _dsse_pae(DSSE_PAYLOAD_TYPE, payload), signature, signed_by, trust, revoked, ATTESTATION_NAMESPACE
         )
     if findings:
         return findings
     try:
         stmt = json.loads(payload)
-        if stmt.get("_type") != STATEMENT_TYPE or stmt.get("predicateType") != PREDICATE_TYPE:
+        if (
+            not isinstance(stmt, dict)
+            or stmt.get("_type") != STATEMENT_TYPE
+            or stmt.get("predicateType") != PREDICATE_TYPE
+        ):
             return ["envelope payload is not a Headron in-toto Statement"]
-        return verify_bytes(canonical(stmt["predicate"]))
-    except (KeyError, TypeError, ValueError):
+        expected, findings = statement(canonical(stmt["predicate"]))
+        if expected is None:
+            return findings
+        return [] if stmt.get("subject") == expected["subject"] else ["statement subject differs from receipt"]
+    except (KeyError, TypeError, ValueError, RecursionError):
         return ["malformed in-toto Statement in envelope"]
 
 
@@ -208,7 +226,8 @@ def main(argv: list[str]) -> int:
             print(USAGE, file=sys.stderr)
             return 2
         try:
-            env_findings = verify_envelope(read_receipt(Path(argv[1])), argv[3], Path(argv[5]), revoked)
+            with Path(argv[1]).open("rb") as stream:
+                env_findings = verify_envelope(stream.read(MAX_ENVELOPE_BYTES + 1), argv[3], Path(argv[5]), revoked)
         except OSError:
             print("FAIL  cannot read envelope", file=sys.stderr)
             return 1

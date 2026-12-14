@@ -183,6 +183,9 @@ def dependency_pruning_case(module: ModuleType | SimpleNamespace) -> None:
     verify.run_gate = planted
     try:
         resumed = verify.run_declared_gates(gates, Path.cwd(), jobs=2, completed=reused)
+        stale = {"dependent": {"id": "dependent", "verdict": "REUSED"}}
+        if verify.run_declared_gates(gates, Path.cwd(), 2, stale)[1]["verdict"] != "NOT RUN":
+            raise SystemExit("FAIL cached descendant bypassed failed prerequisite")
     finally:
         verify.run_gate = real
     if next(row for row in resumed if row["id"] == "dependent")["verdict"] != "PASS":
@@ -442,7 +445,10 @@ def landing_scoped_proof_case(module: ModuleType | SimpleNamespace) -> None:
             source.write_text("changed", encoding="utf-8")
             if verify.reuse_evidence([gate], verify._digest(root, names), root):
                 raise SystemExit("FAIL scoped proof survived a changed input")
-            verify.write_evidence({key: row | {"verdict": "FAIL"}})
+            verify.write_evidence({"other": {"id": "other", "verdict": "PASS"}}, {"other"})
+            if key not in verify.reuse_evidence([gate], tree, root, scoped=False):
+                raise SystemExit("FAIL independent cache update lost a prior measurement")
+            verify.write_evidence({}, {gate["id"]})
             if verify.reuse_evidence([gate], tree, root, scoped=False):
                 raise SystemExit("FAIL landing accepted a failed measurement")
         finally:

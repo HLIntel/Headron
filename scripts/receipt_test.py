@@ -327,6 +327,7 @@ def _consumer_binding_case(verify: ModuleType, top: Path, repo: Path, base: str)
     exported = json.loads(receipt_file.read_text())
     ok = (
         code == 0
+        and not verify.receipt.verify_bytes(receipt_file.read_bytes())
         and binding.get("base") == exported["base_commit"]
         and binding.get("policy_digest") == exported["policy"]["digest"]
         and binding.get("input_digest") == exported["input_digest"]
@@ -561,14 +562,11 @@ def run(module: ModuleType) -> None:
     schema = json.loads((ROOT / "tools" / "receipt.schema.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="headron-receipt-") as tmp:
         top = Path(tmp)
-        edited_repo = top / "edited"
-        edited_repo.mkdir()
+        (edited_repo := top / "edited").mkdir()
         edited_base = _policy_repo(edited_repo, EDITED_ATLAS)
-        same_repo = top / "same"
-        same_repo.mkdir()
+        (same_repo := top / "same").mkdir()
         same_base = _policy_repo(same_repo, BASE_ATLAS)
-        removed_repo = top / "removed"
-        removed_repo.mkdir()
+        (removed_repo := top / "removed").mkdir()
         removed_base = _policy_repo(removed_repo, None)
         (nogit := top / "nogit").mkdir()
         (nogit / "atlas.yaml").write_text(BASE_ATLAS)
@@ -638,6 +636,7 @@ def run(module: ModuleType) -> None:
         ]
         cases = [
             _consumer_binding_case(verify, top, same_repo, same_base),
+            _consumer_binding_case(verify, top, removed_repo, "HEAD"),
             _verdict_case(verify, receipt, module),
             _chat_fields_case(receipt, same_base, same["digest"], _refused),
             _upload_case(receipt),
