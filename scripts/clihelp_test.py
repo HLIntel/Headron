@@ -101,12 +101,12 @@ def verify_flags_case(module: ModuleType) -> None:
 def entry_surface_cases(module: ModuleType) -> None:
     """A step that names no real command or flag fails, in a shell fence, in a span and in the text init writes."""
     for where, find, replace, name in (
-        ("README.md", "headron proof <file>", "headron proove <file>", "a dead command in a README fence FAILS"),
+        ("README.md", "headron init --dry-run", "headron innit --dry-run", "a dead command in a README fence FAILS"),
         ("scripts/onboard.py", "Then `headron proof", "Then `headron proove", "a dead command in init's text FAILS"),
         (
             "README.md",
-            "`headron verify --changed`",
-            "`headron verify --changedd`",
+            "`headron init --no-wiring`",
+            "`headron init --no-wiringg`",
             "a dead flag in a README span FAILS",
         ),
         (
