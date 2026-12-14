@@ -768,7 +768,7 @@ def main(argv: list[str]) -> int:
     cpu_start = _cpu_time()
     tree_root = target_tree()
     receipt_to = _receipt_path(argv)
-    if "--push" in argv:
+    if any(arg == "--push" or arg.startswith("--push=") for arg in argv):
         raise SystemExit("verify: hosted uploads retired. Use --receipt verify.json and open it in Evidence.")
     need_receipt = receipt_to is not None
     show = not {"--json", "--line", "--quiet"}.intersection(argv)
