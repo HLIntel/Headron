@@ -19,9 +19,11 @@ from types import ModuleType
 from typing import Any, cast
 
 import atlas
+import atomicfile
+import impact
 import packmanifest
 
-LEDGER = "headron-edges.json"  # the last full suite's EDGES, in this clone's git dir
+LEDGER = "headron-edges.json"  # the last full suite's EDGES, in this clone's COMMON git dir
 EDGES: dict[str, list[str]] = {}  # case name -> every enforcer it declared and tripped
 # Enforcers no planted case names: none. A new enforcer arrives with the case naming it.
 UNNAMED_ENFORCER_CEILING = 0
@@ -144,29 +146,38 @@ def coverage(cases: int) -> None:
         f"edges ({shard}): {len(EDGES)} of {cases} cases name the enforcer they trip; "
         f"{len(unnamed)} of {len(roster)} enforcers are named by none"
     )
-    from safeedit import _git_path  # noqa: PLC0415
-
     # LOCAL, never tracked: a derived artefact; `verify --changed` reads it to name a touched enforcer's cases
     # Bounded storage: cap the ledger size to prevent unbounded growth
-    # A SHARD MERGES INTO THE LEDGER, never replaces it: verify runs the shards one after another in this clone,
-    # and a ledger holding only the last shard's cases made `verify --changed` fail an enforcer the others name.
-    # A deleted case's entry stays until the next whole-suite run rewrites the ledger.
-    ledger = _git_path(LEDGER)
-    try:
-        held = json.loads(ledger.read_text(encoding="utf-8")) if shard != "all" and ledger.is_file() else {}
-    except ValueError:  # a damaged ledger is a cache: this shard's cases rewrite it
-        held = {}
-    payload = json.dumps(held | EDGES, indent=1, sort_keys=True)
-    if len(payload.encode("utf-8")) > MAX_LEDGER_BYTES:
-        # Prune to keep only the most recent cases (by insertion order, keep last N)
-        max_cases = MAX_LEDGER_BYTES // 100  # rough estimate: 100 bytes per case entry
-        pruned = dict(list((held | EDGES).items())[-max_cases:])
-        payload = json.dumps(pruned, indent=1, sort_keys=True)
-    ledger.write_text(payload, encoding="utf-8")
+    # A SHARD MERGES INTO THE LEDGER, never replaces it: a ledger holding only the last shard's cases made
+    # `verify --changed` fail an enforcer the others name. A deleted case's entry stays until the next
+    # whole-suite run rewrites the ledger.
+    absorb(ledger_path(), EDGES, replace=shard == "all")
     # A SHARD SEES ONLY ITS OWN CASES, so its unnamed list is not the suite's and judging it would fail a healthy
     # half. CI's edge-coverage job judges the union of the shard ledgers with `--merge` below.
     if shard == "all":
         judge_ceiling(unnamed)
+
+
+def ledger_path(cwd: Path = Path(__file__).resolve().parent) -> Path:
+    """The ledger, in the clone's COMMON git dir like impact.py's map: verify runs a mutating gate's shards at
+    once, each in a throwaway worktree, and rows written to that worktree's own git dir died with it."""
+    return impact.common_path(LEDGER, cwd)
+
+
+def absorb(ledger: Path, rows: dict, replace: bool = False) -> None:
+    """Merge case rows into a ledger, under its lock: verify runs a gate's shards AT ONCE, read-only ones in
+    this clone and mutating ones each in a worktree of it, all writing this one ledger."""
+    with atomicfile.locked(ledger.with_name(ledger.name + ".lock"), timeout=60):
+        try:
+            held = {} if replace or not ledger.is_file() else json.loads(ledger.read_text(encoding="utf-8"))
+        except ValueError:  # a damaged ledger is a cache: these rows rewrite it
+            held = {}
+        payload = json.dumps(held | rows, indent=1, sort_keys=True)
+        if len(payload.encode("utf-8")) > MAX_LEDGER_BYTES:
+            # Prune to keep only the most recent cases (by insertion order, keep last N)
+            max_cases = MAX_LEDGER_BYTES // 100  # rough estimate: 100 bytes per case entry
+            payload = json.dumps(dict(list((held | rows).items())[-max_cases:]), indent=1, sort_keys=True)
+        atomicfile.write_text(ledger, payload)
 
 
 def merge_coverage(paths: list[str]) -> None:
@@ -271,10 +282,9 @@ def changed_row(
 ) -> dict:
     """`verify --changed`: every enforcer whose BODY this diff touched, and the planted cases naming it. A
     touched enforcer no case names FAILS, so edge coverage rises where code moves. No ledger is NOT RUN."""
-    from safeedit import _git_path  # noqa: PLC0415
 
     row = {"id": "edges:changed", "argv": ["python", "scripts/atlas_test.py"], "mutates": False}
-    ledger = ledger or _git_path(LEDGER)  # a planted case passes its own: the real one is never overwritten
+    ledger = ledger or ledger_path()  # a planted case passes its own: the real one is never overwritten
     if not ledger.is_file():
         return row | {"verdict": "NOT RUN", "why": "no edge ledger: run the planted suite once in this clone"}
     counts: dict[str, int] = {}

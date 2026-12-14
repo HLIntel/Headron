@@ -269,7 +269,7 @@ JOBS: tuple[Job, ...] = (
             ),
             Step(
                 "Keep this shard's edge ledger",
-                'cp "$(git rev-parse --git-path headron-edges.json)" "$HEADRON_CI_ARTIFACTS/edges-${HEADRON_CI_SHARD}.json"',
+                'cp "$(git rev-parse --path-format=absolute --git-common-dir)/headron-edges.json" "$HEADRON_CI_ARTIFACTS/edges-${HEADRON_CI_SHARD}.json"',
                 timeout_s=840,
                 why=(
                     "THIS SHARD'S EDGE LEDGER, for the edge-coverage job. A shard sees only its own cases, so the "
