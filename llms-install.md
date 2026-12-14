@@ -35,6 +35,30 @@ with the path of an existing source file to confirm the server can resolve its
 language pack. Use `list_file_gates` to plan verification. Its planned record carries exit
 code 2 until checks run. Run the checks in the CLI to produce verification evidence.
 
+## Clients
+
+<a href="https://insiders.vscode.dev/redirect/mcp/install?name=headron&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22headron-software%22%5D%7D"><img src="https://img.shields.io/badge/VS_Code-Install-0098FF" alt="Install in VS Code"></a>
+<a href="https://cursor.com/en/install-mcp?name=headron&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJoZWFkcm9uLXNvZnR3YXJlIl19"><img src="https://img.shields.io/badge/Cursor-Install-000000" alt="Install in Cursor"></a>
+
+```bash
+# Claude Code
+claude mcp add headron -- uvx headron-software
+# Gemini CLI (reads gemini-extension.json; needs the installed CLI below)
+gemini extensions install https://github.com/HLIntel/Headron
+```
+
+Claude Code plugin, with the `headron` skill and advisory hooks besides the MCP tools:
+`/plugin marketplace add HLIntel/Headron`, then `/plugin install headron@headron`.
+Windsurf, Cline, Zed and Claude Desktop take the JSON above.
+
+The read-only tools:
+
+- **File:** `brief_file` · `route_context` · `list_file_gates` · `get_file_gate` · `plan_file_steps`
+- **Changes:** `classify_changed_files` · `plan_changed_files` · `recommend_agent`
+- **Search:** `search_code` · `search_failures` · `search_practices`
+- **Sources:** `search_sources` · `fetch_source` · `read_source`
+- **Evidence:** `list_receipts` · `get_health` · `headron`
+
 ## Hosted endpoint (no install)
 
 Connect to https://headron.tech/mcp using Streamable HTTP. Use `tools/list` to

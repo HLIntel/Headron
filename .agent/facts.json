@@ -92,7 +92,7 @@
     "invariants": 53,
     "languages": 40,
     "lazy_docs": 176,
-    "lazy_kib": 813,
+    "lazy_kib": 814,
     "pair_checks": 9,
     "pairs": 360,
     "pairs_absent": 250,
@@ -108,7 +108,7 @@
     "tool_entries": 385,
     "tool_manifests": 40,
     "version": "3.67.0",
-    "version_sites": 10
+    "version_sites": 11
   },
   "schema": 1
 }
