@@ -159,7 +159,7 @@ def _ledgers_home() -> None:
         raise SystemExit(f"FAIL shards at once lost {len(lost)} edge row(s): {lost[:5]}")
 
 
-def _worktrees(root: object) -> str:
+def _worktrees(root: Path) -> str:
     """Every worktree path git lists, resolved, as one text to search."""
     git = ["git", "worktree", "list", "--porcelain"]
     out = subprocess.run(git, cwd=root, capture_output=True, text=True, check=True, timeout=600).stdout
