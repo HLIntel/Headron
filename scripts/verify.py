@@ -433,7 +433,7 @@ def changed_gates(change_class: str = "source_change") -> list[dict]:
     """The fast loop (3.20.0): each CHANGED file's own gates, plus the contract — seconds, not minutes, so it
     runs after every edit instead of once at the end, when a wrong turn is already several edits deep."""
     from agentpolicy import required_gates  # noqa: PLC0415
-    from gateplace import gate_record  # noqa: PLC0415
+    from gateplace import gate_record, own_test  # noqa: PLC0415
 
     files = [f for f in changed_paths(ROOT) if (ROOT / f).is_file()]
     policy = atlas().get("verification_policy") or {}
@@ -443,10 +443,13 @@ def changed_gates(change_class: str = "source_change") -> list[dict]:
     if lint and py:  # the done set's own linter, narrowed from the tree to the changed files
         # --force-exclude: named files would otherwise bypass the configured excludes the tree-wide run honours
         rows.append({"id": "lint:changed", "argv": [*lint[:-1], "--force-exclude", *py], "mutates": False})
+    seen: set[tuple[str, ...]] = set()  # a file and its own test both changed: that test runs once
     for path in files:
         for gate in (g for g in required_gates({"change_class": change_class}) if g in (policy.get("fast_loop") or [])):
             argv = gate_record(path, gate).get("argv") or []
-            if argv and argv[-1] == path:  # per-file only: a whole-suite runner belongs to the full verify
+            # per-file only: the file itself or its own test; a whole-suite runner belongs to the full verify
+            if argv and argv[-1] in {path, own_test(path)} and tuple(argv) not in seen:
+                seen.add(tuple(argv))
                 rows.append({"id": f"{gate}:{path}", "argv": argv, "mutates": False})
     return rows
 
