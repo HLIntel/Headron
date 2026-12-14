@@ -54,15 +54,20 @@ _MON: Any = getattr(sys, "monitoring", None)
 
 def store_path() -> Path:
     """The map, in the clone's COMMON git dir: hash-keyed, so every worktree may read and refresh it."""
+    return common_path(STORE)
+
+
+def common_path(name: str, cwd: Path = ROOT) -> Path:
+    """`name` in the clone's COMMON git dir, which every worktree of it shares (verify's shard trees too)."""
     where = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=ROOT,
+        cwd=cwd,
         capture_output=True,
         text=True,
         check=False,
         timeout=600,
     ).stdout.strip()
-    return Path(where) / STORE
+    return Path(where) / name
 
 
 def _note(path: str) -> None:
@@ -219,30 +224,32 @@ def save(store: Path | None = None) -> int:
     if not _RECORDS:
         return 0
     path = store or store_path()
-    data = load(path) or {"schema": SCHEMA, "groups": {}}
-    from atlascore import ls_files  # noqa: PLC0415
+    # LOCKED: the map is in the COMMON git dir, and verify runs a gate's shards at once, each worktree saving.
+    with atomicfile.locked(path.with_name(path.name + ".lock"), timeout=120):
+        data = load(path) or {"schema": SCHEMA, "groups": {}}
+        from atlascore import ls_files  # noqa: PLC0415
 
-    known = set(ls_files(ROOT, flags=("-co", "--exclude-standard")))  # tracked or addable: never .git or bytecode
-    live = set(groups())  # only keep groups that still exist in PLANTED_GROUPS
-    for name, rec in _RECORDS.items():
-        if rec is None:
-            data["groups"].pop(name, None)
-        else:
-            deps = {p: digest(p) for p in rec["deps"] if p in known}
-            data["groups"][name] = {"deps": deps, "secs": rec["secs"]}
-    # A damaged record cannot be packed or justify skipping a future run.
-    for name, rec in list(data["groups"].items()):
-        if name not in live or not valid_record(rec):
-            data["groups"].pop(name, None)
-    # Bounded storage: if over cap, drop the cheapest groups to re-run (by secs, ascending) until under
-    payload = _payload(data)
-    if len(payload) > MAX_STORE_BYTES:
-        ordered = sorted(data["groups"].items(), key=lambda item: item[1].get("secs", 0))
-        while len(payload) > MAX_STORE_BYTES and ordered:
-            cheapest, _ = ordered.pop(0)
-            data["groups"].pop(cheapest, None)
-            payload = _payload(data)
-    atomicfile.write_bytes(path, payload)
+        known = set(ls_files(ROOT, flags=("-co", "--exclude-standard")))  # tracked or addable: never .git or bytecode
+        live = set(groups())  # only keep groups that still exist in PLANTED_GROUPS
+        for name, rec in _RECORDS.items():
+            if rec is None:
+                data["groups"].pop(name, None)
+            else:
+                deps = {p: digest(p) for p in rec["deps"] if p in known}
+                data["groups"][name] = {"deps": deps, "secs": rec["secs"]}
+        # A damaged record cannot be packed or justify skipping a future run.
+        for name, rec in list(data["groups"].items()):
+            if name not in live or not valid_record(rec):
+                data["groups"].pop(name, None)
+        # Bounded storage: if over cap, drop the cheapest groups to re-run (by secs, ascending) until under
+        payload = _payload(data)
+        if len(payload) > MAX_STORE_BYTES:
+            ordered = sorted(data["groups"].items(), key=lambda item: item[1].get("secs", 0))
+            while len(payload) > MAX_STORE_BYTES and ordered:
+                cheapest, _ = ordered.pop(0)
+                data["groups"].pop(cheapest, None)
+                payload = _payload(data)
+        atomicfile.write_bytes(path, payload)
     count = len(_RECORDS)
     _RECORDS.clear()
     return count

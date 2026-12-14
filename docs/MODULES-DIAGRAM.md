@@ -8,7 +8,7 @@
 ```mermaid
 flowchart LR
   m_agentpolicy["agentpolicy (33)"]
-  m_atomicfile["atomicfile (17)"]
+  m_atomicfile["atomicfile (18)"]
   m_commands["commands (8)"]
   m_contextcost["contextcost (9)"]
   m_dirscope["dirscope (16)"]
@@ -18,7 +18,7 @@ flowchart LR
   m_packmanifest["packmanifest (8)"]
   m_receipt["receipt (11)"]
   m_resilience["resilience (10)"]
-  m_safeedit["safeedit (9)"]
+  m_safeedit["safeedit (8)"]
   m_agentpolicy --> m_dirscope
   m_agentpolicy --> m_headronlang
   m_agentpolicy --> m_packmanifest

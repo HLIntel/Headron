@@ -3,12 +3,17 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import ModuleType
+
+import edges
+import shardtree
 
 
 def timeout_case(module: ModuleType) -> None:
@@ -76,6 +81,7 @@ def shard_case(module: ModuleType) -> None:
     if failed["verdict"] != "FAIL" or not failed["why"].startswith("S=b:") or "S=c:" not in failed["why"]:
         raise SystemExit(f"FAIL every failing shard was not run and named: {failed!r}")
     _isolated_shards(verify)
+    _ledgers_home()
     if verify.gate_key({"id": "t", "argv": pick}) == verify.gate_key({"id": "t", "argv": pick, "shards": {"S": ["a"]}}):
         raise SystemExit("FAIL a sharded gate shared its reuse key with the whole run")
     bad = ({"S": ["a"]}, {"S": ["a", "a"]}, {"s": ["a", "b"]}, {"S": ["a"], "T": ["b"]}, ["a", "b"], {"S": "ab"})
@@ -127,6 +133,30 @@ def _isolated_shards(verify: ModuleType) -> None:
         raise SystemExit(
             f"FAIL mutating shards shared the tree, missed its edits or left worktrees: {apart!r} {left} {ran} {stayed}"
         )
+
+
+def _ledgers_home() -> None:
+    """Shards at once must not lose rows: edges written in a shard's worktree come home, and writers race safely."""
+    repo = Path(tempfile.mkdtemp(prefix="shard-home-"))
+    try:
+        ident = ["-c", "user.name=t", "-c", "user.email=", "-c", "commit.gpgsign=false"]
+        for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
+            subprocess.run(["git", *ident, *args], cwd=repo, capture_output=True, check=True, timeout=600)
+        trees = shardtree.shard_trees(repo, 2)
+        try:
+            for n, tree in enumerate(trees):
+                edges.absorb(edges.ledger_path(tree), {f"case-{n}": ["e"]})
+        finally:
+            shardtree.drop_trees(repo, trees)
+        home = edges.ledger_path(repo)
+        with ThreadPoolExecutor(max_workers=8) as pool:  # read-only shards share one clone's ledger
+            list(pool.map(lambda k: edges.absorb(home, {f"race-{k}": ["e"]}), range(200)))
+        rows = json.loads(home.read_text(encoding="utf-8"))
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+    lost = sorted({"case-0", "case-1", *(f"race-{k}" for k in range(200))} - set(rows))
+    if lost:
+        raise SystemExit(f"FAIL shards at once lost {len(lost)} edge row(s): {lost[:5]}")
 
 
 def _worktrees(root: object) -> str:
