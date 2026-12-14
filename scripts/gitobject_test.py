@@ -479,7 +479,12 @@ def run(module: ModuleType | None) -> None:
             tempfile.TemporaryDirectory(prefix="gitobject-") as directory,
             mock.patch.dict(os.environ, CLEAN_ENV, clear=True),
         ):
-            case(Path(directory).resolve())
+            try:
+                case(Path(directory).resolve())
+            except SystemExit:
+                raise
+            except Exception as exc:
+                raise SystemExit(f"FAIL {case.__name__}: {type(exc).__name__}: {exc}") from exc
     if module is None:
         return
     # The enforcer's edge: the invariant itself refuses a real scanned file, not only callshape on a planted tree.

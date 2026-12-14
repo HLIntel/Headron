@@ -235,15 +235,24 @@ def test_cli_verification() -> None:
         tpath = tf.name
 
     try:
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "receipt.py"), "verify", tpath],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
+        cli = [sys.executable, str(ROOT / "scripts" / "receipt.py"), "verify", tpath]
+        proc = subprocess.run(cli, capture_output=True, text=True, check=False, timeout=60)
         assert proc.returncode == 0, f"receipt verify exited {proc.returncode}: {proc.stderr}"
         assert "computation cli.test v1  status ok" in proc.stdout
+        assert (
+            subprocess.run(
+                [*cli, "--expect-id", comp["receipt_id"], "--expect-verdict", "PASS"], check=False, timeout=60
+            ).returncode
+            == 0
+        )
+        assert (
+            subprocess.run([*cli, "--expect-verdict", "FAIL"], capture_output=True, check=False, timeout=60).returncode
+            == 1
+        )
+        assert (
+            subprocess.run([*cli, "--expect-id", "0" * 64], capture_output=True, check=False, timeout=60).returncode
+            == 1
+        )
     finally:
         Path(tpath).unlink(missing_ok=True)
 

@@ -1,4 +1,4 @@
-version: 3.66.1
+version: 3.67.0
 
 # WHO OWNS THIS TREE, DECLARED ONCE SO A RENAME IS ONE LINE RATHER THAN A SWEEP.
 #
@@ -369,13 +369,13 @@ instrument_roster:
     gitobject.py: 'Git object identity in-process, the one owner of an object id''s shape; gitobject_test.py compares every name with real git, in both formats'
     gitobject_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     claude_hook_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
-    atomicfile_mutants.tsv: 'planted faults for atomicfile; the mutation runner reads them, nothing runs them'
-    callshape_mutants.tsv: 'planted faults for callshape; the mutation runner reads them, nothing runs them'
-    gitobject_mutants.tsv: 'planted faults for gitobject; the mutation runner reads them, nothing runs them'
-    crosscache_mutants.tsv: 'planted faults for the execution cache''s hit, read, prune and stat paths; the mutation runner reads them, nothing runs them'
-    claude_hook_mutants.tsv: 'planted faults for the hook payload read; the mutation runner reads them, nothing runs them'
-    callshape_oid_mutants.tsv: 'planted faults for the object-id guard; the mutation runner reads them, nothing runs them'
-    receipt_oid_mutants.tsv: 'planted faults for the object id shape receipt.py spells itself; the mutation runner reads them, nothing runs them'
+    atomicfile_mutants.tsv: 'planted faults for atomicfile; executed systematically by scripts/mutants.py --all'
+    callshape_mutants.tsv: 'planted faults for callshape; executed systematically by scripts/mutants.py --all'
+    gitobject_mutants.tsv: 'planted faults for gitobject; executed systematically by scripts/mutants.py --all'
+    crosscache_mutants.tsv: 'planted faults for the execution cache''s hit, read, prune and stat paths; executed systematically by scripts/mutants.py --all'
+    claude_hook_mutants.tsv: 'planted faults for the hook payload read; executed systematically by scripts/mutants.py --all'
+    callshape_oid_mutants.tsv: 'planted faults for the object-id guard; executed systematically by scripts/mutants.py --all'
+    receipt_oid_mutants.tsv: 'planted faults for the object id shape receipt.py spells itself; executed systematically by scripts/mutants.py --all'
     receipt_conformance_mutants.tsv: 'planted faults for the receipt verifier''s parse, shape, digest and verdict checks; mutants.py runs them against receipt_conformance_test.py, and mutants_test.py requires every row killed'
     mutants.py: 'the mutation runner: plants each *_mutants.tsv row into a copy of its target, after a control that passed, and counts a kill only by a named failure; its proof is mutants_test.py'
     mutants_test.py: 'a case module that receipt_conformance_test.py runs without a case row; its proof and limits are mutants''s'
@@ -2000,6 +2000,7 @@ verification_policy:
   # `invariants` depends on `contract`: invariants are declared in atlas.yaml; if the contract
   # check fails, the invariant check would fail on the same broken declarations.
   - {id: invariants, argv: [python, scripts/atlas.py, invariants], mutates: false, machine_dependent: false, depends_on: [contract], env: [HEADRON_PRIVATE_TERMS]}
+  - {id: mutants, argv: [python, scripts/mutants.py, --all], mutates: false, machine_dependent: false, depends_on: [contract]}
   # THE PYTEST CASES FOR ARTIFACTS, RUN BY A PINNED PYTEST (trim-assets). They need a `tmp_path` fixture, so
   # bare `python` cannot call them; `uvx` fetches the pinned runner, so a machine without uv or network reports NOT RUN.
   - {id: artifacts_tests, argv: [uvx, --from, 'pytest==8.3.5', --with-requirements, scripts/requirements.lock.txt, pytest, -q, -p, no:cacheprovider, scripts/artifacts_test.py, scripts/datakit_test.py, scripts/formula_test.py], mutates: false, machine_dependent: true, depends_on: [contract],
@@ -5711,9 +5712,9 @@ agent_policy:
     fields:
       field_refused: {shape: null, control: null, command: null}
       field_gate_refused: {gate: null, route: routes, state: null}
-      field_verify: {exit: null, tally: null, failed: null, not_run: null, input_digest: null,
-                     receipt_id: null, planted_suite: null, cpu_seconds: null, full: null,
-                     wall_seconds: null, spared_seconds: null, ran_seconds: null,
+      field_verify: {exit: null, tally: null, failed: null, not_run: null, not_run_reasons: null,
+                     input_digest: null, receipt_id: null, planted_suite: null, cpu_seconds: null,
+                     full: null, wall_seconds: null, spared_seconds: null, ran_seconds: null,
                      duplicate_checks_avoided: null}
       field_lesson: {route: routes, failures: null}
       field_landed: {armed: [true, false], result_code: null, attempts: null, reason: land_reasons,
@@ -6482,7 +6483,6 @@ orphan_exemptions:
   capability_catalog.is_valid_capability: 'validation helper for permanent capability IDs (100..500); called on demand or via tests'
   help_redact.redact_record: 'nested credential redaction for structured objects; called by Help or tests'
   help_provenance.verify_provenance: 'verification helper for cached provenance records; called by Help verification or tests'
-  scripts/mutants.py: 'the mutation runner: run on demand against a *_mutants.tsv table, and by mutants_test.py in the planted suite'
 
 issue_route_terms: [atlas, binary_artifact, compatibility, context7, database, dbhub, dependencies, dependency_scan, environment, extension, fuzz, generated_artifact, github, http, integration_test, issue_labels, language_debugger, language_lane, links, manifest, merge, migration, module_size, mutation_test, orphans, ownership, payload_size, playwright, polyglot, property_test, query_plan, regression, routes, runtime_debugger, schema, semgrep, serena, task_profile, topic_branch, transaction, versions, webhook, worktree]
 

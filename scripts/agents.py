@@ -199,6 +199,11 @@ def field_refusal(kind: str, body: dict) -> None:
 def record_verify(
     rows: list[dict], code: int, tally: dict, binding: dict, telemetry: dict, failed: list[str], full: bool
 ) -> None:
+    reasons: dict[str, int] = {}
+    for row in rows:
+        if row.get("verdict") in ("NOT RUN", "SKIP"):
+            reason = str(row.get("reason_code") or "other")
+            reasons[reason] = reasons.get(reason, 0) + 1
     field(
         "field_verify",
         {
@@ -206,6 +211,7 @@ def record_verify(
             "tally": tally,
             "failed": failed,
             "not_run": [r["id"] for r in rows if r.get("verdict") in ("NOT RUN", "SKIP")],
+            **({"not_run_reasons": reasons} if reasons else {}),
             "input_digest": binding.get("input_digest"),
             "receipt_id": binding.get("receipt_id"),
             "full": full,

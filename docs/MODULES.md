@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-175 modules and 542 imports between them, read from the source; 99 test modules are left out of the rows. `atlascore` is left out of the imports column, because 118 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 79 rows are the modules at least 2 others use; the other 96, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+175 modules and 543 imports between them, read from the source; 99 test modules are left out of the rows. `atlascore` is left out of the imports column, because 118 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 79 rows are the modules at least 2 others use; the other 96, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -29,6 +29,7 @@
 | [decide](../scripts/decide.py) | Compiled decision table engine — the System… | 5 |  | [decide_test](../scripts/decide_test.py), [reflex_test](../scripts/reflex_test.py) |
 | [localtools](../scripts/localtools.py) | The tool a project installed for itself,… | 5 |  | [localtools_test](../scripts/localtools_test.py) |
 | [obligations](../scripts/obligations.py) | Task Obligation Ledger: a task's… | 5 | agentpolicy, gateplace, headronlang | [microprogram_test](../scripts/microprogram_test.py), [receiptsign_test](../scripts/receiptsign_test.py) +1 |
+| [receiptsign](../scripts/receiptsign.py) | Who wrote a receipt: a detached SSH… | 5 | atomicfile, receipt | [githubapp_test](../scripts/githubapp_test.py), [receiptsign_test](../scripts/receiptsign_test.py) |
 | [agents](../scripts/agents.py) | Which agent sessions are live on this… | 4 | agentaudit, atomicfile, fieldstats, runtime | [agents_test](../scripts/agents_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +2 |
 | [calculation](../scripts/calculation.py) | Shared result and refusal contract for… | 4 | computation_contract, effects, microresult, receipt | [computation_receipt_test](../scripts/computation_receipt_test.py) |
 | [consumergates](../scripts/consumergates.py) | Consumer gate discovery, shared by landing… | 4 | consumerimpact, verifyinputs | [consumer_test](../scripts/consumer_test.py) |
@@ -38,7 +39,6 @@
 | [microresult](../scripts/microresult.py) | The answer every microprogram step gives:… | 4 |  | [cilocal_test](../scripts/cilocal_test.py) |
 | [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 4 | receipt, resilience | [mcp_apps_test](../scripts/mcp_apps_test.py), [mind_action_test](../scripts/mind_action_test.py) +1 |
 | [polyglot_boundary](../scripts/polyglot_boundary.py) | Discover contract artifacts without… | 4 |  | [polyglot_test](../scripts/polyglot_test.py) |
-| [receiptsign](../scripts/receiptsign.py) | Who wrote a receipt: a detached SSH… | 4 | atomicfile, receipt | [githubapp_test](../scripts/githubapp_test.py), [receiptsign_test](../scripts/receiptsign_test.py) |
 | [verify](../scripts/verify.py) | Run the declared checks and return a verdict… | 4 | agentpolicy, agents, atomicfile, branchstate, consumergates, dirscope, edges, gateplace, impact, localtools, mind_verifier, presentation, receipt, refusal, resilience, runtime, safeedit, upstream, verifyinputs | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +11 |
 | [agenteffects](../scripts/agenteffects.py) | Effects: what a task may DO, as a kind… | 3 | agentpolicy | [agent_test](../scripts/agent_test.py) |
 | [agreement](../scripts/agreement.py) | The agreement graph: which file implements… | 3 | atlasinv, commands, mcp_tools | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |

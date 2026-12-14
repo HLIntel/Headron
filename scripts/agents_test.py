@@ -602,9 +602,13 @@ def _costs(agents: ModuleType) -> None:
         recent, costs = report["verify_recent_planted_suite"], report["verify_task_costs"]
         assert recent["executed"] == 2 and recent["failure_rate"] == 0.5 and recent["window"] == 4
         assert costs["wall_seconds"] == {"tasks": 1, "mean": 12} and costs["cpu_seconds"]["mean"] is None
+        assert report["intact_events"] == 5 and report["compromised_events"] == 0
+        assert report["events_with_task"] == 5 and report["task_correlation_rate"] == 1.0
         stream.write_bytes(stream.read_bytes().replace(b'"PASS"', b'"FAIL"', 1))
         broken = agents.field_summary([stream])
         assert broken["broken_chains"] == 1 and broken["verify_intact_stream_runs"] == 0
+        assert broken["intact_events"] == 0 and broken["compromised_events"] == 5
+        assert broken["compromised_verify_runs"] == 3
         assert broken["verify_recent_planted_suite"]["failure_rate"] is None
         assert broken["verify_task_costs"]["verified"] == 0
 

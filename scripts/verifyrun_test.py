@@ -319,7 +319,7 @@ def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
     print("  ok    resume requires current passing verification")
 
 
-def _assert_reuse_isolation(verify, gate: dict, store: Path) -> None:
+def _assert_reuse_isolation(verify: ModuleType, gate: dict, store: Path) -> None:
     key, scope = verify.gate_key(gate), verify.proof_scope(gate, "tree")
     for malformed in ([], {"schema": verify.EVIDENCE_SCHEMA, "rows": {key: None}}):
         store.write_text(json.dumps(malformed))
@@ -334,7 +334,7 @@ def _assert_reuse_isolation(verify, gate: dict, store: Path) -> None:
         raise SystemExit("FAIL a PASS was not reused on its scope, or was reused off it")
 
 
-def _assert_report_modes(verify, timed: list[dict], scratch: str) -> None:
+def _assert_report_modes(verify: ModuleType, timed: list[dict], scratch: str) -> None:
     expected = verify.record(timed, {"PASS": 1, "FAIL": 1, "NOT RUN": 0, "REUSED": 0}, 1)
     for mode in ("--plain", "--quiet", "--line", "--json"):
         with contextlib.redirect_stdout(io.StringIO()) as out:

@@ -36,7 +36,7 @@ import math
 import re
 import sys
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict
@@ -614,6 +614,7 @@ def gather_receipts(limit: int = 20) -> list[dict]:
 USAGE = (
     "usage: headron receipt snapshot   (one-screen background brain: totals, pass rate, touched files, open gates)\n"
     "       headron receipt features <file>   (verified check-pattern vector as JSON)\n"
+    "       headron receipt benchmark <file> [...]   (compare hashed vectors against exact check-set similarity)\n"
     "       headron receipt verify <file> [--expect-id <sha256>] [--expect-verdict <state>] [--signed-by <identity> --trust <file> [--revoked <file>]]\n"
     "       headron receipt sign <file> --key <private key>   (-h/--help prints this)"
 )
@@ -721,7 +722,7 @@ def snapshot(top_files: int = 10) -> dict:
     }
 
 
-def _features(body: dict) -> dict:
+def _features(body: Mapping[str, Any]) -> dict:
     """Fixed-width check-pattern embedding for retrieval. Only called after integrity verification."""
     verification = body
     if body["kind"] == COMPUTATION_KIND:
@@ -739,12 +740,72 @@ def _features(body: dict) -> dict:
     }
 
 
+def _cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
+
+
+def retrieval_benchmark(bodies: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Compare 64-bin hashed vectors against exact (id, state) set cosine similarity."""
+    pairs: set[tuple[str, str]] = set()
+    buckets: set[int] = set()
+    exact_sets: list[set[tuple[str, str]]] = []
+    hashed: list[list[int]] = []
+    for body in bodies:
+        verification = body if body.get("kind") != COMPUTATION_KIND else (body.get("verification") or {})
+        item_pairs = {(c["id"], c["state"]) for c in verification.get("checks", [])}
+        pairs |= item_pairs
+        for check_id, state in item_pairs:
+            buckets.add(hashlib.sha256(canonical([check_id, state])).digest()[0] % 64)
+        exact_sets.append(item_pairs)
+        hashed.append(_features(body)["vector"])
+    compared = hits = 0
+    for idx, q_set in enumerate(exact_sets):
+        if not q_set:
+            continue
+        exact_best = max(
+            (
+                (len(q_set & o) / math.sqrt(len(q_set) * len(o)) if o else 0.0, j)
+                for j, o in enumerate(exact_sets)
+                if j != idx
+            ),
+            default=None,
+        )
+        hash_best = max(((_cosine(hashed[idx], hashed[j]), j) for j in range(len(bodies)) if j != idx), default=None)
+        if exact_best is not None and hash_best is not None:
+            compared += 1
+            hits += exact_best[1] == hash_best[1]
+    return {
+        "receipts": len(bodies),
+        "unique_pairs": len(pairs),
+        "unique_buckets": len(buckets),
+        "collisions": len(pairs) - len(buckets),
+        "top1_agreement": round(hits / compared, 4) if compared else None,
+    }
+
+
 def main(argv: list[str]) -> int:
     if argv in (["-h"], ["--help"]):
         print(USAGE)
         return 0
     if argv[:1] == ["snapshot"]:
         print(json.dumps(snapshot(), indent=2))
+        return 0
+    if argv[:1] == ["benchmark"] and len(argv) >= 2:
+        bodies = []
+        for item in argv[1:]:
+            try:
+                raw = read_receipt(Path(item))
+            except OSError:
+                print(f"FAIL  cannot read {item}", file=sys.stderr)
+                return 1
+            if item_findings := verify_bytes(raw):
+                print(f"FAIL  {item}: {item_findings[0]}", file=sys.stderr)
+                return 1
+            bodies.append(json.loads(raw))
+        print(json.dumps(retrieval_benchmark(bodies), separators=(",", ":")))
         return 0
     features = len(argv) == 2 and argv[0] == "features"
     options = {} if features else _signing_options(argv)
@@ -771,7 +832,12 @@ def main(argv: list[str]) -> int:
             print(f"FAIL  {finding}")
         return 1
     receipt = json.loads(data)
-    if "--expect-verdict" in options and receipt.get("verdict") != options["--expect-verdict"]:
+    actual_verdict = (
+        (receipt.get("verification") or {}).get("verdict")
+        if receipt.get("kind") == COMPUTATION_KIND
+        else receipt.get("verdict")
+    )
+    if "--expect-verdict" in options and actual_verdict != options["--expect-verdict"]:
         print("FAIL  receipt differs from the expected verdict", file=sys.stderr)
         return 1
     if "--expect-id" in options and receipt["receipt_id"] != options["--expect-id"]:

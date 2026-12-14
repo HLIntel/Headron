@@ -248,9 +248,9 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
     argv = [sys.executable if gate["argv"][0] == "python" else gate["argv"][0], *gate["argv"][1:]]
     row = _gate_row(gate)
     if row["mutates"] and os.environ.get("HEADRON_READ_ONLY"):
-        return row | {"verdict": "NOT RUN", "why": "mutating gate under HEADRON_READ_ONLY"}
+        return row | {"verdict": "NOT RUN", "why": "mutating gate under HEADRON_READ_ONLY", "reason_code": "read_only"}
     if not (tool := find_tool(argv[0], cwd)):
-        return row | {"verdict": "NOT RUN", "why": f"{argv[0]} is not installed here"}
+        return row | {"verdict": "NOT RUN", "why": f"{argv[0]} is not installed here", "reason_code": "missing_tool"}
     # THE QUEUE WAIT IS NOT THE GATE'S TIME: taken before the timed run; the suite inherits HEADRON_SLOT_HELD.
     try:
         _held = _machine_slot(gate, env)  # noqa: F841 — held to return, past the timed run
@@ -272,10 +272,10 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
             "reason_code": "timeout",
         }
     except OSError as exc:
-        return row | {"verdict": "NOT RUN", "why": f"could not start {tool}: {exc}"}
+        return row | {"verdict": "NOT RUN", "why": f"could not start {tool}: {exc}", "reason_code": "spawn_error"}
     lines = [ln for ln in text.splitlines() if ln.strip()]
     if returncode == 75:  # atlas_test.BUSY: the machine holds another suite — not run, holder named
-        return row | {"verdict": "NOT RUN", "why": (lines[-1] if lines else "busy")[:200]}
+        return row | {"verdict": "NOT RUN", "why": (lines[-1] if lines else "busy")[:200], "reason_code": "busy"}
     # COULD NOT DECIDE IS NOT DECIDED NO: enforce.py read pytest's exit 5 ("no tests collected") as
     # undecided, and this runner called the same exit a FAIL, so a consumer with no tests could never pass.
     undecided = undecided_exit(_tool(gate["argv"]), returncode)
@@ -284,6 +284,7 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
             "verdict": "NOT RUN",
             "exit": returncode,
             "why": f"{_tool(gate['argv'])} exited {returncode} and decided nothing: {undecided}"[:200],
+            "reason_code": "undecided",
         }
     said = [ln.strip() for ln in lines if any(k in ln for k in SELF_REPORT)]
     return row | {
