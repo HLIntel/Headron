@@ -153,7 +153,37 @@ PROVIDERS: dict[str, dict] = {
         "keys": [],
         "rpm": 6,
     },
+    # OPENAI'S OWN API. MEASURED at 3.67.0: every gpt-5.x and gpt-6.x chat model answered 400 to
+    # `max_tokens` and to a non-default `temperature`, so this lane declares its own body shape (see
+    # `request_body`). `reasoning_effort` is part of what is measured, so it is declared, read from
+    # HEADRON_OPENAI_REASONING_EFFORT (default `low`), and folded into the replay key. Models served only
+    # on /v1/responses (MEASURED: gpt-5.3-codex answered 404 here) are not reachable through this lane.
+    # Billed per token: no free model sits behind it.
+    "openai": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "keys": ["OPENAI_API_KEY"],
+        "rpm": 60,
+        "body": {
+            "token_param": "max_completion_tokens",
+            "temperature": None,
+            "extra": {"reasoning_effort": os.environ.get("HEADRON_OPENAI_REASONING_EFFORT", "low")},
+        },
+    },
 }
+
+
+def request_body(name: str, model: str, prompt: str, max_tokens: int) -> dict:
+    """The chat request one provider accepts. ONE HOME for the body shape: the canary and every measured
+    call build it here, so a lane cannot be censused alive under one shape and asked under another."""
+    shape = PROVIDERS.get(name, {}).get("body", {})
+    body: dict = {"model": normalize_model(name, model)}
+    temperature = shape.get("temperature", 0)
+    if temperature is not None:
+        body["temperature"] = temperature
+    body[shape.get("token_param", "max_tokens")] = max_tokens
+    body.update(shape.get("extra", {}))
+    body["messages"] = [{"role": "user", "content": prompt}]
+    return body
 
 
 def credentials(name: str) -> list[str]:
@@ -161,7 +191,10 @@ def credentials(name: str) -> list[str]:
     seen: set[str] = set()
     names: list[str] = []
     # read live and by literal name, so declcheck sees the input and a test can plant it
-    rings = {"openrouter": os.environ.get("HEADRON_RING_OPENROUTER", "")}
+    rings = {
+        "openrouter": os.environ.get("HEADRON_RING_OPENROUTER", ""),
+        "openai": os.environ.get("HEADRON_RING_OPENAI", ""),
+    }
     extra = [k.strip() for k in rings.get(name, "").split(",") if k.strip()]
     for k in [*PROVIDERS.get(name, {}).get("keys", []), *extra]:
         v = os.environ.get(k)
@@ -362,15 +395,13 @@ def canary(name: str, model: str, timeout: int = 60, max_tokens: int = 400) -> d
     if not is_chat_model(model):
         row["error"] = "specialized:single_modality"
         return row
-    target_model = normalize_model(name, model)
     rings = max(len(credentials(name)), 1)
     payload: dict = {}
     for ring in range(rings):
         try:
             url, headers = endpoint(name, ring)
             _PACERS.setdefault(name, resilience.Pacer(PROVIDERS[name]["rpm"])).wait()
-            body = {"model": target_model, "temperature": 0, "max_tokens": max_tokens}
-            body["messages"] = [{"role": "user", "content": CANARY.format(n=n)}]
+            body = request_body(name, model, CANARY.format(n=n), max_tokens)
             request = urllib.request.Request(url, data=json.dumps(body).encode(), headers=headers)  # noqa: S310
             t0 = time.monotonic()
             with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
@@ -424,10 +455,14 @@ _SPENT: set[str] = set()
 
 
 def _replay_key(provider: str, model: str, prompt: str, max_tokens: int) -> str:
-    """The question's identity. Timeout is left out: it changes how long we wait, not what is asked."""
-    text = json.dumps(
-        {"v": 1, "provider": provider, "model": model, "prompt": prompt, "max_tokens": max_tokens}, sort_keys=True
-    )
+    """The question's identity. Timeout is left out: it changes how long we wait, not what is asked.
+    A provider's declared `extra` body fields (reasoning effort) ARE what is asked, so they join the key;
+    a provider without them keeps the v1 key and every recording made before."""
+    ident: dict = {"v": 1, "provider": provider, "model": model, "prompt": prompt, "max_tokens": max_tokens}
+    extra = PROVIDERS.get(provider, {}).get("body", {}).get("extra")
+    if extra:
+        ident["extra"] = extra
+    text = json.dumps(ident, sort_keys=True)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -492,15 +527,7 @@ def _live_on(
     if cred in _SPENT:
         raise resilience.BreakerOpen(f"{cred}: budget spent (402) on this credential, refused without calling")
     breaker = _BREAKERS.setdefault(f"{cred}:{model}", resilience.Breaker(threshold=3, cooldown=60.0))
-    target_model = normalize_model(provider, model)
-    body = json.dumps(
-        {
-            "model": target_model,
-            "temperature": 0,
-            "max_tokens": max_tokens,
-            "messages": [{"role": "user", "content": prompt}],
-        }
-    ).encode()
+    body = json.dumps(request_body(provider, model, prompt, max_tokens)).encode()
 
     def once() -> dict:
         pacer.wait()
