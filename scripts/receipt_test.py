@@ -30,6 +30,15 @@ BASE_ATLAS = (
     "verification_policy:\n  done_set:\n  - {id: contract, argv: [python, scripts/atlas.py, check], mutates: false}\n"
 )
 EDITED_ATLAS = "verification_policy:\n  done_set: []\n"
+ADDED_ROW = "  - {id: extra, argv: [python, extra.py], mutates: false}\n"
+# Each head adds a gate AND does something else, or adds it the wrong way: the pin must still refuse every one.
+LOOSENED_ATLASES = {
+    "row_changed": BASE_ATLAS.replace("scripts/atlas.py, check", "scripts/atlas.py, --help") + ADDED_ROW,
+    "row_inserted_first": BASE_ATLAS.replace("  done_set:\n", "  done_set:\n" + ADDED_ROW),
+    "exemption_added": BASE_ATLAS + ADDED_ROW + "  ci_only: {extra.py: reason}\n",
+    "id_reused": BASE_ATLAS + ADDED_ROW.replace("id: extra", "id: contract"),
+    "row_without_id": BASE_ATLAS + "  - {argv: [python, extra.py]}\n",
+}
 
 
 def _build(receipt: ModuleType, rows: list[dict], policy_digest: str | None = "b" * 64):
@@ -194,6 +203,47 @@ def _git(cwd: Path, *args: str) -> str:
         timeout=600,
     )
     return done.stdout.strip()
+
+
+def _pin_verdict(verify: ModuleType, repo: Path, base: str) -> str:
+    """The pin's verdict; a crash is its own answer, so a weakened rule that raises still fails the case by name."""
+    try:
+        return verify.policy_pin(repo, ["--base", base])["row"]["verdict"]
+    except Exception as error:
+        return f"crashed: {type(error).__name__}"
+
+
+def _appended_heads(verify: ModuleType, top: Path) -> tuple[dict, dict]:
+    """The pin of a head that only appends a gate, and the verdict of each head that does more than that."""
+    (top / "added").mkdir()
+    added_base = _policy_repo(top / "added", BASE_ATLAS + ADDED_ROW)
+    added = verify.policy_pin(top / "added", ["--base", added_base])
+    loosened = {}
+    for label, text in LOOSENED_ATLASES.items():
+        (top / label).mkdir()
+        repo_base = _policy_repo(top / label, text)
+        loosened[label] = _pin_verdict(verify, top / label, repo_base)
+    return added, loosened
+
+
+def _append_cases(added: dict, same: dict, loosened: dict) -> list[tuple]:
+    return [
+        (
+            "a policy that only appends a gate passes its pin, names it, and still pins the base policy",
+            "a pin that refuses every new gate, so the done set could never grow",
+            added["row"]["verdict"] == "PASS"
+            and added["row"]["why"].endswith("adds gates: extra")
+            and added["policy"] == same["policy"]
+            and added["digest"] == same["digest"],
+            added["row"],
+        ),
+        (
+            "an added gate never carries another edit through: changed, moved, exempted, reused or unnamed",
+            "a PR that appends a gate as cover for weakening one the base requires",
+            set(loosened.values()) == {"FAIL"},
+            loosened,
+        ),
+    ]
 
 
 def _policy_repo(top: Path, head_atlas: str | None) -> str:
@@ -520,13 +570,13 @@ def run(module: ModuleType) -> None:
         removed_repo = top / "removed"
         removed_repo.mkdir()
         removed_base = _policy_repo(removed_repo, None)
-        nogit = top / "nogit"
-        nogit.mkdir()
+        (nogit := top / "nogit").mkdir()
         (nogit / "atlas.yaml").write_text(BASE_ATLAS)
         edited = verify.policy_pin(edited_repo, ["--base", edited_base])
         same = verify.policy_pin(same_repo, ["--base", same_base])
         removed = verify.policy_pin(removed_repo, ["--base", removed_base])
         no_base = verify.policy_pin(nogit, [])
+        added, loosened = _appended_heads(verify, top)
         receipt_file = top / "receipt.json"
         receipt_file.write_text(json.dumps(_build(receipt, PASS_ROWS), indent=2) + "\n", encoding="utf-8")
         intact = _without_repo_access(receipt_file)
@@ -627,6 +677,7 @@ def run(module: ModuleType) -> None:
                 and edited["base_commit"] == edited_base,
                 (edited["row"], edited["base_commit"] == edited_base),
             ),
+            *_append_cases(added, same, loosened),
             (
                 "a policy unchanged from base passes its pin; the pin names the base commit and its digest",
                 "a pin that refuses every receipt, so a clean repository could never prove anything",
@@ -698,3 +749,9 @@ def run(module: ModuleType) -> None:
         print(f"  ok    {name}")
     receipt_conformance_test.run_cases()
     receiptexport_test.run_cases()
+
+
+if __name__ == "__main__":
+    standalone = ModuleType("receipt_cases")
+    standalone.__dict__["CASES"] = []
+    run(standalone)

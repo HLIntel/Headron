@@ -1,0 +1,5 @@
+# Each row weakens mind_verifier.py, the policy pin's append rule, in one way; receipt_test.py must fail on every one.
+other_edits_ignored	receipt.digest({**head, "done_set": new[: len(old)]}) != receipt.digest(policy)	False
+unnamed_gate_accepted	not all(isinstance(gate, str) and gate for gate in ids)	False
+reused_id_accepted	len(set(ids)) != len(ids)	False
+no_gate_ever_accepted	return [str(gate) for gate in ids[len(old) :]]	return []

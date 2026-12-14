@@ -376,6 +376,7 @@ instrument_roster:
     claude_hook_mutants.tsv: 'planted faults for the hook payload read; the mutation runner reads them, nothing runs them'
     callshape_oid_mutants.tsv: 'planted faults for the object-id guard; the mutation runner reads them, nothing runs them'
     receipt_oid_mutants.tsv: 'planted faults for the object id shape receipt.py spells itself; the mutation runner reads them, nothing runs them'
+    policy_pin_mutants.tsv: 'planted faults for the append-only policy pin in verify.py; the mutation runner reads them, nothing runs them'
     receipt_conformance_mutants.tsv: 'planted faults for the receipt verifier''s parse, shape, digest and verdict checks; mutants.py runs them against receipt_conformance_test.py, and mutants_test.py requires every row killed'
     mutants.py: 'the mutation runner: plants each *_mutants.tsv row into a copy of its target, after a control that passed, and counts a kill only by a named failure; its proof is mutants_test.py'
     mutants_test.py: 'a case module that receipt_conformance_test.py runs without a case row; its proof and limits are mutants''s'

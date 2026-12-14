@@ -39,7 +39,7 @@ import resilience
 from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
 from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
-from mind_verifier import finish_verify_receipt, policy_of
+from mind_verifier import appended_gates, finish_verify_receipt, policy_of
 from presentation import colors, heading, print_row
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 
@@ -713,8 +713,8 @@ def _pin(ok: bool, why: str, commit: str | None, digest: str | None, policy: obj
 
 def policy_pin(tree: Path, argv: list[str]) -> dict:
     """THE POLICY IS READ FROM BASE (receipt v1). The PR head's verification_policy must equal the base commit's, or
-    the receipt FAILs: a PR cannot grade itself with the gates it removed. A missing base or policy is a FAIL
-    finding, never a skip, so the pin carries None wherever nothing could be read."""
+    only append gates to its done_set; anything else FAILs: a PR cannot grade itself with the gates it removed. A
+    missing base or policy is a FAIL finding, never a skip, so the pin carries None wherever nothing could be read."""
     base = _parse_base(argv)
     refs = (
         (base,)
@@ -741,9 +741,14 @@ def policy_pin(tree: Path, argv: list[str]) -> dict:
             policy,
         )
     try:
-        same = receipt.digest(policy_of(text_of(tree / "atlas.yaml"))) == digest
+        head = receipt.json_values(policy_of(text_of(tree / "atlas.yaml")))
+        same = receipt.digest(head) == digest
+        added = [] if same else appended_gates(policy, head)
     except Exception as error:
         return _pin(False, f"atlas.yaml in the PR head is not a policy: {error}", commit, digest, policy)
+    if added:
+        why = f"verification_policy from base {commit[:12]} kept whole; the PR head adds gates: {', '.join(added)}"
+        return _pin(True, why, commit, digest, policy)
     if not same:
         return _pin(
             False,
