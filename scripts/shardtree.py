@@ -14,7 +14,8 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -73,3 +74,14 @@ def drop_trees(cwd: Path, trees: Sequence[Path]) -> None:
 def pinned(tree: Path, env: dict) -> dict:
     """The shard's own scripts first on PYTHONPATH: never the root checkout the editable install names."""
     return {"PYTHONPATH": os.pathsep.join(filter(None, [str(tree / "scripts"), env.get("PYTHONPATH", "")]))}
+
+
+def fan_out(cwd: Path, values: Sequence[str], isolate: bool, run: Callable[[Path, str], dict]) -> list[dict]:
+    """Every shard at once, each in its own tree when it plants; the trees go whatever the shards did."""
+    trees = shard_trees(cwd, len(values)) if isolate else [cwd] * len(values)
+    try:
+        with ThreadPoolExecutor(max_workers=len(values)) as pool:
+            return list(pool.map(run, trees, values))
+    finally:
+        if isolate:
+            drop_trees(cwd, trees)
