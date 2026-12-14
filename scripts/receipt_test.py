@@ -14,9 +14,10 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 from types import ModuleType
-from typing import Any
 from unittest.mock import patch
 
 import mind_verifier
@@ -372,133 +373,19 @@ def _chat_fields_case(
     )
 
 
-SAMPLE_POLICY = {"done_set": [{"id": "contract", "argv": ["python", "scripts/atlas.py", "check"], "mutates": False}]}
-
-
-class _Recorder:
-    """A fake _json_request: records (url, headers, payload) and answers 200, so no test touches the network."""
-
-    def __init__(self, receipt_id: str) -> None:
-        self.seen: list[tuple[str, dict[str, str], dict[str, Any]]] = []
-        self.receipt_id = receipt_id
-
-    def __call__(
-        self,
-        url: str,
-        payload: dict[str, Any] | None = None,
-        *,
-        method: str = "POST",
-        headers: dict[str, str] | None = None,
-        timeout: int = 15,
-    ) -> tuple[int, dict[str, Any]]:
-        self.seen.append((url, headers or {}, payload or {}))
-        return 200, {"id": self.receipt_id, "duplicate": False, "result": {"structuredContent": {"ok": True}}}
-
-
-def _mcp_args(payload: dict[str, Any]) -> dict[str, Any]:
-    return ((payload.get("params") or {}).get("arguments")) or {}
-
-
-def _upload_case(receipt: ModuleType) -> tuple:
-    """mind_verifier.upload_receipt handles Mind key /mcp uploads, DPoP device uploads, and refuses insecure URLs."""
-    sample = _build(receipt, PASS_ROWS, policy_digest=receipt.digest(SAMPLE_POLICY))
-    fake = _Recorder(sample["receipt_id"])
-    with patch.dict(os.environ, {"HEADRON_MIND_KEY": "hm_test_key"}, clear=False):
-        with patch.object(mind_verifier, "_device_path", return_value=Path("/nonexistent/headron-device.json")):
-            with patch.object(mind_verifier, "_json_request", side_effect=fake):
-                ok_key, _ = mind_verifier.upload_receipt(dict(sample), url="https://headron.tech", policy=SAMPLE_POLICY)
-            ok_bad_url, _ = mind_verifier.upload_receipt(dict(sample), url="http://example.com", policy=SAMPLE_POLICY)
-    seen = [(url, headers) for url, headers, _ in fake.seen]
+def _local_only(run: Callable, args: list[str], label: str) -> tuple:
+    """Retired upload entry points must reject before contacting a service."""
+    code = None
+    with patch.object(mind_verifier, "_json_request") as network, redirect_stderr(StringIO()):
+        try:
+            run(args)
+        except SystemExit as exc:
+            code = exc.code
     return (
-        "receipt push uploads over https via Mind key or DPoP and refuses plain http remotes",
-        "a receipt upload that leaks a key over plain http or fails to target /mcp with Bearer auth",
-        ok_key and not ok_bad_url and seen[0][0] == "https://headron.tech/mcp" and "Authorization" in seen[0][1],
-        (ok_key, ok_bad_url, seen),
-    )
-
-
-def _policy_push_case(receipt: ModuleType, top: Path, repo: Path, base: str) -> tuple:
-    """THE PUSH CARRIES verification_policy. The server checks completeness only against the policy it is given;
-    without it the receipt is recorded with completeness unchecked. Both transports, and the CLI push, carry it."""
-    sample = _build(receipt, PASS_ROWS, policy_digest=receipt.digest(SAMPLE_POLICY))
-    mcp = _Recorder(sample["receipt_id"])
-    with patch.dict(os.environ, {"HEADRON_MIND_KEY": "hm_test_key"}, clear=False):
-        with (
-            patch.object(mind_verifier, "_device_path", return_value=Path("/nonexistent/headron-device.json")),
-            patch.object(mind_verifier, "_json_request", side_effect=mcp),
-        ):
-            ok_mcp, _ = mind_verifier.upload_receipt(dict(sample), url="https://headron.tech", policy=SAMPLE_POLICY)
-    device_file = top / "policy-device.json"
-    device_file.write_text(json.dumps({"device_id": "d", "private_pem": "p", "jwk": {"kty": "EC"}}))
-    dpop = _Recorder(sample["receipt_id"])
-    with (
-        patch.object(mind_verifier, "_device_path", return_value=device_file),
-        patch.object(
-            mind_verifier, "_ensure_dpop_token", return_value={"private_pem": "p", "jwk": {}, "access_token": "t"}
-        ),
-        patch.object(mind_verifier, "_dpop_proof", return_value="proof"),
-        patch.object(mind_verifier, "_json_request", side_effect=dpop),
-    ):
-        ok_dpop, _ = mind_verifier.upload_receipt(dict(sample), url="https://headron.tech", policy=SAMPLE_POLICY)
-    # The CLI push reads the policy from atlas.yaml at the receipt's base_commit, never from the working tree.
-    pinned = receipt.digest(mind_verifier.policy_at(repo, base))
-    pushed_file = top / "pushed.json"
-    pushed = receipt.build(PASS_ROWS, base_commit=base, policy_digest=pinned, input_digest="c" * 64)
-    pushed_file.write_text(json.dumps(pushed))
-    cli = _Recorder(pushed["receipt_id"])
-    with patch.dict(os.environ, {"HEADRON_MIND_KEY": "hm_test_key"}, clear=False):
-        with (
-            patch.object(mind_verifier, "_device_path", return_value=Path("/nonexistent/headron-device.json")),
-            patch.object(mind_verifier, "_json_request", side_effect=cli),
-        ):
-            cli_code = mind_verifier.main(
-                ["push", str(pushed_file), "--root", str(repo), "--url", "https://headron.tech"]
-            )
-    mcp_policy = _mcp_args(mcp.seen[0][2]).get("policy") if mcp.seen else None
-    dpop_policy = dpop.seen[0][2].get("policy") if dpop.seen else None
-    cli_policy = _mcp_args(cli.seen[0][2]).get("policy") if cli.seen else None
-    ok = (
-        ok_mcp
-        and ok_dpop
-        and cli_code == 0
-        and mcp_policy == SAMPLE_POLICY
-        and dpop_policy == SAMPLE_POLICY
-        and dpop.seen[0][0] == "https://headron.tech/api/trust/receipts"
-        and cli_policy is not None
-        and receipt.digest(cli_policy) == pushed["policy"]["digest"]
-    )
-    return (
-        "a pushed receipt carries the verification_policy it pins, over MCP, DPoP and the CLI push from base atlas",
-        "a push that sends the receipt without its policy, so the server records completeness as unchecked",
-        ok,
-        (ok_mcp, ok_dpop, cli_code, mcp_policy, dpop_policy, cli_policy),
-    )
-
-
-def _policy_refusal_case(receipt: ModuleType) -> tuple:
-    """A pinned receipt with no policy, or with a policy whose digest differs, is refused before any request."""
-    sample = _build(receipt, PASS_ROWS, policy_digest=receipt.digest(SAMPLE_POLICY))
-    other = {"done_set": []}
-    fake = _Recorder(sample["receipt_id"])
-    with patch.dict(os.environ, {"HEADRON_MIND_KEY": "hm_test_key"}, clear=False):
-        with (
-            patch.object(mind_verifier, "_device_path", return_value=Path("/nonexistent/headron-device.json")),
-            patch.object(mind_verifier, "_json_request", side_effect=fake),
-        ):
-            missing = mind_verifier.upload_receipt(dict(sample), url="https://headron.tech")
-            wrong = mind_verifier.upload_receipt(dict(sample), url="https://headron.tech", policy=other)
-    ok = (
-        not missing[0]
-        and "none was given" in missing[1]
-        and not wrong[0]
-        and "digest differs" in wrong[1]
-        and fake.seen == []
-    )
-    return (
-        "a pinned receipt pushed without its policy, or with another policy, is refused and nothing is sent",
-        "a receipt uploaded alone, or beside a policy it does not pin, so completeness is judged against the wrong rules",
-        ok,
-        (missing, wrong, len(fake.seen)),
+        f"{label} is rejected by the parser before sending verification data",
+        f"{label} silently succeeds or contacts the hosted service",
+        (code == 2 if run is mind_verifier.main else "hosted uploads retired" in str(code)) and not network.called,
+        (code, network.call_count),
     )
 
 
@@ -639,9 +526,9 @@ def run(module: ModuleType) -> None:
             _consumer_binding_case(verify, top, removed_repo, "HEAD"),
             _verdict_case(verify, receipt, module),
             _chat_fields_case(receipt, same_base, same["digest"], _refused),
-            _upload_case(receipt),
-            _policy_push_case(receipt, top, same_repo, same_base),
-            _policy_refusal_case(receipt),
+            _local_only(verify.main, ["--push"], "verify --push"),
+            _local_only(verify.main, ["--push=https://example.invalid"], "explicit push destination"),
+            _local_only(mind_verifier.main, ["push", "verify.json"], "Mind receipt push"),
             _evidence_case(receipt, _refused),
             _spec_case(receipt),
             (

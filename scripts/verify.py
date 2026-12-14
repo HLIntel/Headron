@@ -5,9 +5,9 @@ FAIL exits 1; NOT RUN exits 2; PASS exits 0. REUSED is a prior passing result
 for matching inputs and environment; --fresh reruns it. Read-only gates run
 concurrently with separate state homes; mutating gates run alone afterward.
 
-  python scripts/verify.py [--json] [--changed] [--change CLASS] [--fresh] [--jobs N] [--receipt PATH] [--push]
+  python scripts/verify.py [--json] [--changed] [--change CLASS] [--fresh] [--jobs N] [--receipt PATH]
 
-RECEIPT (receipt v1). --receipt PATH writes this run as a receipt (scripts/receipt.py, tools/receipt.schema.json):
+RECEIPT (headron.receipt). --receipt PATH writes this run as a receipt (scripts/receipt.py, tools/receipt.schema.json):
 the same rows, one mapping to a verdict, plus the policy pinned to the base commit. The PR head's policy must
 equal the base's or the receipt FAILs. A receipt needs the whole done set, so --changed is refused with it.
 """
@@ -771,8 +771,9 @@ def main(argv: list[str]) -> int:
     cpu_start = _cpu_time()
     tree_root = target_tree()
     receipt_to = _receipt_path(argv)
-    push = "--push" in argv
-    need_receipt = bool(receipt_to or push)
+    if any(arg == "--push" or arg.startswith("--push=") for arg in argv):
+        raise SystemExit("verify: hosted uploads retired. Use --receipt verify.json and open it in Evidence.")
+    need_receipt = receipt_to is not None
     show = not {"--json", "--line", "--quiet"}.intersection(argv)
     live_stream = show and "--verbose" in argv
     first_seen: dict[str, str] = {}
@@ -788,7 +789,7 @@ def main(argv: list[str]) -> int:
             rows.append(
                 {"id": "input_stability", "verdict": "FAIL", "why": "repository inputs changed during verification"}
             )
-        binding = finish_verify_receipt(receipt_to, push, show, rows, pin, tree, tree_root, changed_paths(tree_root))
+        binding = finish_verify_receipt(receipt_to, rows, pin, tree, tree_root, changed_paths(tree_root))
         return report(
             rows,
             argv,
@@ -800,7 +801,7 @@ def main(argv: list[str]) -> int:
         )
     changed = "--changed" in argv
     if changed and need_receipt:
-        raise SystemExit("verify: --receipt/--push needs the whole done set; drop --changed")
+        raise SystemExit("verify: --receipt needs the whole done set; drop --changed")
     gates = changed_gates(change_class) if changed else (atlas().get("verification_policy") or {}).get("done_set") or []
     if not gates:
         print("verify: verification_policy/done_set declares no gate — an empty done set passes nothing")
@@ -858,7 +859,7 @@ def main(argv: list[str]) -> int:
             on_row(row)
     elif attempted:
         write_evidence(proven, attempted)
-    binding = finish_verify_receipt(receipt_to, push, show, rows, pin, tree, tree_root, changed_paths(tree_root))
+    binding = finish_verify_receipt(receipt_to, rows, pin, tree, tree_root, changed_paths(tree_root))
     return report(
         rows,
         argv,
