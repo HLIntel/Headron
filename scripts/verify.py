@@ -41,6 +41,7 @@ from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import appended_gates, finish_verify_receipt, policy_of
 from presentation import colors, heading, print_row
+from shardtree import drop_trees, pinned, shard_trees
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
@@ -207,30 +208,40 @@ def _machine_slot(gate: dict, env: dict | None):
 
 
 def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
-    """Run a gate once per declared shard, each its own process under the gate's budget, under ONE machine slot.
+    """Run a gate once per declared shard, ALL AT ONCE (shardtree.py), each under the gate's budget, under ONE slot.
 
-    MEASURED at 3.66.1: planted_suite ran 878.6 s of the 900 s budget as one process, a standing NOT RUN under
-    load; the cap stays and the total may exceed it. PASS only when every shard passed; the first that did not
-    stops and names the rest. Scheduler only: impact and onboard pass their own argv to run_gate."""
+    MEASURED at 3.66.1: planted_suite ran 878.6 s of the 900 s budget as one process; the cap stays. Every shard
+    runs; PASS only when every one passed, and each that did not is named. Impact and onboard call run_gate."""
     if not gate.get("shards"):
         return run_gate(gate, cwd, env)
     ((name, values),) = gate["shards"].items()
-    one, rows, said = {key: value for key, value in gate.items() if key != "shards"}, [], []
-    try:  # held across every shard, so no other suite takes the machine between two
+    one = {key: value for key, value in gate.items() if key != "shards"}
+    try:  # ONE slot for the whole fan-out: no other suite takes the machine while the shards run
         _held = None if one.get("mutates") and os.environ.get("HEADRON_READ_ONLY") else _machine_slot(one, env)  # noqa: F841
     except SystemExit:
         return _gate_row(gate) | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT, "reason_code": "slot_wait_timeout"}
-    for value in values:
-        rows.append(run_gate(one, cwd, {**(os.environ if env is None else env), name: value}))
-        said += [f"{name}={value} {rows[-1].get('seconds', 0)}s: {x}" for x in rows[-1].get("self_report") or []]
-        if rows[-1]["verdict"] != "PASS":
-            break
-    last, unrun = rows[-1], ", ".join(values[len(rows) :])
-    why = "" if last["verdict"] == "PASS" else f"{name}={values[len(rows) - 1]}: {last.get('why')}"
+    base = dict(os.environ if env is None else env) | {k: v for k, v in os.environ.items() if k == "HEADRON_SLOT_HELD"}
+    isolate = bool(one.get("mutates")) and not os.environ.get("HEADRON_READ_ONLY")
+    trees, began = shard_trees(cwd, len(values)) if isolate else [cwd] * len(values), time.monotonic()
+
+    def shard(tree: Path, value: str) -> dict:
+        return run_gate(one, tree, base | {name: value} | (pinned(tree, base) if isolate else {}))
+
+    try:
+        with ThreadPoolExecutor(max_workers=len(values)) as pool:
+            rows = list(pool.map(shard, trees, values))
+    finally:
+        if isolate:
+            drop_trees(cwd, trees)
+    pairs = list(zip(values, rows, strict=True))
+    said = [f"{name}={v} {r.get('seconds', 0)}s: {x}" for v, r in pairs for x in r.get("self_report") or []]
+    bad = sorted((r["verdict"] != "FAIL", k) for k, (_, r) in enumerate(pairs) if r["verdict"] != "PASS")
+    last = rows[bad[0][1]] if bad else rows[-1]
+    why = "; ".join(f"{name}={values[k]}: {rows[k].get('why')}" for _, k in bad)[:240]
     total = {key: sum(r.get(key, 0) for r in rows) for key in ("calls", "output_bytes")}
-    seconds = round(sum(r.get("seconds", 0) for r in rows), 1)
-    why = (why + (unrun and f"; not run: {unrun}"))[:240]
-    return last | total | {"seconds": seconds, "self_report": said, "why": why}
+    each = "at once: " + ", ".join(f"{name}={v} {r.get('seconds', 0)}s" for v, r in pairs)
+    seconds = round(time.monotonic() - began, 1)
+    return last | total | {"seconds": seconds, "self_report": [each, *said], "why": why}
 
 
 def _gate_row(gate: dict) -> dict:

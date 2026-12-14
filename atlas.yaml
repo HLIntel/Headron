@@ -362,6 +362,7 @@ instrument_roster:
     boundedinput.py: 'bounded hook and decision input; readiness_test exercises refusal'
     atomicfile.py: 'whole-file replacement, the one owner of os.replace; atomicfile_test.py plants each failure'
     atomicfile_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    shardtree.py: 'one throwaway worktree per mutating shard, so verify runs a sharded gate''s shards at once; timeout_test.py shard_case plants each failure'
     localtools.py: 'a project-local tool found first, a tracked directory never trusted; localtools_test.py plants each'
     localtools_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     githubjob.py: 'the GitHub App''s job and check-run shapes, as types; githubapp_test.py builds each one'
@@ -1976,6 +1977,7 @@ verification_policy:
   - {id: contract, argv: [python, scripts/atlas.py, check], mutates: false, machine_dependent: false}
   # SHARDED, MEASURED at 3.66.1: 878.6 s of the 900 s budget as one process on an idle machine, a standing NOT RUN
   # under any load. verify runs each shard as its own process under that same budget; the cap is not raised.
+  # AT ONCE, MEASURED at 3.67.0: the shards in a row were 341.5 s of a 401 s Gate; each now plants in its own worktree.
   - {id: planted_suite, argv: [python, scripts/atlas_test.py], mutates: true, machine_dependent: false, depends_on: [contract], env: [HEADRON_CASES_FULL, HEADRON_PRIVATE_TERMS],
      shards: {ATLAS_SHARD: [core, guards-0, guards-1]}}
   - {id: agent_controls, argv: [python, scripts/agent_test.py], mutates: false, machine_dependent: false, depends_on: [contract], env: [HEADRON_PROVIDERS_LIVE]}
