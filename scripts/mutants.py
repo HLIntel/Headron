@@ -186,8 +186,10 @@ def _score(
             (top / target).write_text(source_text, encoding="utf-8")
             return _run(top, test)
 
-    if trial(original) != "SURVIVED":
-        return False, [("control", f"ERROR: {test} does not pass unweakened here")]
+    # The control is retried once: a land replay refused on a control that "failed" in 0 s under load
+    # average 22 and passed alone. Rows are never retried; a control red twice is the tree, not the load.
+    if trial(original) != "SURVIVED" and trial(original) != "SURVIVED":
+        return False, [("control", f"ERROR: {test} does not pass unweakened here (twice)")]
     results = []
     for name, old, new in rows:
         if old == new or original.count(old) != 1:
