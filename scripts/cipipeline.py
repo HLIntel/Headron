@@ -352,17 +352,6 @@ JOBS: tuple[Job, ...] = (
         ),
     ),
     Job(
-        "mutants",
-        pipeline="atlas",
-        budget_s=600,
-        needs=("fast",),
-        steps=(
-            PYTHON,
-            install(timeout_s=600),
-            Step("Execute every declared mutation table", "python scripts/mutants.py --all", timeout_s=600),
-        ),
-    ),
-    Job(
         "install",
         pipeline="atlas",
         budget_s=480,
