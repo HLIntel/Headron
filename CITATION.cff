@@ -6,6 +6,8 @@ title: "Headron Software — code verification for developers and AI agents"
 type: software
 authors:
   - name: "HLIntel LLC"
+# Zenodo concept DOI: resolves to the newest archived release, so it never goes stale.
+doi: "10.5281/zenodo.25176698"
 repository-code: "https://github.com/HLIntel/Headron"
 url: "https://github.com/HLIntel/Headron"
 license: MIT
