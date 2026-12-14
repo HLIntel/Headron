@@ -366,18 +366,42 @@ def history_never_decides_case(module: ModuleType | SimpleNamespace) -> None:
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 verify.report(
-                    timed + [{"id": "c", "verdict": "NOT RUN", "why": "busy", "seconds": 9.0}],
+                    timed + [{"id": "planted_suite", "verdict": "NOT RUN", "why": "busy", "seconds": 9.0}],
                     [],
                     Path(scratch) / "last.json",
                     True,
+                    binding={"receipt_id": "a" * 64},
+                    cpu_start=verify._cpu_time(),
                 )
+            for mode in ("--plain", "--quiet", "--line", "--json"):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    code = verify.report(timed, [mode], Path(scratch) / "mode.json", False)
+                shown = out.getvalue()
+                if (
+                    code != 1
+                    or "\033" in shown
+                    or (
+                        mode == "--json"
+                        and json.loads(shown)
+                        != verify.record(timed, {"PASS": 1, "FAIL": 1, "NOT RUN": 0, "REUSED": 0}, 1)
+                    )
+                ):
+                    raise SystemExit(f"FAIL output mode changed verification: {mode}")
+                if mode == "--plain" and ("REFUSED" not in shown.splitlines()[0] or "Resolve b" not in shown):
+                    raise SystemExit("FAIL missing verdict or remediation")
+                if mode in ("--line", "--quiet") and len(shown.splitlines()) != 1:
+                    raise SystemExit("FAIL compact output")
         except ValueError as exc:
             raise SystemExit(f"FAIL verify sends a field key atlas.yaml does not declare: {exc}") from exc
         finally:
             agents.field = real_field
-        said = dict(fields).get("field_verify", {})
-        if said.get("failed") != ["b"] or said.get("not_run") != ["c"]:
+        said = fields[0][1]
+        if said.get("failed") != ["b"] or said.get("not_run") != ["planted_suite"]:
             raise SystemExit(f"FAIL the field record called a gate that never ran failed: {said}")
+        if said["planted_suite"] != "NOT RUN" or said["receipt_id"] != "a" * 64 or not said["full"]:
+            raise SystemExit("FAIL missing suite state or receipt binding")
+        if sys.platform != "win32" and said["cpu_seconds"] is None:
+            raise SystemExit("FAIL missing CPU time")
         if said.get("ran_seconds") != 3.5:
             raise SystemExit(f"FAIL ran_seconds is not the seconds of executed checks (PASS + FAIL): {said}")
     module.CASES.append(("a recorded verdict never decides a gate", "a past FAIL or a lesson deciding this run"))

@@ -22,6 +22,7 @@ import json
 import re
 
 from atlascore import ROOT, atlas, parsed_python, text_of, tracked
+from presentation import MODES
 
 
 def instruments_on_path() -> dict[str, str]:
@@ -268,6 +269,7 @@ def forwarded_argv(args: argparse.Namespace, name: str) -> list[str]:
 
 
 _ON = {"action": "store_true"}
+_DISPLAY = tuple(_arg(flag, **_ON, help=desc) for flag, desc in MODES.items())
 RUN_BY_NAME = ("slot",)  # handed to its instrument before any parser reads it, so the instrument owns its flags
 # EVERY COMMAND, ONE ROW (#26): name, help line, the --json cell, the other arguments. The --json cell
 # means one of two things (#16): text that starts "emit" is the flag's help; any other text says WHY the
@@ -303,6 +305,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         "every done gate once: PASS, FAIL or NOT RUN, by exit code",
         "emit the verdicts as a record",
         (
+            *_DISPLAY,
             _arg("--changed", **_ON, help="only the changed files' own gates, plus the contract"),
             _arg("--fresh", **_ON, help="with --changed, ignore byte-identical local evidence and re-measure"),
             _arg("--base", default=None, help="consumer trees: diff base when origin is missing (ref or commit)"),
@@ -754,7 +757,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
                 help="the audience: chat drops commands, model adds routes, agent adds the plug",
             ),
             _arg("--runtime", default=None, help="a runtime_entry id, for --frame agent"),
-            _arg("--line", **_ON, help="one glyph line, nothing else"),
+            *_DISPLAY,
             _arg("--sweep", **_ON, help="perform a fast semantic sweep: tiers, shards, pointers, tunnels"),
             _arg("--hook", **_ON, help="read a PostToolUse record on stdin; answer the edited file's plug"),
             _arg(
@@ -849,13 +852,19 @@ def build_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]
 def _built_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:
     parser = argparse.ArgumentParser(
         prog="headron",
-        description="Headron Software: route, gate, plan and verify "
-        "any file for any AI. `headron commands` lists everything, instruments included.",
-        epilog="instruments, run by name (`headron commands` says what each proves): "
-        + ", ".join(sorted(instruments_on_path())),
+        epilog="Instruments (run by name): " + ", ".join(sorted(instruments_on_path())),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="""Headron / Independent verification
+
+  Get started    doctor   init    port
+  Plan changes   route    gate    plan
+  Check work     enforce  verify  ci
+  Review proof   proof    receipt failures
+
+Run headron commands for the full inventory or headron COMMAND --help.""",
     )
     parser.add_argument("--version", action="version", version=f"headron {atlas().get('version')}")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     for name, help_line, json_cell, args in COMMAND_ROWS:
         command = sub.add_parser(name, help=help_line)
         for flags, kw in args + ((_arg("--json", **_ON, help=json_cell),) if name not in NO_JSON else ()):

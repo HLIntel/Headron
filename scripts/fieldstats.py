@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import heapq
 import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -46,9 +48,60 @@ def _measurement(runs: list[dict], key: str) -> dict:
         numeric = type(value) is int or (
             key != "duplicate_checks_avoided" and type(value) is float and math.isfinite(value)
         )
-        if numeric and isinstance(value, int | float) and value >= 0:
+        if numeric and isinstance(value, int | float) and 0 <= value < 2**53:
             values.append(value)
     return {"runs": len(values), "total": round(sum(values), 2) if values else None}
+
+
+def _timed(run: dict) -> bool:
+    ts = run.get("ts")
+    return isinstance(ts, int | float) and not isinstance(ts, bool) and 0 < ts < 1e12
+
+
+def _recent(runs: list[dict]) -> dict:
+    """Last explicit suite observations across streams. Silence is never a PASS."""
+    states = ("PASS", "FAIL", "NOT RUN", "SKIP", "REUSED")
+    observed = [b for b in runs if _timed(b) and b.get("planted_suite") in states]
+    window = heapq.nlargest(30, observed, key=lambda b: b["ts"])
+    counts = Counter(b["planted_suite"] for b in window)
+    executed = counts["PASS"] + counts["FAIL"]
+    return {
+        "observations": len(observed),
+        "window": len(window),
+        "last_ts": window[0]["ts"] if window else None,
+        "counts": {state: counts[state] for state in states},
+        "executed": executed,
+        "failure_rate": counts["FAIL"] / executed if executed else None,
+    }
+
+
+def _task_costs(runs: list[dict]) -> dict:
+    """Full verifications per opaque task through its latest attempt. Include retry costs."""
+    groups: dict[str, list[dict]] = {}
+    for run in runs:
+        task = run.get("task")
+        if run.get("full") is True and isinstance(task, str) and re.fullmatch("[0-9a-f]{64}", task):
+            groups.setdefault(task, []).append(run)
+    clean = []
+    for attempts in groups.values():
+        if not all(_timed(b) for b in attempts):
+            continue
+        last = max(b["ts"] for b in attempts)
+        if all(
+            _exit_code(b) == 0
+            and b.get("failed") == []
+            and b.get("not_run") == []
+            and b.get("planted_suite") in (None, "PASS", "REUSED")
+            for b in attempts
+            if b["ts"] == last
+        ):
+            clean.append(attempts)
+    result: dict = {"tasks": len(groups), "verified": len(clean), "attempts": sum(map(len, clean))}
+    for key in ("wall_seconds", "cpu_seconds", "ran_seconds", "spared_seconds"):
+        totals = [_measurement(group, key) for group in clean]
+        values = [v["total"] for v, group in zip(totals, clean, strict=True) if v["runs"] == len(group)]
+        result[key] = {"tasks": len(values), "mean": round(sum(values) / len(values), 2) if values else None}
+    return result
 
 
 def field_summary(streams: list[Path]) -> dict:
@@ -58,12 +111,14 @@ def field_summary(streams: list[Path]) -> dict:
     reason did not land); a session whose verify failed and later passed RECOVERED. An event with no session
     id is counted but joins nothing, and the uncounted share is printed, never folded in.
     """
-    events, broken = [], []
+    events, broken, intact = [], [], []
     for path in streams:
         chunk, fingerprint = agentaudit.read_stream(path)
         problems = agentaudit.verify_events(chunk)
         if problems:
             broken.append({"stream": path.name, "first_problem": problems[0], "sha256": fingerprint})
+        else:
+            intact.extend(e["body"] for e in chunk if e.get("event") == "field_verify")
         events.extend(chunk)
     by = {
         k: [e["body"] for e in events if e.get("event") == k]
@@ -158,6 +213,10 @@ def field_summary(streams: list[Path]) -> dict:
             k: _measurement(verifies, k)
             for k in ("wall_seconds", "spared_seconds", "ran_seconds", "duplicate_checks_avoided")
         },
+        "verify_intact_stream_runs": len(intact),
+        "verify_cpu_seconds": _measurement(intact, "cpu_seconds"),
+        "verify_recent_planted_suite": _recent(intact),
+        "verify_task_costs": _task_costs(intact),
         "verify_runs_with_split_gate_lists": len(split),
         "verify_failed_gates": dict(failed_gates.most_common(FIELD_GATE_TOP)),
         "verify_not_run_gates": dict(not_run_gates.most_common(FIELD_GATE_TOP)),

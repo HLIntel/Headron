@@ -413,6 +413,7 @@ instrument_roster:
     ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is receiptsign_test.py (ron_cases)'
     trustbundle.py: 'an Agent Trust Bundle: distribution and verification of authorized agent keys and pinned policy; its proof is receiptsign_test.py (trust_bundle_cases)'
     receiptsign.py: 'who wrote a receipt: a detached signature over its exact bytes, checked against the reader''s trust and revocation lists; receiptsign_test.py plants a rewritten receipt, a wrong signer, a wrong namespace, a revoked key and a missing tool, and it does not prove the checks ran as claimed'
+    presentation.py: 'shared terminal modes and verdict formatting, exercised by sweep_test.py and verifyrun_test.py'
     receiptexport.py: 'a verified receipt as an in-toto Statement v1 or a SARIF 2.1.0 log; it exports nothing that receipt.verify_bytes refuses, and its proof is receiptexport_test.py'
     receiptexport_test.py: 'a case module that receipt_test.py runs without a case row; its proof and limits are receiptexport''s'
     edit_version_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
@@ -1576,12 +1577,12 @@ port:
     lens: {narrow: '◉', code: '◎', codebase: '○'}
     tier: {frontend: '⠁', middle-frontend: '⠃', middle: '⠇', middle-backend: '⠏', backend: '⠟', database: '⠿', none: '·'}
     place: '⌂'
-    gate: '✓'
+    gate: 'req:'
     lesson: '⚠'
     upstream: '↓'
     next: '→'
   colors: {frontend: magenta, middle-frontend: bright_magenta, middle: cyan, middle-backend: bright_blue,
-    backend: blue, database: yellow, gate: green, lesson: red}
+    backend: blue, database: yellow, gate: cyan, lesson: yellow}
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
     code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice, bridge]
@@ -5718,6 +5719,7 @@ agent_policy:
       field_refused: {shape: null, control: null, command: null}
       field_gate_refused: {gate: null, route: routes, state: null}
       field_verify: {exit: null, tally: null, failed: null, not_run: null, input_digest: null,
+                     receipt_id: null, planted_suite: null, cpu_seconds: null, full: null,
                      wall_seconds: null, spared_seconds: null, ran_seconds: null,
                      duplicate_checks_avoided: null}
       field_lesson: {route: routes, failures: null}

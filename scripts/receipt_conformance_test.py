@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import io
 import json
-import sys
 from collections.abc import Callable
 from contextlib import redirect_stdout, suppress
 from pathlib import Path
@@ -190,4 +189,5 @@ def run_cases() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if main():
+        raise SystemExit("FAIL receipt_conformance")

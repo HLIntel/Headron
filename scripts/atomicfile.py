@@ -29,10 +29,12 @@ from typing import Any
 import resilience
 
 fcntl: Any
+msvcrt: Any = None
 try:
     import fcntl
-except ImportError:  # pragma: no cover — Windows lacks fcntl; advisory POSIX locking only
+except ImportError:  # pragma: no cover - Windows
     fcntl = None
+    import msvcrt
 
 
 def _sync_directory(directory: Path) -> None:
@@ -79,19 +81,20 @@ def move(source: Path | str, target: Path | str) -> None:
 
 @contextlib.contextmanager
 def locked(lock_path: Path | str, timeout: float = 10.0) -> Iterator[None]:
-    """Serialize one read-modify-write cycle on a sidecar lock file (POSIX flock)."""
+    """Serialize one read-modify-write cycle on a sidecar lock file (flock or Windows byte lock)."""
     lock = Path(lock_path)
     lock.parent.mkdir(parents=True, exist_ok=True)
-    with lock.open("w") as handle:
-        if fcntl is None:
-            yield
-            return
+    with lock.open("a+b") as handle:
 
         def acquire() -> bool:
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                if fcntl is None:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 return True
-            except BlockingIOError:
+            except (BlockingIOError, PermissionError):
                 return False
 
         if not resilience.wait_until(acquire, timeout=timeout, interval=0.01):
@@ -99,4 +102,8 @@ def locked(lock_path: Path | str, timeout: float = 10.0) -> Iterator[None]:
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            if fcntl is None:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_UN)

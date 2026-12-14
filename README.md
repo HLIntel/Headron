@@ -4,47 +4,48 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
        alt="Headron: CLI, MCP, Mind API and Harness feed one verification layer ending in a receipt."
-       width="992">
-  <h1>Headron Software</h1>
+       width="512">
+  <h1>Headron</h1>
+  <p><strong>Verification for agentic software.</strong><br>
+  Independent checks. Deterministic enforcement. Portable evidence.</p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
-    <a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software" alt="PyPI"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
-    <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Glama"></a>
-  </p>
-  <p><strong>Check code changes from people, scripts, or AI agents.</strong></p>
-  <p>Headron picks checks for the files you changed and records what passed, failed, or never ran.</p>
-  <p>
-    <a href="#quickstart">Quickstart</a> ·
-    <a href="docs/INDEX.md">Docs</a> ·
-    <a href="#agent-entry-points">Agents</a> ·
-    <a href="https://github.com/mcp/HLIntel/headron">MCP</a> ·
-    <a href="docs/VERIFY.md">Receipts</a> ·
-    <a href="docs/CONSUMING.md#hosted-mind-api--mcp">Mind API</a> ·
-    <a href="https://headron.tech/">Website</a> ·
-    <a href="https://codespaces.new/HLIntel/Headron">Codespaces</a>
   </p>
 </div>
 
-<!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
-
-**Contract 3.66.1** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
-
-<!-- END generated: badges -->
-
-## What Headron is, and is not
-
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-- Headron picks checks for the files you change. Run `headron verify` to see which passed, failed or could not run.
-- A skipped check never counts as a pass. Use `--strict` to require local tools in hooks.
-- Preview files and hooks with `headron init --dry-run`. Use `--no-wiring` to leave project settings alone.
-- Run checks locally without an account. Hosted verification is optional at https://headron.tech.
+**34,602** recorded checks · **64** verification gates · **40** languages
 
-Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). [Evidence](#recorded-results).
+[Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)
 
 <!-- END generated: headline -->
+
+## Quickstart
+
+<!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
+
+```bash
+# install
+uv tool install headron-software && headron doctor
+# editable, to change Headron itself
+git clone --depth 1 --branch v3.66.1 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+```
+
+<!-- END generated: install -->
+
+```bash
+# In your repository
+headron init --dry-run
+headron init
+headron verify --receipt verify.json
+headron receipt verify verify.json --expect-verdict PASS
+```
+
+Preview hooks and agent settings before applying them. Use `headron init --no-wiring` to leave settings alone.
+[Check a trusted policy](docs/VERIFY.md) · [Enforce in CI](docs/CONSUMING.md)
 
 ## How it works
 
@@ -72,29 +73,6 @@ $ headron gate scripts/doctor.py
 
 <!-- END generated: gate-example -->
 
-## Quickstart
-
-<!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
-
-```bash
-# install
-uv tool install headron-software && headron doctor
-# editable, to change Headron itself
-git clone --depth 1 --branch v3.66.1 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
-```
-
-<!-- END generated: install -->
-
-```bash
-uvx --from headron-software headron port .
-cd path/to/your-repo && headron init   # wire agents, install hook, run once (--dry-run previews)
-headron verify && headron proof <file> --verify   # verdicts, then owed gates and evidence
-```
-
-`headron verify --changed` checks modified files; `headron ci` runs the CI gate; [CI & Actions](docs/CONSUMING.md).
-
-[Browse releases](https://github.com/HLIntel/Headron/releases) · [Read the receipt format](tools/receipt.schema.json) · [Report a security issue](SECURITY.md)
-
 ## MCP server
 
 ```json
@@ -120,11 +98,11 @@ Hosted: `https://headron.tech/mcp`.
 
 ```console
 $ headron port scripts/doctor.py --line
-◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ ✓5 │ ⚠2 │ → headron gate scripts/doctor.py
+◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟275 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟276 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟303 ⠿3 │ → headron check
+○ . │ ⠟304 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -138,10 +116,18 @@ See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove)
 <!-- BEGIN generated: measured-benefits (python scripts/atlas.py index --write) -->
 
 <!-- prettier-ignore -->
-| Instrument | Recorded result |
+| Field evidence | Owner-operated history |
 | :--- | :--- |
-| Enforcement | 31/31 breaks refused across 20 toolchains; **968** declared planted cases |
-| Verification outcomes | 34,602 checks: 21,121 PASS, 1,464 REUSED, 1,933 FAIL, 10,084 NOT RUN. Of 1,691 runs, 413 were clean, 965 failed, and 313 were incomplete. 313 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
+| Recorded checks | **34,602** · 21,121 PASS, 1,464 REUSED, 1,933 FAIL, 10,084 NOT RUN |
+| Verification runs | **1,691** · 413 clean, 965 failed, 313 incomplete |
+| Coverage | 313 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
+| Operations | **797** recorded landings · **1,246** refusals |
+
+These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
+
+| Controlled experiments | Results within the tested scope |
+| :--- | :--- |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **968** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | Free-model screen, 18 lanes answered (contract 3.63.0, 22 tasks) | on the 138 tasks both arms answered: with Headron 115/138; blind 58/138 |
@@ -159,6 +145,15 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 - **Mind API:** hosted planning; one key on paid [plans](https://headron.tech/#plans).
 
 ## Project
+
+<!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
+
+**Contract 3.66.1** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
+
+<!-- END generated: badges -->
+
+<a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
+<a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Glama"></a>
 
 [Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [Glama](https://glama.ai/mcp/servers/HLIntel/Headron) · [contributing](CONTRIBUTING.md)
 

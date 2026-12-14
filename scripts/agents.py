@@ -196,6 +196,29 @@ def field_refusal(kind: str, body: dict) -> None:
             raise ValueError(f"{kind}.{key}: {value!r} is outside its declared set")
 
 
+def record_verify(
+    rows: list[dict], code: int, tally: dict, binding: dict, telemetry: dict, failed: list[str], full: bool
+) -> None:
+    field(
+        "field_verify",
+        {
+            "exit": code,
+            "tally": tally,
+            "failed": failed,
+            "not_run": [r["id"] for r in rows if r.get("verdict") in ("NOT RUN", "SKIP")],
+            "input_digest": binding.get("input_digest"),
+            "receipt_id": binding.get("receipt_id"),
+            "full": full,
+            "planted_suite": next((r.get("verdict") for r in rows if r["id"] == "planted_suite"), None),
+            "cpu_seconds": telemetry["cpu_seconds"],
+            "wall_seconds": telemetry["wall_seconds"],
+            "spared_seconds": telemetry["spared_seconds"],
+            "ran_seconds": telemetry["ran_seconds"],
+            "duplicate_checks_avoided": telemetry["duplicate_checks_avoided"],
+        },
+    )
+
+
 def field(kind: str, body: dict) -> dict | None:
     """Seal one field event (a refusal, a verify, a lesson shown, a land, an end) onto the field ledger.
 
@@ -207,14 +230,14 @@ def field(kind: str, body: dict) -> dict | None:
     from runtime import resolve  # noqa: PLC0415
 
     agent = resolve()
-    ids = {
-        "session": os.environ.get("CLAUDE_CODE_SESSION_ID"),
-        "task": os.environ.get("HEADRON_TASK_ID"),
-        "agent": agent["agent"],
-        "runtime": agent["runtime"],
-    }
+    task = body.get("task", os.environ.get("HEADRON_TASK_ID"))
+    ids = {"session": os.environ.get("CLAUDE_CODE_SESSION_ID"), "agent": agent["agent"], "runtime": agent["runtime"]}
     ids = {key: value for key, value in ids.items() if value}
     try:
+        if task:
+            body = body | {
+                "task": hashlib.sha256(b"headron-task\0" + str(task).encode(errors="surrogatepass")).hexdigest()
+            }
         field_refusal(kind, body)
         stream = field_stream()
         if not stream.exists():  # a new month: the oldest beyond FIELD_MONTHS are compressed aside, never deleted

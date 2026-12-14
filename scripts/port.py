@@ -40,20 +40,10 @@ from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, 
 from dirscope import stack_tiers, tier_of
 from gateplace import gate_record, plan_record
 from localtools import find_tool
+from presentation import MODES, colors, heading, paint
 
 LENSES = ("narrow", "code", "codebase")
 FRAMES = ("codebase", "chat", "tree", "model", "agent")
-ANSI = {
-    "red": 31,
-    "green": 32,
-    "yellow": 33,
-    "blue": 34,
-    "magenta": 35,
-    "cyan": 36,
-    "grey": 90,
-    "bright_blue": 94,
-    "bright_magenta": 95,
-}
 
 
 def spec() -> dict:
@@ -223,10 +213,6 @@ def upstream(tree: Path) -> dict:
     }
 
 
-def _paint(text: str, colour: str | None, on: bool) -> str:
-    return f"\033[{ANSI[colour]}m{text}\033[0m" if on and colour in ANSI else text
-
-
 def line(rec: dict, color: bool) -> str:
     """The braille of the record: fixed glyphs, fixed order, one line — atlas.yaml/port/glyphs names each."""
     g, colours = spec().get("glyphs") or {}, spec().get("colors") or {}
@@ -234,37 +220,46 @@ def line(rec: dict, color: bool) -> str:
     parts = [f"{lens_glyph} {rec['target']}"]
     if rec.get("tier"):
         tier = rec["tier"]
-        parts.append(_paint(f"{(g.get('tier') or {}).get(tier, '·')}{tier}", colours.get(tier), color))
+        parts.append(paint(f"{(g.get('tier') or {}).get(tier, '·')}{tier}", colours.get(tier), color))
     if rec.get("tiers"):
         parts.append(
             " ".join(
-                _paint(f"{(g.get('tier') or {}).get(t, '·')}{n}", colours.get(t), color)
+                paint(f"{(g.get('tier') or {}).get(t, '·')}{n}", colours.get(t), color)
                 for t, n in rec["tiers"].items()
                 if t != "none"
             )
         )
     parts += [x for x in (rec.get("route"), rec.get("place") and f"{g.get('place', '⌂')}{rec['place']}") if x]
     if rec.get("gates"):
-        parts.append(_paint(f"{g.get('gate', '✓')}{len(rec['gates'])}", colours.get("gate"), color))
+        parts.append(paint(f"{g.get('gate', 'req:')}{len(rec['gates'])}", colours.get("gate"), color))
     if rec.get("lessons"):
-        parts.append(_paint(f"{g.get('lesson', '⚠')}{len(rec['lessons'])}", colours.get("lesson"), color))
+        parts.append(paint(f"{g.get('lesson', '⚠')}{len(rec['lessons'])}", colours.get("lesson"), color))
     if up := rec.get("upstream"):
         over = up["count"] is None or up["bound"] is not None and up["count"] > up["bound"]
         shown = "?" if up["count"] is None else up["count"]
-        parts.append(_paint(f"{g.get('upstream', '↓')}{shown}", colours.get("lesson") if over else None, color))
+        parts.append(paint(f"{g.get('upstream', '↓')}{shown}", colours.get("lesson") if over else None, color))
     if rec.get("next"):
         parts.append(f"{g.get('next', '→')} {invocation(rec['next'][0], rec['target'])}")
     return " │ ".join(parts)
 
 
-def text(rec: dict, color: bool) -> str:
-    out = [line(rec, color)]
+def text(rec: dict, color: bool, verbose: bool = False) -> str:
+    out = [f"{heading('PORT', color)}  v{rec['atlas_version']}", rec["target"]]
+    for key, label in (("route", "Language"), ("tier", "Layer"), ("place", "Scope"), ("lens", "View")):
+        if rec.get(key):
+            out.append(f"  {label:<18}{rec[key]}")
+    for key, label in (("gates", "Required checks"), ("lessons", "Relevant lessons")):
+        if key in rec:
+            out.append(f"  {label:<18}{len(rec[key] or [])}")
+    if rec.get("tiers") or rec.get("upstream"):
+        out.append(line(rec, color))
     for gate in rec.get("gates") or []:
         missing = (
             "  [NOT INSTALLED here: NOT RUN, never a pass]" if gate["run"] and not gate.get("installed", True) else ""
         )
-        out.append(f"  gate {gate['gate']}: {gate['run'] or 'no runnable command declared'}{missing}")
-    for lesson in rec.get("lessons") or []:
+        if verbose or missing or rec["frame"] == "agent":
+            out.append(f"  gate {gate['gate']}: {gate['run'] or 'no runnable command declared'}{missing}")
+    for lesson in rec.get("lessons") or [] if verbose or rec["frame"] == "agent" else []:
         out.append(f"  lesson {lesson['failure']}" + (f" — do: {lesson['do']}" if lesson.get("do") else ""))
     if rec.get("proves"):
         out.append("  proves: " + " · ".join(rec["proves"]))
@@ -289,7 +284,9 @@ def text(rec: dict, color: bool) -> str:
         import commands  # noqa: PLC0415
 
         table = commands.command_table()
-        out.append("  next: " + " · ".join(invocation(c, rec["target"], table) for c in rec["next"][:8]))
+        out.extend(["NEXT COMMAND", "  " + invocation(rec["next"][0], rec["target"], table)])
+        if verbose:
+            out.extend("  " + invocation(c, rec["target"], table) for c in rec["next"][1:])
     return "\n".join(out)
 
 
@@ -401,12 +398,21 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--frame", choices=FRAMES, default="codebase")
     parser.add_argument("--runtime", default=None, choices=plug(None)["runtimes"])
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--line", action="store_true")
+    for flag, help_text in MODES.items():
+        parser.add_argument(flag, action="store_true", help=help_text)
     parser.add_argument("--sweep", action="store_true", help="perform a fast semantic sweep")
     args = parser.parse_args(argv)
     rec = record(args.target, args.lens, args.frame, args.runtime, sweep=args.sweep)
-    color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
-    print(json.dumps(rec, indent=2) if args.json else line(rec, color) if args.line else text(rec, color))
+    color = colors(args.plain)
+    print(
+        json.dumps(rec, indent=2)
+        if args.json
+        else rec["target"]
+        if args.quiet
+        else line(rec, color)
+        if args.line
+        else text(rec, color, args.verbose)
+    )
     return 0
 
 

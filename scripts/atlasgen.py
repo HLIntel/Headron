@@ -333,12 +333,12 @@ def measured_block() -> str:
 
 
 def headline_block() -> str:
-    """The README's first-screen proof: the guarantee leads; numbers stay quiet proof with a
-    named instrument (owner's numbers restraint — the pooled A/B percentage never leads).
-    A fixed sentence, not a figure: the evidence behind it lives one click down in
-    `measured-benefits`, rendered from the same dict as `.agent/facts.json`."""
-    return "\n".join([*glance_lines(), "", "Agents: [llms.txt](llms.txt). Chats: [CHAT.md](CHAT.md). "
-                       "[Evidence](#recorded-results)."])
+    """Use the same snapshot as the machine-readable export."""
+    f = public_figures()
+    states = f.get("field_verify_check_verdicts")
+    checks = f"**{sum(states.values()):,}** recorded checks · " if states else ""
+    return (f"{checks}**{f['gates']}** verification gates · **{f['languages']}** languages\n\n"
+            "[Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)")
 
 
 def runtime_entry_block() -> str:
@@ -679,14 +679,17 @@ def brewfile() -> str:
     return _brewfile()
 
 
-def public_facts() -> str:
+def public_figures() -> dict:
     """.agent/facts.json — every public figure as a key (3.54.0). The site and Headron Desktop read this,
     never a regex over README prose: a block that moved pages broke that silently."""
     from abtest import measured_figures  # noqa: PLC0415
     from knowledgecli import glance_figures  # noqa: PLC0415
 
-    facts = {"version": text_of(ROOT / "VERSION").strip(), **glance_figures(), **measured_figures(), **repository_figures()}
-    return json.dumps({"schema": 1, "facts": facts}, indent=2, sort_keys=True) + "\n"
+    return {"version": text_of(ROOT / "VERSION").strip(), **glance_figures(), **measured_figures(), **repository_figures()}
+
+
+def public_facts() -> str:
+    return json.dumps({"schema": 1, "facts": public_figures()}, indent=2, sort_keys=True) + "\n"
 
 
 GENERATED_FILES: dict[str, Callable[[], str]] = {

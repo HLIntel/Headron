@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a check, language, route or integration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to verify?
+      description: Include the workflow, language and current behavior. Remove private data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: How should Headron decide the outcome?
+      description: Describe an example that should pass and one that should be refused.
+    validations:
+      required: true
+  - type: textarea
+    id: references
+    attributes:
+      label: Relevant tools or specifications

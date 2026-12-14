@@ -81,6 +81,8 @@ HOME = re.compile(r"/(?:Users|home)/([A-Za-z0-9._-]+)")
 
 
 GIT_TIMEOUT_S = 60
+TREE_MAX_BYTES = 256 << 20
+LINE_MAX_BYTES = 1 << 20
 GIT_DIFF_MAX_BYTES = 16 * 1024 * 1024
 
 
@@ -224,9 +226,9 @@ def mode_staged(names: list[re.Pattern[str]] | None, findings: list[str]) -> Non
         scan_line(f"change:{n}", text, names, findings)
 
 
-def mode_range(base: str, names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
+def mode_range(span: str, names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
     fields = "%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e"
-    for record in git("log", f"--format={fields}", "--no-color", f"{base}..HEAD").split("\x1e"):
+    for record in git_diff("log", f"--format={fields}", "--no-color", span).split("\x1e"):
         if not record.strip():
             continue
         sha, an, ae, cn, ce, body = (record.lstrip("\n").split("\x00") + [""] * 6)[:6]
@@ -234,19 +236,18 @@ def mode_range(base: str, names: list[re.Pattern[str]] | None, findings: list[st
         check_identity(f"{sha[:7]} committer", ce, findings)
         for field in (an, cn, *body.splitlines()):
             scan_line(f"{sha[:7]} metadata", field.replace(ESCAPE, ""), names, findings)
-    for path in git(
-        "log", "--name-only", "-z", "--format=", "--no-renames", "--diff-merges=first-parent", f"{base}..HEAD"
+    for path in git_diff(
+        "log", "--name-only", "-z", "--format=", "--no-renames", "--diff-merges=first-parent", span
     ).split("\0"):
         if path:
             scan_line("history path", path.lstrip("\n"), names, findings)
-    diff = git_diff(
-        "log", "-p", "--text", "-U0", "--no-color", "--format=", "--diff-merges=first-parent", f"{base}..HEAD"
-    )
+    diff = git_diff("log", "-p", "--text", "-U0", "--no-color", "--format=", "--diff-merges=first-parent", span)
     for n, text in added_lines(diff):
         scan_line(f"change:{n}", text, names, findings)
 
 
 def mode_tree(names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
+    remaining = TREE_MAX_BYTES
     for path in ls_files(Path.cwd()):
         scan_line("tracked path", path, names, findings)
         if Path(path).is_symlink():
@@ -255,9 +256,23 @@ def mode_tree(names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
         if not Path(path).is_file():
             findings.append("tracked file missing or not regular")
             continue
-        data = Path(path).read_bytes()
-        for n, text in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
-            scan_line(f"change:{n}", text, names, findings)
+        budget = min(remaining, GIT_DIFF_MAX_BYTES)
+        try:
+            with Path(path).open("rb") as source:
+                n = 0
+                while raw := source.readline(min(budget, LINE_MAX_BYTES) + 1):
+                    if len(raw) > min(budget, LINE_MAX_BYTES):
+                        raise ValueError("size limit")
+                    remaining -= len(raw)
+                    budget -= len(raw)
+                    for text in raw.decode("utf-8", "replace").splitlines():
+                        n += 1
+                        scan_line(f"change:{n}", text, names, findings)
+                    if len(findings) > 1024:
+                        raise ValueError("finding limit")
+        except (OSError, ValueError):
+            sys.stderr.write("privacy_guard: unreadable file or scan limit exceeded; tree incomplete\n")
+            raise SystemExit(2) from None
 
 
 def default_base() -> str | None:
@@ -289,12 +304,23 @@ def main(argv: list[str]) -> int:
     if argv[0] == "--staged":
         mode_staged(names, findings)
     elif argv[0] == "--range":
-        base = argv[1].split("..")[0] if len(argv) > 1 else default_base()
+        base = argv[1] if len(argv) > 1 else default_base()
+        if len(argv) > 2 or (len(argv) == 2 and not base):
+            return 2
         if not base:
             sys.stderr.write("privacy_guard: no origin/main to diff against; range skipped, tree swept\n")
             mode_tree(names, findings)
         else:
-            mode_range(base, names, findings)
+            left, sep, right = base.partition("..")
+            if not sep:
+                right = "HEAD"
+            if not left or not right or ".." in right or right.startswith("."):
+                sys.stderr.write("privacy_guard: expected A..B\n")
+                return 2
+            commits = [
+                git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip() for ref in (left, right)
+            ]
+            mode_range("..".join(commits), names, findings)
     else:
         mode_tree(names, findings)
     for f in findings:

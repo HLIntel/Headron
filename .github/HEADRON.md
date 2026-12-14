@@ -22,6 +22,5 @@ the authoritative verification surface — every workflow, the required checks, 
 
 - [copilot-instructions.md](copilot-instructions.md)
 - [pull_request_template.md](pull_request_template.md)
-- [ISSUE_TEMPLATE/feature_request.md](ISSUE_TEMPLATE/feature_request.md)
 
 Declared in `atlas.yaml/directory_scopes/.github`; `headron route .github` prints it as a record.

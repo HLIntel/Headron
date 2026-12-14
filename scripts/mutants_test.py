@@ -10,7 +10,6 @@ does_not_prove: that the other tables run standalone; receipt_conformance_test.p
 
 from __future__ import annotations
 
-import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -19,8 +18,8 @@ import mutants
 
 TARGET = "def f():\n    return 1\n\n\ndef g():\n    return 1\n"
 TEST = (
-    "import sys\nimport t\n"
-    "if t.f() != 1:\n    print('  FAIL  f_returns_one')\n    sys.exit(1)\n"
+    "import sys\nimport t\nfrom pathlib import Path\nPath('once').touch(exist_ok=False)\n"
+    "if t.f() != 1:\n    print('  FAIL  f_returns_one')\n    raise AssertionError()\n"
     "print('  ok    f_returns_one')\n"
 )
 HEADER = "# Each row weakens t.py in one way; t_test.py must fail on every one.\n"
@@ -29,6 +28,7 @@ ROWS = (
     "survived\tdef g():\tdef g():  # same\n"
     "crashed\tdef f():\\n    return 1\tdef f():\\n    return nope\n"
     "stale\treturn 9\treturn 8\n"
+    "noop\tdef f():\tdef f():\n"
     "twice\treturn 1\treturn 3\n"
 )
 
@@ -50,6 +50,7 @@ def test_scores_only_a_named_failure() -> None:
         "survived": "SURVIVED",
         "crashed": "ERROR",
         "stale": "ERROR",
+        "noop": "ERROR",
         "twice": "ERROR",
     }, got
 
@@ -62,7 +63,13 @@ def test_refuses_a_failing_control() -> None:
 
 
 def test_reads_escapes() -> None:
-    assert mutants.classify(1, "FAIL") == "ERROR"
+    with tempfile.TemporaryDirectory() as scratch:
+        top = Path(scratch)
+        (top / "loud.py").write_text("print('FAIL planted' + 'x'*300000)\nraise SystemExit(1)", encoding="utf-8")
+        assert mutants._run(top, "loud.py") == "ERROR"
+        (top / "bad.py").write_text("raise AssertionError('wrong source')")
+        (top / "other.py").write_text("import bad")
+        assert mutants._run(top, "other.py") == "ERROR"
     with tempfile.TemporaryDirectory() as scratch:
         table = Path(scratch) / "empty.tsv"
         table.write_text(HEADER, encoding="utf-8")
@@ -110,4 +117,5 @@ def run_cases() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if main():
+        raise SystemExit("FAIL mutants")
