@@ -98,9 +98,9 @@ Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Cod
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟277 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟278 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟319 ⠿3 │ → headron check
+○ . │ ⠟320 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
