@@ -50,7 +50,11 @@ def run(module: ModuleType | None) -> None:
             (b'{"tool_name": "Read"}', 0),
         ):
             sys.stdin = io.TextIOWrapper(io.BytesIO(raw))
-            assert claude_hook.main() == wanted, f"{raw[:12]!r}: wanted exit {wanted}"
+            try:
+                got_rc = claude_hook.main()
+            except SystemExit as exc:
+                raise AssertionError(f"{raw[:12]!r}: uncaught SystemExit {exc}") from exc
+            assert got_rc == wanted, f"{raw[:12]!r}: wanted exit {wanted}, got {got_rc}"
     finally:
         sys.stdin = stdin
     cases.append(

@@ -66,8 +66,8 @@ def failure_keeps_old_case(directory: Path) -> None:
                 pass
             else:
                 raise SystemExit(f"FAIL a failed {name} was swallowed: the caller would believe the write happened")
-        if target.read_bytes() != b"old" or _strays(directory):
-            raise SystemExit(f"FAIL failed {name} left {target.read_bytes()!r} and strays {_strays(directory)}")
+        if not target.exists() or target.read_bytes() != b"old" or _strays(directory):
+            raise SystemExit(f"FAIL failed {name} left exists={target.exists()} and strays {_strays(directory)}")
     print("  ok    a failed fsync or rename keeps the old bytes and removes the temporary")
 
 
@@ -187,7 +187,12 @@ def run(module: ModuleType | None) -> None:
         guard_case,
     ):
         with tempfile.TemporaryDirectory(prefix="atomicfile-") as directory:
-            case(Path(directory))
+            try:
+                case(Path(directory))
+            except SystemExit:
+                raise
+            except Exception as exc:
+                raise SystemExit(f"FAIL {case.__name__}: {type(exc).__name__}: {exc}") from exc
 
 
 if __name__ == "__main__":

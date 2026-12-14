@@ -1,6 +1,6 @@
 # Repository Versioning
 
-Current version: 3.66.1
+Current version: 3.67.0
 
 Version tracks the behavioral and tooling contract — **not the content**. Adding a paragraph to a
 guide is not a version change; changing what the harness enforces, what a route resolves to, or
@@ -155,3 +155,4 @@ commit message carries the detail; this file carries the sentence.
 3.65.0 `headron slice` cuts closed whole-statement slices, effectful microprogram steps run in a killable process boundary, receipts stamp fresh-vs-reused provenance, the Help protocol and test planner land, MCP serves connected Harness apps as read-only tools for a paired device, undeclared gates name their nearest declared gates, and gate reuse keys on toolchain and interpreter identity.
 3.66.0 MCP tools take verb_noun names with the old names kept as aliases and a generated manifest for peer servers, the receipt specification 0.1 ships with conformance vectors, a verify FAIL row carries its refusal record, impact names JavaScript and TypeScript consumers of a deleted file, and verification writes are atomic with bounded MCP I/O.
 3.66.1 ships everything 3.66.0 named, and adds: a gate whose program is not installed is now a counted host skip rather than a silent drop, the release workflow installs a checksum-pinned gitleaks, and the v3.66.0 tag has no release because its workflow refused the 284-of-286 shard.
+3.67.0 segregates compromised historical field streams, tracks NOT RUN reason codes and task correlation, enforces expected-verdict on computation receipts, executes every declared mutation table in the done set, adds SARIF location attribution and optional signed DSSE envelopes, benchmarks hashed receipt vectors, aligns distribution metadata, and removes the Codespaces devcontainer.

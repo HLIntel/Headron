@@ -10,8 +10,14 @@ does_not_prove: that an attestation store or code scanning accepts the output; i
 
 from __future__ import annotations
 
+import base64
+import json
+import shutil
+import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
 
 import receipt
 import receiptexport
@@ -78,22 +84,70 @@ def test_sarif_results() -> None:
     assert len(run["tool"]["driver"]["rules"]) == len(ROWS), "one rule per check"
     assert run["properties"]["verdict"] == "FAIL", run["properties"]
 
+    attributed = receipt.canonical(
+        receipt.build(
+            [
+                {"id": "typecheck", "verdict": "FAIL", "why": "scripts/doctor.py:42 type error"},
+                {"id": "contract", "verdict": "FAIL", "why": "contract mismatch"},
+            ],
+            base_commit="a" * 40,
+            policy_digest="b" * 64,
+            input_digest="c" * 64,
+            files_touched=[{"path": "scripts/port.py"}],
+        )
+    )
+    attr_log, attr_findings = receiptexport.sarif(attributed)
+    assert not attr_findings and attr_log
+    by_rule = {r["ruleId"]: r["locations"] for r in attr_log["runs"][0]["results"]}
+    assert by_rule["typecheck"] == [
+        {"physicalLocation": {"artifactLocation": {"uri": "scripts/doctor.py"}, "region": {"startLine": 42}}}
+    ]
+    assert by_rule["contract"] == [{"physicalLocation": {"artifactLocation": {"uri": "scripts/port.py"}}}]
+
+
+def test_signed_envelope() -> None:
+    if not shutil.which("ssh-keygen"):
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        top = Path(tmp)
+        key = top / "ci"
+        subprocess.run(
+            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "ci", "-f", str(key)],
+            check=True,
+            capture_output=True,
+            timeout=30,
+        )
+        trust = top / "trust"
+        trust.write_text(
+            f'ci@host namespaces="{receiptexport.ATTESTATION_NAMESPACE}" {key.with_suffix(".pub").read_text()}',
+            encoding="utf-8",
+        )
+        envelope, findings = receiptexport.signed_envelope(_bytes(head="d" * 40, repo="o/r"), key)
+        assert not findings and envelope and envelope["payloadType"] == receiptexport.DSSE_PAYLOAD_TYPE
+        raw = receipt.canonical(envelope)
+        assert not receiptexport.verify_envelope(raw, "ci@host", trust)
+        tampered = dict(envelope)
+        tampered["payload"] = base64.b64encode(b"{}").decode("ascii")
+        assert receiptexport.verify_envelope(json.dumps(tampered).encode(), "ci@host", trust)
+
 
 def main() -> int:
-    failed = 0
     cases: tuple[Callable[[], None], ...] = (
         test_refuses_what_does_not_verify,
         test_statement_subject_and_predicate,
         test_sarif_results,
+        test_signed_envelope,
     )
+    failures = 0
     for case in cases:
         try:
             case()
             print(f"  ok    {case.__name__}")
         except AssertionError as error:
-            failed += 1
+            failures += 1
             print(f"  FAIL  {case.__name__}: {error}")
-    return 1 if failed else 0
+    print(f"receiptexport_test: {len(cases) - failures}/{len(cases)} ok")
+    return 1 if failures else 0
 
 
 def run_cases() -> None:

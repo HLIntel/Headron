@@ -18,7 +18,7 @@ headron port .
 headron init --dry-run
 ```
 
-Review the preview before running `headron init`. Run `headron verify --receipt verify.json` to record the outcome.
+Review the preview before running `headron init`. Run `headron verify --receipt verify.json` and `headron receipt verify verify.json --expect-verdict PASS` to verify outcomes, or connect via MCP (`headron-mcp` / `https://headron.tech/mcp`).
 
 [Documentation](https://headron.tech/docs.html) · [Evidence](https://github.com/HLIntel/Headron#recorded-results)
 """}
@@ -27,7 +27,7 @@ requires-python = ">=3.11"
 dependencies = ["pyyaml>=6.0.3,<7", "defusedxml>=0.7.1,<0.8"]  # runtime deps, mirrored from scripts/requirements.txt
 keywords = ["headron", "code-verification", "ai-agents", "developer-tools", "mcp", "agents-md",
             "code-quality", "continuous-integration", "testing", "static-analysis", "polyglot",
-            "policy-as-code", "software-supply-chain", "verification-receipts"]
+            "policy-as-code", "software-supply-chain", "verification-receipts", "sarif", "in-toto"]
 classifiers = ["Development Status :: 4 - Beta", "Intended Audience :: Developers",
                "Programming Language :: Python :: 3", "Topic :: Software Development :: Quality Assurance",
                "Topic :: Software Development :: Testing", "Topic :: Scientific/Engineering :: Artificial Intelligence"]

@@ -141,6 +141,18 @@ def test_features_cli() -> None:
         refused = features(json.dumps(leaky, separators=(",", ":")).encode(), 1)
         assert refused["error"] == "invalid_receipt" and sentinel not in json.dumps(refused)
         assert set(refused) == {"error", "finding_count"} and refused["finding_count"] >= 1
+        corpus = [
+            receipt.build(
+                [{"id": f"g{i}", "verdict": "PASS"}, {"id": f"k{i % 3}", "verdict": "FAIL"}],
+                base_commit="a" * 40,
+                policy_digest="b" * 64,
+                input_digest="c" * 64,
+            )
+            for i in range(18)
+        ]
+        bench = receipt.retrieval_benchmark(corpus)
+        assert bench["receipts"] == 18 and bench["unique_pairs"] == 21
+        assert bench["collisions"] >= 0 and bench["top1_agreement"] is not None
 
 
 def test_every_vector_answers_as_labelled() -> None:

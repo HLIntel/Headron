@@ -66,7 +66,8 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
     """(target file, test file, rows) from a table's header and rows; raises ValueError on a malformed table."""
     lines = text_of(tsv).splitlines()
     header = lines[0] if lines else ""
-    target = re.search(r"weakens\b.*?\b(\w+)\.py\b", header) or re.search(r"weakens\b.*?\b(\w+)\.\w", header)
+    head = header.split(";", 1)[0]
+    target = re.search(r"weakens\b.*?\b(\w+)\.py\b", head) or re.search(r"weakens\b.*?\b(\w+)\.\w", head)
     test = re.search(r"\b(\w+_test\.py)\b", header)
     if not header.startswith("#") or not target or not test:
         raise ValueError(f"{tsv.name}: the header names no target .py and no *_test.py")
@@ -139,16 +140,22 @@ def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str,
     return True, results
 
 
+def all_tables(scripts: Path = SCRIPTS) -> list[Path]:
+    """Every declared mutation table under `scripts`, in sorted order."""
+    return sorted(scripts.glob("*_mutants.tsv"))
+
+
 def main(argv: list[str]) -> int:
-    usage = "usage: python scripts/mutants.py <table.tsv> [...]   (-h/--help prints this)"
+    usage = "usage: python scripts/mutants.py --all | <table.tsv> [...]   (-h/--help prints this)"
     if argv in (["-h"], ["--help"]):
         print(usage)
         return 0
     if not argv:
         print(usage, file=sys.stderr)
         return 2
+    tables = [str(p) for p in all_tables()] if argv == ["--all"] else argv
     ok = True
-    for arg in argv:
+    for arg in tables:
         try:
             control, results = run_table(Path(arg))
         except (OSError, ValueError) as error:

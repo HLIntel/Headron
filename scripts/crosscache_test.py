@@ -231,7 +231,8 @@ def test_cache_refuses_unproven_and_corrupt() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         (repo / ".git").mkdir()
-        key = crosscache.compute_node_key("h", "g", "t")
+        key = crosscache.compute_node_key("h", "g", "t", repo=repo)
+        assert key is not None
 
         # A row that never ran, or that names another gate, is not a hit even under the right key
         for row in ({"gate": "g", "exit_code": 0, "ran": False}, {"gate": "other", "exit_code": 0, "ran": True}):
@@ -241,7 +242,11 @@ def test_cache_refuses_unproven_and_corrupt() -> None:
 
         # Bytes that are not UTF-8 are an empty cache, never UnicodeDecodeError
         crosscache.cache_path(repo).write_bytes(b'{"schema": \xff}')
-        assert crosscache.get_cached_node("h", "g", "t", repo=repo) is None
+        try:
+            got_corrupt = crosscache.get_cached_node("h", "g", "t", repo=repo)
+        except Exception as exc:
+            raise AssertionError(f"corrupt cache raised {type(exc).__name__}: {exc}") from exc
+        assert got_corrupt is None
 
         # A negative cap is refused and the cache is left whole
         crosscache.cache_path(repo).unlink()
@@ -257,7 +262,11 @@ def test_cache_refuses_unproven_and_corrupt() -> None:
 
         # No cache file is 0 bytes, not FileNotFoundError
         crosscache.cache_path(repo).unlink()
-        assert crosscache.cache_stats(repo=repo) == {"entries": 0, "bytes": 0}
+        try:
+            empty_stats = crosscache.cache_stats(repo=repo)
+        except Exception as exc:
+            raise AssertionError(f"missing cache raised {type(exc).__name__}: {exc}") from exc
+        assert empty_stats == {"entries": 0, "bytes": 0}
 
 
 if __name__ == "__main__":

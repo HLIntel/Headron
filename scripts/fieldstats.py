@@ -104,6 +104,18 @@ def _task_costs(runs: list[dict]) -> dict:
     return result
 
 
+def _not_run_reasons(verifies: list[dict]) -> dict[str, int]:
+    allowed = {"missing_tool", "timeout", "slot_wait_timeout", "busy", "read_only", "undecided", "spawn_error", "other"}
+    totals: Counter[str] = Counter()
+    for body in verifies:
+        raw = body.get("not_run_reasons")
+        if isinstance(raw, dict):
+            for key, count in raw.items():
+                if type(count) is int and count > 0:
+                    totals[key if key in allowed else "other"] += count
+    return dict(totals.most_common())
+
+
 def field_summary(streams: list[Path]) -> dict:
     """The field ledger as aggregates only: counts and rates, never a path, a command or a session id.
 
@@ -111,14 +123,16 @@ def field_summary(streams: list[Path]) -> dict:
     reason did not land); a session whose verify failed and later passed RECOVERED. An event with no session
     id is counted but joins nothing, and the uncounted share is printed, never folded in.
     """
-    events, broken, intact = [], [], []
+    events, broken, intact, intact_events, compromised_events = [], [], [], [], []
     for path in streams:
         chunk, fingerprint = agentaudit.read_stream(path)
         problems = agentaudit.verify_events(chunk)
         if problems:
             broken.append({"stream": path.name, "first_problem": problems[0], "sha256": fingerprint})
+            compromised_events.extend(chunk)
         else:
             intact.extend(e["body"] for e in chunk if e.get("event") == "field_verify")
+            intact_events.extend(chunk)
         events.extend(chunk)
     by = {
         k: [e["body"] for e in events if e.get("event") == k]
@@ -214,6 +228,13 @@ def field_summary(streams: list[Path]) -> dict:
             for k in ("wall_seconds", "spared_seconds", "ran_seconds", "duplicate_checks_avoided")
         },
         "verify_intact_stream_runs": len(intact),
+        "intact_events": len(intact_events),
+        "compromised_events": len(compromised_events),
+        "compromised_verify_runs": sum(1 for e in compromised_events if e.get("event") == "field_verify"),
+        "intact_verify_check_verdicts": {
+            v: sum(checks(b, v) for b in intact) for v in ("PASS", "REUSED", "FAIL", "NOT RUN")
+        },
+        "verify_not_run_by_reason": _not_run_reasons(verifies),
         "verify_cpu_seconds": _measurement(intact, "cpu_seconds"),
         "verify_recent_planted_suite": _recent(intact),
         "verify_task_costs": _task_costs(intact),
@@ -244,5 +265,11 @@ def field_summary(streams: list[Path]) -> dict:
         ),
         "sessions_ended": len(by["session_ended"]),
         "events_without_session": sum(not e.get("body", {}).get("session") for e in events),
+        "events_with_task": sum(bool(e.get("body", {}).get("task")) for e in events),
         "events_without_task": sum(not e.get("body", {}).get("task") for e in events),
+        "task_correlation_rate": (
+            round(sum(bool(e.get("body", {}).get("task")) for e in intact_events) / len(intact_events), 4)
+            if intact_events
+            else None
+        ),
     }

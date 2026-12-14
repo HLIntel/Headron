@@ -80,6 +80,7 @@ def test_reads_escapes() -> None:
         else:
             raise AssertionError("empty mutation table accepted")
     assert mutants._unescape("a\\nb\\tc\\\\nd") == "a\nb\tc\\nd"
+    assert len(mutants.all_tables()) >= 10
     assert mutants.read_table(Path(mutants.SCRIPTS / "privacy_guard_mutants.tsv"))[:2] == (
         "privacy_guard.py",
         "privacy_guard_test.py",
