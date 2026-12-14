@@ -1,80 +1,84 @@
 {
-  "events": 5263,
+  "events": 5933,
   "broken_chains": 1,
-  "refusals": 1235,
-  "gate_refusals": 217,
+  "refusals": 1246,
+  "gate_refusals": 240,
   "refusal_shapes": 38,
-  "refires": 695,
+  "refires": 705,
   "refusals_by_control": {
     "unattributed": 1113,
-    "audit": 122
+    "audit": 133
   },
   "refires_by_control": {
     "unattributed": 656,
-    "audit": 39
+    "audit": 49
   },
   "refusals_without_session": 164,
-  "verify_runs": 1217,
-  "verify_pass": 220,
-  "verify_fail": 997,
+  "verify_runs": 1691,
+  "verify_pass": 413,
+  "verify_fail": 1278,
   "verify_exit_codes": {
-    "0": 220,
-    "1": 708,
-    "2": 289
+    "0": 413,
+    "1": 965,
+    "2": 313
   },
-  "verify_other_nonzero": 289,
+  "verify_other_nonzero": 313,
   "verify_check_verdicts": {
-    "PASS": 11385,
-    "REUSED": 1321,
-    "FAIL": 1608,
-    "NOT RUN": 8953
+    "PASS": 21121,
+    "REUSED": 1464,
+    "FAIL": 1933,
+    "NOT RUN": 10084
   },
   "verify_measurements": {
     "wall_seconds": {
-      "runs": 355,
-      "total": 74152.1
+      "runs": 814,
+      "total": 392768.88
     },
     "spared_seconds": {
-      "runs": 33,
-      "total": 455.9
+      "runs": 174,
+      "total": 3395.0
+    },
+    "ran_seconds": {
+      "runs": 52,
+      "total": 41606.1
     },
     "duplicate_checks_avoided": {
-      "runs": 33,
+      "runs": 174,
       "total": 2
     }
   },
-  "verify_runs_with_split_gate_lists": 350,
+  "verify_runs_with_split_gate_lists": 802,
   "verify_failed_gates": {
-    "unpushed_bound": 94,
-    "contract": 70,
-    "compiler_or_typechecker": 47,
+    "planted_suite": 164,
+    "unpushed_bound": 140,
+    "contract": 117,
+    "input_stability": 59,
+    "compiler_or_typechecker": 49,
     "unit_tests": 46,
     "formatter": 45,
-    "planted_suite": 40,
-    "input_stability": 21,
-    "typecheck": 19,
-    "own_enforcement": 13,
-    "format": 9,
-    "other": 8,
-    "lint": 6
+    "own_enforcement": 36,
+    "typecheck": 24,
+    "format": 14,
+    "hooks_active": 14,
+    "code_shape": 10
   },
   "verify_not_run_gates": {
-    "secret_scan": 78,
-    "planted_suite": 60,
-    "agent_controls": 59,
-    "artifacts_tests": 59,
-    "cidrift": 59,
-    "cli_smoke": 59,
-    "code_shape": 59,
-    "context_cost": 59,
-    "examples": 59,
-    "format": 59,
-    "index_check": 59,
-    "invariants": 59
+    "planted_suite": 165,
+    "secret_scan": 151,
+    "agent_controls": 106,
+    "artifacts_tests": 106,
+    "cidrift": 106,
+    "cli_smoke": 106,
+    "code_shape": 106,
+    "context_cost": 106,
+    "examples": 106,
+    "format": 106,
+    "index_check": 106,
+    "invariants": 106
   },
   "verify_chronic_not_run": [
-    "secret_scan",
     "planted_suite",
+    "secret_scan",
     "agent_controls",
     "artifacts_tests",
     "cidrift",
@@ -95,44 +99,45 @@
     "workflow_lint",
     "unit_tests",
     "formatter",
+    "upstream_bound",
     "compiler_or_typechecker",
     "changed_files",
     "other"
   ],
-  "verify_gaps_held": 289,
+  "verify_gaps_held": 313,
   "verify_clean_with_gap": 0,
-  "sessions_failed": 60,
-  "sessions_recovered": 21,
+  "sessions_failed": 73,
+  "sessions_recovered": 32,
   "lessons_served": 1016,
   "lessons_shown": 1503,
   "lesson_shapes": 103,
-  "lands": 720,
-  "lands_armed": 481,
-  "lands_not_armed": 239,
-  "landing_retries": 75,
+  "lands": 797,
+  "lands_armed": 548,
+  "lands_not_armed": 249,
+  "landing_retries": 81,
   "lands_refused_by_reason": {
     "unrecorded": 59,
-    "replay": 74,
+    "replay": 75,
     "rebase": 3,
-    "gate": 29,
-    "merge": 1,
+    "gate": 37,
+    "merge": 2,
     "diverged": 1
   },
-  "sessions_ended": 858,
-  "events_without_session": 1957,
-  "events_without_task": 5263,
-  "months": 4,
+  "sessions_ended": 943,
+  "events_without_session": 2484,
+  "events_without_task": 5933,
+  "months": 9,
   "current_months": 3,
-  "archived_months": 1,
+  "archived_months": 6,
   "reporting_window": "all readable field streams (current and archived)",
-  "measured_at": "3.65.0",
+  "measured_at": "3.66.1",
   "headline": {
-    "verifications": 1217,
-    "clean_verifications": 220,
-    "refusals": 1235,
-    "landings": 720,
+    "verifications": 1691,
+    "clean_verifications": 413,
+    "refusals": 1246,
+    "landings": 797,
     "lessons": 1016,
-    "sessions": 858
+    "sessions": 943
   },
   "headline_dropped": {},
   "accepted_broken_chains": 1,
