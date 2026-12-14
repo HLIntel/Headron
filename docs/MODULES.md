@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-175 modules and 543 imports between them, read from the source; 99 test modules are left out of the rows. `atlascore` is left out of the imports column, because 118 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 79 rows are the modules at least 2 others use; the other 96, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+175 modules and 545 imports between them, read from the source; 99 test modules are left out of the rows. `atlascore` is left out of the imports column, because 118 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 80 rows are the modules at least 2 others use; the other 95, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -37,7 +37,7 @@
 | [gaterunner](../scripts/gaterunner.py) | Bounded process capture shared by… | 4 |  | [gaterunner_test](../scripts/gaterunner_test.py), [readiness_test](../scripts/readiness_test.py) |
 | [graph](../scripts/graph.py) | Knowledge graph module — pointers, links,… | 4 | claims, exrun | [decide_test](../scripts/decide_test.py), [microprogram_test](../scripts/microprogram_test.py) |
 | [microresult](../scripts/microresult.py) | The answer every microprogram step gives:… | 4 |  | [cilocal_test](../scripts/cilocal_test.py) |
-| [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 4 | receipt, resilience | [mcp_apps_test](../scripts/mcp_apps_test.py), [mind_action_test](../scripts/mind_action_test.py) +1 |
+| [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 4 | githubreceipt, receipt, resilience | [githubapp_test](../scripts/githubapp_test.py), [mcp_apps_test](../scripts/mcp_apps_test.py) +2 |
 | [polyglot_boundary](../scripts/polyglot_boundary.py) | Discover contract artifacts without… | 4 |  | [polyglot_test](../scripts/polyglot_test.py) |
 | [verify](../scripts/verify.py) | Run the declared checks and return a verdict… | 4 | agentpolicy, agents, atomicfile, branchstate, consumergates, dirscope, edges, gateplace, impact, localtools, mind_verifier, presentation, receipt, refusal, resilience, runtime, safeedit, upstream, verifyinputs | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +11 |
 | [agenteffects](../scripts/agenteffects.py) | Effects: what a task may DO, as a kind… | 3 | agentpolicy | [agent_test](../scripts/agent_test.py) |
@@ -74,6 +74,7 @@
 | [exrun](../scripts/exrun.py) | exrun — run every example this machine can,… | 2 | atomicfile, contextcost, resilience | [exrun_test](../scripts/exrun_test.py) |
 | [fieldstats](../scripts/fieldstats.py) | Aggregate the local field ledger into public… | 2 | agentaudit |  |
 | [finance](../scripts/finance.py) | On-demand, read-only financial equations… | 2 | calculation, finance_capital, finance_catalog, finance_knowledge |  |
+| [githubreceipt](../scripts/githubreceipt.py) | Receipt loading, validation, and PR comment… | 2 | receipt, receiptexport, receiptsign | [githubapp_test](../scripts/githubapp_test.py) |
 | [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 2 | agents, atlas, commands, gaterunner, mcp_apps, mcp_bridge, mcp_resources, mcp_tools, mind_verifier | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +6 |
 | [knowledgecli](../scripts/knowledgecli.py) | Knowledge commands and hooks | 2 | agentaudit, agentpolicy, agents, agreement, boundedinput, contextcost, gateplace, hostshape, knowledge, linkcheck, port, runtime, safeedit, verifyinputs | [agents_test](../scripts/agents_test.py), [facts_test](../scripts/facts_test.py) +2 |
 | [linkcheck](../scripts/linkcheck.py) | Offline local Markdown link and anchor checks | 2 |  | [shell_test](../scripts/shell_test.py) |

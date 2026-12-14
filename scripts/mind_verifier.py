@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import socket
 import subprocess
 import sys
@@ -20,8 +21,9 @@ from http.client import HTTPMessage
 from pathlib import Path
 from typing import IO, Any
 
+import githubreceipt
 import receipt
-from atlascore import strict_yaml
+from atlascore import strict_yaml, text_of
 from resilience import wait_until
 
 HOSTED = "https://headron.tech/api/mind"
@@ -653,9 +655,96 @@ def _push(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def _gh_api(token: str, method: str, path: str, body: dict | None = None) -> object:
+    url = f"https://api.github.com{path}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "headron-action",
+    }
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=15) as resp:
+        raw = resp.read(REPLY_LIMIT + 1)
+    return json.loads(raw) if raw and len(raw) <= REPLY_LIMIT else None
+
+
+def _receipt_flag_path(args: list[str]) -> Path | None:
+    for idx, arg in enumerate(args):
+        if arg == "--receipt" and idx + 1 < len(args):
+            return Path(args[idx + 1])
+        if arg.startswith("--receipt="):
+            return Path(arg.split("=", 1)[1])
+    return None
+
+
+def _event_pr(event_path: str, default_repo: str = "") -> tuple[str | None, int | None]:
+    if not event_path:
+        return default_repo or None, None
+    try:
+        ev = json.loads(text_of(Path(event_path)))
+        pr = (ev.get("pull_request") or {}).get("number")
+        repo = (ev.get("repository") or {}).get("full_name") or default_repo or None
+        return repo, int(pr) if isinstance(pr, int) else None
+    except (OSError, ValueError, TypeError):
+        return default_repo or None, None
+
+
+def _action_surface(rec: dict, summary_path: str, comment_pr: bool, event_path: str, default_repo: str) -> None:
+    for line in githubreceipt.action_annotations(rec):
+        print(line, flush=True)
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(githubreceipt.action_summary(rec))
+    token = (os.environ.get("GH_TOKEN") or "").strip()
+    if comment_pr and token:
+        repo, pr = _event_pr(event_path, default_repo)
+        if repo and pr:
+            body = githubreceipt.action_summary(rec, heading=githubreceipt.REPORT_HEADING)
+            githubreceipt.post_pr_comment(
+                lambda m, p, d=None: _gh_api(token, m, p, d), {"repo": repo, "pr": pr}, {"comment_markdown": body}
+            )
+
+
+def _run_action(args: argparse.Namespace) -> int:
+    cmd = (os.environ.get("HEADRON_CMD") or "verify").strip() or "verify"
+    cli_args = shlex.split((os.environ.get("HEADRON_ARGS") or "").strip())
+    summary_path = args.summary or ""
+    event_path = args.event or ""
+    comment_pr = (args.comment_pr or "").strip().lower() == "true"
+    explicit = _receipt_flag_path(cli_args)
+    auto_receipt = cmd == "verify" and explicit is None and "--changed" not in cli_args and "--json" not in cli_args
+    with tempfile.TemporaryDirectory(prefix="headron-action-") as tmp:
+        receipt_path = explicit or (Path(tmp) / "verify.json" if auto_receipt else None)
+        run_args = [*cli_args, "--receipt", str(receipt_path)] if auto_receipt and receipt_path else cli_args
+        child_env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
+        done = subprocess.run(["headron", cmd, *run_args], env=child_env, check=False, timeout=1800)
+        if receipt_path and receipt_path.is_file():
+            try:
+                rec = json.loads(text_of(receipt_path))
+                if isinstance(rec, dict) and rec.get("checks") is not None:
+                    _action_surface(rec, summary_path, comment_pr, event_path, args.repo or "")
+            except (OSError, ValueError):
+                pass
+        elif summary_path and cmd != "verify":
+            with open(summary_path, "a", encoding="utf-8") as handle:
+                handle.write(
+                    f"### Headron `{cmd}`\n\nExit code: `{done.returncode}` · [Headron](https://headron.tech)\n"
+                )
+        return done.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mind_verifier.py", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    action_cmd = commands.add_parser("action", help="execute headron inside the GitHub Action and emit PR surface")
+    action_cmd.add_argument("--summary", default="", help="path to append the job summary to")
+    action_cmd.add_argument("--event", default="", help="path to the GitHub event payload")
+    action_cmd.add_argument("--repo", default="", help="owner/repo fallback when event omits repository")
+    action_cmd.add_argument("--comment-pr", default="false", help="set true to post sticky PR receipt comment")
     activate = commands.add_parser("activate", help="check HEADRON_MIND_KEY, then plan the changed files' gates")
     activate.add_argument("--url", default=HOSTED, help="hosted Mind base URL")
     activate.add_argument("--files", default="", help="changed files, one per line; empty reads --event")
@@ -678,6 +767,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     push.add_argument("--root", default=".", help="repository to read atlas.yaml at the receipt's base_commit from")
     parsed = parser.parse_args(argv)
+    if parsed.command == "action":
+        return _run_action(parsed)
     if parsed.command == "connect":
         return _connect(parsed)
     if parsed.command == "push":

@@ -132,7 +132,7 @@ These records include past failures and incomplete runs. They measure neither cu
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | Free-model screen, 18 lanes answered (contract 3.63.0, 22 tasks) | on the 138 tasks both arms answered: with Headron 115/138; blind 58/138 |
 
-Entry context: ~1,635 tokens. Each experiment uses its own contract and task set.
+Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
 [Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screen](benchmarks/screen-universal.json). [Per model, per record](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->

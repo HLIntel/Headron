@@ -10,6 +10,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+import receiptexport
 from atlascore import atlas, strict_yaml, text_of
 from yaml import YAMLError
 
@@ -168,3 +169,68 @@ def metrics_record(report: dict) -> dict:
         "agent": (report.get("agent") or {}).get("agent"),
         "runtime": (report.get("agent") or {}).get("runtime"),
     }
+
+
+def _escape_annotation(text: str) -> str:
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def action_annotations(rec: Mapping) -> list[str]:
+    """Emit GitHub workflow ::error/::warning lines for non-passing receipt checks."""
+    touched = tuple(str(r["path"]) for r in rec.get("files_touched") or [] if isinstance(r, dict) and r.get("path"))
+    out: list[str] = []
+    for check in rec.get("checks") or []:
+        state = check.get("state")
+        if state not in ("FAIL", "NOT RUN"):
+            continue
+        level = "error" if state == "FAIL" else "warning"
+        locs = receiptexport._location(str(check.get("id") or ""), str(check.get("why") or ""), touched)
+        meta = ""
+        if locs:
+            phys = locs[0].get("physicalLocation") or {}
+            uri = (phys.get("artifactLocation") or {}).get("uri")
+            line = (phys.get("region") or {}).get("startLine")
+            parts = ([f"file={uri}"] if uri else []) + ([f"line={line}"] if line else [])
+            if parts:
+                meta = " " + ",".join(parts)
+        why = str(check.get("why") or state)
+        out.append(f"::{level}{meta}::Headron {check.get('id')}: {_escape_annotation(why)}")
+    return out
+
+
+def action_summary(rec: Mapping, *, heading: str = "## Headron Verification") -> str:
+    """Render a compact Markdown summary (and sticky PR receipt body) for a receipt."""
+    counts = rec.get("counts") or {}
+    checks = rec.get("checks") or []
+    lines = [
+        heading,
+        "",
+        f"**Verdict:** `{rec.get('verdict', 'UNKNOWN')}` · "
+        f"PASS {counts.get('PASS', 0)} · FAIL {counts.get('FAIL', 0)} · "
+        f"NOT RUN {counts.get('NOT RUN', 0)} · SKIP {counts.get('SKIP', 0)}",
+        "",
+    ]
+    if checks:
+        lines += ["| Check | State | Detail |", "| :--- | :--- | :--- |"]
+        for c in checks[:40]:
+            why = str(c.get("why") or "").replace("|", "\\|").replace("\n", " ")[:100]
+            lines.append(f"| `{c.get('id')}` | `{c.get('state')}` | {why} |")
+        if len(checks) > 40:
+            lines.append(f"| _… {len(checks) - 40} more_ | | |")
+        lines.append("")
+    rid = str(rec.get("receipt_id") or "")[:12]
+    lines.append(f"_Receipt `{rid}` · Verified by [Headron](https://headron.tech)._")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args in (["-h"], ["--help"]):
+        print("usage: python scripts/githubreceipt.py   (-h/--help prints this)")
+        return 0
+    print("githubreceipt.py: helper module; invoke `mind_verifier.py action` in workflows", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

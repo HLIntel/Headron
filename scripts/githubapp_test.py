@@ -75,6 +75,57 @@ def receipt_signature_case(tmp_path: Path) -> None:
         run_verify.assert_not_called()
 
 
+def action_surface_case(tmp_path: Path) -> None:
+    import githubreceipt
+    import mind_verifier
+
+    rec = {
+        "receipt_id": "a" * 64,
+        "verdict": "FAIL",
+        "counts": {"PASS": 1, "FAIL": 1, "NOT RUN": 1, "SKIP": 0},
+        "files_touched": [{"path": "scripts/port.py"}],
+        "checks": [
+            {"id": "lint", "state": "PASS"},
+            {"id": "typecheck", "state": "FAIL", "why": "scripts/doctor.py:42 bad type"},
+            {"id": "secret_scan", "state": "NOT RUN", "why": "gitleaks missing"},
+        ],
+    }
+    ann = githubreceipt.action_annotations(rec)
+    assert ann == [
+        "::error file=scripts/doctor.py,line=42::Headron typecheck: scripts/doctor.py:42 bad type",
+        "::warning file=scripts/port.py::Headron secret_scan: gitleaks missing",
+    ], ann
+    summary = githubreceipt.action_summary(rec)
+    assert "## Headron Verification" in summary and "`typecheck`" in summary
+    summary_file = tmp_path / "summary.md"
+    event_file = tmp_path / "event.json"
+    event_file.write_text(json.dumps({"pull_request": {"number": 12}, "repository": {"full_name": "o/r"}}))
+    posted: list[tuple[str, str, dict | None]] = []
+
+    def fake_run(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        idx = argv.index("--receipt")
+        Path(argv[idx + 1]).write_text(json.dumps(rec), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 1)
+
+    def fake_gh(_token: str, method: str, path: str, body: dict | None = None) -> object:
+        posted.append((method, path, body))
+        return [] if method == "GET" else {"id": 99}
+
+    import argparse
+
+    env = {"HEADRON_CMD": "verify", "HEADRON_ARGS": "", "GH_TOKEN": "tok"}
+    ns = argparse.Namespace(summary=str(summary_file), event=str(event_file), repo="", comment_pr="true")
+    with (
+        mock.patch.dict(os.environ, env, clear=False),
+        mock.patch.object(mind_verifier.subprocess, "run", side_effect=fake_run),
+        mock.patch.object(mind_verifier, "_gh_api", side_effect=fake_gh),
+    ):
+        assert mind_verifier._run_action(ns) == 1
+    assert "## Headron Verification" in summary_file.read_text(encoding="utf-8")
+    assert posted[0][:2] == ("GET", "/repos/o/r/issues/12/comments")
+    assert posted[1][:2] == ("POST", "/repos/o/r/issues/12/comments")
+
+
 def run(module: ModuleType) -> None:
     global ROOT, CASES
     ROOT, CASES = module.ROOT, module.CASES
@@ -84,6 +135,7 @@ def run(module: ModuleType) -> None:
         receipt_dir = work / "receipt-case"
         receipt_dir.mkdir()
         receipt_signature_case(receipt_dir)
+        action_surface_case(receipt_dir)
         signature_cases(module)
         conclusion_cases(module)
         event_case()

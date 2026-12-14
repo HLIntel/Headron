@@ -280,6 +280,15 @@ def codex_config_cases() -> None:
             config.write_text(text)
             result = next(row for row in onboard.wire(tree, True) if row["file"] == ".codex/config.toml")
             assert result["result"] == "skipped" and config.read_text() == text
+    with tempfile.TemporaryDirectory() as directory:
+        readme_tree = Path(directory)
+        readme = readme_tree / "README.md"
+        readme.write_text("# Demo\n\nBody.\n", encoding="utf-8")
+        first = {r["file"]: r["result"] for r in onboard.wire(readme_tree, True)}
+        assert first[".github/workflows/headron.yml"] == "written" and first["README.md"] == "updated"
+        assert "gated-by-headron.svg" in readme.read_text(encoding="utf-8")
+        second = {r["file"]: r["result"] for r in onboard.wire(readme_tree, True)}
+        assert second[".github/workflows/headron.yml"] == "unchanged" and second["README.md"] == "unchanged"
     print("  ok    Codex config: comments, existing server, invalid and conflicting TOML")
 
 
