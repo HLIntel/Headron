@@ -30,11 +30,21 @@ for rung in "scripts/atlas.py check" "scripts/privacy_guard.py --staged" "script
 		fail=1
 	fi
 done
-if command -v ruff >/dev/null 2>&1; then
-	if ! out=$(ruff check . 2>&1); then
-		echo "pre-commit: REFUSED — 'ruff check .' is red. Its last output lines:" >&2
-		printf '%s\n' "$out" | tail -n 12 >&2
-		fail=1
-	fi
+# ONE RULER: the lint rung runs the done set's pinned ruff, never whatever `ruff` a host put on PATH.
+# MEASURED: the hosted verifier's ruff 0.16.8 refused a clean tree (I001) that the pinned 0.17.3 passes,
+# so guards-0 went red on main for the machine, not for the tree. The toolpins drift guard holds this copy to the pin.
+pin=ruff==0.17.3
+if command -v uvx >/dev/null 2>&1; then
+	set -- uvx --from "$pin" ruff
+elif [ "$(ruff --version 2>/dev/null)" = "ruff ${pin#ruff==}" ]; then
+	set -- ruff
+else
+	set --
+	echo "pre-commit: 'ruff check .' not run — neither uvx nor ruff ${pin#ruff==} is here; CI runs the pinned one" >&2
+fi
+if [ $# -gt 0 ] && ! out=$("$@" check . 2>&1); then
+	echo "pre-commit: REFUSED — 'ruff check .' is red. Its last output lines:" >&2
+	printf '%s\n' "$out" | tail -n 12 >&2
+	fail=1
 fi
 exit $fail

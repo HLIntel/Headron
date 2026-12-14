@@ -48,6 +48,7 @@ def run(module: ModuleType) -> None:
     land_wait_case(module)
     gate_output_case(module)
     ci_ruff_case(module)
+    hook_ruff_pin_case(module)
 
 
 def gate_output_case(module: ModuleType) -> None:
@@ -150,6 +151,18 @@ def ci_ruff_case(module: ModuleType) -> None:
         )
     )
     print(f"  ok    a landing runs CI's {len(steps)} ruff step(s)")
+
+
+def hook_ruff_pin_case(module: ModuleType) -> None:
+    """The commit hook lints with the done set's ruff: a hook pinning another version is pin drift."""
+    with module.mutated(".githooks/pre-commit", lambda t: t.replace("pin=ruff==0.17.3", "pin=ruff==0.16.8", 1)):
+        module.case(
+            "a commit hook pinning another ruff than the done set FAILS",
+            "a hosted verifier's ruff 0.16.8 refusing a clean tree the pinned 0.17.3 passes: guards-0 red on main",
+            True,
+            "tool pin drift: ruff",
+            by="_pin_errors",
+        )
 
 
 def pass_cache_case(module: ModuleType) -> None:
