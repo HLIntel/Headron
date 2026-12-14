@@ -462,6 +462,22 @@ def policy_of(text: str) -> object:
     return data["verification_policy"]
 
 
+def appended_gates(policy: object, head: object) -> list[str]:
+    """The gate ids `head` appends to the base done_set when that is its ONLY difference, else []. An added gate only
+    adds a way to FAIL; any other edit (a row changed, moved or dropped, an exemption, a profile) can remove one."""
+    if not (isinstance(policy, dict) and isinstance(head, dict)):
+        return []
+    old, new = policy.get("done_set"), head.get("done_set")
+    if not (isinstance(old, list) and isinstance(new, list)):
+        return []
+    if receipt.digest({**head, "done_set": new[: len(old)]}) != receipt.digest(policy):
+        return []
+    ids = [row.get("id") if isinstance(row, dict) else None for row in new]
+    if not all(isinstance(gate, str) and gate for gate in ids) or len(set(ids)) != len(ids):
+        return []
+    return [str(gate) for gate in ids[len(old) :]]
+
+
 def policy_at(root: Path, commit: str) -> object:
     """The verification_policy atlas.yaml held at `commit`, as JSON values; ValueError when it cannot be read."""
     done = subprocess.run(
