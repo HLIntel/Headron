@@ -41,7 +41,7 @@ from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import appended_gates, finish_verify_receipt, policy_of
 from presentation import colors, heading, print_row
-from shardtree import drop_trees, pinned, shard_trees
+from shardtree import fan_out, pinned
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
@@ -222,17 +222,12 @@ def run_sharded(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
         return _gate_row(gate) | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT, "reason_code": "slot_wait_timeout"}
     base = dict(os.environ if env is None else env) | {k: v for k, v in os.environ.items() if k == "HEADRON_SLOT_HELD"}
     isolate = bool(one.get("mutates")) and not os.environ.get("HEADRON_READ_ONLY")
-    trees, began = shard_trees(cwd, len(values)) if isolate else [cwd] * len(values), time.monotonic()
+    began = time.monotonic()
 
     def shard(tree: Path, value: str) -> dict:
         return run_gate(one, tree, base | {name: value} | (pinned(tree, base) if isolate else {}))
 
-    try:
-        with ThreadPoolExecutor(max_workers=len(values)) as pool:
-            rows = list(pool.map(shard, trees, values))
-    finally:
-        if isolate:
-            drop_trees(cwd, trees)
+    rows = fan_out(cwd, values, isolate, shard)
     pairs = list(zip(values, rows, strict=True))
     said = [f"{name}={v} {r.get('seconds', 0)}s: {x}" for v, r in pairs for x in r.get("self_report") or []]
     bad = sorted((r["verdict"] != "FAIL", k) for k, (_, r) in enumerate(pairs) if r["verdict"] != "PASS")
