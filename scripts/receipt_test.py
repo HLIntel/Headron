@@ -384,7 +384,7 @@ def _local_only(run: Callable, args: list[str], label: str) -> tuple:
     return (
         f"{label} is rejected by the parser before sending verification data",
         f"{label} silently succeeds or contacts the hosted service",
-        code == 2 and not network.called,
+        (code == 2 if run is mind_verifier.main else "hosted uploads retired" in str(code)) and not network.called,
         (code, network.call_count),
     )
 
