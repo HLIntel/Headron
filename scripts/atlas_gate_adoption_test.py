@@ -143,3 +143,47 @@ def gate_root_cases(CASES: list) -> None:
         )
     )
     print("  ok    a landing gate runs with HEADRON_ROOT pinned to its clean checkout")
+
+
+def own_test_cases(CASES: list, mutated) -> None:
+    """A per-file runner gets the changed file's OWN test, never the whole suite and never a stranger's."""
+    import importlib  # noqa: PLC0415
+
+    import gateplace  # noqa: PLC0415
+    from atlas_landing_test import _placed
+
+    def runs(files: dict[str, str], target: str) -> list[str]:
+        return _placed(files, target, "unit_tests", ["pytest"]).get("argv") or []
+
+    def wrong() -> str | None:
+        importlib.reload(gateplace)
+        cases = {
+            "a source with a sibling runs it": ({"a.py": "", "a_test.py": ""}, "a.py", "a_test.py"),
+            "the other naming is read too": ({"b.py": "", "test_b.py": ""}, "b.py", "test_b.py"),
+            "a test runs itself": ({"c_test.py": ""}, "c_test.py", "c_test.py"),
+            "no sibling keeps the whole suite": ({"d.py": "", "e_test.py": ""}, "d.py", None),
+        }
+        for name, (files, target, test) in cases.items():
+            argv = runs(files, target)
+            if (test is None and argv != ["pytest"]) or (test and Path(argv[-1]).name != test):
+                return f"{name}: {argv}"
+            if test and "no:cacheprovider" not in argv:
+                return f"{name}: a check must not write a .pytest_cache: {argv}"
+        return None
+
+    if problem := wrong():
+        raise SystemExit(f"FAIL {problem}")
+    with mutated(
+        "scripts/gateplace.py",
+        lambda s: s.replace("if per_file and (target := own_test(", "if False and (target := own_test(", 1),
+    ):
+        if wrong() is None:
+            raise SystemExit("FAIL the own-test case passed with the narrowing removed")
+    importlib.reload(gateplace)
+    CASES.append(
+        (
+            "a changed file's unit gate runs its own test, so the fast loop proves a small edit in seconds",
+            "bare pytest for one edited file: the whole suite, so the fast loop dropped the row and ran no test",
+        )
+    )
+    print("  ok    a changed file's unit gate runs its own test, so the fast loop proves a small edit in seconds")

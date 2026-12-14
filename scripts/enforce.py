@@ -42,7 +42,7 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 from agentpolicy import gate_resolution  # noqa: E402, I001
-from gateplace import placement, shebang_gate_argv  # noqa: E402, I001
+from gateplace import TEST_NAME, placement, shebang_gate_argv  # noqa: E402, I001
 from atlascore import (  # noqa: E402
     text_of,
     resolved_once,
@@ -232,9 +232,6 @@ def tracked_here() -> list[Path]:
     if tree == resolved_once(ROOT):
         return sorted(tracked())
     return sorted(tree / p for p in ls_files(tree))
-
-
-TEST_NAME = r"(^test_.*\.py$|_test\.py$|\.test\.[jt]sx?$|\.spec\.[jt]sx?$|\.bats$)"
 
 
 def test_file(path: Path) -> tuple[str, str] | None:

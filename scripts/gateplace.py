@@ -26,6 +26,29 @@ def shebang_gate_argv(path_value: str, gate: str) -> list[str] | None:
     return [str(a) for a in argv] if isinstance(argv, list) and argv else None
 
 
+# A test file's own name, per runner family: the pattern enforce's per-file rung and placement both read.
+TEST_NAME = r"(^test_.*\.py$|_test\.py$|\.test\.[jt]sx?$|\.spec\.[jt]sx?$|\.bats$)"
+
+
+def own_test(path_value: str) -> str | None:
+    """The one test file that answers for `path_value`: itself when it is a test, else a sibling named for it.
+
+    THE SMALL-CHANGE RUNG. A per-file runner given no operand ran the WHOLE suite, so `verify --changed`
+    dropped the row as a full-verify job and a one-line edit got no unit test at all. Naming the sibling
+    (stem_test, test_stem, stem.test, stem.spec beside it) runs the file's own proof in seconds;
+    the whole suite stays the full verify's. No sibling, no narrowing: None.
+    """
+    path = Path(path_value)
+    if re.search(TEST_NAME, path.name):
+        return path_value
+    stem, ext = path.stem, path.suffix
+    names = [f"{stem}_test{ext}", f"test_{stem}{ext}", f"{stem}.test{ext}", f"{stem}.spec{ext}"]
+    sibling = next(
+        (n for n in names if re.search(TEST_NAME, n) and (_anchored(str(path.with_name(n)))).is_file()), None
+    )
+    return str(path.with_name(sibling)) if sibling else None
+
+
 def is_pack_document(path_value: str) -> bool:
     path = (ROOT / path_value).resolve()
     return path.name == "README.md" and path.parent.parent == ROOT / "languages"
@@ -195,6 +218,14 @@ def placement(path_value: str, gate: str, argv: list[str] | None) -> dict:
         if not operand[verb] or not re.search(str(operand[verb]), path.name):
             return {"why": f"{verb} runs one test file and this file is not one it reads"}
         return {"argv": [*argv, path_value], "home": None}
+    per_file = gate == "unit_tests" and len(argv) == 1 and argv[0] in (spec.get("per_file_runners") or [])
+    if per_file and (target := own_test(path_value)):
+        no_cache = ["-p", "no:cacheprovider"] if argv[0] == "pytest" else []  # A CHECK MUST NOT WRITE
+        return {
+            "argv": [*argv, *no_cache, target],
+            "home": None,
+            "basis": f"{argv[0]} runs {Path(target).name}, this file's own test; the whole suite is the full verify's",
+        }
     out = (spec.get("writes_output") or {}).get(argv[0])
     flags = [*out, gate_output()] if out else []
     return {"argv": [*argv, *flags, path_value] if spec.get("takes_path") else argv, "home": None}
