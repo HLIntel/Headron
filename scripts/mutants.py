@@ -14,8 +14,8 @@ Stdout and stderr are discarded. This isolates ordinary tests, not hostile code.
 proves: every row of a table was planted into a copy of its target exactly once, the table's test passed on the
   unweakened copy, and each row is KILLED (named failure), SURVIVED (exit 0) or ERROR (anything else); the run
   exits 0 only when the control passed and every row was KILLED
-does_not_prove: that the table names the defects that matter, or that a test which needs more of the tree than
-  scripts/*.py can run here; such a table fails its control and is reported, not scored
+does_not_prove: that the table names the defects that matter, or that a test needing more than the checkout's
+  files and one baseline commit can run here; such a table fails its control and is reported, not scored
 closed_by: mutants_test.py, which plants a control that fails, a row that does not match, a row that survives
   and a row that crashes on import, and runs receipt_conformance_mutants.tsv to all KILLED
 """
@@ -31,7 +31,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from atlascore import text_of
+from atlascore import ls_files, text_of
 
 SCRIPTS = Path(__file__).resolve().parent
 TIMEOUT_S = 60
@@ -83,7 +83,7 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
 
 
 def _run(top: Path, test: str) -> str:
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE")}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *_GIT_ENV)}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         done = subprocess.run(
@@ -114,18 +114,75 @@ def classify(test: str, code: int, record: object) -> str:
     return "SURVIVED" if code == 0 and record[1] == "PASS" else "ERROR"
 
 
+_GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
+
+
+def _tree_files(root: Path) -> list[str] | None:
+    """The checkout's tracked and unignored files, or None when `root` is not a Headron checkout."""
+    if not (root / "atlas.yaml").is_file():
+        return None
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV}
+    try:
+        return ls_files(root, flags=("--cached", "--others", "--exclude-standard"), env=env)
+    except SystemExit:
+        return None
+
+
+def _baseline(root: Path, names: list[str], into: Path) -> None:
+    """Copy the checkout's files into `into` and commit them, so a test that reads atlas.yaml, ../.githooks or
+    git state sees the tree it was written against. THE FLAT COPY FAILED SIX CONTROLS (3.67.0): gitobject_test
+    runs ../.githooks/pre-push, atomicfile_test reads atlas.yaml, claude_hook_test asks git for the branch."""
+    for name in names:
+        source = root / name
+        if source.is_file() and not source.is_symlink():
+            (into / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, into / name)
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV}
+    git = [
+        "git",
+        "-C",
+        str(into),
+        "-c",
+        "user.name=mutants",
+        "-c",
+        "user.email=mutants@invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+    ]
+    for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "--no-verify", "-m", "mutants baseline"]):
+        subprocess.run([*git, *argv], env=env, check=True, capture_output=True, timeout=120)
+
+
 def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str, str]]]:
     """Whether the control passed, and each row's (name, KILLED/SURVIVED/ERROR...) in table order."""
     target, test, rows = read_table(tsv)
     original = text_of(scripts / target)
     sources = (*scripts.glob("*.py"), *scripts.glob("*_mutants.tsv"))
+    names = _tree_files(scripts.parent)
+    with tempfile.TemporaryDirectory(prefix="headron-mutants-base-") as base_dir:
+        base = Path(base_dir) / "tree"
+        if names is not None:
+            base.mkdir()
+            _baseline(scripts.parent, names, base)
+        return _score(base if names is not None else None, scripts.name, sources, target, test, original, rows)
 
+
+def _score(
+    base: Path | None, sub: str, sources: tuple, target: str, test: str, original: str, rows: list
+) -> tuple[bool, list[tuple[str, str]]]:
     def trial(source_text: str) -> str:
         with tempfile.TemporaryDirectory(prefix="headron-mutants-") as scratch:
-            top = Path(scratch)
-            for source in sources:
-                if source.name != target:
-                    shutil.copyfile(source, top / source.name)
+            if base is not None:  # a whole checkout: every trial gets its own copy of the committed baseline
+                tree = Path(scratch) / "tree"
+                shutil.copytree(base, tree, symlinks=True)
+                top = tree / sub
+            else:  # a bare scripts directory (mutants_test.py's fixtures): the flat copy it always was
+                top = Path(scratch)
+                for source in sources:
+                    if source.name != target:
+                        shutil.copyfile(source, top / source.name)
             (top / target).write_text(source_text, encoding="utf-8")
             return _run(top, test)
 
