@@ -141,7 +141,6 @@ are local, and an agent editing one place should not have to read all of them.
 | [`.agents/`](../.agents/HEADRON.md) | `area/agent` | `contract` | 1 |
 | [`.claude/`](../.claude/HEADRON.md) | `area/agent` | `contract` | 1 |
 | [`.claude-plugin/`](../.claude-plugin/HEADRON.md) | `area/model` | `contract`, `agent_controls` | 2 |
-| [`.devcontainer/`](../.devcontainer/HEADRON.md) | `area/ci` | `contract` | 2 |
 | [`.gemini/`](../.gemini/HEADRON.md) | `area/agent` | `contract` | 1 |
 | [`.githooks/`](../.githooks/HEADRON.md) | `area/ci` | `contract` | 2 |
 | [`.github/`](../.github/HEADRON.md) | `area/ci` | `contract` | 3 |

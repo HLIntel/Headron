@@ -243,30 +243,22 @@ def line(rec: dict, color: bool) -> str:
     return " │ ".join(parts)
 
 
-def text(rec: dict, color: bool, verbose: bool = False) -> str:
-    out = [f"{heading('PORT', color)}  v{rec['atlas_version']}", rec["target"]]
-    for key, label in (("route", "Language"), ("tier", "Layer"), ("place", "Scope"), ("lens", "View")):
-        if rec.get(key):
-            out.append(f"  {label:<18}{rec[key]}")
-    for key, label in (("gates", "Required checks"), ("lessons", "Relevant lessons")):
-        if key in rec:
-            out.append(f"  {label:<18}{len(rec[key] or [])}")
-    if rec.get("tiers") or rec.get("upstream"):
-        out.append(line(rec, color))
+def _gate_lesson_lines(rec: dict, verbose: bool) -> list[str]:
+    out: list[str] = []
     for gate in rec.get("gates") or []:
         missing = (
             "  [NOT INSTALLED here: NOT RUN, never a pass]" if gate["run"] and not gate.get("installed", True) else ""
         )
         if verbose or missing or rec["frame"] == "agent":
             out.append(f"  gate {gate['gate']}: {gate['run'] or 'no runnable command declared'}{missing}")
-    for lesson in rec.get("lessons") or [] if verbose or rec["frame"] == "agent" else []:
-        out.append(f"  lesson {lesson['failure']}" + (f" — do: {lesson['do']}" if lesson.get("do") else ""))
-    if rec.get("proves"):
-        out.append("  proves: " + " · ".join(rec["proves"]))
-    for trap in rec.get("traps") or []:
-        out.append(f"  trap {trap}")
-    if rec.get("read"):
-        out.append("  read: " + " · ".join(rec["read"][:6]))
+    if verbose or rec["frame"] == "agent":
+        for lesson in rec.get("lessons") or []:
+            out.append(f"  lesson {lesson['failure']}" + (f" — do: {lesson['do']}" if lesson.get("do") else ""))
+    return out
+
+
+def _extra_lines(rec: dict, verbose: bool) -> list[str]:
+    out: list[str] = []
     if rec.get("plug"):
         p = rec["plug"]
         out.append(f"  plug {p['runtime'] or '<--runtime>'}: loads {p['loads']} · adapter {p['adapter']}")
@@ -287,7 +279,26 @@ def text(rec: dict, color: bool, verbose: bool = False) -> str:
         out.extend(["NEXT COMMAND", "  " + invocation(rec["next"][0], rec["target"], table)])
         if verbose:
             out.extend("  " + invocation(c, rec["target"], table) for c in rec["next"][1:])
-    return "\n".join(out)
+    return out
+
+
+def text(rec: dict, color: bool, verbose: bool = False) -> str:
+    out = [f"{heading('PORT', color)}  v{rec['atlas_version']}", rec["target"]]
+    for key, label in (("route", "Language"), ("tier", "Layer"), ("place", "Scope"), ("lens", "View")):
+        if rec.get(key):
+            out.append(f"  {label:<18}{rec[key]}")
+    for key, label in (("gates", "Required checks"), ("lessons", "Relevant lessons")):
+        if key in rec:
+            out.append(f"  {label:<18}{len(rec[key] or [])}")
+    if rec.get("tiers") or rec.get("upstream"):
+        out.append(line(rec, color))
+    out += _gate_lesson_lines(rec, verbose)
+    if rec.get("proves"):
+        out.append("  proves: " + " · ".join(rec["proves"]))
+    out += [f"  trap {trap}" for trap in rec.get("traps") or []]
+    if rec.get("read"):
+        out.append("  read: " + " · ".join(rec["read"][:6]))
+    return "\n".join(out + _extra_lines(rec, verbose))
 
 
 TARGET_DESTS = ("path", "language")  # positionals the port's own target fills

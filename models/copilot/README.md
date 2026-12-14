@@ -10,7 +10,6 @@ Copilot and Copilot Workspaces read [.github/copilot-instructions.md](../../.git
 
 Copilot Workspaces leverages the repository's native specifications:
 - Multi-root Microsoft Workspaces: [`headron.code-workspace`](../../headron.code-workspace)
-- Containerized dev environments: [`.devcontainer/devcontainer.json`](../../.devcontainer/devcontainer.json)
 - Recommended IDE extensions: [`.vscode/extensions.json`](../../.vscode/extensions.json)
 - Verification & inspection tasks: [`.vscode/tasks.json`](../../.vscode/tasks.json)
 

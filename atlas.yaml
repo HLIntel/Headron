@@ -940,7 +940,7 @@ instruments:
       and (--mode version|smoke) which of them run here and what version they report'
     does_not_prove: that a pack was ever exercised end to end, or that a tool absent here is absent
       elsewhere
-    closed_by: 'a codespace with that one toolchain installed (.devcontainer/README.md) plus the
+    closed_by: 'a local or CI environment with that one toolchain installed plus the
       pack''s provenance.verify list; absence on one machine is a fact about the machine'
   'atlas.py doctor':
     script: scripts/doctor.py
@@ -1875,7 +1875,6 @@ context_policy:
       .git-blame-ignore-revs: '3.60.0'
       .vscode: '3.60.0'
       fuzz: '3.60.0'
-      .devcontainer: '3.60.0'
       skills: '3.60.0'
     exempt:
       LICENSE: a copyright record, not a document that tracks the contract
@@ -4386,7 +4385,7 @@ tool_claims:
     proven_by: packprobe.py --mode version
   executed:
     means: it was run against real code in this repository, not merely resolved
-    owner: continuous integration, or a codespace carrying that one toolchain
+    owner: continuous integration, or a local environment carrying that one toolchain
     proven_by: exrun.py for a route that ships an example
   passed:
     means: that run exited zero
@@ -5238,12 +5237,6 @@ directory_scopes:
     proves: [contract]
     never: []
     traps: [a_count_typed_into_prose]
-  .devcontainer:
-    is: the reproducible container an outside contributor gets, which is the only environment this repository can promise
-    label: area/ci
-    proves: [contract]
-    never: []
-    traps: [a_local_green_read_as_a_verdict, a_prerequisite_reported_as_the_capability]
   scripts:
     is: the harness — every instrument, gate and generator this repository runs on itself
     label: area/atlas

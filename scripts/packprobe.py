@@ -33,7 +33,7 @@ SCOPE, NOT A GAP — stated so a low number is not read as a defect:
     declared a choice, not a requirement; both are tried before it is called missing.
   - `lib:`, `builtin:` and `concept:` entries are real declarations that PATH cannot answer for.
     They are counted and printed by kind, never folded into coverage.
-  - Whether a pack was exercised END TO END is a codespace's answer (.devcontainer/README.md)
+  - Whether a pack was exercised END TO END is CI or a local toolchain environment's answer
     plus that pack's provenance; this file does not claim it.
 """
 

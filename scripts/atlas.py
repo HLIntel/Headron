@@ -298,7 +298,7 @@ def required_path_errors() -> list[str]:
         "tools/agent-task.schema.json", "tools/agent-task.example.json", "scripts/agentpolicy.py",
         "scripts/agentaudit.py", "scripts/agentrun.py", "scripts/agent_test.py",
         "scripts/packmanifest.py", "scripts/atlascore.py", "scripts/atlasgen.py", "scripts/ghaudit.py",
-        "scripts/requirements.txt", "scripts/atlas_test.py", ".devcontainer/devcontainer.json", ".devcontainer/README.md",
+        "scripts/requirements.txt", "scripts/atlas_test.py",
         *REQUIRED_WIKI,
     ]
     for path in required:
