@@ -3,9 +3,9 @@
 <!-- mcp-name: io.github.HLIntel/headron -->
 <div align="center">
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
-       alt="Headron: CLI, MCP, Mind API and Harness feed one verification layer ending in a receipt."
+       alt="Headron Core: four doors feed one verification layer ending in a receipt."
        width="512">
-  <h1>Headron</h1>
+  <h1>Headron Core</h1>
   <p><strong>Verification for agentic software.</strong><br>
   Independent checks. Deterministic enforcement. Portable evidence.</p>
   <p>
@@ -55,7 +55,7 @@ Preview hooks and agent settings before applying them. Use `headron init --no-wi
 <!-- BEGIN generated: proof-flow (python scripts/atlas.py index --write) -->
 
 <p align="center">
-  <img src="docs/media/headron-proof-flow.svg" width="900"
+  <img src="docs/media/headron-proof-flow.png" width="900"
        alt="CLI, MCP, Mind API and Workspace reach one verification layer: contract, named check outcomes, weakening guard, then an evidence receipt a consumer re-verifies.">
 </p>
 
