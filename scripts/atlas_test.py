@@ -917,7 +917,7 @@ def _core_cases() -> bool:
     # never fewer: three read-only checks of one tree; MEASURED 13.0 s of core run one after another.
     cwds, cmd = (ROOT, ROOT / "scripts", Path("/tmp")), [sys.executable, str(ROOT / "scripts" / "atlas.py"), "check"]
     with ThreadPoolExecutor(len(cwds)) as pool:
-        for cwd, r in zip(cwds, pool.map(lambda d: subprocess.run(cmd, cwd=d, capture_output=True, text=True, check=False, timeout=600), cwds)):
+        for cwd, r in zip(cwds, pool.map(lambda d: subprocess.run(cmd, cwd=d, capture_output=True, text=True, check=False, timeout=600), cwds), strict=True):
             assert r.returncode == 0, f"atlas.py check failed from {cwd}: {(r.stdout + r.stderr)[-400:]}"
     CASES.append(("atlas.py check runs from any working directory", "an entry point that only works from scripts/"))
     print("  ok    atlas.py check runs from repo root, scripts/ and /tmp")

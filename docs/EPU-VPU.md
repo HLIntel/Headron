@@ -27,6 +27,11 @@ A cached result for the old parser cannot answer the new question.
 | System 1 | An executor step that makes no model call: a deterministic program, table or cache lookup. |
 | System 2 | An executor step that makes a model call. |
 | route depth | Mind's `system_mode`: `reflex` or `deliberate`. A deterministic routing label, not System 1 or System 2. |
+| Mind | The executor-side planner (`headron mind`): it plans a change and picks its route depth. Core verifies what it proposes. |
+| CLI | `headron`: every command, with the exit code as the verdict. |
+| MCP | `headron-mcp`: the same commands as read-only tools over stdio ([`headron_mcp.py`](../scripts/headron_mcp.py)). |
+| `.headron` | A task program: what one task may do, checked against [`agent-task.schema.json`](../tools/agent-task.schema.json). See [the language](HEADRON-LANGUAGE.md). |
+| `.ron` | A bundle of what one task proved: its contract, receipts and evidence, each named by digest ([`ronbundle.py`](../scripts/ronbundle.py)). |
 
 The verifier is neither System 1 nor System 2: it judges the output of both the same way.
 Claim labels (`claims.py` `LABELS`) are defined here once; an executor that uses other names keeps a

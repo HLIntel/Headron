@@ -274,7 +274,7 @@ def paired_record_errors(doc: dict[str, Any]) -> list[str]:
             if task in excluded:
                 errors.append(f"{where}: both scored and excluded")
             if row.get("blind_input") != "absent":
-                for k, v in zip(_PAIRED_COUNTS, (n, b, h)):
+                for k, v in zip(_PAIRED_COUNTS, (n, b, h), strict=True):
                     code_only[k] += v
         if (run.get("code_only") or {}) != code_only:
             errors.append(

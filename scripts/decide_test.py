@@ -328,7 +328,7 @@ def _test_graph() -> None:
     for tunnel in g.tunnels:
         if len(tunnel.edges) != len(tunnel.path) - 1:
             raise SystemExit(f"FAIL graph tunnel shape: {tunnel.name}")
-        for source, target, edge_type in zip(tunnel.path, tunnel.path[1:], tunnel.edges):
+        for source, target, edge_type in zip(tunnel.path, tunnel.path[1:], tunnel.edges, strict=True):
             if (target, edge_type) not in g._adjacency.get(source, []):
                 raise SystemExit(f"FAIL graph tunnel has no matching edge: {tunnel.name}")
     if any(e.source not in g.nodes or e.target not in g.nodes for e in g.edges):

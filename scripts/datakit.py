@@ -388,7 +388,10 @@ def load(path: Path) -> Loaded:
         return loaded
     if loaded.kind not in ("json", "markdown", "text", "xlsx"):
         loaded.values += [
-            (w, v) for table in loaded.tables for wr, vr in zip(table.where, table.rows) for w, v in zip(wr, vr)
+            (w, v)
+            for table in loaded.tables
+            for wr, vr in zip(table.where, table.rows, strict=True)
+            for w, v in zip(wr, vr, strict=True)
         ]
     blockers = [f for f in loaded.findings if f.severity == "blocker"]
     if blockers:
@@ -473,7 +476,7 @@ def _column_findings(table: Table, name: str, rule: dict) -> list[artifacts.Find
     """Every cell of one column held against its rule."""
     index, seen, found = table.columns.index(name), {}, []
     accepts = ACCEPTS[rule.get("type", "text")]
-    for row, where in zip(table.rows, table.where):
+    for row, where in zip(table.rows, table.where, strict=True):
         raw, at = row[index].strip(), where[index]
         if not raw:
             if rule.get("required"):
@@ -651,7 +654,7 @@ def _table_record(table: Table, limit: int) -> dict:
     for i, name in enumerate(table.columns):
         raws = [row[i] for row in table.rows]
         columns.append({"name": name, "type": column_type(raws), "empty": sum(1 for r in raws if not r.strip())})
-    rows = [dict(zip(table.columns, row)) for row in table.rows[:limit]]
+    rows = [dict(zip(table.columns, row, strict=True)) for row in table.rows[:limit]]
     return {
         "name": table.name,
         "columns": columns,
