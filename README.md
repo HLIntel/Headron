@@ -5,9 +5,9 @@
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
        alt="Headron Core: four doors feed one verification layer ending in a receipt."
        width="512">
-  <h1>Headron Core</h1>
+  <h1>Headron</h1>
   <p><strong>Verification for agentic software.</strong><br>
-  Independent checks. Deterministic enforcement. Portable evidence.</p>
+  <a href="https://headron.tech">headron.tech</a></p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software?label=PyPI" alt="PyPI"></a>
