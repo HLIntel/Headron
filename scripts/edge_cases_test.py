@@ -447,7 +447,7 @@ def toolchain_pin_case() -> None:
             "not the declared",
             by="inv:toolchain_pins_agree",
         )
-    with mutated("scripts/ci-tools.lock.txt", lambda t: t.replace("uv==0.13.9", "uv==0.13.8", 1)):
+    with mutated("scripts/ci-tools.lock.txt", lambda t: re.sub(r"uv==[\d.]+", "uv==0.0.1", t, count=1)):
         case(
             "a hash lock installing a uv the declaration does not name FAILS",
             "the lock installed by a different uv than every other gate checks",
@@ -455,7 +455,7 @@ def toolchain_pin_case() -> None:
             "pins uv",
             by="inv:toolchain_pins_agree",
         )
-    with mutated(".github/ci-local.sh", lambda t: t.replace("uv==0.13.9", "uv==0.13.8", 1)):
+    with mutated(".github/ci-local.sh", lambda t: re.sub(r"uv==[\d.]+", "uv==0.0.1", t, count=1)):
         case(
             "a replay shell wrapping a uv the declaration does not name FAILS",
             "local-ci replaying a different uv than CI, refusing every land on the version alone",
