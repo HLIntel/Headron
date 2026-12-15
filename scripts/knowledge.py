@@ -466,6 +466,17 @@ def failures_matching(text: str, as_json: bool) -> int:
     return 0 if hits else 1
 
 
+def ledger_scope(asked: str | None) -> dict[str, str]:
+    """What a bare `failures` / `successes` argument names: an `id`, a file (`for_`), or an error text (`match`).
+
+    The MCP instructions offer both verbs a file or an error text, and each was answered "no failure mode"."""
+    if not asked or asked.replace("_", "").isalnum() and asked == asked.lower():
+        return {"id": asked} if asked else {}
+    if failure_ids(asked):
+        return {"match": asked}
+    return {"for_": asked}
+
+
 def failures(name: str | None, as_json: bool, for_: str | None = None, limit: int = 3) -> int:
     """`headron failures [<id>]` — the ledger an agent learns from, without reading atlas.yaml (3.13.0).
 

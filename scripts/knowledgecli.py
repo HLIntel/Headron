@@ -18,6 +18,7 @@ from knowledge import (
     draft,
     failures,
     failures_matching,
+    ledger_scope,
     proof_flow_block,
     role,
     settings_block,
@@ -27,6 +28,8 @@ from knowledge import (
 from linkcheck import edited_link_errors
 
 if TYPE_CHECKING:
+    import argparse
+
     from agentpolicy import Verdict
 
 
@@ -303,6 +306,20 @@ def resume(as_json: bool) -> int:
     return 1 if journal_findings else 0
 
 
+def _failures(a: argparse.Namespace) -> int:
+    scope = {"id": a.id} if a.for_ or a.match else ledger_scope(a.id)
+    match = a.match or scope.get("match")
+    if match:
+        return failures_matching(match, a.json)
+    return failures(scope.get("id"), a.json, a.for_ or scope.get("for_"), a.limit)
+
+
+def _successes(a: argparse.Namespace) -> int:
+    """An error text has no signature in this ledger, so it is matched by its words, as a file is."""
+    scope = {"id": a.id} if a.for_ else ledger_scope(a.id)
+    return successes(scope.get("id"), a.json, a.for_ or scope.get("for_") or scope.get("match"), a.limit)
+
+
 COMMANDS = {
     "steps": lambda a: steps(a.path, a.runtime, a.change, a.json, a.tier),
     "failures": lambda a: (
@@ -310,11 +327,9 @@ COMMANDS = {
         if a.draft
         else __import__("agents").failures_shown(a.shown, a.route, atlas().get("agent_failure_modes") or {})
         if a.shown
-        else failures_matching(a.match, a.json)
-        if a.match
-        else failures(a.id, a.json, a.for_, a.limit)
+        else _failures(a)
     ),
-    "successes": lambda a: successes(a.id, a.json, a.for_, a.limit),
+    "successes": _successes,
     "role": lambda a: role(a.name, a.json),
     "revise": lambda a: __import__("claims").main(
         [*([a.claim] if a.claim else []), *(["--on", a.on] if a.on else []), *(["--json"] if a.json else [])]

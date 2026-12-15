@@ -57,6 +57,8 @@ def _tracked(tree: Path, under: str = "") -> list[str]:
 def lens_for(tree: Path, rel: str) -> str:
     if rel in ("", "."):
         return "codebase"
+    if (tree / rel).is_dir() and not (tree / rel).resolve().is_relative_to(tree.resolve()):
+        raise ValueError(f"REFUSED: {rel} is outside {tree}, so it has no tracked files to list; run port inside it")
     return "code" if (tree / rel).is_dir() else "narrow"
 
 
