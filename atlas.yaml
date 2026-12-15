@@ -1486,6 +1486,8 @@ version_sites:
   docs/SCORECARD-IMPROVEMENT.md: '^\*\*Repository contract: v(\S+)\*\*'
   # ADDED AT 3.67.0: the Gemini CLI extension manifest sat at 3.66.1 a release later because no site named it.
   gemini-extension.json: '^  "version": "(\S+)",$'
+  # The Agent Plugins manifest other clients read beside .claude-plugin/plugin.json.
+  plugin.json: '^  "version": "(\S+)",$'
 
 # THE FILES THIS REPOSITORY WRITES WHOLE, DECLARED ONCE AND READ BY EVERYTHING THAT NEEDS THEM.
 # The generator owned this roster and `agentpolicy` imported the generator to read it — which was
