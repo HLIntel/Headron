@@ -900,7 +900,7 @@ def rescue_tag_cases() -> None:
     def tagged_first() -> bool:
         source = (ROOT / "scripts/branchstate.py").read_text(encoding="utf-8")
         tag_at = source.find("tag_rescue(branch, _git)")
-        rebase_at = source.find('["git", "rebase", f"origin/{base}"]')
+        rebase_at = source.find("= update_onto(base, published")
         return 0 <= tag_at < rebase_at
 
     if not tagged_first():
