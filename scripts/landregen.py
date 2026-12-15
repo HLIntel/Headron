@@ -1,9 +1,13 @@
-"""Regenerate the atlas's derived blocks after a land's rebase, and commit them.
+"""Bring a lane onto its base for a land, then regenerate the atlas's derived blocks and commit them.
 
 WHY. A rebase moves the counts that generated blocks print (README port-example, .agent/facts.json):
 the clean checkout then refused the land as "drifted", and a person ran `atlas.py index --write` and
 landed again — twice in one session. The tree was clean before the rebase, so every path this leaves
 dirty is derived output; the commit's own pre-commit hook still checks the result.
+
+MEASURED at 3.68.0: two lands refused with no conflict in them. A lane that had already merged main was
+rebased anyway, which drops its merge commits and replays what they resolved; and a merge that mergegen
+held only to add its regenerated files was aborted as a conflict.
 closed_by: landregen_test.py
 """
 
@@ -13,6 +17,29 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+
+import mergegen
+
+
+def update_onto(
+    base: str, published: bool, tree: Path, run: Callable[..., subprocess.CompletedProcess], git: Callable[..., str]
+) -> str | None:
+    """None when the lane now holds origin/base; else the step that failed, "merge" or "rebase", aborted."""
+    if git("rev-list", "--count", f"HEAD..origin/{base}") == "0":
+        print(f"  ok  the lane already holds origin/{base}")
+        return None
+    step = ["git", "merge", "--no-edit", f"origin/{base}"] if published else ["git", "rebase", f"origin/{base}"]
+    done = run(step, cwd=tree, capture_output=True, text=True, check=False, timeout=600)
+    if published and done.returncode != 0 and mergegen.HELD in (done.stderr or ""):
+        step = ["git", "commit", "--no-edit"]
+        done = run(step, cwd=tree, capture_output=True, text=True, check=False, timeout=600)
+    print(f"  {'ok ' if done.returncode == 0 else 'FAIL'} {' '.join(step)}")
+    if done.returncode == 0:
+        return None
+    verb = "merge" if published else "rebase"
+    run(["git", verb, "--abort"], cwd=tree, capture_output=True, check=False, timeout=600)
+    print(f"land: the {verb} onto origin/{base} failed — aborted and REFUSING; reconcile by hand, then land")
+    return verb
 
 
 def regenerate_derived(

@@ -43,6 +43,8 @@ DRIVERS = {
     ),
 }
 USAGE = "usage: mergegen.py ours %A | blocks %O %A %B %P | install | regen [--stop]"
+# `branchstate --land` reads this line to tell a merge held for its regenerated files from a conflict.
+HELD = "conclude the merge with `git commit --no-edit`"
 BLOCK = re.compile(r"(<!-- BEGIN generated: (\S+)[^>]*-->)(.*?)(<!-- END generated: \2 -->)", re.S)
 
 
@@ -127,11 +129,7 @@ def regen(stop: bool = False) -> int:
         _git("add", "--", *changed)
         print(f"mergegen: regenerated {len(changed)} generated path(s) for the merge commit", file=sys.stderr)
         if stop:
-            print(
-                "mergegen: git leaves them out of a merge commit it writes itself; "
-                "conclude the merge with `git commit --no-edit`",
-                file=sys.stderr,
-            )
+            print(f"mergegen: git leaves them out of a merge commit it writes itself; {HELD}", file=sys.stderr)
             return 3
     return 0
 
