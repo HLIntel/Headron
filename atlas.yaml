@@ -398,7 +398,7 @@ instrument_roster:
     onboard_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     atlas_landing_test.py: 'landing and lifecycle cases loaded by atlas_guards_test'
     atlas_gate_adoption_test.py: 'gate adoption cases loaded by atlas_landing_test'
-    landregen.py: 'the derived-block regeneration `branchstate.py --land` runs after its rebase, committing what `atlas.py index --write` moved; landregen_test.py plants a rebase that drifts a README count and proves regenerate, commit, push in that order'
+    landregen.py: 'the base update and derived-block regeneration `branchstate.py --land` runs, concluding a merge mergegen held and committing what `atlas.py index --write` moved; landregen_test.py plants a rebase that drifts a README count and proves regenerate, commit, push in that order'
     pinguard.py: 'the land-start refusal `branchstate.py --land` runs on the lane diff: a counted case added or removed without its CORE_CASES / GUARD_PARTS bump is refused before the rebase and the suite; pinguard_test.py plants an unbumped case and group and a bumped pin and a comment'
     slot.py: 'the machine suite slot `headron slot -- <command>` runs, and atlas_test.host_lock and the land wait take; slot_test.py plants a held, a forged and a nested holder, and an unreadable queue reported unknown, never 0'
     upstream.py: 'the upstream count verify.py imports as its upstream_bound row; it reads the last fetch and never fetches, so `branchstate.py --land` closes a stale count by fetching and rebasing'
