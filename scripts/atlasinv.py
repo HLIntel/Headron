@@ -23,6 +23,7 @@ from pathlib import Path
 
 import cacheinv
 import closureinv
+import schemainv
 import toolchaininv
 import yaml
 from agentpolicy import (
@@ -687,6 +688,7 @@ INVARIANT_CHECKS = {
     "independent_verification": _inv_independent_verification,
     "production_boundaries_are_contracts": _inv_production_boundaries,
     "code_blobs_are_bounded": _inv_code_blobs_are_bounded,
+    "schemas_share_one_verdict": schemainv._inv_schemas_share_one_verdict,
     "tool_surfaces_are_bounded": _inv_tool_surfaces_are_bounded,
     "goal_acceptance_is_explicit": _inv_goal_acceptance_is_explicit,
     "ci_enforces_contract": _inv_workflows_run_the_contract,

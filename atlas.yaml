@@ -109,7 +109,7 @@ identity:
 # atlas_rules_test — a second home would be the drift this block exists to end.
 toolchain:
   python: "3.13"    # setup-python in every workflow, the replay runner's pin, the pinned-python gate
-  uv: "0.13.9"      # the release's install, the replay's gate, and the lock install the units run
+  uv: "0.13.14"      # the release's install, the replay's gate, and the lock install the units run
 
 default_flow: MODEL.md -> docs/INDEX.md -> atlas.yaml -> runtime_adapter -> language_guide -> operating_card -> tool_manifest -> boundary -> task_route -> scoped_tools -> verify
 
@@ -118,6 +118,7 @@ hard_invariants:
   - no_unbounded_growth
   - immutable_first
   - schema_first
+  - schemas_share_one_verdict
   - explicit_deadlines
   - least_privilege
   - independent_verification
@@ -343,6 +344,7 @@ instrument_roster:
     adaptive.py: 'typed second-stage process selection imported by mind.py; its behavior is covered by mind_test.py'
     cacheinv.py: 'repository cache invariant called by atlasinv and planted by edge_cases_test'
     toolchaininv.py: 'the toolchain-pin invariant behind toolchain_pins_agree: every typed python/uv pin in the workflows, the replay shell and the derived gates equals atlas.yaml/toolchain; called by atlasinv'
+    schemainv.py: 'the schema invariant behind schemas_share_one_verdict: every verdict or state enum in tools/*.schema.json stays inside receipt.STATES; called by atlasinv'
     closureinv.py: 'the dependency-closure invariant behind dependency_count_is_the_closure: the hash lock and the installed metadata walk agree; called by atlasinv'
     mergegen.py: 'the git merge driver for generated text, named by .gitattributes and run by git and the merge hooks, not by a person; atlas check (merge_attribute_errors) holds its path lists, and edge_cases_test plants its merges'
     toolpins.py: 'the gate-tool pin drift guard: every hand-typed ruff==/zizmor@ copy and uv.lock name one version; run by atlas check (_pin_errors), planted in atlas_rules_test.py; not an instrument, because the instrument ratchet only falls'
@@ -397,6 +399,7 @@ instrument_roster:
     atlas_landing_test.py: 'landing and lifecycle cases loaded by atlas_guards_test'
     atlas_gate_adoption_test.py: 'gate adoption cases loaded by atlas_landing_test'
     landregen.py: 'the derived-block regeneration `branchstate.py --land` runs after its rebase, committing what `atlas.py index --write` moved; landregen_test.py plants a rebase that drifts a README count and proves regenerate, commit, push in that order'
+    pinguard.py: 'the land-start refusal `branchstate.py --land` runs on the lane diff: a counted case added or removed without its CORE_CASES / GUARD_PARTS bump is refused before the rebase and the suite; pinguard_test.py plants an unbumped case and group and a bumped pin and a comment'
     slot.py: 'the machine suite slot `headron slot -- <command>` runs, and atlas_test.host_lock and the land wait take; slot_test.py plants a held, a forged and a nested holder, and an unreadable queue reported unknown, never 0'
     upstream.py: 'the upstream count verify.py imports as its upstream_bound row; it reads the last fetch and never fetches, so `branchstate.py --land` closes a stale count by fetching and rebasing'
     links.py: 'the `headron links` record the site build and Headron Desktop read, served through knowledgecli.py and validated against the output schema by cli_test.py; its proof and limits are that instrument''s'
@@ -480,6 +483,7 @@ instrument_roster:
     symslice_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     timeout_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     landregen_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    pinguard_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     slot_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     own_checkout_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     agentbench_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
@@ -6328,6 +6332,7 @@ delegation_contract:
 declared_inputs:
   HEADRON_PRIVACY_DENY: {why: 'the file of personal terms privacy_guard.py refuses; the terms stay outside the repository', set_by: 'a test, or the operator', absent: '~/.config/headron/privacy-deny.txt; with no file the name rule is off and says so on stderr'}
   HEADRON_PRIVACY_REQUIRE_DENY: {why: 'require privacy_guard.py to fail when the personal denylist is missing or empty', set_by: 'trusted CI and tests', absent: 'the name rule is optional and its absence is reported'}
+  HEADRON_PINS_HELD: {why: 'a lane that moves counted cases without changing any shard count; skips the pinguard land-start refusal', set_by: 'the operator, for that one land', absent: 'a case change without a CORE_CASES / GUARD_PARTS bump is refused'}
   CI_LOCAL_WORKERS: {why: 'how many CI units a whole clean `headron ci` run starts at once; 1 runs them in place, one after another', set_by: 'the operator', absent: 'cilocal.WIDTH, and a unit past the first only while the machine has spare cores'}
   HEADRON_CI_ARTIFACTS: {why: 'the artifact store a CI unit shares with the units beside it', set_by: 'cilocal.py, for the units it fans out', absent: 'the run own runner temp'}
   CI_LOCAL_JOBS: {why: 'the job names `headron ci` runs, as ~/.claude/bin/ci-local -j exports them', set_by: 'the ci-local launcher, or the operator', absent: 'every unit of the CONTRACT jobs in scripts/cipipeline.py'}

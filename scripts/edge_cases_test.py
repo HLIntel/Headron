@@ -352,6 +352,16 @@ def named_enforcer_cases() -> None:
             "an append-only stream is tracked",
             by="inv:no_unbounded_growth",
         )
+    with mutated(
+        "tools/receipt.schema.json", lambda s: s.replace('"NOT RUN", "SKIP"]}', '"NOT RUN", "SKIP", "MAYBE"]}', 1)
+    ):
+        case(
+            "schemas_share_one_verdict FAILS on a verdict word outside receipt.STATES",
+            "one schema admitting a state every other reader of a verdict misreads",
+            True,
+            "outside receipt.STATES",
+            by="inv:schemas_share_one_verdict",
+        )
     with mutated("scripts/port.py", lambda s: s + "\n" * 1001):
         case(
             "code_blobs_are_bounded FAILS on a code file over the line cap",
@@ -437,7 +447,7 @@ def toolchain_pin_case() -> None:
             "not the declared",
             by="inv:toolchain_pins_agree",
         )
-    with mutated("scripts/ci-tools.lock.txt", lambda t: t.replace("uv==0.13.9", "uv==0.13.8", 1)):
+    with mutated("scripts/ci-tools.lock.txt", lambda t: re.sub(r"uv==[\d.]+", "uv==0.0.1", t, count=1)):
         case(
             "a hash lock installing a uv the declaration does not name FAILS",
             "the lock installed by a different uv than every other gate checks",
@@ -445,7 +455,7 @@ def toolchain_pin_case() -> None:
             "pins uv",
             by="inv:toolchain_pins_agree",
         )
-    with mutated(".github/ci-local.sh", lambda t: t.replace("uv==0.13.9", "uv==0.13.8", 1)):
+    with mutated(".github/ci-local.sh", lambda t: re.sub(r"uv==[\d.]+", "uv==0.0.1", t, count=1)):
         case(
             "a replay shell wrapping a uv the declaration does not name FAILS",
             "local-ci replaying a different uv than CI, refusing every land on the version alone",

@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-96 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+98 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -51,6 +51,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [onboard](../scripts/onboard.py) | `headron init`: the first five minutes in a repository, in one command | 1 | atomicfile, consumergates, dirscope, enforce, entryglance, localtools, textguard, verify, verifyinputs | [onboard_test](../scripts/onboard_test.py) |
 | [orphans](../scripts/orphans.py) | Dead harness code: a top-level function or class that nothing in the tree names but its own… | 1 | importgraph | [atlas_guards_test](../scripts/atlas_guards_test.py) |
 | [parsegate](../scripts/parsegate.py) | Every tracked artifact parses: the first thing the contract asks, since nothing after it means… | 1 | headronlang, treeformat |  |
+| [pinguard](../scripts/pinguard.py) | A diff that adds or removes a counted case must move a shard pin in the same lane | 1 |  | [pinguard_test](../scripts/pinguard_test.py) |
 | [pipeline](../scripts/pipeline.py) | State-to-action pipeline — finite state machine: INGEST → CLASSIFY → VERIFY → EXIT | 1 | decide, reflex | [pipeline_test](../scripts/pipeline_test.py) |
 | [plantcheck](../scripts/plantcheck.py) | plants_can_still_apply: every mutation anchor in the planted suites still matches the file it… | 1 |  | [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [port](../scripts/port.py) | port — plug any agent into everything Headron knows about what it is touching: one call, three… | 1 | commands, contextcost, dirscope, gateplace, knowledge, localtools, presentation, sweep, upstream | [atlas_rules_test](../scripts/atlas_rules_test.py), [sweep_test](../scripts/sweep_test.py) +1 |
@@ -59,6 +60,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [receiptexport](../scripts/receiptexport.py) | A verified receipt as an in-toto Statement or a SARIF 2.1.0 log, so attestation and… | 1 | receipt, receiptsign | [receiptexport_test](../scripts/receiptexport_test.py) |
 | [refusal](../scripts/refusal.py) | Why a gate failed: one line for a person, and a record a tool can act on | 1 |  | [refusal_test](../scripts/refusal_test.py) |
 | [ronbundle](../scripts/ronbundle.py) | A `.ron` bundle: one task's contract, receipts and evidence as a directory that verifies from… | 1 | atomicfile, obligations, receipt, receiptsign | [microprogram_test](../scripts/microprogram_test.py), [receiptsign_test](../scripts/receiptsign_test.py) |
+| [schemainv](../scripts/schemainv.py) | Schema invariants: the frozen JSON shapes in tools/ agree on the words they share | 1 | receipt |  |
 | [scoreboard](../scripts/scoreboard.py) | What the benchmarks measure, as a floor that only rises: one row per metric, simple enough to… | 1 |  |  |
 | [shardtree](../scripts/shardtree.py) | Throwaway worktrees for a mutating gate's shards, so they run at once without planting into… | 1 |  | [timeout_test](../scripts/timeout_test.py) |
 | [shellsplit](../scripts/shellsplit.py) | The shell-string helpers shell_verdict reads: top-level statements, pipeline stages, heredoc… | 1 |  |  |
