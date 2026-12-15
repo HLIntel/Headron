@@ -45,6 +45,7 @@ from pathlib import Path
 import atomicfile
 import cilocal
 import crosscache
+import pinguard
 import yaml
 from atlascore import ROOT, atlas, git_run, resolved_once, strict_yaml, text_of, worktree
 from cilocal import close_landing, merged_head, post_local_ci, record_landing, refuse, replay_local_ci, tag_rescue
@@ -574,6 +575,12 @@ def _land_once(branch: str) -> int:
     if fetch.returncode:
         print(f"land: the fetch failed — nothing changed; {(fetch.stderr or fetch.stdout).strip()[:300]}")
         return 1
+    # A counted case without its shard pin refused only after the full suite (CASE COUNT MOVED, twice):
+    # pinguard reads the lane's own diff and refuses in seconds, before the rebase and the run.
+    pins = pinguard.verdict(_git("diff", "-U0", f"origin/{base}...HEAD", "--", "scripts/"))
+    if pins and os.environ.get("HEADRON_PINS_HELD") != "1":
+        print(f"land: {pins}")
+        return refuse("gate", "`scripts/pinguard.py --staged`")
     # Rebasing published history can make an otherwise valid push non-fast-forward.
     ref = subprocess.run(
         ["git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}"], cwd=_tree(), timeout=600

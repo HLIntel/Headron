@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-178 modules and 554 imports between them, read from the source; 100 test modules are left out of the rows. `atlascore` is left out of the imports column, because 120 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 81 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+179 modules and 555 imports between them, read from the source; 101 test modules are left out of the rows. `atlascore` is left out of the imports column, because 120 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 81 rows are the modules at least 2 others use; the other 98, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -64,7 +64,7 @@
 | [adaptive](../scripts/adaptive.py) | Deterministic second-stage process selection… | 2 | mind, mind_diagnostics | [adaptive_scheduling_test](../scripts/adaptive_scheduling_test.py) |
 | [agentbench](../scripts/agentbench.py) | Does an agent FINISH more real tasks with… | 2 | agentpolicy, gateplace, knowledge | [agentbench_test](../scripts/agentbench_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
 | [agentrun](../scripts/agentrun.py) | The reference runner: the one caller in this… | 2 | agentaudit, agenteffects, agentpolicy, crosscache, headronlang, knowledge, obligations, runtime | [agent_test](../scripts/agent_test.py), [isolation_test](../scripts/isolation_test.py) +1 |
-| [branchstate](../scripts/branchstate.py) | Unpushed work, bounded by what actually… | 2 | atomicfile, cilocal, consumergates, crosscache, dirscope, doctor, gaterunner, ghaudit, landregen, verify | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +9 |
+| [branchstate](../scripts/branchstate.py) | Unpushed work, bounded by what actually… | 2 | atomicfile, cilocal, consumergates, crosscache, dirscope, doctor, gaterunner, ghaudit, landregen, pinguard, verify | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +9 |
 | [callshape](../scripts/callshape.py) | forbidden_calls_are_refused: "no module… | 2 | agentpolicy | [atlas_rules_test](../scripts/atlas_rules_test.py), [atomicfile_test](../scripts/atomicfile_test.py) +1 |
 | [computation_contract](../scripts/computation_contract.py) | Machine-readable and enforced outer… | 2 | calculation, compute_compose | [computation_contract_test](../scripts/computation_contract_test.py) |
 | [compute_compose](../scripts/compute_compose.py) | Bounded computation graph for variance… | 2 | calculation, domain_reconcile, finance | [compute_compose_test](../scripts/compute_compose_test.py) |
