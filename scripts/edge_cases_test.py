@@ -352,6 +352,16 @@ def named_enforcer_cases() -> None:
             "an append-only stream is tracked",
             by="inv:no_unbounded_growth",
         )
+    with mutated(
+        "tools/receipt.schema.json", lambda s: s.replace('"NOT RUN", "SKIP"]}', '"NOT RUN", "SKIP", "MAYBE"]}', 1)
+    ):
+        case(
+            "schemas_share_one_verdict FAILS on a verdict word outside receipt.STATES",
+            "one schema admitting a state every other reader of a verdict misreads",
+            True,
+            "outside receipt.STATES",
+            by="inv:schemas_share_one_verdict",
+        )
     with mutated("scripts/port.py", lambda s: s + "\n" * 1001):
         case(
             "code_blobs_are_bounded FAILS on a code file over the line cap",

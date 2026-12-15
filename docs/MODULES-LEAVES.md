@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-96 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+97 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -59,6 +59,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [receiptexport](../scripts/receiptexport.py) | A verified receipt as an in-toto Statement or a SARIF 2.1.0 log, so attestation and… | 1 | receipt, receiptsign | [receiptexport_test](../scripts/receiptexport_test.py) |
 | [refusal](../scripts/refusal.py) | Why a gate failed: one line for a person, and a record a tool can act on | 1 |  | [refusal_test](../scripts/refusal_test.py) |
 | [ronbundle](../scripts/ronbundle.py) | A `.ron` bundle: one task's contract, receipts and evidence as a directory that verifies from… | 1 | atomicfile, obligations, receipt, receiptsign | [microprogram_test](../scripts/microprogram_test.py), [receiptsign_test](../scripts/receiptsign_test.py) |
+| [schemainv](../scripts/schemainv.py) | Schema invariants: the frozen JSON shapes in tools/ agree on the words they share | 1 | receipt |  |
 | [scoreboard](../scripts/scoreboard.py) | What the benchmarks measure, as a floor that only rises: one row per metric, simple enough to… | 1 |  |  |
 | [shardtree](../scripts/shardtree.py) | Throwaway worktrees for a mutating gate's shards, so they run at once without planting into… | 1 |  | [timeout_test](../scripts/timeout_test.py) |
 | [shellsplit](../scripts/shellsplit.py) | The shell-string helpers shell_verdict reads: top-level statements, pipeline stages, heredoc… | 1 |  |  |

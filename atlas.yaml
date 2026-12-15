@@ -118,6 +118,7 @@ hard_invariants:
   - no_unbounded_growth
   - immutable_first
   - schema_first
+  - schemas_share_one_verdict
   - explicit_deadlines
   - least_privilege
   - independent_verification
@@ -343,6 +344,7 @@ instrument_roster:
     adaptive.py: 'typed second-stage process selection imported by mind.py; its behavior is covered by mind_test.py'
     cacheinv.py: 'repository cache invariant called by atlasinv and planted by edge_cases_test'
     toolchaininv.py: 'the toolchain-pin invariant behind toolchain_pins_agree: every typed python/uv pin in the workflows, the replay shell and the derived gates equals atlas.yaml/toolchain; called by atlasinv'
+    schemainv.py: 'the schema invariant behind schemas_share_one_verdict: every verdict or state enum in tools/*.schema.json stays inside receipt.STATES; called by atlasinv'
     closureinv.py: 'the dependency-closure invariant behind dependency_count_is_the_closure: the hash lock and the installed metadata walk agree; called by atlasinv'
     mergegen.py: 'the git merge driver for generated text, named by .gitattributes and run by git and the merge hooks, not by a person; atlas check (merge_attribute_errors) holds its path lists, and edge_cases_test plants its merges'
     toolpins.py: 'the gate-tool pin drift guard: every hand-typed ruff==/zizmor@ copy and uv.lock name one version; run by atlas check (_pin_errors), planted in atlas_rules_test.py; not an instrument, because the instrument ratchet only falls'
