@@ -35,6 +35,9 @@ from atlascore import ls_files, text_of
 
 SCRIPTS = Path(__file__).resolve().parent
 TIMEOUT_S = 60
+# The unweakened control only has to PASS, so a slow machine must not read as a weakened gate:
+# receipt_test took 52s of the 60 under load 20. A row keeps TIMEOUT_S; its timeout is never a kill.
+CONTROL_TIMEOUT_S = 240
 # Ignore stdout entirely. Only an assertion or explicit FAIL originating in the named
 # test module is a kill. The subprocess writes one small record after unwinding.
 _RUNNER = """
@@ -82,7 +85,7 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
     return f"{target.group(1)}.py", test.group(1), rows
 
 
-def _run(top: Path, test: str) -> str:
+def _run(top: Path, test: str, timeout: int = TIMEOUT_S) -> str:
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *_GIT_ENV)}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
@@ -93,7 +96,7 @@ def _run(top: Path, test: str) -> str:
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            timeout=TIMEOUT_S,
+            timeout=timeout,
             check=False,
         )
         with (top / ".outcome").open("rb") as result:
@@ -172,7 +175,7 @@ def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str,
 def _score(
     base: Path | None, sub: str, sources: tuple, target: str, test: str, original: str, rows: list
 ) -> tuple[bool, list[tuple[str, str]]]:
-    def trial(source_text: str) -> str:
+    def trial(source_text: str, timeout: int = TIMEOUT_S) -> str:
         with tempfile.TemporaryDirectory(prefix="headron-mutants-") as scratch:
             if base is not None:  # a whole checkout: every trial gets its own copy of the committed baseline
                 tree = Path(scratch) / "tree"
@@ -184,10 +187,12 @@ def _score(
                     if source.name != target:
                         shutil.copyfile(source, top / source.name)
             (top / target).write_text(source_text, encoding="utf-8")
-            return _run(top, test)
+            return _run(top, test, timeout)
 
-    if trial(original) != "SURVIVED":
-        return False, [("control", f"ERROR: {test} does not pass unweakened here")]
+    # The control is retried once: a land replay refused on a control that "failed" in 0 s under load
+    # average 22 and passed alone. Rows are never retried; a control red twice is the tree, not the load.
+    if trial(original, CONTROL_TIMEOUT_S) != "SURVIVED" and trial(original, CONTROL_TIMEOUT_S) != "SURVIVED":
+        return False, [("control", f"ERROR: {test} does not pass unweakened here (twice)")]
     results = []
     for name, old, new in rows:
         if old == new or original.count(old) != 1:

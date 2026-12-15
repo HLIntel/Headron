@@ -5,9 +5,9 @@
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
        alt="Headron Core: four doors feed one verification layer ending in a receipt."
        width="512">
-  <h1>Headron Core</h1>
+  <h1>Headron</h1>
   <p><strong>Verification for agentic software.</strong><br>
-  Independent checks. Deterministic enforcement. Portable evidence.</p>
+  <a href="https://headron.tech">headron.tech</a></p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software?label=PyPI" alt="PyPI"></a>
@@ -98,9 +98,9 @@ Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Cod
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟278 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟280 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟320 ⠿3 │ → headron check
+○ . │ ⠟322 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -125,7 +125,7 @@ These records include past failures and incomplete runs. They measure neither cu
 
 | Controlled experiments | Results within the tested scope |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **973** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **974** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |
