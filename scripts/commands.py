@@ -644,7 +644,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         "mistakes agents made here, each with its guard",
         "emit the ledger as JSON",
         (
-            _arg("id", nargs="?", default=None, help="a key of atlas.yaml/agent_failure_modes"),
+            _arg("id", nargs="?", default=None, help="a key of atlas.yaml/agent_failure_modes, a file, or an error text"),
             _arg(
                 "--for",
                 dest="for_",
@@ -676,7 +676,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         "the moves that replaced recorded failures: what to do, when, and how to prove it",
         "emit the moves as JSON",
         (
-            _arg("id", nargs="?", default=None, help="a key of atlas.yaml/agent_success_patterns"),
+            _arg("id", nargs="?", default=None, help="a key of atlas.yaml/agent_success_patterns, a file, or an error text"),
             _arg("--for", dest="for_", default=None, help="a file or task: only the moves most relevant to it"),
             _arg("--limit", type=int, default=3, help="how many moves --for returns"),
         ),
