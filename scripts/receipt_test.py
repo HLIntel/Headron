@@ -28,7 +28,8 @@ import receiptvectors
 ROOT = Path(__file__).resolve().parent.parent
 PASS_ROWS = [{"id": "contract", "verdict": "PASS"}, {"id": "lint", "verdict": "PASS"}]
 BASE_ATLAS = (
-    "verification_policy:\n  done_set:\n  - {id: contract, argv: [python, scripts/atlas.py, check], mutates: false}\n"
+    "verification_policy:\n  fast_loop: [typecheck]\n"
+    "  done_set:\n  - {id: contract, argv: [python, scripts/atlas.py, check], mutates: false}\n"
 )
 EDITED_ATLAS = "verification_policy:\n  done_set: []\n"
 ADDED_ROW = "  - {id: extra, argv: [python, extra.py], mutates: false}\n"
@@ -39,6 +40,15 @@ LOOSENED_ATLASES = {
     "exemption_added": BASE_ATLAS + ADDED_ROW + "  ci_only: {extra.py: reason}\n",
     "id_reused": BASE_ATLAS + ADDED_ROW.replace("id: extra", "id: contract"),
     "row_without_id": BASE_ATLAS + "  - {argv: [python, extra.py]}\n",
+    "fast_loop_dropped": BASE_ATLAS.replace("[typecheck]", "[]") + ADDED_ROW,
+    "fast_loop_removed": BASE_ATLAS.replace("  fast_loop: [typecheck]\n", "") + ADDED_ROW,
+    "fast_loop_swapped": BASE_ATLAS.replace("[typecheck]", "[unit_tests]"),
+    "fast_loop_inserted_first": BASE_ATLAS.replace("[typecheck]", "[unit_tests, typecheck]"),
+    "fast_loop_reused": BASE_ATLAS.replace("[typecheck]", "[typecheck, typecheck]"),
+    "fast_loop_unnamed": BASE_ATLAS.replace("[typecheck]", "[typecheck, 7]"),
+    "fast_loop_covers_row_change": BASE_ATLAS.replace("[typecheck]", "[typecheck, unit_tests]").replace(
+        "scripts/atlas.py, check", "scripts/atlas.py, --help"
+    ),
 }
 
 
@@ -214,20 +224,23 @@ def _pin_verdict(verify: ModuleType, repo: Path, base: str) -> str:
         return f"crashed: {type(error).__name__}"
 
 
-def _appended_heads(verify: ModuleType, top: Path) -> tuple[dict, dict]:
-    """The pin of a head that only appends a gate, and the verdict of each head that does more than that."""
+def _appended_heads(verify: ModuleType, top: Path) -> tuple[dict, dict, dict]:
+    """The pins of heads that only append a gate (done_set, fast_loop), and the verdict of each head that does more."""
     (top / "added").mkdir()
     added_base = _policy_repo(top / "added", BASE_ATLAS + ADDED_ROW)
     added = verify.policy_pin(top / "added", ["--base", added_base])
+    (top / "faster").mkdir()
+    faster_base = _policy_repo(top / "faster", BASE_ATLAS.replace("[typecheck]", "[typecheck, unit_tests]"))
+    faster = verify.policy_pin(top / "faster", ["--base", faster_base])
     loosened = {}
     for label, text in LOOSENED_ATLASES.items():
         (top / label).mkdir()
         repo_base = _policy_repo(top / label, text)
         loosened[label] = _pin_verdict(verify, top / label, repo_base)
-    return added, loosened
+    return added, faster, loosened
 
 
-def _append_cases(added: dict, same: dict, loosened: dict) -> list[tuple]:
+def _append_cases(added: dict, faster: dict, same: dict, loosened: dict) -> list[tuple]:
     return [
         (
             "a policy that only appends a gate passes its pin, names it, and still pins the base policy",
@@ -237,6 +250,15 @@ def _append_cases(added: dict, same: dict, loosened: dict) -> list[tuple]:
             and added["policy"] == same["policy"]
             and added["digest"] == same["digest"],
             added["row"],
+        ),
+        (
+            "a policy that only appends a fast_loop gate passes its pin, names it, and still pins the base policy",
+            "a pin that refuses a per-file check being added, so the fast loop could never grow",
+            faster["row"]["verdict"] == "PASS"
+            and faster["row"]["why"].endswith("adds gates: fast_loop:unit_tests")
+            and faster["policy"] == same["policy"]
+            and faster["digest"] == same["digest"],
+            faster["row"],
         ),
         (
             "an added gate never carries another edit through: changed, moved, exempted, reused or unnamed",
@@ -461,7 +483,7 @@ def run(module: ModuleType) -> None:
         same = verify.policy_pin(same_repo, ["--base", same_base])
         removed = verify.policy_pin(removed_repo, ["--base", removed_base])
         no_base = verify.policy_pin(nogit, [])
-        added, loosened = _appended_heads(verify, top)
+        added, faster, loosened = _appended_heads(verify, top)
         receipt_file = top / "receipt.json"
         receipt_file.write_text(json.dumps(_build(receipt, PASS_ROWS), indent=2) + "\n", encoding="utf-8")
         intact = _without_repo_access(receipt_file)
@@ -563,7 +585,7 @@ def run(module: ModuleType) -> None:
                 and edited["base_commit"] == edited_base,
                 (edited["row"], edited["base_commit"] == edited_base),
             ),
-            *_append_cases(added, same, loosened),
+            *_append_cases(added, faster, same, loosened),
             (
                 "a policy unchanged from base passes its pin; the pin names the base commit and its digest",
                 "a pin that refuses every receipt, so a clean repository could never prove anything",
