@@ -463,19 +463,24 @@ def policy_of(text: str) -> object:
 
 
 def appended_gates(policy: object, head: object) -> list[str]:
-    """The gate ids `head` appends to the base done_set when that is its ONLY difference, else []. An added gate only
-    adds a way to FAIL; any other edit (a row changed, moved or dropped, an exemption, a profile) can remove one."""
+    """The gates `head` appends to the base done_set or fast_loop when that is its ONLY difference, else []. An added
+    gate only adds a way to FAIL (fast_loop picks what `verify --fast` runs per file); any other edit (a row changed,
+    moved or dropped, an exemption, a profile) can remove one."""
     if not (isinstance(policy, dict) and isinstance(head, dict)):
         return []
-    old, new = policy.get("done_set"), head.get("done_set")
-    if not (isinstance(old, list) and isinstance(new, list)):
-        return []
-    if receipt.digest({**head, "done_set": new[: len(old)]}) != receipt.digest(policy):
-        return []
-    ids = [row.get("id") if isinstance(row, dict) else None for row in new]
-    if not all(isinstance(gate, str) and gate for gate in ids) or len(set(ids)) != len(ids):
-        return []
-    return [str(gate) for gate in ids[len(old) :]]
+    kept, added = dict(head), []
+    for key in ("done_set", "fast_loop"):
+        old, new = policy.get(key), head.get(key)
+        if old == new:
+            continue
+        if not (isinstance(old, list) and isinstance(new, list)):
+            return []
+        kept[key] = new[: len(old)]
+        ids = [row.get("id") if isinstance(row, dict) else None for row in new] if key == "done_set" else new
+        if not all(isinstance(gate, str) and gate for gate in ids) or len(set(ids)) != len(ids):
+            return []
+        added += [gate if key == "done_set" else f"{key}:{gate}" for gate in ids[len(old) :]]
+    return added if receipt.digest(kept) == receipt.digest(policy) else []
 
 
 def finish_verify_receipt(
