@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "headron",
+  "version": "3.68.0",
+  "description": "Routes each file to the checks it owes, plans a change's gates and searches recorded failures, as read-only MCP tools and skills that run on your machine.",
+  "author": {
+    "name": "HLIntel LLC",
+    "url": "https://headron.tech"
+  },
+  "homepage": "https://github.com/HLIntel/Headron",
+  "repository": "https://github.com/HLIntel/Headron",
+  "license": "MIT",
+  "keywords": [
+    "verification",
+    "code-review",
+    "quality-gates",
+    "mcp"
+  ]
+}

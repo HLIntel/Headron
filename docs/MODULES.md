@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-179 modules and 555 imports between them, read from the source; 101 test modules are left out of the rows. `atlascore` is left out of the imports column, because 120 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 81 rows are the modules at least 2 others use; the other 98, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+179 modules and 556 imports between them, read from the source; 102 test modules are left out of the rows. `atlascore` is left out of the imports column, because 120 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -80,6 +80,7 @@
 | [knowledgecli](../scripts/knowledgecli.py) | Knowledge commands and hooks | 2 | agentaudit, agentpolicy, agents, agreement, boundedinput, contextcost, gateplace, hostshape, knowledge, linkcheck, port, runtime, safeedit, verifyinputs | [agents_test](../scripts/agents_test.py), [facts_test](../scripts/facts_test.py) +2 |
 | [linkcheck](../scripts/linkcheck.py) | Offline local Markdown link and anchor checks | 2 |  | [shell_test](../scripts/shell_test.py) |
 | [mcp_tools](../scripts/mcp_tools.py) | The typed MCP tool tables: per-file… | 2 |  |  |
+| [mergegen](../scripts/mergegen.py) | Merge generated text by regenerating it,… | 2 |  | [edge_cases_test](../scripts/edge_cases_test.py), [landregen_test](../scripts/landregen_test.py) |
 | [micrograph](../scripts/micrograph.py) | A DAG of microprogram steps: run each node… | 2 | microresult | [cilocal_test](../scripts/cilocal_test.py) |
 | [microprogram](../scripts/microprogram.py) | The one microprogram contract: a named,… | 2 | claims, computation_contract, compute_compose, domain_reconcile, effects, finance, graph, microresult, mind, obligations, polyglot, polyglot_boundary, polyglot_plan, receipt, resilience, ronbundle | [computation_receipt_test](../scripts/computation_receipt_test.py), [effects_test](../scripts/effects_test.py) +3 |
 | [mind_diagnostics](../scripts/mind_diagnostics.py) | Headron Mind API Diagnostics & Recovery —… | 2 | adaptive, knowledge, mind |  |

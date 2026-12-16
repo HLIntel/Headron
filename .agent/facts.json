@@ -85,7 +85,7 @@
     "field_verify_runs": 1691,
     "gate_classes": 7,
     "gates": 64,
-    "harness_py": 280,
+    "harness_py": 281,
     "install_kib": 12,
     "install_modules": 1,
     "instruments": 96,
@@ -98,7 +98,7 @@
     "pairs_absent": 250,
     "pairs_runnable": 110,
     "pairs_silent": 0,
-    "planted": 975,
+    "planted": 977,
     "pre_tokens": 1646,
     "runtimes": 20,
     "successes": 55,
@@ -108,7 +108,7 @@
     "tool_entries": 385,
     "tool_manifests": 40,
     "version": "3.68.0",
-    "version_sites": 11
+    "version_sites": 12
   },
   "schema": 1
 }

@@ -52,7 +52,7 @@ from cilocal import close_landing, merged_head, post_local_ci, record_landing, r
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
 from dirscope import consumer_pin
-from landregen import regenerate_derived
+from landregen import regenerate_derived, update_onto
 
 
 def merged_by_patch(branch: str, base_ref: str) -> bool:
@@ -596,14 +596,9 @@ def _land_once(branch: str) -> int:
         if ancestor.returncode != 0:
             print("land: the published branch has commits absent locally — REFUSING; reconcile the branch first")
             return refuse("diverged")
-    update = ["git", "merge", "--no-edit", f"origin/{base}"] if published else ["git", "rebase", f"origin/{base}"]
-    for step in (update,):
-        done = subprocess.run(step, cwd=_tree(), capture_output=True, text=True, check=False, timeout=600)
-        print(f"  {'ok ' if done.returncode == 0 else 'FAIL'} {' '.join(step)}")
-        if done.returncode != 0:  # HAND (65): a conflict is the same on every retry, so land never retries it
-            subprocess.run(["git", step[1], "--abort"], cwd=_tree(), capture_output=True, check=False, timeout=600)
-            print(f"land: the {step[1]} onto origin/{base} failed — aborted and REFUSING; reconcile by hand, then land")
-            return refuse(step[1])  # "merge" on a published lane, "rebase" on an unpublished one
+    failed = update_onto(base, published, _tree(), subprocess.run, _git)
+    if failed:  # HAND (65): a conflict is the same on every retry, so land never retries it
+        return refuse(failed)  # "merge" on a published lane, "rebase" on an unpublished one
     regen = regenerate_derived(base, _tree(), subprocess.run, _git) if _is_atlas() else None
     if regen:
         return refuse("gate", regen)

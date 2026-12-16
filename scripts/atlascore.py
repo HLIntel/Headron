@@ -111,7 +111,7 @@ def worktree() -> Path:
     if not out:
         raise ValueError(
             f"REFUSED: {Path.cwd()} is not inside a git repository, so there is no tree to "
-            "land. Run this from the repository you mean to change; the atlas it reads its "
+            "act on. Run this from the repository you mean to change; the atlas it reads its "
             "policy from is a separate question, answered by HEADRON_ROOT."
         )
     return Path(out).resolve()

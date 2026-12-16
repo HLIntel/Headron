@@ -11,6 +11,7 @@
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
     <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software?label=PyPI" alt="PyPI"></a>
+    <a href="https://pepy.tech/projects/headron-software"><img src="https://static.pepy.tech/personalized-badge/headron-software?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="PyPI Downloads"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
   </p>
 </div>
@@ -23,7 +24,7 @@
 
 <!-- END generated: headline -->
 
-Headron tells a coding agent which checks a changed file needs, runs them, and writes a receipt of
+Headron tells a coding agent which checks a changed file needs, runs them and writes a receipt of
 what passed, failed or never ran. A run with an unrun check is never reported clean.
 
 ## Quickstart
@@ -47,7 +48,7 @@ headron verify --receipt verify.json
 headron receipt verify verify.json --expect-verdict PASS
 ```
 
-Preview hooks and agent settings before applying them. Use `headron init --no-wiring` to leave settings alone.
+Preview before applying; `headron init --no-wiring` leaves agent settings alone.
 [Check a trusted policy](docs/VERIFY.md) · [Enforce in CI](docs/CONSUMING.md)
 
 ## How it works
@@ -61,9 +62,9 @@ Preview hooks and agent settings before applying them. Use `headron init --no-wi
 
 <!-- END generated: proof-flow -->
 
-1. Run `headron port <file>` to see which checks apply.
-2. Run `headron verify --receipt verify.json` to save the results. Look for skipped or missing checks before relying on a pass.
-3. Review [changes to the checks](scripts/weakening.py) and share a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle) (`headron mind --micro ron.verify`). [Task map](docs/INDEX.md#task-to-evidence).
+1. `headron port <file>` shows which checks apply.
+2. Run `headron verify --receipt verify.json`. Look for skipped or missing checks first.
+3. Review [changes to the checks](scripts/weakening.py) and share a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle) (`headron mind --micro ron.verify`).
 
 <!-- BEGIN generated: gate-example (python scripts/atlas.py index --write) -->
 
@@ -98,18 +99,18 @@ Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Cod
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟282 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟283 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟324 ⠿3 │ → headron check
+○ . │ ⠟325 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
 
-More verbs: `find`, `task`, `mind`, `revise`, `landed`; skill: [`headron`](skills/headron/SKILL.md).
+All verbs: `headron commands`. Skill: [`headron`](skills/headron/SKILL.md).
 
 ## Recorded results
 
-See the [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove) for their scope.
+Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 <!-- BEGIN generated: measured-benefits (python scripts/atlas.py index --write) -->
 
@@ -125,7 +126,7 @@ These records include past failures and incomplete runs. They measure neither cu
 
 | Controlled experiments | Results within the tested scope |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **975** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **977** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |
@@ -138,7 +139,7 @@ Entry context: ~1,646 tokens. Each experiment uses its own contract and task set
 
 ## Product surfaces
 
-Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
+Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosting is optional:
 
 - **Workspace:** chats, agents and approvals.
 - **Mind API:** hosted planning; one key on paid [plans](https://headron.tech/#plans).
@@ -154,7 +155,7 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosted surfaces are optional:
 <a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
 <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Glama"></a>
 
-[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [Glama](https://glama.ai/mcp/servers/HLIntel/Headron) · [mcp.so](https://mcp.so/servers/headron) · [contributing](CONTRIBUTING.md)
+[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [mcp.so](https://mcp.so/servers/headron) · [contributing](CONTRIBUTING.md)
 
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
