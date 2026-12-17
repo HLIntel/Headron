@@ -1,7 +1,7 @@
 """Tests for gaterunner.py: a SIGTERM to the runner stops the gate's process group instead of orphaning it.
 
-proves: a runner terminated mid-gate exits 143 and leaves no gate process alive; the handler is removed after
-  `run` returns, and a handler the caller set is kept
+proves: a runner terminated mid-gate, or while the gate is still starting, exits 143 and leaves no gate process
+  alive; the handler is removed after `run` returns, and a handler the caller set is kept
 does_not_prove: SIGKILL (it cannot be caught; nothing in-process can stop children then), or Windows
 closed_by: scripts/gaterunner_test.py
 """
@@ -91,6 +91,51 @@ with gaterunner.stop_children_on_sigterm():
         subprocess.run(["pkill", "-f", token], check=False, timeout=10)
 
 
+def test_sigterm_while_the_gate_starts_is_not_lost() -> None:
+    """The child is alive before `run` holds it. A SIGTERM there must still stop it, or still end the runner."""
+    if os.name != "posix":
+        return
+    code = """
+import os, signal, subprocess, sys, gaterunner
+site, argv = sys.argv[1], sys.argv[2:]
+class Popen(subprocess.Popen):
+    def __init__(self, *a, **k):
+        if site == "no-child":
+            os.kill(os.getpid(), signal.SIGTERM)
+        super().__init__(*a, **k)
+        print(self.pid, flush=True)
+        if site == "started":
+            os.kill(os.getpid(), signal.SIGTERM)
+    def __enter__(self):
+        if site == "entered":
+            os.kill(os.getpid(), signal.SIGTERM)
+        return super().__enter__()
+subprocess.Popen = Popen
+gaterunner.run(argv, timeout=60)
+"""
+    sleeper = [sys.executable, "-c", "import time; time.sleep(600)"]
+    for site, argv in (("started", sleeper), ("entered", sleeper), ("no-child", ["/nonexistent/headron-gate"])):
+        done = subprocess.run(
+            [sys.executable, "-c", code, site, *argv],
+            cwd=HERE,
+            env={**os.environ, "PYTHONPATH": str(HERE)},
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=90,
+        )
+        alive = []
+        for pid in map(int, done.stdout.split()):
+            try:
+                os.killpg(pid, signal.SIGKILL)  # the gate leads its own group; none left means `run` stopped it
+                alive.append(pid)
+            except ProcessLookupError:
+                pass
+        assert done.returncode == 143, (site, done.returncode, done.stderr[-400:])
+        assert not alive, f"{site}: the gate outlived its terminated runner: orphaned"
+        assert site == "no-child" or done.stdout.strip(), f"{site}: the gate never started"
+
+
 def test_handler_scoped_and_caller_kept() -> None:
     if os.name != "posix":
         return
@@ -112,6 +157,7 @@ def run_cases() -> None:
     for case in (
         test_sigterm_stops_the_gate_group,
         test_sigterm_stops_every_running_graph_node,
+        test_sigterm_while_the_gate_starts_is_not_lost,
         test_handler_scoped_and_caller_kept,
     ):
         case()

@@ -19,7 +19,7 @@ import signal
 import subprocess
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
@@ -51,7 +51,13 @@ def _drain(
         ended.set()
 
 
+_held: list[int] | None = None  # a list while `run` starts a child: SIGTERM waits in it
+
+
 def _exit_on_sigterm(signum: int, _frame: object) -> None:
+    if _held is not None:
+        _held.append(signum)
+        return
     # A second SIGTERM (a wrapper forwarding it, a group kill) must not interrupt the stop it started.
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     raise SystemExit(128 + signum)
@@ -72,6 +78,31 @@ def stop_children_on_sigterm() -> Iterator[None]:
         yield
     finally:
         signal.signal(signal.SIGTERM, previous)
+
+
+@contextlib.contextmanager
+def _sigterm_held() -> Iterator[Callable[[], None]]:
+    """Hold SIGTERM while a child starts: the child is alive before `run` has it, so nothing could stop it yet.
+
+    Yields the release, which raises what was held. The handler waits, not a signal mask: a child inherits a mask.
+    """
+    global _held
+    if threading.current_thread() is not threading.main_thread():  # handlers run in the main thread alone
+        yield lambda: None
+        return
+    held: list[int] = []
+    _held = held
+
+    def release() -> None:
+        global _held
+        _held = None
+        if held:
+            _exit_on_sigterm(held.pop(), None)
+
+    try:
+        yield release
+    finally:
+        release()  # no child started: the signal still ends this process
 
 
 def _stop(process: subprocess.Popen) -> None:
@@ -105,6 +136,7 @@ def run(
     deadline = time.monotonic() + timeout
     with (
         stop_children_on_sigterm(),
+        _sigterm_held() as release,
         subprocess.Popen(
             argv,
             cwd=cwd,
@@ -117,6 +149,7 @@ def run(
     ):
         tails, counts, events = [], [], []
         try:
+            release()
             for pipe in (process.stdout, process.stderr):
                 if pipe is None:
                     continue
