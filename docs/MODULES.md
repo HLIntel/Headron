@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-179 modules and 558 imports between them, read from the source; 103 test modules are left out of the rows. `atlascore` is left out of the imports column, because 121 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+179 modules and 559 imports between them, read from the source; 104 test modules are left out of the rows. `atlascore` is left out of the imports column, because 121 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -14,7 +14,7 @@
 | [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 |  | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [receipt](../scripts/receipt.py) | Headron receipt v2: one verify run as a… | 12 | receiptsign, safeedit | [computation_receipt_test](../scripts/computation_receipt_test.py), [compute_compose_test](../scripts/compute_compose_test.py) +8 |
 | [gateplace](../scripts/gateplace.py) | Where one gate runs for one file, and… | 11 | agentpolicy | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +4 |
-| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 10 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +7 |
+| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 11 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +7 |
 | [contextcost](../scripts/contextcost.py) | What this repository HANDS OVER before it is… | 9 | importgraph, intake | [deps_test](../scripts/deps_test.py) |
 | [commands](../scripts/commands.py) | What Headron answers, in one place: the… | 8 | presentation | [cli_test](../scripts/cli_test.py), [clihelp_test](../scripts/clihelp_test.py) +1 |
 | [headronlang](../scripts/headronlang.py) | The surface notation: a `.headron` program… | 8 | agenteffects, agentpolicy, dirscope, knowledge | [agent_test](../scripts/agent_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
@@ -76,7 +76,7 @@
 | [fieldstats](../scripts/fieldstats.py) | Aggregate the local field ledger into public… | 2 | agentaudit |  |
 | [finance](../scripts/finance.py) | On-demand, read-only financial equations… | 2 | calculation, finance_capital, finance_catalog, finance_knowledge |  |
 | [githubreceipt](../scripts/githubreceipt.py) | Receipt loading, validation, and PR comment… | 2 | receipt, receiptexport, receiptsign | [githubapp_test](../scripts/githubapp_test.py) |
-| [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 2 | agents, atlas, commands, gaterunner, mcp_apps, mcp_bridge, mcp_resources, mcp_tools, mind_verifier | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +6 |
+| [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 2 | agents, atlas, commands, gaterunner, mcp_apps, mcp_bridge, mcp_resources, mcp_tools, mind_verifier, resilience | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +7 |
 | [knowledgecli](../scripts/knowledgecli.py) | Knowledge commands and hooks | 2 | agentaudit, agentpolicy, agents, agreement, boundedinput, contextcost, gateplace, hostshape, knowledge, linkcheck, port, runtime, safeedit, verifyinputs | [agents_test](../scripts/agents_test.py), [facts_test](../scripts/facts_test.py) +2 |
 | [linkcheck](../scripts/linkcheck.py) | Offline local Markdown link and anchor checks | 2 |  | [shell_test](../scripts/shell_test.py) |
 | [mcp_tools](../scripts/mcp_tools.py) | The typed MCP tool tables: per-file… | 2 |  |  |

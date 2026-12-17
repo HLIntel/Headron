@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Case module for how an MCP call ends, split from mcp_test.py to stay under the code cap.
+
+A forked call is bounded past the end of its output and takes its descendants with it; a crash is answered
+without its text. run() takes the RUNNING atlas_test module and registers two cases into its counted CASES.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import io
+import json
+import os
+import select
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from types import ModuleType
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parent
+CASES: list[tuple[str, str]] = []  # bound by run() to the running atlas_test module's list
+
+
+def run(module: ModuleType) -> None:
+    global CASES
+    CASES = module.CASES
+    mcp_fork_stop_case()
+    crash_reply_case()
+
+
+_STOP_PROBE = """
+import os, subprocess, sys, time, types
+scripts, home, mode, old, new = sys.argv[1:]
+sys.path.insert(0, scripts)
+import atlas, gaterunner
+path = os.path.join(scripts, "headron_mcp.py")
+source = open(path, encoding="utf-8").read()
+assert not old or source.count(old) == 1, old
+mcp = types.ModuleType("headron_mcp")
+mcp.__file__ = path
+exec(compile(source.replace(old, new) if old else source, path, "exec"), mcp.__dict__)
+mcp.TIMEOUT = 30 if mode == "terminated" else 1
+
+def hold(name):  # a process that holds its FIFO open for as long as it lives
+    return ["/bin/sh", "-c", 'exec 3>"$0"; echo up >&3; exec sleep 8', os.path.join(home, name)]
+
+def closed(argv):
+    os.close(1)
+    os.close(2)
+    time.sleep(8)
+
+def tree(argv):
+    subprocess.Popen(hold("group"))
+    gaterunner.run(hold("session"), timeout=30)
+
+atlas.main = closed if mode == "closed" else tree
+began = time.monotonic()
+try:
+    mcp._forked([mode])
+except subprocess.TimeoutExpired:
+    print("expired", "late" if time.monotonic() - began > 5 else "in time", flush=True)
+"""
+
+
+def _stop_answers(mode: str, old: str = "", new: str = "") -> dict[str, str]:
+    """One probe of how a forked call ends: what it answered, and which of its descendants outlived it."""
+    names = () if mode == "closed" else ("group", "session")
+    with tempfile.TemporaryDirectory() as home:
+        held = {}
+        for name in names:
+            os.mkfifo(Path(home) / name)
+            held[name] = os.open(Path(home) / name, os.O_RDONLY | os.O_NONBLOCK)
+        probe = subprocess.Popen(  # noqa: S603
+            [sys.executable, "-c", _STOP_PROBE, str(SCRIPTS), home, mode, old, new], stdout=subprocess.PIPE, text=True
+        )
+        try:
+            # The reader of a FIFO sees data while a holder lives, then EOF once the last one is gone. A zombie holds nothing.
+            started = [bool(select.select([fd], [], [], 30)[0]) and os.read(fd, 16) == b"up\n" for fd in held.values()]
+            if mode == "terminated":
+                probe.terminate()
+            said = probe.communicate(timeout=60)[0].strip()
+            answers = {"said": said, "started": str(all(started))}
+            for name, fd in held.items():
+                ended = select.select([fd], [], [], 3)[0] and os.read(fd, 16) == b""
+                answers[name] = "ended" if ended else "survived"
+        finally:
+            probe.kill()
+            probe.wait()
+            for fd in held.values():
+                os.close(fd)
+    return answers
+
+
+def mcp_fork_stop_case() -> None:
+    """A forked call ends by its deadline and takes its descendants with it, whichever way it ends."""
+    gone = {"started": "True", "group": "ended", "session": "ended"}
+    want = {
+        "closed": {"said": "expired in time", "started": "True"},
+        "tree": {"said": "expired in time"} | gone,
+        "terminated": {"said": ""} | gone,
+    }
+    planted = (
+        ("closed", "os.waitpid(pid, os.WNOHANG)", "os.waitpid(pid, 0)"),
+        ("tree", "os.killpg(pid, signal.SIGKILL)", "os.kill(pid, signal.SIGKILL)"),
+        ("tree", "os.kill(pid, signal.SIGTERM)", "pass"),
+        ("terminated", "with gaterunner.stop_children_on_sigterm():", "with contextlib.nullcontext():"),
+    )
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:  # each probe is its own process, mostly asleep
+        got = dict(zip(want, pool.map(_stop_answers, want), strict=True))
+        if got != want:
+            raise SystemExit(f"FAIL headron-mcp fork stop: wanted {want}, got {got}")
+        for (mode, old, new), answers in zip(planted, pool.map(lambda p: _stop_answers(*p), planted), strict=True):
+            if answers == want[mode]:
+                raise SystemExit(f"FAIL the fork stop probe did not notice '{new}' planted for '{old}'")
+    CASES.append(
+        (
+            "a forked MCP call that closed its output still times out, and its descendants end with it",
+            "a server blocked forever on a silent child, or gates left running after the call was answered",
+        )
+    )
+    print("  ok    headron-mcp fork stop: deadline holds past EOF, group and gate end; four mutants caught")
+
+
+def crash_reply_case() -> None:
+    """A handler's exception is answered by its type alone; its text stays on the server's stderr."""
+    import headron_mcp
+
+    said = io.StringIO()
+    crash = mock.Mock(side_effect=RuntimeError("/private/place"))
+    with mock.patch.object(sys, "stderr", said):
+        reply = headron_mcp._guarded(crash, {"jsonrpc": "2.0", "id": 3, "method": "ping"}) or {}
+    if reply["error"]["code"] != -32603 or "/private/place" in json.dumps(reply):
+        raise SystemExit(f"FAIL a crash reply carries the exception's text: {reply}")
+    if "RuntimeError: /private/place" not in said.getvalue():
+        raise SystemExit("FAIL a crash left no detail on the server's stderr")
+    CASES.append(
+        (
+            "an MCP handler that crashes answers with its type, and the detail stays on the server's stderr",
+            "a local path or setting quoted by an exception reaching the client's transcript",
+        )
+    )
+    print("  ok    headron-mcp crash: answered by type, detail on stderr")

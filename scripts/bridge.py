@@ -68,6 +68,7 @@ STORE_LIMIT = 512  # objects kept; the oldest go first
 INFLATE_FACTOR = 16  # a compressed inventory may inflate to this many times max_bytes, no more
 PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 RESOURCE_ID = re.compile(r"^[0-9a-f]{32}$")
+ARRAY_INDEX = re.compile(r"0|[1-9][0-9]{0,17}")  # RFC 6901 section 4: ASCII digits, no leading zero
 _OPENER = urllib.request.build_opener(NoRedirect())
 
 
@@ -282,11 +283,17 @@ def sphinx_inventory(data: bytes, base: str, limit: int) -> list[dict]:
         raise Refused("not a Sphinx version 2 inventory")
     inflater = zlib.decompressobj()
     try:
-        text = inflater.decompress(head[4], limit).decode("utf-8")
-    except (zlib.error, UnicodeDecodeError) as exc:
+        raw = inflater.decompress(head[4], limit + 1)
+    except zlib.error as exc:
         raise Refused(f"the inventory does not inflate: {exc}") from None
-    if inflater.unconsumed_tail:
+    if len(raw) > limit:
         raise Refused(f"the inventory inflates past {limit} bytes; nothing was kept")
+    if not inflater.eof:  # a cut download inflates cleanly up to the cut, and its checksum is never read
+        raise Refused("the inventory stops before its compressed stream ends; nothing was kept")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Refused(f"the inventory does not inflate: {exc}") from None
     entries = []
     for line in text.splitlines():
         m = re.fullmatch(r"(.+?)\s+(\S+?:\S+)\s+(-?\d+)\s+(\S*)\s+(.*)", line)
@@ -345,7 +352,9 @@ def obtain(
     """(document, evidence) for one request: from the store while its TTL holds, else fetched and stored."""
     op, policy = manifest["operations"][operation], manifest["policy"]
     method = op.get("method", "GET")
-    key = _sha(f"{method} {url}\n".encode() + (body or b""))
+    # The manifest and the operation are part of the question: either one changes how the same bytes are fetched,
+    # allowed and decoded, so an answer kept under another manifest is refetched, never served as this one's.
+    key = _sha(f"{manifest['manifest_sha256']} {operation} {method} {url}\n".encode() + (body or b""))
     requests, objects = _store() / "requests", _store() / "objects"
     if not refresh and policy["cache_ttl_seconds"] > 0:
         entry = _read_json(requests / f"{key}.json")
@@ -463,7 +472,7 @@ def _pointer(document: object, pointer: str) -> object:
         key = raw.replace("~1", "/").replace("~0", "~")
         if isinstance(node, dict):
             node = node.get(key)
-        elif isinstance(node, list) and key.isdigit() and int(key) < len(node):
+        elif isinstance(node, list) and ARRAY_INDEX.fullmatch(key) and int(key) < len(node):
             node = node[int(key)]
         else:
             return None
