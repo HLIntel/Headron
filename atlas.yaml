@@ -1011,7 +1011,7 @@ instruments:
       VERIFY, EXIT — with cycle detection refusing a transition loop and typed verdicts driving
       each state transition
     does_not_prove: that the gates pass — only that the transitions are valid
-    closed_by: pipeline_test.py, which plants cycles and asserts refusal
+    closed_by: pipeline_test.py, which plants a loop and an undeclared move and asserts each halts
   'graph.py':
     script: scripts/graph.py
     proves: the graph built from atlas.yaml holds its gates, verdicts, edges and tunnels, and answers
@@ -3797,6 +3797,13 @@ agent_failure_modes:
     tell: 'delete one condition from the reference and the suite stays green. Measured before the repair, 59 of 100 such deletions went unnoticed'
     prevented_by: 'sweep the reference: delete each condition in turn and require a case to notice, with the few rules another rule backs up named beside the reason'
     enforced_by: [receipt_conformance_test.test_every_rule_has_a_case]
+    sightings: 1
+  a_missing_transition_that_reads_as_success:
+    shape: 'a state machine handles each refusing outcome by name and lets everything else continue, so a move its table does not declare walks on to the success state'
+    looks_like: 'a clean exit with a full history. Measured: with the table missing, a failing change and a forbidden path both ended at exit'
+    tell: 'the success state is the code after the last branch, and a lookup that can answer None is compared only against the refusing names'
+    prevented_by: 'walk the table in one loop that stops at a named terminal state, and halt on no answer or on a state already visited'
+    enforced_by: [pipeline_test.test_a_table_it_cannot_follow_halts]
     sightings: 1
 # WHAT COUNTS AS A SUCCESS (3.45.0). A success is a MOVE worth repeating, never a record that something was
 # built: "shipped X", "fixed Y" and "merged Z" are accomplishments and are refused. Each success declares

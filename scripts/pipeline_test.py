@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -24,6 +25,20 @@ CASES: list[tuple[str, str]] = []
 def case(name: str, kills: str) -> None:
     CASES.append((name, kills))
     print(f"  ok    {name}")
+
+
+def test_a_table_it_cannot_follow_halts() -> None:
+    """A loop or an undeclared move halts; it never reads as a clean exit."""
+    planted = (
+        ("a table that loops", lambda _state, _verdict: "ingest", "cycle_detected"),
+        ("an undeclared move", lambda _state, _verdict: None, "undeclared_transition"),
+    )
+    for name, table, reason in planted:
+        with mock.patch.object(pipeline, "decide_transition", table):
+            record = pipeline.run_pipeline("source_change", ["README.md"])
+        if (record.state, record.next_state) != ("halt", reason):
+            raise SystemExit(f"FAIL {name}\n  expected halt/{reason}, got {record.state}/{record.next_state}")
+        case(f"{name} halts", f"a pipeline that answers exit for {name}")
 
 
 def main() -> int:
@@ -111,7 +126,9 @@ def main() -> int:
         raise SystemExit("FAIL history halt")
     case("halt history contains HALT", "a pipeline that loses the halt state")
 
-    expected = 13
+    test_a_table_it_cannot_follow_halts()
+
+    expected = 15
     if len(CASES) != expected:
         raise SystemExit(f"FAIL case count: {len(CASES)} cases, expected {expected}")
     print(f"\n{len(CASES)}/{expected} cases passed")
