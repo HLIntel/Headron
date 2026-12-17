@@ -2,6 +2,13 @@
 
 GENERATED from atlas.yaml/agent_success_patterns.
 
+## take_the_judge_from_the_trusted_commit
+
+- move: read the checking script, its gate list and what kind of repository this is from the commit the change lands on, run that copy over the change, and answer FAIL, never neutral, when the change alters which judge applies
+- when: any check that runs over a change able to edit the check: a CI step, an App, a land script
+- verify: githubapp_test.trusted_verifier_case: a head that rewrites verify.py or atlas.yaml is judged by the trusted copy, one that deletes either is refused, and the old head-judges-itself shape is planted and caught
+- answers: a_check_edited_by_the_diff_it_checks
+
 ## return_the_reasons_with_the_rows
 
 - move: give a table one reader that returns the rows it can use AND the reason for each it cannot; the check reports the reasons and the run-time caller refuses on them, so neither answers from what survived

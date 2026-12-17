@@ -5,14 +5,18 @@
   python scripts/githubapp.py serve <port>                          # POST /github/webhook, GET /health
   python scripts/githubapp.py drain                                 # run every queued job once, then exit
 
-ONE VERDICT FUNCTION. `build_report` runs `scripts/verify.py` (HEADRON_BASE = the PR base) in the tree it
-grades; the service calls the same function over a checkout of each head, so a check run on GitHub and a
-local run over the same SHAs cannot disagree. `conclusion` is the one verdict -> check-run mapping.
+ONE VERDICT FUNCTION. `build_report` runs verify over the tree it grades; the service calls the same function
+over a checkout of each head. `conclusion` is the one verdict -> check-run mapping.
+
+A HEAD NEVER JUDGES ITSELF. For an atlas checkout the verifier, gate list and policy come from a commit the pull
+request cannot edit (`trusted_tree`): the default branch in the service, --base in a local run. The gates'
+own scripts still come from the head, because a change to a gate has to run to be tested; reading that diff is
+what review is for.
 
 HARVESTED (3.56.0) from the App's first webhook, which ran outside this repository with the same wire
 behaviour this keeps: POST /github/webhook, X-Hub-Signature-256, the env names below, check_suite /
 check_run rerequested / pull_request events, the owner allowlist and the conclusion mapping. Added here:
-a durable queue idempotent per (repo, head SHA), per-file annotations in batches of 50, and the
+a durable queue idempotent per (repo, head SHA, base SHA), per-file annotations in batches of 50, and the
 append-only refusal / override timeline.
 
 SIGNATURE FIRST. A delivery is accepted only with `sha256=<hex>` equal to HMAC-SHA256 of the raw body
@@ -37,6 +41,7 @@ githubapp_test.py proves the flow offline: recorded payloads, a fake GitHub tran
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import hmac
 import json
@@ -48,13 +53,13 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import atomicfile
-from atlascore import ROOT, atlas, diff_names, git_run, text_of
+from atlascore import ROOT, atlas, diff_names, git_run
+from githubjob import MAX_ATTEMPTS, VERIFY_SECONDS, LostLease, Queue, state_root
 from githubreceipt import REPORT_HEADING as REPORT_HEADING
 from githubreceipt import comment_markdown, complete_rows, done_gate_ids, load_receipt, metrics_record, post_pr_comment
 from runtime import resolve
@@ -64,20 +69,18 @@ WEBHOOK_PATH, HEALTH_PATH = "/github/webhook", "/health"
 KEYS = ("HEADRON_GITHUB_APP_ID", "HEADRON_GITHUB_APP_PRIVATE_KEY_B64", "HEADRON_GITHUB_APP_WEBHOOK_SECRET")
 API = "https://api.github.com"
 MAX_BODY = 5 << 20  # GitHub caps a delivery at 25 MB; pull_request and check_suite payloads are far smaller
-VERIFY_SECONDS = 1800
 GIT_TIMEOUT = HTTP_TIMEOUT = SIGN_TIMEOUT = 60
 INSTALL_TIMEOUT = 300
 JWT_DRIFT, JWT_LIFETIME = 60, 540  # GitHub refuses an exp over 10 min out; iat back-dated for clock drift
 ANNOTATION_BATCH = 50  # GitHub's per-request cap on annotations; later PATCHes append
 TEXT_LIMIT = 65535  # GitHub's cap on output.summary / output.text
-# A job whose worker died goes back to pending after the lease; a real run is bounded by VERIFY_SECONDS.
-LEASE_SECONDS, MAX_ATTEMPTS = 2 * VERIFY_SECONDS, 3
 REQUEST_TIMEOUT = 30  # a delivery that stops mid-body is dropped, not held on a thread forever
 DRAIN_IDLE = 60  # the serve worker also wakes on every queued delivery
-DONE_KEEP_SECONDS = 30 * 86400  # a done head older than this is forgotten (Queue.forget); a redelivery re-verifies
 REFUSED = ("FAIL", "NOT RUN")
 PR_ACTIONS = ("opened", "synchronize", "reopened")
-STATES = ("pending", "running", "done")
+# The graded repository's default branch, fetched by checkout(): no pull request can move what judges it.
+TRUSTED_REF = "refs/headron/trusted"
+POLICY, VERIFIER = "atlas.yaml", "scripts/verify.py"
 
 if TYPE_CHECKING:
     from githubjob import CheckRunBody, Job, QueuedJob
@@ -103,33 +106,82 @@ def required_gates(files: list[str]) -> list[str]:
     return list(_required({"change_class": change, "risk_modifiers": []}))
 
 
-def not_run(why: str) -> dict:
-    """A verify record for a head that was not graded: neutral, with the reason as its one row."""
-    row = {"id": "headron verify", "verdict": "NOT RUN", "why": why}
-    return {"exit": 2, "stderr_tail": why, "verify": {"tally": {"NOT RUN": 1}, "rows": [row]}}
+def not_run(why: str, verdict: str = "NOT RUN") -> dict:
+    """A verify record for a head no verifier graded: neutral, or refused as FAIL, the reason as its one row."""
+    row = {"id": "headron verify", "verdict": verdict, "why": why}
+    return {
+        "exit": 2 if verdict == "NOT RUN" else 1,
+        "stderr_tail": why,
+        "verify": {"tally": {verdict: 1}, "rows": [row]},
+    }
 
 
-def run_verify(base: str | None, tree: Path | None = None) -> dict:
-    """Run the complete verifier in `tree`, retaining the base for consumer and policy context."""
-    cwd = tree or ROOT
-    if not (cwd / "atlas.yaml").is_file():
+@contextlib.contextmanager
+def trusted_tree(tree: Path, commit: str) -> Iterator[Path]:
+    """`commit` of the graded repository, checked out apart from the head: what judges it.
+
+    Hooks are off for the checkout: the clone names .githooks, and no hook should run to set up a verifier."""
+    with tempfile.TemporaryDirectory(prefix="headron-app-trusted-") as scratch:
+        dest = Path(scratch) / "tree"
+        add = ("worktree", "add", "--quiet", "--detach", str(dest), commit)
+        made = _git("-c", f"core.hooksPath={os.devnull}", *add, cwd=tree)
+        if made.returncode:
+            raise RuntimeError(f"no trusted verifier at {commit[:40]}: {made.stderr.strip()[-200:]}")
+        try:
+            yield dest
+        finally:
+            _git("worktree", "remove", "--force", str(dest), cwd=tree)
+
+
+def run_verify(
+    base: str | None, tree: Path | None = None, trusted: str | None = None, python: Path | None = None
+) -> dict:
+    """Grade `tree` with a verifier it does not control; `trusted` names that commit, else the base does."""
+    cwd, commit, atlas_pair = tree or ROOT, trusted or base, {POLICY, VERIFIER}
+    held = {name for name in atlas_pair if (cwd / name).is_file()}
+    # The trusted commit says what this repository is, never the head. verify.py reads that off the graded tree
+    # (verifyinputs.is_atlas_checkout), so no choice of judge undoes a head that changed the answer: deleting
+    # verify.py shortens the gate list to the files it changed, and adding one to a consumer runs the installed
+    # gate list over scripts the head wrote. Refused with FAIL: GitHub lets a neutral required check merge.
+    owned = held
+    if commit:
+        listed = _git("ls-tree", "--name-only", commit, "--", POLICY, VERIFIER, cwd=cwd)
+        if listed.returncode:
+            return not_run(f"no trusted verifier at {commit[:40]}: {listed.stderr.strip()[-200:]}")
+        owned = set(listed.stdout.split())
+    if POLICY in owned - held or (atlas_pair <= held) != (atlas_pair <= owned):
+        moved = " and ".join(sorted(held ^ owned))
+        return not_run(f"this head adds or deletes {moved}, which decides who judges it", "FAIL")
+    if POLICY not in held:
         return not_run("this head has no atlas.yaml; verify would grade the installed Headron, not this repository")
-    # The head's gates run with this env, so the App's own keys never reach them: an allowlisted owner's
-    # PR still runs its dependencies' code, and that code could read and post the private key.
-    env = {k: v for k, v in os.environ.items() if k not in KEYS}
-    # An atlas checkout (this repository, or a lane of it) is graded by its own verifier over its own tree.
     # A consumer carries atlas.yaml and NO scripts/verify.py, so the installed verifier grades it from cwd
     # (verify.target_tree); pointing HEADRON_ROOT at it would swap the installed policy for a missing one.
-    own = cwd / "scripts" / "verify.py"
-    if own.is_file():
-        verifier, env["HEADRON_ROOT"] = own, str(cwd)
-    else:
-        verifier = ROOT / "scripts" / "verify.py"
+    if not atlas_pair <= owned:
+        return _verify_with(ROOT, base, cwd, python)
+    if not commit:
+        return not_run("no trusted commit to take the verifier from; this head would be judging itself")
+    try:
+        with trusted_tree(cwd, commit) as judge:
+            result = _verify_with(judge, base, cwd, python, HEADRON_ROOT=str(cwd))
+            if result["exit"] == 0:
+                # () when the policy is unreadable: complete_rows then accepts no set of rows
+                result["expected_gate_ids"] = done_gate_ids(judge / POLICY)
+            return result
+    except RuntimeError as err:
+        return not_run(str(err))
+
+
+def _verify_with(judge: Path, base: str | None, cwd: Path, python: Path | None, **extra: str) -> dict:
+    """Run `judge`'s verify.py over `cwd`, every gate measured now, the base passed for policy context."""
+    # The head's gates run with this env, so the App's own keys never reach them: an allowlisted owner's
+    # PR still runs its dependencies' code, and that code could read and post the private key.
+    env = {k: v for k, v in os.environ.items() if k not in (*KEYS, "HEADRON_BASE")} | extra
+    if python:
+        env |= {"VIRTUAL_ENV": str(python.parent.parent), "PATH": f"{python.parent}{os.pathsep}{env.get('PATH', '')}"}
+    argv = [str(python or sys.executable), str(judge / VERIFIER), "--json", "--fresh"]
     if base:
-        env["HEADRON_BASE"] = base
-    else:
-        env.pop("HEADRON_BASE", None)
-    argv = [sys.executable, str(verifier), "--json"]
+        env["HEADRON_BASE"] = base  # agentrun reads the variable; verify reads only the flag
+        argv += ["--base", base]
     try:
         done = subprocess.run(  # noqa: S603
             argv, cwd=cwd, capture_output=True, text=True, check=False, timeout=VERIFY_SECONDS, env=env
@@ -144,10 +196,7 @@ def run_verify(base: str | None, tree: Path | None = None) -> dict:
             payload = {"raw": done.stdout[-2000:]}
     if not isinstance(payload, dict):
         return not_run("verify did not emit a JSON report")
-    result = {"exit": done.returncode, "stderr_tail": (done.stderr or "")[-1000:], "verify": payload}
-    if done.returncode == 0 and own.is_file():
-        result["expected_gate_ids"] = done_gate_ids(cwd / "atlas.yaml")
-    return result
+    return {"exit": done.returncode, "stderr_tail": (done.stderr or "")[-1000:], "verify": payload}
 
 
 def conclusion(exit_code: int | None, tally: Mapping) -> str:
@@ -228,7 +277,14 @@ def _assemble(base: str | None, head: str, head_sha: str, files: list[str], veri
     return report
 
 
-def build_report(base: str | None, head: str = "HEAD", tree: Path | None = None, execute: bool = True) -> dict:
+def build_report(
+    base: str | None,
+    head: str = "HEAD",
+    tree: Path | None = None,
+    execute: bool = True,
+    trusted: str | None = None,
+    python: Path | None = None,
+) -> dict:
     """Assemble check-run, comment, and metrics from a base/head pair (base None = full verify, no diff)."""
     tree = tree or ROOT
     head_sha = _git("rev-parse", head, cwd=tree).stdout.strip() or head
@@ -266,7 +322,8 @@ def build_report(base: str | None, head: str = "HEAD", tree: Path | None = None,
             "stderr_tail": why,
         }
     else:
-        verify_result = run_verify(base, tree) if execute else {"exit": 2, "verify": {}, "stderr_tail": "dry-run"}
+        dry = {"exit": 2, "verify": {}, "stderr_tail": "dry-run"}
+        verify_result = run_verify(base, tree, trusted, python) if execute else dry
     if files_error and execute:
         # An unresolvable base is incomplete, never a green merge.
         verify_result = {**verify_result, "exit": 2, "files_error": files_error}
@@ -372,202 +429,6 @@ def env_tokens(transport: Transport) -> Callable[[int], str]:
     return token_for
 
 
-def job_id(repo: str, sha: str) -> str:
-    return hashlib.sha256(f"{repo}@{sha}".encode()).hexdigest()[:24]
-
-
-def _write_atomic(path: Path, record: Mapping[str, object]) -> None:
-    atomicfile.write_text(path, json.dumps(record, sort_keys=True, indent=1) + "\n")
-
-
-def _mtime(path: Path) -> float:
-    """A listed record's age; one another worker moved since the listing sorts last instead of raising."""
-    try:
-        return path.stat().st_mtime
-    except FileNotFoundError:
-        return float("inf")
-
-
-def _append(path: Path, row: dict) -> None:
-    """One line, O_APPEND, fsynced: a row is wholly present or absent after a crash. Nothing here truncates."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-    try:
-        os.write(fd, (json.dumps(row, sort_keys=True) + "\n").encode())
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def state_root() -> Path:
-    explicit = os.environ.get("HEADRON_GITHUB_APP_STATE")
-    xdg = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(explicit) if explicit else Path(xdg) / "headron-github-app"
-
-
-class Queue:
-    """One JSON file per job, moved pending/ -> running/ -> done/ by atomic rename, keyed by (repo, head SHA):
-    a pull_request and its check_suite, or a redelivery, for the same bytes verify once. A crash leaves the
-    job in exactly one directory; two workers racing for it, exactly one wins."""
-
-    def __init__(self, root: Path):
-        self.root = Path(root)
-        for name in (*STATES, "keys"):
-            (self.root / name).mkdir(parents=True, exist_ok=True)
-
-    def _path(self, state: str, jid: str) -> Path:
-        return self.root / state / f"{jid}.json"
-
-    def enqueue(self, job: Job) -> bool:
-        """True when queued; False when (repo, head_sha) was already queued, running or done."""
-        jid = job_id(job["repo"], job["head_sha"])
-        try:
-            os.close(os.open(self.root / "keys" / jid, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-        except FileExistsError:
-            return False
-        _write_atomic(self._path("pending", jid), {**job, "id": jid, "attempts": 0, "queued_at": time.time()})
-        return True
-
-    def requeue(self, job: Job) -> bool:
-        """A rerequest: verify a finished head again. False while it is still pending or running."""
-        jid = job_id(job["repo"], job["head_sha"])
-        if self._path("pending", jid).exists() or self._path("running", jid).exists():
-            return False
-        self._path("done", jid).unlink(missing_ok=True)
-        (self.root / "keys" / jid).unlink(missing_ok=True)
-        return self.enqueue(job)
-
-    def claim(self) -> QueuedJob | None:
-        """The newest ready pending job (higher priority for newer commits), moved to running; None when the queue is empty or deferred.
-
-        WHY (3.60.0). Older commits for the same repo are likely superseded by newer pushes.
-        Prioritizing newer commits means the worker grades the head that will actually merge,
-        and can mark obsolete results when the source changes."""
-        now = time.time()
-        # Sort by mtime descending (newest first) to prioritize newer commits
-        for path in sorted((self.root / "pending").glob("*.json"), key=_mtime, reverse=True):
-            try:
-                record = json.loads(text_of(path))
-            except FileNotFoundError:
-                continue  # another worker claimed it between the listing and the read
-            if float(record.get("not_before") or 0) > now:
-                continue
-            # Mark older jobs for the same repo as obsolete when a newer one is claimed
-            repo = record.get("repo")
-            if repo:
-                self._mark_obsolete(repo, path)
-            target = self.root / "running" / path.name
-            try:
-                atomicfile.move(path, target)
-            except FileNotFoundError:
-                continue  # another worker won this one
-            os.utime(target)  # the lease runs from the claim, not the enqueue
-            return record
-        return None
-
-    def _mark_obsolete(self, repo: str, current_path: Path) -> None:
-        """Mark older pending jobs for the same repo as obsolete — finalized NOT RUN, not re-graded."""
-        current_sha = current_path.stem
-        for path in (self.root / "pending").glob("*.json"):
-            if path.name == current_path.name:
-                continue
-            try:
-                record = json.loads(text_of(path))
-            except (FileNotFoundError, json.JSONDecodeError):
-                continue
-            if record.get("repo") == repo:
-                self.finalize_later(
-                    record, f"superseded by newer commit {current_sha[:12]}", seconds=0, error="obsolete"
-                )
-
-    def complete(self, job: QueuedJob, result: dict) -> None:
-        _write_atomic(self._path("done", job["id"]), {**job, "result": result, "done_at": time.time()})
-        self._path("running", job["id"]).unlink(missing_ok=True)
-
-    def defer(self, job: QueuedJob, why: str, seconds: float = 0) -> None:
-        """Return a failed job to pending, optionally after a backoff, without losing its check-run id."""
-        record = {**job, "attempts": int(job.get("attempts") or 0) + 1, "last_error": why}
-        _write_atomic(self._path("pending", job["id"]), {**record, "not_before": time.time() + seconds})
-        self._path("running", job["id"]).unlink(missing_ok=True)
-
-    def finalize_later(self, job: QueuedJob, why: str, seconds: float = 0, error: str = "") -> None:
-        """Pending, but only to complete its check run neutral: a drain never grades this head again."""
-        self.defer({**job, "finalize": why}, error or why, seconds)
-
-    def release(self, job: QueuedJob, why: str) -> bool:
-        """Retry below the attempt cap; at the cap leave it claimed for terminal check-run finalization."""
-        if int(job.get("attempts") or 0) + 1 >= MAX_ATTEMPTS:
-            return False
-        self.defer(job, why)
-        return True
-
-    def recover(self, lease: float = LEASE_SECONDS, now: float | None = None) -> int:
-        """Running jobs whose lease expired go back to pending; returns how many.
-
-        An expired lease is an attempt: a head that kills its worker (OOM, a hung gate past the lease) would
-        otherwise be regraded every lease, forever. At the cap it comes back only to be completed neutral.
-        """
-        cutoff, moved = (now if now is not None else time.time()) - lease, 0
-        for path in (self.root / "running").glob("*.json"):
-            if _mtime(path) >= cutoff:
-                continue
-            try:
-                record = json.loads(text_of(path))
-            except FileNotFoundError:
-                continue  # its worker finished between the listing and the read
-            why = f"worker lease of {int(lease)}s expired"
-            if int(record.get("attempts") or 0) + 1 >= MAX_ATTEMPTS:
-                self.finalize_later(record, why)
-            else:
-                self.defer(record, why)
-            moved += 1
-        return moved
-
-    def forget(self, keep: float = DONE_KEEP_SECONDS, now: float | None = None) -> int:
-        """Done heads older than `keep` lose their record and dedupe key; returns how many.
-
-        WHY (3.59.0): done/ and keys/ grew one entry per head ever graded and nothing removed them. A done
-        record is derivable — its check run on GitHub is the record, and a refusal is in the timeline — so
-        it is forgotten, not archived; a redelivery of a forgotten head verifies it again.
-        """
-        cutoff, gone = (now if now is not None else time.time()) - keep, 0
-        for path in (self.root / "done").glob("*.json"):
-            if _mtime(path) >= cutoff:
-                continue
-            path.unlink(missing_ok=True)
-            (self.root / "keys" / path.stem).unlink(missing_ok=True)
-            gone += 1
-        return gone
-
-    def result(self, repo: str, sha: str) -> dict | None:
-        path = self._path("done", job_id(repo, sha))
-        return json.loads(text_of(path)).get("result") if path.is_file() else None
-
-    def counts(self) -> dict:
-        return {state: len(list((self.root / state).glob("*.json"))) for state in STATES}
-
-    def record_installation(self, event: str, payload: dict) -> dict:
-        """Who installed or removed the App, appended — the account list the service serves."""
-        install = payload.get("installation") or {}
-        added = (payload.get("repositories") or []) + (payload.get("repositories_added") or [])
-        row = {
-            "schema": 1,
-            "at": time.time(),
-            "event": event,
-            "action": payload.get("action"),
-            "installation_id": install.get("id"),
-            "account": (install.get("account") or {}).get("login"),
-            "repositories": [r.get("full_name") for r in added],
-        }
-        _append(self.root / "installations.jsonl", row)
-        return row
-
-    def timeline(self, row: dict) -> dict:
-        """The audit record: one appended row per refusal (a head the App blocked) and per override."""
-        record = {"schema": 1, "at": time.time(), **row}
-        _append(self.root / "timeline.jsonl", record)
-        return record
-
-
 def signed(secret: str, body: bytes, header: str | None) -> bool:
     """True only for `sha256=<hex>` matching HMAC-SHA256(secret, body); an empty secret signs nothing."""
     if not secret or not header or not header.startswith("sha256="):
@@ -596,7 +457,9 @@ def job(event: str, payload: dict, delivery: str = "") -> Job | None:
         # lets a rerequested check on a fork inherit the allowlisted base owner.
         head_repo = (source.get("check_suite") or {}).get("head_repository") or {}
         sha = source.get("head_sha")
-    elif event == "pull_request" and action in PR_ACTIONS:
+    elif event == "pull_request" and (
+        action in PR_ACTIONS or (action == "edited" and "base" in (payload.get("changes") or {}))
+    ):
         pr_head = (payload.get("pull_request") or {}).get("head") or {}
         source = {"pull_requests": [payload["pull_request"]]}
         sha, head_repo = pr_head.get("sha"), pr_head.get("repo") or {}
@@ -662,15 +525,17 @@ def handle(headers: Mapping[str, str], body: bytes, secret: str, queue: Queue) -
     if event in ("installation", "installation_repositories"):
         queue.record_installation(event, payload)
         return 200, {"recorded": event}
-    if event == "pull_request" and action == "closed" and (payload.get("pull_request") or {}).get("merged"):
-        return 200, {"override": override_row(queue, payload) is not None}
     try:
+        if event == "pull_request" and action == "closed" and (payload.get("pull_request") or {}).get("merged"):
+            return 200, {"override": override_row(queue, payload) is not None}
         work = job(event, payload, lower.get("x-github-delivery", ""))
+        if work is None:
+            return 204, {}
+        queued = queue.requeue(work) if action == "rerequested" else queue.enqueue(work)
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         return 400, {"error": "invalid event payload"}
-    if work is None:
-        return 204, {}
-    queued = queue.requeue(work) if action == "rerequested" else queue.enqueue(work)
+    except TimeoutError:
+        return 503, {"error": "queue busy; redeliver"}
     return (202 if queued else 200), {"queued": queued}
 
 
@@ -684,30 +549,55 @@ def _git_auth(args: list[str], cwd: Path, token: str) -> subprocess.CompletedPro
     )
 
 
-def checkout(work: Job, dest: Path, token: str) -> None:
-    """Fetch a detached head, then prepare the exact tree the verifier is about to grade."""
+def checkout(work: Job, dest: Path, token: str) -> Path:
+    """Fetch a detached head and the trusted ref, prepare the tree; returns the interpreter that grades it."""
     dest.mkdir(parents=True, exist_ok=True)
-    shas = [work["head_sha"], *([work["base_sha"]] if work.get("base_sha") else [])]
-    for args in (["init", "-q"], ["fetch", "-q", work["clone_url"], *shas], ["checkout", "-q", "--detach", shas[0]]):
-        done = _git_auth(args, dest, token)
+
+    def git(*args: str) -> str:
+        done = _git_auth([*args], dest, token)
         if done.returncode:
             raise RuntimeError(f"git {args[0]} failed: {done.stderr.strip()[-300:]}")
-    hooks = _git_auth(["config", "core.hooksPath", ".githooks"], dest, token)
-    if hooks.returncode:
-        raise RuntimeError(f"git config hooks failed: {hooks.stderr.strip()[-300:]}")
+        return done.stdout
+
+    url, base = work["clone_url"], work.get("base_sha")
+    git("init", "-q")
+    git(
+        "fetch", "-q", url, work["head_sha"], *([base] if base else []), f"+HEAD:{TRUSTED_REF}"
+    )  # a remote's HEAD: its default branch
+    git("checkout", "-q", "--detach", work["head_sha"])
+    # upstream_bound counts against origin/<default branch>, a ref no fetch by URL writes: without it that gate is
+    # NOT RUN and no atlas head can pass.
+    named = git("ls-remote", "--symref", url, "HEAD").split()  # "ref: refs/heads/main HEAD <sha> HEAD"
+    if named[:1] == ["ref:"]:
+        git("update-ref", f"refs/remotes/origin/{named[1].removeprefix('refs/heads/')}", TRUSTED_REF)
+    git("config", "core.hooksPath", ".githooks")
     lock = dest / "scripts" / "requirements.lock.txt"
-    if lock.is_file():
-        installed = subprocess.run(  # noqa: S603
-            [sys.executable, "-m", "pip", "install", "--quiet", "--require-hashes", "-r", str(lock)],
-            cwd=dest,
+    return job_python(dest, lock) if lock.is_file() else Path(sys.executable)
+
+
+def job_python(tree: Path, lock: Path) -> Path:
+    """An environment for this job alone, beside its tree: a head's pins never change the host or another job.
+
+    It sees the host's packages, so a consumer whose lock omits the verifier's own can still be graded; the
+    head's pins shadow them."""
+    venv = tree.parent / "venv"
+    python = venv / ("Scripts" if os.name == "nt" else "bin") / "python"
+    for step, argv in (
+        ("environment", [sys.executable, "-m", "venv", "--system-site-packages", str(venv)]),
+        ("install", [str(python), "-m", "pip", "install", "--quiet", "--require-hashes", "-r", str(lock)]),
+    ):
+        done = subprocess.run(  # noqa: S603
+            argv,
+            cwd=tree,
             capture_output=True,
             text=True,
             check=False,
             timeout=INSTALL_TIMEOUT,
             env={k: v for k, v in os.environ.items() if k not in KEYS},
         )
-        if installed.returncode:
-            raise RuntimeError(f"locked dependency install failed: {(installed.stderr or '').strip()[-300:]}")
+        if done.returncode:
+            raise RuntimeError(f"locked dependency {step} failed: {(done.stderr or '').strip()[-300:]}")
+    return python
 
 
 def ledger_ids(why: str) -> list[str]:
@@ -789,13 +679,14 @@ def run_job(work: QueuedJob, queue: Queue, transport: Transport, token_for: Call
     if allowed(work["owner"], work["repo"]):
         with tempfile.TemporaryDirectory(prefix="headron-app-head-") as scratch:
             tree = Path(scratch) / "tree"
-            checkout(work, tree, token)
-            report = build_report(work.get("base_sha"), work["head_sha"], tree=tree)
+            python = checkout(work, tree, token)
+            report = build_report(work.get("base_sha"), work["head_sha"], tree, trusted=TRUSTED_REF, python=python)
     else:
         why = f"owner {work['owner']} is not in this host's run allowlist (HEADRON_APP_RUN_OWNERS); its code is not executed here"
         report = refused_report(work["head_sha"], why)
     blocked = blocked_rows(report)
     notes = file_annotations(report, blocked)
+    queue.hold(work)  # a run past its lease belongs to another worker: its late verdict is not posted
     token = token_for(int(work["installation_id"]))  # a long suite can outlive the first token's hour
     post_check_run(transport, token, work, report, notes, run_id)
     if os.environ.get("HEADRON_POST_PR_COMMENT") == "1":
@@ -837,8 +728,9 @@ def refusal_row(work: Job, report: dict, blocked: list[dict], run_id: int | None
 def finish_give_up(
     work: QueuedJob, queue: Queue, transport: Transport, token_for: Callable[[int], str], why: str
 ) -> dict:
-    """Complete an exhausted check as neutral. It is never marked done before GitHub accepts the PATCH."""
-    report = refused_report(work["head_sha"], f"gave up after {MAX_ATTEMPTS} attempts: {why}")
+    """Complete an exhausted or superseded check as neutral, never marked done before GitHub accepts the PATCH."""
+    superseded = bool(work.get("superseded"))
+    report = refused_report(work["head_sha"], why if superseded else f"gave up after {MAX_ATTEMPTS} attempts: {why}")
     run_id = work.get("check_run_id")
     if run_id:
         token = token_for(int(work["installation_id"]))
@@ -855,7 +747,8 @@ def finish_give_up(
         "why": report["verify"]["rows"][0]["why"],
     }
     queue.complete(work, result)
-    queue.timeline(refusal_row(work, report, result["blocked"], run_id))
+    if not superseded:  # nothing was refused: a newer job carries this pull request's verdict
+        queue.timeline(refusal_row(work, report, result["blocked"], run_id))
     return result
 
 
@@ -863,29 +756,35 @@ def drain(queue: Queue, transport: Transport, token_for: Callable[[int], str]) -
     """Run every pending job once; a job that hits GitHub or git trouble is released for a later drain."""
     queue.recover()
     queue.forget()
-    tally = {"done": 0, "retried": 0, "gave_up": 0}
+    tally = {"done": 0, "retried": 0, "gave_up": 0, "superseded": 0}
     while (work := queue.claim()) is not None:
-        why = work.get("finalize")
-        if not why:
-            try:
-                result = run_job(work, queue, transport, token_for)
-                tally["done"] += 1
-                print(f"{CHECK_NAME}: {result['conclusion']} {work['repo']}@{work['head_sha'][:7]}", flush=True)
-                continue
-            except TRANSIENT as err:
-                why = str(err)[:300]
-                if queue.release(work, why):
-                    tally["retried"] += 1
-                    continue
         try:
-            finish_give_up(work, queue, transport, token_for, why)
-            tally["gave_up"] += 1
-        except TRANSIENT as final_err:
-            # Do not forget an in-progress check. A later cycle retries ONLY the completion: the head was
-            # already given up on, so grading it again would spend a full verify to reach the same refusal.
-            queue.finalize_later(work, why, DRAIN_IDLE, f"terminal completion failed: {str(final_err)[:240]}")
-            tally["retried"] += 1
+            tally[_advance(work, queue, transport, token_for)] += 1
+        except LostLease as err:
+            print(f"{CHECK_NAME}: dropped {err}", flush=True)
     return tally
+
+
+def _advance(work: QueuedJob, queue: Queue, transport: Transport, token_for: Callable[[int], str]) -> str:
+    """Take one claimed job to its next state; returns the tally it counts under."""
+    why = work.get("finalize")
+    if not why:
+        try:
+            result = run_job(work, queue, transport, token_for)
+            print(f"{CHECK_NAME}: {result['conclusion']} {work['repo']}@{work['head_sha'][:7]}", flush=True)
+            return "done"
+        except TRANSIENT as err:
+            why = str(err)[:300]
+            if queue.release(work, why):
+                return "retried"
+    try:
+        finish_give_up(work, queue, transport, token_for, why)
+        return "superseded" if work.get("superseded") else "gave_up"
+    except TRANSIENT as final_err:
+        # Do not forget an in-progress check. A later cycle retries ONLY the completion: the head was
+        # already given up on, so grading it again would spend a full verify to reach the same refusal.
+        queue.finalize_later(work, why, DRAIN_IDLE, f"terminal completion failed: {str(final_err)[:240]}")
+        return "retried"
 
 
 def make_handler(secret: str, queue: Queue, wake: threading.Event, keys_ok: bool) -> type[BaseHTTPRequestHandler]:
@@ -909,7 +808,7 @@ def make_handler(secret: str, queue: Queue, wake: threading.Event, keys_ok: bool
             if self.path != WEBHOOK_PATH:
                 return self._send(404, {"error": "not found"})
             raw = self.headers.get("Content-Length") or "0"
-            size = int(raw) if raw.isdigit() else 0
+            size = int(raw) if raw.isdecimal() else 0  # "²".isdigit() is True and int() refuses it
             if size <= 0 or size > MAX_BODY:
                 return self._send(413, {"error": "body size"})
             status, answer = handle(dict(self.headers.items()), self.rfile.read(size), secret, queue)
@@ -966,7 +865,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({**tally, "queue": queue.counts()}, sort_keys=True))
         return 0 if not tally["gave_up"] else 1
     parser = argparse.ArgumentParser(prog="githubapp.py", description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--base", required=True, help="PR base commit or ref (sets HEADRON_BASE for verify)")
+    parser.add_argument("--base", required=True, help="PR base commit or ref; its verifier judges the head")
     parser.add_argument("--head", default="HEAD", help="PR head commit or ref")
     parser.add_argument("--dry-run", action="store_true", help="shape only: skip running verify")
     parser.add_argument("--json", action="store_true", help="emit the full report record")

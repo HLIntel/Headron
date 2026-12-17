@@ -2,9 +2,9 @@
 """Planted cases for the GitHub App (3.56.0): signature, events, JWT, queue, check run, timeline — offline.
 
 Every case runs against recorded webhook payloads (scripts/fixtures/github) and a FAKE transport that
-records each API call; nothing here reaches the network. The two decisions a defect would turn silently
-permissive — the webhook signature check and the verdict -> conclusion mapping — are each planted wrong in
-the source and the case must see it, because a check that cannot fail is decoration.
+records each API call; nothing here reaches the network. The three decisions a defect would turn silently
+permissive — the webhook signature check, the verdict -> conclusion mapping and whose verifier judges a head —
+are each planted wrong in the source and the case must see it, because a check that cannot fail is decoration.
 """
 
 from __future__ import annotations
@@ -16,20 +16,22 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, cast
 from unittest import mock
 
-if TYPE_CHECKING:
-    import githubapp
-    from githubapp import Queue
-    from githubjob import Job, QueuedJob
+import githubjob
+import githubjob_test
+from githubjob_test import _claimed, _job
 
+if TYPE_CHECKING:
+    pass
 ROOT = CASES = cast(Any, None)
 SECRET = "fixture-webhook-secret"
 FIXTURES = "scripts/fixtures/github"
-WANT_CASES = 19
+WANT_CASES = 29
 TIMEOUT = 60
 
 
@@ -64,7 +66,7 @@ def receipt_signature_case(tmp_path: Path) -> None:
         mock.patch.dict(os.environ, {}, clear=True),
     ):
         assert githubapp.build_report(None, "head", tree=tmp_path) == {"marker": "verified"}
-        run_verify.assert_called_once_with(None, tmp_path)
+        run_verify.assert_called_once_with(None, tmp_path, None, None)
         run_verify.reset_mock()
         (tmp_path / "receipt.json").unlink()
         for key in ("HEADRON_REQUIRE_SIGNED_RECEIPT", "HEADRON_TRUST_FILE", "HEADRON_SIGNER"):
@@ -140,10 +142,15 @@ def run(module: ModuleType) -> None:
         conclusion_cases(module)
         event_case()
         malformed_job_case(work)
-        run_verify_tree_case(work)
+        trusted_verifier_case(module, work)
+        consumer_verifier_case(work)
         checkout_prepares_verifier_case(work)
+        checkout_upstream_case(work)
         jwt_case(work)
-        queue_case(work)
+        githubjob_test.run(module, work)
+        replaced_case(work)
+        stale_worker_case(work)
+        busy_queue_case(work)
         batch_case()
         body_bound_case(work)
         finish_give_up_case(work)
@@ -294,6 +301,10 @@ def event_case() -> None:
     other = {**rerun, "check_run": {"name": "someone else", "head_sha": "c" * 40}}
     if githubapp.job("check_run", other) is not None or githubapp.job("push", common) is not None:
         raise SystemExit("FAIL another App's check run or an unasked event was queued")
+    edited = {**common, "action": "edited", "pull_request": {**pr, "head": {"sha": "a" * 40, "repo": {}}}}
+    moved = githubapp.job("pull_request", {**edited, "changes": {"base": {"ref": {"from": "old"}}}}) or {}
+    if moved.get("base_sha") != "b" * 40 or githubapp.job("pull_request", {**edited, "changes": {"title": {}}}):
+        raise SystemExit(f"FAIL only an edit that moves the base asks for a new verdict: {moved}")
     saved = os.environ.get("HEADRON_APP_RUN_OWNERS")
     try:
         os.environ["HEADRON_APP_RUN_OWNERS"] = "Example-Org, other"
@@ -314,76 +325,141 @@ def event_case() -> None:
     )
 
 
-def run_verify_tree_case(work: Path) -> None:
-    """The service must execute the checked-out head's verifier with that tree as HEADRON_ROOT."""
+JUDGE = """import json, os, sys
+rows = [{"id": "fixture", "verdict": "PASS"}]
+seen = {"judge": WHO, "cwd": os.getcwd(), "argv": sys.argv[1:], "env": dict(os.environ)}
+print(json.dumps({"tally": {"PASS": 1}, "rows": rows, "seen": seen}))
+"""
+
+
+def _judged_repo(work: Path) -> tuple[Path, str]:
+    """A repository whose head rewrites its own verifier and drops a gate; returns it and its honest commit."""
+    tree = work / "judged"
+    (tree / "scripts").mkdir(parents=True)
+    _git(tree, "init", "--quiet", "-b", "main")
+    _git(tree, "config", "user.email", "fixture@example.invalid")
+    _git(tree, "config", "user.name", "fixture")
+    for who, gates in (("trusted", "[{id: fixture}, {id: second}]"), ("head", "[{id: fixture}]")):
+        policy = f"version: fixture\nverification_policy:\n  done_set: {gates}\n"
+        (tree / "atlas.yaml").write_text(policy, encoding="utf-8")
+        (tree / "scripts" / "verify.py").write_text(JUDGE.replace("WHO", repr(who)), encoding="utf-8")
+        _git(tree, "add", ".")
+        _git(tree, "commit", "--quiet", "-m", who)
+    return tree, _git(tree, "rev-parse", "HEAD~1")
+
+
+def _judge_defects(tree: Path, trusted: str) -> list[str]:
+    """What is wrong with how the App grades a head that edited its own verifier and gate list."""
     import githubapp
 
-    tree = work / "verify-tree"
-    (tree / "scripts").mkdir(parents=True)
-    (tree / "atlas.yaml").write_text(
-        "version: fixture\nverification_policy:\n  done_set: [{id: fixture}]\n", encoding="utf-8"
-    )
-    (tree / "scripts" / "verify.py").write_text("raise SystemExit('the fixture is not executed')\n", encoding="utf-8")
-    seen: dict = {}
-    saved = githubapp.subprocess.run
-
-    def fake(argv: list[str], **kwargs: object):
-        seen.update({"argv": argv, **kwargs})
-        payload = {"tally": {"PASS": 1}, "rows": [{"id": "fixture", "verdict": "PASS"}]}
-        return subprocess.CompletedProcess(argv, 0, json.dumps(payload), "")
-
     keys: dict[str, str] = dict.fromkeys(githubapp.KEYS, "fixture-secret")
-    githubapp.subprocess.run = fake
-    saved_env = dict(githubapp.os.environ)
-    githubapp.os.environ.update(keys)
-    try:
-        result = githubapp.run_verify("b" * 40, tree)
-        own = dict(seen)
-        consumer = work / "consumer-tree"
-        consumer.mkdir()
-        (consumer / "atlas.yaml").write_text("version: fixture\n", encoding="utf-8")
-        seen.clear()
-        githubapp.run_verify(None, consumer)
-    finally:
-        githubapp.subprocess.run = saved
-        githubapp.os.environ.clear()
-        githubapp.os.environ.update(saved_env)
-    if (
-        Path(own["argv"][1]) != tree / "scripts" / "verify.py"
-        or result.get("expected_gate_ids") != ("fixture", "unpushed_bound", "upstream_bound", "hooks_active")
-        or "--changed" in own["argv"]
-        or own["env"].get("HEADRON_ROOT") != str(tree)
-        or own["env"].get("HEADRON_BASE") != "b" * 40
-        or result["exit"] != 0
-    ):
-        raise SystemExit("FAIL verify did not fully check the checked-out head with the requested base")
+    with mock.patch.dict(os.environ, {**keys, "HEADRON_BASE": "stale"}):
+        result = githubapp.run_verify("b" * 40, tree, trusted)
+        alone = githubapp.run_verify(None, tree)
+        unknown = githubapp.run_verify(None, tree, "c" * 40)
+        without = {}
+        for name in (githubapp.VERIFIER, githubapp.POLICY):
+            kept = (tree / name).read_text(encoding="utf-8")
+            (tree / name).unlink()
+            without[name] = githubapp.run_verify("b" * 40, tree, trusted)
+            (tree / name).write_text(kept, encoding="utf-8")
+    seen: dict[str, Any] = result["verify"].get("seen") or {"cwd": "", "env": {}}
+    wrong = []
+    if seen.get("judge") != "trusted" or Path(seen["cwd"]).resolve() != tree.resolve():
+        wrong.append(f"the head was graded by {seen.get('judge')} in {seen.get('cwd')}")
+    if result.get("expected_gate_ids") != ("fixture", "second", "unpushed_bound", "upstream_bound", "hooks_active"):
+        wrong.append(f"the gate list came from the head: {result.get('expected_gate_ids')}")
+    if seen.get("argv") != ["--json", "--fresh", "--base", "b" * 40] or seen["env"].get("HEADRON_BASE") != "b" * 40:
+        wrong.append(f"verify did not get the requested base and a fresh run: {seen.get('argv')}")
+    for name, refused in without.items():
+        if (refused["exit"], refused["verify"]["tally"]) != (1, {"FAIL": 1}):
+            wrong.append(f"a head that deleted {name} was graded instead of refused")
+    if leaked := sorted(k for k in githubapp.KEYS if k in seen["env"]):
+        wrong.append(f"the App's keys reached the graded head's gates: {leaked}")
+    if [r["verify"]["tally"] for r in (alone, unknown)] != [{"NOT RUN": 1}] * 2:
+        wrong.append("a head with no trusted commit was graded anyway")
+    if len(_git(tree, "worktree", "list", "--porcelain").split("\n\n")) != 1:
+        wrong.append("the trusted checkout was left registered in the graded repository")
+    return wrong
+
+
+def trusted_verifier_case(module: ModuleType, work: Path) -> None:
+    """A pull request cannot pass by editing the verifier or the policy that judge it."""
+    import githubapp
+
+    tree, trusted = _judged_repo(work)
+    if defects := _judge_defects(tree, trusted):
+        raise SystemExit(f"FAIL trusted verifier: {defects}")
     CASES.append(
-        ("the GitHub App runs the checked-out head's verifier with HEADRON_ROOT set", "a green check for the host tree")
+        ("a head that rewrites or deletes verify.py or atlas.yaml never picks its own judge", "a PR that passes itself")
     )
+    CASES.append(("the App's private key and webhook secret never reach a graded head", "a PR that posts the App key"))
+    for planted, defect in (
+        ("str(judge / VERIFIER)", "str(cwd / VERIFIER)"),
+        ("owned = set(listed.stdout.split())", "owned = held"),
+    ):
+        with module.mutated("scripts/githubapp.py", lambda s, old=planted, new=defect: s.replace(old, new)):
+            importlib.reload(githubapp)
+            caught = _judge_defects(tree, trusted)
+        importlib.reload(githubapp)
+        if not caught:
+            raise SystemExit(f"FAIL the trusted-verifier case passed with {defect} planted")
+    CASES.append(("MUTATION: a head running or deleting its own verifier is caught", "a decorative trust case"))
+
+
+def consumer_verifier_case(work: Path) -> None:
+    """A consumer carries no verifier, so the installed one grades it in its own tree."""
+    import githubapp
+
+    consumer = work / "consumer-tree"
+    consumer.mkdir()
+    (consumer / "atlas.yaml").write_text("version: fixture\n", encoding="utf-8")
+    done = subprocess.CompletedProcess([], 0, json.dumps({"tally": {"PASS": 1}, "rows": []}), "")
+    keys: dict[str, str] = dict.fromkeys(githubapp.KEYS, "fixture-secret")
+    with mock.patch.dict(os.environ, keys), mock.patch.object(githubapp.subprocess, "run", return_value=done) as ran:
+        os.environ.pop("HEADRON_BASE", None)
+        githubapp.run_verify(None, consumer)
+    argv, seen = ran.call_args.args[0], ran.call_args.kwargs
     if (
-        Path(seen["argv"][1]) != githubapp.ROOT / "scripts" / "verify.py"
+        Path(argv[1]) != githubapp.ROOT / "scripts" / "verify.py"
         or seen["env"].get("HEADRON_ROOT") == str(consumer)
         or seen["cwd"] != consumer
         or "HEADRON_BASE" in seen["env"]
+        or any(key in seen["env"] for key in githubapp.KEYS)
     ):
         raise SystemExit("FAIL a consumer head was not graded by the installed verifier in its own tree")
+    _git(consumer, "init", "--quiet", "-b", "main")
+    _git(consumer, "add", ".")
+    _git(consumer, "-c", "user.name=f", "-c", "user.email=f@example.invalid", "commit", "--quiet", "-m", "consumer")
+    (consumer / "scripts").mkdir()
+    (consumer / githubapp.VERIFIER).write_text("print('mine')\n", encoding="utf-8")
+    with mock.patch.object(githubapp, "_verify_with", return_value=githubapp.not_run("fixture")) as graded:
+        added = githubapp.run_verify(None, consumer, "main")
+        (consumer / githubapp.VERIFIER).unlink()
+        (consumer / githubapp.POLICY).rename(work / "policy-aside")
+        dropped = githubapp.run_verify(None, consumer, "main")
+        (work / "policy-aside").rename(consumer / githubapp.POLICY)
+        (consumer / githubapp.VERIFIER).write_text("print('mine')\n", encoding="utf-8")
+        _git(consumer, "rm", "--quiet", "--cached", githubapp.POLICY)
+        _git(consumer, "add", githubapp.VERIFIER)
+        _git(consumer, "-c", "user.name=f", "-c", "user.email=f@example.invalid", "commit", "--quiet", "-m", "own")
+        adopted = githubapp.run_verify(None, consumer, "main")
+    if graded.called or [r["verify"]["tally"] for r in (added, dropped, adopted)] != [{"FAIL": 1}] * 3:
+        raise SystemExit("FAIL a consumer head that adds a verifier or drops its policy was not refused")
     CASES.append(
         ("a consumer head is graded by the installed verifier from its own tree", "every consumer check NOT RUN")
     )
-    leaked = sorted(k for k in githubapp.KEYS if k in own["env"] or k in seen["env"])
-    if leaked:
-        raise SystemExit(f"FAIL the App's keys reached the graded head's gates: {leaked}")
-    CASES.append(("the App's private key and webhook secret never reach a graded head", "a PR that posts the App key"))
 
 
 def checkout_prepares_verifier_case(work: Path) -> None:
     """A checked-out atlas gets hooks and its hash lock before the verifier starts."""
     import githubapp
 
-    tree = work / "checkout"
+    tree, other = work / "job-1" / "tree", work / "job-2" / "tree"
+    for each in (tree, other):
+        (each / "scripts").mkdir(parents=True)
+        (each / "scripts" / "requirements.lock.txt").write_text("fixture-lock\n", encoding="utf-8")
     lock = tree / "scripts" / "requirements.lock.txt"
-    lock.parent.mkdir(parents=True)
-    lock.write_text("fixture-lock\n", encoding="utf-8")
     calls: list[dict] = []
     saved_git, saved_run = githubapp._git_auth, githubapp.subprocess.run
 
@@ -399,20 +475,46 @@ def checkout_prepares_verifier_case(work: Path) -> None:
     saved_env = dict(githubapp.os.environ)
     githubapp.os.environ.update(dict.fromkeys(githubapp.KEYS, "fixture-secret"))
     try:
-        githubapp.checkout(_job(), tree, "token")
+        python = githubapp.checkout(_job(), tree, "token")
+        git_calls = [c for c in calls if c["kind"] == "git"]
+        installs = [c for c in calls if c["kind"] == "install"]
+        beside = githubapp.checkout(_job(), other, "token")
     finally:
         githubapp._git_auth, githubapp.subprocess.run = saved_git, saved_run
         githubapp.os.environ.clear()
         githubapp.os.environ.update(saved_env)
-    git_calls = [c for c in calls if c["kind"] == "git"]
-    installs = [c for c in calls if c["kind"] == "install"]
     if not git_calls or git_calls[-1]["args"] != ["config", "core.hooksPath", ".githooks"]:
         raise SystemExit(f"FAIL checkout did not activate hooks: {calls}")
-    if not installs or installs[0]["args"][-2:] != ["-r", str(lock)]:
-        raise SystemExit(f"FAIL checkout did not install its hash lock: {calls}")
-    if any(key in installs[0].get("env", {}) for key in githubapp.KEYS):
+    if f"+HEAD:{githubapp.TRUSTED_REF}" not in git_calls[1]["args"]:
+        raise SystemExit(f"FAIL checkout did not fetch the default branch that judges the head: {git_calls[1]}")
+    if len(installs) != 2 or installs[1]["args"][0] != str(python) or installs[1]["args"][-2:] != ["-r", str(lock)]:
+        raise SystemExit(f"FAIL checkout did not install its hash lock in the job's environment: {calls}")
+    if python.is_relative_to(tree) or tree.parent not in python.parents or python == beside:
+        raise SystemExit(f"FAIL two jobs share an environment, or one sits inside the graded tree: {python}, {beside}")
+    if any(key in step.get("env", {}) for key in githubapp.KEYS for step in installs):
         raise SystemExit("FAIL the App's credentials reached dependency installation")
     CASES.append(("the GitHub App prepares hooks and the hash lock before verify", "a runner-only dependency mismatch"))
+    CASES.append(("each job installs its pins in an environment of its own", "one head's pins grading another head"))
+
+
+def checkout_upstream_case(work: Path) -> None:
+    """A real fetch leaves the ref upstream_bound counts against, whatever the default branch is called."""
+    import githubapp
+    from upstream import upstream_count
+
+    remote, shas = work / "upstream-remote", []
+    remote.mkdir()
+    who = ("-c", "user.name=case", "-c", "user.email=case@example.invalid", "-c", f"core.hooksPath={os.devnull}")
+    for args in (("init", "-q", "-b", "trunk"), *[("commit", "-q", "--allow-empty", "-m", str(n)) for n in range(3)]):
+        subprocess.run(["git", "-C", str(remote), *who, *args], check=True, capture_output=True, timeout=TIMEOUT)  # noqa: S603
+        if args[0] == "commit":
+            shas.append(githubapp._git("rev-parse", "HEAD", cwd=remote).stdout.strip())
+    job = _job(clone_url=str(remote), head_sha=shas[0], base_sha=shas[1])
+    tree = work / "upstream-job" / "tree"
+    githubapp.checkout(job, tree, "token")
+    if (behind := upstream_count(tree, "trunk")) != 2:
+        raise SystemExit(f"FAIL the checkout counts {behind} commits behind its default branch, not 2")
+    CASES.append(("a checkout can count its upstream", "a required gate NOT RUN on every head"))
 
 
 def _openssl(*args: str, data: bytes | None = None) -> subprocess.CompletedProcess:
@@ -459,76 +561,119 @@ def jwt_case(work: Path) -> None:
     CASES.append(("app JWT is RS256 over iat/exp/iss and verifies with openssl", "a token GitHub rejects on install"))
 
 
-def _job(**fields: object) -> Job:
-    """A whole job, as `githubapp.job` builds one: a case names only the fields it is about."""
-    whole = {
-        "repo": "o/r",
-        "clone_url": "fixture",
-        "head_sha": "a" * 40,
-        "base_sha": "b" * 40,
-        "pr": 1,
-        "installation_id": 1,
-        "owner": "o",
-        "event": "pull_request.opened",
-        "delivery": "",
-    }
-    return cast("Job", {**whole, **fields})
+def _given_up_defects(work: Path) -> list[str]:
+    """What is wrong when a job that only has a check run left to complete meets a live one."""
+    queue, wrong = githubjob.Queue(work / "given-up"), []
+    for sha, run_id in (("d" * 40, 88), ("f" * 40, 99)):
+        queue.enqueue(_job(head_sha=sha, base_sha="c" * 39 + "1"))
+        queue.finalize_later({**_claimed(queue), "check_run_id": run_id}, "gave up", 60)
+    queue.enqueue(_job(head_sha="d" * 40))
+    newest = _claimed(queue)
+    left = {r["head_sha"]: r for r in (json.loads(p.read_text("utf-8")) for p in (queue.root / "pending").iterdir())}
+    if newest.get("check_run_id") != 88 or left["d" * 40].get("check_run_id") or not left["d" * 40].get("superseded"):
+        wrong.append("a given-up run of this commit would complete neutral after the newer verdict")
+    if left["f" * 40].get("superseded") or left["f" * 40].get("check_run_id") != 99:
+        wrong.append("a given-up run of another commit lost its refusal")
+    queue = githubjob.Queue(work / "gives-up")
+    queue.enqueue(_job(base_sha="c" * 39 + "1"))
+    interrupted = _claimed(queue)  # its worker is still out when the newer base is queued, then loses the lease
+    queue.enqueue(_job())
+    queue.finalize_later(_claimed(queue), "gave up")
+    queue.defer(interrupted, "lease expired")
+    if not _claimed(queue).get("finalize") or _claimed(queue).get("finalize"):
+        wrong.append("a given-up job retired the only run that would still grade this commit")
+    return wrong
 
 
-def _claimed(queue: Queue) -> QueuedJob:
-    """The next record, for a case that has just enqueued one: an empty queue here is the failure."""
-    record = queue.claim()
-    if record is None:
-        raise SystemExit("FAIL the queue had nothing to claim after an enqueue")
-    return record
-
-
-def queue_case(work: Path) -> None:
-    from githubapp import Queue
-
-    queue = Queue(work / "queue-case")
-    job = _job()
-    if not queue.enqueue(job) or queue.enqueue(job.copy()) or queue.enqueue({**job, "base_sha": "c" * 40}):
-        raise SystemExit("FAIL the queue is not idempotent on (repo, head sha)")
-    first = queue.claim()
-    if not first or queue.claim() is not None:
-        raise SystemExit("FAIL one pending job was claimed twice or not at all")
-    if not queue.release(first, "transient") or queue.counts() != {"pending": 1, "running": 0, "done": 0}:
-        raise SystemExit(f"FAIL release did not return the job to pending: {queue.counts()}")
-    again = _claimed(queue)
-    if queue.recover(lease=0, now=float("inf")) != 1 or int(again.get("attempts") or 0) != 1:
-        raise SystemExit("FAIL an expired lease was not recovered to pending")
-    ghost = queue.root / "pending" / "ghost.json"
-    ghost.symlink_to(queue.root / "pending" / "moved-by-another-worker.json")
-    recovered = _claimed(queue)
-    alone = queue.claim()  # only the vanished record is left: the read must skip it, not raise
-    ghost.unlink()
-    if alone is not None or recovered.get("id") != again.get("id") or "lease" not in recovered.get("last_error", ""):
-        raise SystemExit(f"FAIL claim did not skip a vanished record or recover() did not count the lease: {recovered}")
-    CASES.append(
-        ("claim skips a record another worker moved; an expired lease counts as an attempt", "a crashed drain")
-    )
-    queue.complete(recovered, {"verdict": "PASS"})
-    if queue.enqueue(job.copy()) or not queue.requeue(job.copy()) or queue.requeue(job.copy()):
-        raise SystemExit("FAIL a done head must refuse enqueue, accept one rerequest, refuse a second while pending")
+def replaced_case(work: Path) -> None:
+    """Only a job for the same pull request is retired; its check run never hides the newer verdict."""
     import githubapp
 
-    forgetting = Queue(work / "forget-case")
-    forgetting.enqueue(job.copy())
-    done = _claimed(forgetting)
-    forgetting.complete(done, {"verdict": "PASS"})
-    kept = forgetting.forget()
-    os.utime(forgetting.root / "done" / f"{done['id']}.json", (0, 0))  # graded in 1970: past any keep
-    githubapp.drain(forgetting, cast(Any, None), cast(Any, None))  # nothing pending: only recover + forget run
-    if kept != 0 or forgetting.counts()["done"] != 0 or not forgetting.enqueue(job.copy()):
-        raise SystemExit(f"FAIL drain must forget an old done head with its key and keep a fresh one: kept {kept}")
-    CASES.append(("queue: a done head past DONE_KEEP_SECONDS loses record and key", "done/ and keys/ grow forever"))
+    queue = githubjob.Queue(work / "replaced")
+    push = _job(pr=None, base_sha=None, head_sha="d" * 40)
+    jobs = {
+        "unrelated push": _job(pr=None, base_sha=None, head_sha="e" * 40),
+        "another pull request": _job(pr=2, head_sha="d" * 40, base_sha="c" * 40),
+        "push before its pull request": push,
+        "old head": _job(),
+        "old base": _job(head_sha="d" * 40, base_sha="c" * 39 + "1"),
+        "newest": _job(head_sha="d" * 40),
+    }
+    with mock.patch.object(githubapp.time, "time", side_effect=range(100, 200)):
+        if not all(queue.enqueue(job) for job in jobs.values()):
+            raise SystemExit("FAIL a head queued against another base, or with no base, was refused as a duplicate")
+    path = queue.root / "pending" / f"{githubjob.job_id(push['repo'], push['head_sha'], None)}.json"
+    githubjob._write_atomic(path, {**json.loads(path.read_text(encoding="utf-8")), "check_run_id": 77, "attempts": 1})
+    newest = _claimed(queue)
+    ids = {githubjob.job_id(j["repo"], j["head_sha"], j.get("base_sha")): name for name, j in jobs.items()}
+    waiting = [json.loads(p.read_text(encoding="utf-8")) for p in (queue.root / "pending").glob("*.json")]
+    retired = {ids[r["id"]]: r for r in waiting if r.get("superseded")}
+    if ids[newest["id"]] != "newest" or set(retired) != {"push before its pull request", "old head", "old base"}:
+        raise SystemExit(f"FAIL {ids[newest['id']]} retired {sorted(retired)}")
+    if newest.get("check_run_id") != 77 or any(r.get("check_run_id") for r in retired.values()):
+        raise SystemExit("FAIL a retired run of the same commit would complete neutral after the newer verdict")
+    queue.complete(newest, {"verdict": "FAIL"})
+    for record in waiting:  # leave only the retired jobs: the other two would need a checkout
+        if not record.get("superseded"):
+            (queue.root / "pending" / f"{record['id']}.json").unlink()
+    fake = FakeGitHub()
+    tally = githubapp.drain(queue, fake, lambda installation_id: "ghs_fixture")
+    if tally != {"done": 0, "retried": 0, "gave_up": 0, "superseded": 3} or fake.calls:
+        raise SystemExit(f"FAIL retired jobs were graded or reported as failures: {tally}, {fake.calls}")
+    if (queue.root / "timeline.jsonl").exists() or (queue.result("o/r", "d" * 40) or {}).get("verdict") != "FAIL":
+        raise SystemExit("FAIL a retired job wrote a refusal, or replaced the verdict on its commit")
+    for sha in ("1" * 40, "2" * 40):
+        queue.enqueue(_job(pr=None, base_sha=None, head_sha=sha))
+    _claimed(queue)
+    if _claimed(queue).get("superseded"):
+        raise SystemExit("FAIL a push with no pull request retired another branch's push")
+    if defects := _given_up_defects(work):
+        raise SystemExit(f"FAIL {defects}")
     CASES.append(
-        (
-            "queue: idempotent per (repo, sha), one claimant, release, lease recovery, rerequest",
-            "double runs, lost jobs",
-        )
+        ("only an older job of the same pull request is retired, by the job that wins", "a PR that cancels another's")
     )
+    CASES.append(("a retired job never hides the newer verdict or counts as a refusal", "neutral posted over a FAIL"))
+
+
+def stale_worker_case(work: Path) -> None:
+    """A worker that outlived its lease posts no verdict and cannot touch the next worker's record."""
+    import githubapp
+
+    queue = githubjob.Queue(work / "stale-worker")
+    queue.enqueue(_job())
+    stale = _claimed(queue)
+    stale["check_run_id"] = 77
+    queue.recover(lease=0, now=float("inf"))
+    owner = _claimed(queue)
+    fake = FakeGitHub()
+    late = {
+        "post": lambda: githubapp.run_job(stale, queue, fake, lambda installation_id: "ghs_fixture"),
+        "complete": lambda: queue.complete(stale, {"verdict": "PASS"}),
+        "release": lambda: queue.release(stale, "late"),
+        "finalize": lambda: queue.finalize_later(stale, "late"),
+    }
+    for name, step in late.items():
+        try:
+            step()
+        except githubjob.LostLease:
+            continue
+        raise SystemExit(f"FAIL a worker past its lease could still {name}")
+    if fake.calls:
+        raise SystemExit(f"FAIL a worker past its lease posted to GitHub: {fake.calls}")
+    queue.complete(owner, {"verdict": "FAIL"})
+    if queue.result("o/r", "a" * 40) != {"verdict": "FAIL"}:
+        raise SystemExit("FAIL the current worker's verdict did not stand")
+    CASES.append(("a worker past its lease posts nothing and changes nothing", "a stale PASS over the current FAIL"))
+
+
+def busy_queue_case(work: Path) -> None:
+    """A delivery the queue could not take is refused, so GitHub lists it as failed and can redeliver it."""
+    queue = githubjob.Queue(work / "busy")
+    opened = _fixture("pull_request_opened.json", HEAD_SHA="a" * 40, BASE_SHA="b" * 40, CLONE_URL="fixture")
+    with mock.patch.object(queue, "enqueue", side_effect=TimeoutError):
+        if _deliver(queue, "pull_request", opened)[0] != 503:
+            raise SystemExit("FAIL a busy queue did not answer 503, so GitHub would show the delivery as accepted")
+    CASES.append(("a busy queue answers 503", "a delivery accepted and then lost"))
 
 
 def batch_case() -> None:
@@ -568,11 +713,10 @@ class FakeGitHub:
 
 def body_bound_case(work: Path) -> None:
     """A missing, non-numeric, negative or oversized length is a 413 and the body is never read."""
-    import threading
 
-    from githubapp import MAX_BODY, REQUEST_TIMEOUT, WEBHOOK_PATH, Queue, make_handler
+    from githubapp import MAX_BODY, REQUEST_TIMEOUT, WEBHOOK_PATH, make_handler
 
-    hook = make_handler(SECRET, Queue(work / "bound"), threading.Event(), True)
+    hook = make_handler(SECRET, githubjob.Queue(work / "bound"), threading.Event(), True)
     if not hook.timeout or hook.timeout != REQUEST_TIMEOUT:
         raise SystemExit(f"webhook handler waits forever on a stalled client: timeout={hook.timeout}")
     for length in (None, "abc", "-5", "1e3", str(MAX_BODY + 1)):
@@ -595,7 +739,7 @@ def finish_give_up_case(work: Path) -> None:
     """An exhausted job completes an existing check run as neutral before its queue record becomes done."""
     import githubapp
 
-    queue = githubapp.Queue(work / "give-up")
+    queue = githubjob.Queue(work / "give-up")
     original = _job(repo="example-org/example-repo", installation_id=4242, pr=7, owner="example-org")
     queue.enqueue(original)
     claimed = _claimed(queue)
@@ -613,11 +757,11 @@ def finish_give_up_case(work: Path) -> None:
         raise SystemExit(f"FAIL exhausted check was not completed neutral: {result}, {queue.counts()}, {patches}")
     CASES.append(("an exhausted job completes its existing check run as neutral", "a permanent in-progress check"))
 
-    second: Job = {**original, "head_sha": "c" * 40}
+    second: githubjob.Job = {**original, "head_sha": "c" * 40}
     queue.enqueue(second)
     running = _claimed(queue)
-    running.update(check_run_id=78, attempts=githubapp.MAX_ATTEMPTS - 1)
-    githubapp._write_atomic(queue.root / "running" / f"{running['id']}.json", running)
+    running.update(check_run_id=78, attempts=githubjob.MAX_ATTEMPTS - 1)
+    githubjob._write_atomic(queue.root / "running" / f"{running['id']}.json", running)
     if queue.recover(lease=0, now=float("inf")) != 1:
         raise SystemExit("FAIL an expired lease at the attempt cap was not recovered")
     fake = FakeGitHub()
@@ -625,7 +769,7 @@ def finish_give_up_case(work: Path) -> None:
     graded = [call for call in fake.calls if call["method"] == "POST"]
     finished = [call for call in fake.calls if call["method"] == "PATCH" and call["path"].endswith("/check-runs/78")]
     if (
-        tally != {"done": 0, "retried": 0, "gave_up": 1}
+        tally != {"done": 0, "retried": 0, "gave_up": 1, "superseded": 0}
         or graded
         or len(finished) != 1
         or finished[0]["body"].get("conclusion") != "neutral"
@@ -656,7 +800,9 @@ def _origin(work: Path) -> tuple[Path, str, str]:
     _git(origin, "checkout", "--quiet", "-b", "topic")
     (origin / "app.py").write_text("print('hello, world')\n", encoding="utf-8")
     _git(origin, "commit", "--quiet", "-am", "head")
-    return origin, base, _git(origin, "rev-parse", "HEAD")
+    head = _git(origin, "rev-parse", "HEAD")
+    _git(origin, "checkout", "--quiet", "main")  # a remote's HEAD names its default branch
+    return origin, base, head
 
 
 def _fixture(name: str, **subs: str) -> bytes:
@@ -666,7 +812,7 @@ def _fixture(name: str, **subs: str) -> bytes:
     return text.encode()
 
 
-def _deliver(queue: githubapp.Queue, event: str, body: bytes, signature: str | None = None) -> tuple[int, dict]:
+def _deliver(queue: githubjob.Queue, event: str, body: bytes, signature: str | None = None) -> tuple[int, dict]:
     import githubapp
 
     headers = {"X-GitHub-Event": event, "X-GitHub-Delivery": "fixture-delivery"}
@@ -675,9 +821,7 @@ def _deliver(queue: githubapp.Queue, event: str, body: bytes, signature: str | N
 
 
 def malformed_job_case(work: Path) -> None:
-    from githubapp import Queue
-
-    queue = Queue(work / "malformed-state")
+    queue = githubjob.Queue(work / "malformed-state")
     common = {"action": "requested", "check_suite": {"head_sha": "a" * 40}, "repository": {"full_name": "o/r"}}
     for installation in ({"id": "bad"}, {"id": [1]}, "invalid"):
         body = json.dumps({**common, "installation": installation}).encode()
@@ -688,7 +832,7 @@ def malformed_job_case(work: Path) -> None:
     CASES.append(("malformed signed jobs return 400 without queueing", "a malformed event crashes the handler"))
 
 
-def _ingest(queue: githubapp.Queue, opened: bytes) -> None:
+def _ingest(queue: githubjob.Queue, opened: bytes) -> None:
     """A forged delivery is refused before queueing; a redelivery is a no-op; installs are recorded."""
     if (
         _deliver(queue, "pull_request", opened, signature=_sign(opened, "forged"))[0] != 401
@@ -701,7 +845,7 @@ def _ingest(queue: githubapp.Queue, opened: bytes) -> None:
         raise SystemExit("FAIL installation event not recorded")
 
 
-def _drain(queue: githubapp.Queue, work: Path) -> FakeGitHub:
+def _drain(queue: githubjob.Queue, work: Path, default_tip: str) -> FakeGitHub:
     """Drain the queue against a fake GitHub with canned verify rows; env and run_verify are restored."""
     import base64
 
@@ -727,7 +871,13 @@ def _drain(queue: githubapp.Queue, work: Path) -> FakeGitHub:
         "HEADRON_APP_RUN_OWNERS": "example-org",
     }
     saved_verify, saved_env = githubapp.run_verify, {k: os.environ.get(k) for k in env}
-    githubapp.run_verify = lambda base_sha, tree=None: canned
+
+    def graded(base_sha: str | None, tree: Path, trusted: str, python: Path) -> dict:
+        if _git(tree, "rev-parse", trusted) != default_tip or not python.is_file():
+            raise SystemExit("FAIL the fetched head was not handed the default branch's tip as its judge")
+        return canned
+
+    githubapp.run_verify = graded
     os.environ.update(env)
     fake = FakeGitHub()
     try:
@@ -736,7 +886,7 @@ def _drain(queue: githubapp.Queue, work: Path) -> FakeGitHub:
         githubapp.run_verify = saved_verify
         for key, value in saved_env.items():
             os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value)
-    if tally != {"done": 1, "retried": 0, "gave_up": 0}:
+    if tally != {"done": 1, "retried": 0, "gave_up": 0, "superseded": 0}:
         raise SystemExit(f"FAIL drain tally {tally}; done/ holds {queue.counts()}")
     return fake
 
@@ -769,12 +919,12 @@ def _check_calls(fake: FakeGitHub, head: str) -> None:
         raise SystemExit(f"FAIL per-file annotations {notes}")
 
 
-def _timeline(queue: githubapp.Queue) -> list[dict]:
+def _timeline(queue: githubjob.Queue) -> list[dict]:
     path = queue.root / "timeline.jsonl"
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def _check_timeline(queue: githubapp.Queue, head: str, subs: dict) -> None:
+def _check_timeline(queue: githubjob.Queue, head: str, subs: dict) -> None:
     """The done record, the refusal row, then a merge of the refused head records an override."""
     result = queue.result("example-org/example-repo", head) or {}
     if result.get("changed_files") != ["app.py"] or result.get("check_run_id") != 77:
@@ -796,13 +946,11 @@ def _check_timeline(queue: githubapp.Queue, head: str, subs: dict) -> None:
 
 def end_to_end_case(work: Path) -> None:
     """webhook -> queue -> runner (real checkout + build_report) -> fake GitHub -> timeline, then an override."""
-    from githubapp import Queue
-
     origin, base, head = _origin(work)
     subs = {"HEAD_SHA": head, "BASE_SHA": base, "CLONE_URL": str(origin), "MERGE_SHA": "f" * 40}
-    queue = Queue(work / "state")
+    queue = githubjob.Queue(work / "state")
     _ingest(queue, _fixture("pull_request_opened.json", **subs))
-    _check_calls(_drain(queue, work), head)
+    _check_calls(_drain(queue, work, base), head)
     _check_timeline(queue, head, subs)
     CASES.append(
         (

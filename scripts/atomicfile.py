@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replace one file whole: a reader sees the old bytes or the new ones, never a torn file.
 
-WHY. Six writers rolled this by hand and only one had the whole shape. `githubapp._write_atomic` wrote to a FIXED
+WHY. Six writers rolled this by hand and only one had the whole shape. `githubjob._write_atomic` wrote to a FIXED
 scratch name, so two workers on one job could rename each other's half-written bytes into place, and five skipped
 the fsync, so a rename could land ahead of its data after a crash. Forbidden_calls/hand_rolled_atomic_write holds
 the line now: this module owns `os.replace`.

@@ -42,6 +42,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_gate_that_resolves_to_silence` (any): the plan lists a gate and `headron gate` prints no command for it
 - `a_lookup_that_reparses_per_call` (headron): a check got slower and a profile shows one loader or reader called once per item, even a cached one
 - `a_mutation_harness_scored_over_zero_runs` (any): every mutant is scored killed, or every one survived, though no test actually executed
+- `a_check_edited_by_the_diff_it_checks` (headron): an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
 - `a_lane_on_a_replaced_history` (any): `headron landed <branch>` reports hundreds of unlanded commits for a lane that made two
 - `an_agent_landing_that_targets_the_atlas` (headron): every git call in the landing passes the policy root as its working directory, and nothing asks which repository the caller is standing in
 - `a_rebase_that_runs_before_a_push_that_will_be_refused` (any): a push or gate error and ahead=0 in the same run, and the commit is reachable only from `git reflog`
@@ -85,7 +86,6 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_lookup_by_name_that_finds_the_dead_record` (any): a lookup by name returns a record already merged or closed
 - `a_restore_that_erases_a_concurrent_write` (headron): an edit made while a suite ran in the background is gone and no command failed
 - `an_anchored_insert_that_silently_did_nothing` (any): the edit script printed ok and `git diff` does not show the insert
-- `a_check_edited_by_the_diff_it_checks` (headron): an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
 - `a_pull_that_leaves_a_half_merge` (any): git says "you have unmerged files" or "Fix them up in the work tree" on a pull nobody ran by hand
 - `a_branch_judged_landed_by_its_file_list` (any): the closing comment cites file names, and no `git cherry`, diff or patch comparison appears before it
 - `an_untrack_that_deletes_on_every_other_clone` (any): a diff shows a tracked directory removed with `--cached`, and the repository is pulled by another machine
