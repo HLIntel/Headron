@@ -495,6 +495,7 @@ instrument_roster:
     mcp_resources.py: 'the MCP resource handlers: atlas sections and the installed Core inventory, read through the server call so the verb grant holds; imported by headron_mcp.py, proven by mcp_resources_test.py'
     mcp_resources_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
     mcp_names_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
+    mcp_bounds_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
     mcp_tools.py: 'the typed MCP tool tables (per-file, changed-set, pre-3.66 names) as data; imported by headron_mcp.py, proven by mcp_test.py and mcp_names_test.py'
     verifyrun_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     runtime.py: 'agent/runtime attribution every verification and field event records; imported by agentrun, verify, agents and knowledge — not a gate of its own'

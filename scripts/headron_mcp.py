@@ -48,6 +48,7 @@ import agents
 import gaterunner
 import mcp_apps
 import mcp_bridge
+import resilience
 from atlascore import ROOT, atlas
 from commands import command_table
 from mcp_resources import read as _read_resource
@@ -83,6 +84,7 @@ def _beat(ended: bool = False) -> None:
 MUTATING = {"--write", "--run", "--fix", "--shown"}  # the safe route is incapable of these, not flagged against them
 READ_ONLY_EXCLUDED_OPTIONS = {"proof": {"--verify": "it runs declared verification; use the CLI, not read-only MCP"}}
 TIMEOUT = 600
+GRACE = 2  # seconds a timed-out child gets to stop the gate it started, before SIGKILL
 MAX_OUTPUT = 1 << 20
 MAX_RPC_BYTES = 1 << 20
 # Hints for a client's UI only — a client must treat them as untrusted, so the guarantee stays the construction.
@@ -360,6 +362,8 @@ def _child(argv: list[str], out: int, err: int) -> None:
         null = os.open(os.devnull, os.O_RDONLY)
         for source, target in ((null, 0), (out, 1), (err, 2)):
             os.dup2(source, target)
+        for source in {null, out, err} - {0, 1, 2}:  # a spare write end would hide this child's EOF from the parent
+            os.close(source)
         sys.argv = [str(ROOT / "scripts" / "atlas.py"), *argv]
         import atlas as _atlas
 
@@ -377,40 +381,90 @@ def _child(argv: list[str], out: int, err: int) -> None:
         os._exit(code if isinstance(code, int) else 1)
 
 
-def _forked(argv: list[str]) -> subprocess.CompletedProcess:
-    """Fork, read both pipes until EOF or TIMEOUT, kill on expiry. Raises TimeoutExpired as subprocess.run did."""
-    pipes = [os.pipe(), os.pipe()]
-    sys.stdout.flush()
-    sys.stderr.flush()
-    pid = os.fork()
-    if pid == 0:
-        _child(argv, pipes[0][1], pipes[1][1])
-    for _, write in pipes:
-        os.close(write)
-    chunks: dict[int, list[bytes]] = {read: [] for read, _ in pipes}
-    kept = dict.fromkeys(chunks, 0)
-    deadline = time.monotonic() + TIMEOUT
+def _reaped(pid: int, deadline: float) -> int | None:
+    """The child's wait status once it exits, or None when `deadline` passes first. Never blocks past it."""
+    found: list[int] = []
+
+    def exited() -> bool:
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            found.append(status)
+        return bool(done)
+
+    left = max(0.0, deadline - time.monotonic())
+    resilience.wait_until(exited, timeout=left, interval=lambda n, _: min(0.001 * (n + 1), 0.05))
+    return found[0] if found else None
+
+
+def _end(pid: int) -> None:
+    """Stop the child and everything under it, then reap it.
+
+    SIGTERM comes first because a gate the child started sits in a session of its own, out of reach of a group
+    kill: `gaterunner.run` turns that signal into the stop of its own child. SIGKILL to the group ends the rest.
+    """
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.kill(pid, signal.SIGTERM)
+    status = _reaped(pid, time.monotonic() + GRACE)
+    with contextlib.suppress(ProcessLookupError, PermissionError):  # macOS answers EPERM for a group of zombies
+        os.killpg(pid, signal.SIGKILL)
+    if status is None:
+        os.waitpid(pid, 0)
+
+
+def _read_both(reads: list[int], deadline: float) -> list[bytes] | None:
+    """What each pipe carried up to its EOF, or None when `deadline` passes with one still open."""
+    chunks: dict[int, list[bytes]] = {read: [] for read in reads}
+    kept = dict.fromkeys(reads, 0)
     with selectors.DefaultSelector() as sel:
-        for read in chunks:
+        for read in reads:
             sel.register(read, selectors.EVENT_READ)
         while sel.get_map() and time.monotonic() < deadline:
-            for key, _ in sel.select(deadline - time.monotonic()):
+            for key, _ in sel.select(max(0, deadline - time.monotonic())):
                 data = os.read(key.fd, 65536)
                 if data and kept[key.fd] <= MAX_OUTPUT:  # past the cap: drained, so the child never blocks
                     chunks[key.fd].append(data)
                     kept[key.fd] += len(data)
                 elif not data:
                     sel.unregister(key.fd)
-        expired = bool(sel.get_map())
-    for read in chunks:
-        os.close(read)
-    if expired:
-        os.kill(pid, signal.SIGKILL)
-    status = os.waitpid(pid, 0)[1]
-    if expired:
-        raise subprocess.TimeoutExpired(argv, TIMEOUT)
-    text = [b"".join(chunks[read]).decode(errors="replace") for read, _ in pipes]
-    return subprocess.CompletedProcess(argv, os.waitstatus_to_exitcode(status), *text)
+        return None if sel.get_map() else [b"".join(chunks[read]) for read in reads]
+
+
+def _forked(argv: list[str]) -> subprocess.CompletedProcess:
+    """Fork, read both pipes, then wait for the exit, all within TIMEOUT. Raises TimeoutExpired as subprocess.run did.
+
+    EOF is not the exit: a child that closed its output and kept running was once waited on with no deadline.
+    """
+    pipes = [os.pipe(), os.pipe()]
+    reads = [read for read, _ in pipes]
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid == 0:
+        with contextlib.suppress(OSError):
+            os.setpgid(0, 0)
+        for read in reads:  # holding its own reader, an orphaned child would block on a full pipe, not end
+            os.close(read)
+        _child(argv, pipes[0][1], pipes[1][1])
+    with contextlib.suppress(OSError):  # both sides set it, so the group exists whichever runs first
+        os.setpgid(pid, pid)
+    for _, write in pipes:
+        os.close(write)
+    deadline = time.monotonic() + TIMEOUT
+    status = None
+    # The child leads its own group, so a signal sent to the server no longer reaches it: end it here instead.
+    with gaterunner.stop_children_on_sigterm():
+        try:
+            output = _read_both(reads, deadline)
+            status = None if output is None else _reaped(pid, deadline)
+            if output is None or status is None:
+                raise subprocess.TimeoutExpired(argv, TIMEOUT)
+            text = [raw.decode(errors="replace") for raw in output]
+            return subprocess.CompletedProcess(argv, os.waitstatus_to_exitcode(status), *text)
+        finally:
+            for read in reads:
+                os.close(read)
+            if status is None:
+                _end(pid)
 
 
 def _spawned(argv: list[str], *, env: dict[str, str]) -> subprocess.CompletedProcess:
@@ -791,10 +845,12 @@ def _guarded(handler: Callable[[dict], dict | None], message: object) -> dict | 
     try:
         return handler(message)
     except Exception as crash:  # noqa: BLE001 — the boundary: every failure becomes a reply
+        # The text can quote a local path or a setting, so it stays on this machine's stderr.
+        print(f"[headron-mcp] {message['method'][:80]!r} failed: {type(crash).__name__}: {crash}", file=sys.stderr)
         return {
             "jsonrpc": "2.0",
             "id": message.get("id"),
-            "error": {"code": -32603, "message": f"{type(crash).__name__}: {crash}"},
+            "error": {"code": -32603, "message": f"internal error ({type(crash).__name__}); detail on server stderr"},
         }
 
 

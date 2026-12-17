@@ -3,7 +3,9 @@
 
 proves: each manifest under integrations/bridge passes the schema and the code-only checks; a URL whose
   host is not listed verbatim in allowed_hosts is refused at load and at request, including the
-  suffix, userinfo, port, scheme and case spellings of an allowed host
+  suffix, userinfo, port, scheme and case spellings of an allowed host; a Sphinx inventory cut short is
+  refused; a kept answer is served only to the manifest and operation that fetched it; a JSON Pointer
+  indexes an array only by the RFC 6901 spelling
 does_not_prove: that a source answers — `headron bridge --doctor` probes each one live
 closed_by: this file
 """
@@ -12,7 +14,9 @@ from __future__ import annotations
 
 import copy
 import sys
+import tempfile
 import types
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -86,7 +90,69 @@ def test_fetch_refuses_before_any_request(module: types.ModuleType = bridge) -> 
     assert not opened, f"{len(opened)} refused URL(s) were opened"
 
 
-# Each mutant weakens the host guard one way; the case named beside it must fail on it. Applied by
+INVENTORY = b"# Sphinx inventory version 2\n# Project: demo\n# Version: 1\n# The rest is compressed with zlib.\n"
+
+
+def test_inventory_cut_short_is_refused(module: types.ModuleType = bridge) -> None:
+    rows = "".join(f"demo.f{n} py:function 1 api.html#$ -\n" for n in range(2000)).encode()
+    packed = zlib.compress(rows)
+    whole = module.sphinx_inventory(INVENTORY + packed, "https://docs.example/", len(rows))
+    assert len(whole) == 2000, f"{len(whole)} entries from a whole inventory of exactly the limit"
+    # The last cut drops only the checksum: every entry is there, and nothing proves it.
+    for cut, limit, why in (
+        (len(packed) // 2, len(rows), "stops before"),
+        (len(packed) - 4, len(rows), "stops before"),
+        (len(packed), len(rows) - 1, "past"),
+    ):
+        try:
+            got = module.sphinx_inventory(INVENTORY + packed[:cut], "https://docs.example/", limit)
+        except module.Refused as refused:
+            assert why in str(refused), f"cut at {cut}, limit {limit}: {refused}"
+            continue
+        raise AssertionError(f"cut at {cut} of {len(packed)}, limit {limit}: {len(got)} entries kept")
+
+
+def test_pointer_takes_only_rfc_6901_indices(module: types.ModuleType = bridge) -> None:
+    document = {"a": ["zero", "one"], "01": "a key, not an index"}
+    for pointer, want in (("/a/0", "zero"), ("/a/1", "one"), ("/01", "a key, not an index"), ("/a/2", None)):
+        assert module._pointer(document, pointer) == want, pointer
+    for index in ("01", "00", "-1", "+1", "", " 1", "1\n", chr(0x661), chr(0xB2), "9" * 5000):
+        try:
+            got = module._pointer(document, f"/a/{index}")
+        except ValueError as exc:
+            raise AssertionError(f"index {index[:8]!r} crashed: {exc}") from None
+        assert got is None, f"index {index[:8]!r} read {got!r}"
+
+
+def test_kept_answer_belongs_to_its_manifest_and_operation(module: types.ModuleType = bridge) -> None:
+    manifest = {
+        "id": "demo",
+        "manifest_sha256": "a" * 64,
+        "policy": {"allowed_hosts": ["docs.example"], "max_bytes": 1024, "cache_ttl_seconds": 3600},
+        "operations": {"doc": {"transport": "json"}, "lines": {"transport": "text"}},
+    }
+    edited = copy.deepcopy(manifest) | {"manifest_sha256": "b" * 64}
+    saved = module._store, module.fetch
+    with tempfile.TemporaryDirectory() as home:
+        setattr(module, "_store", lambda: Path(home))
+        setattr(module, "fetch", lambda url, body, policy: (200, "application/json", b'{"v": 1}'))
+        try:
+            for who, operation, cache, want in (
+                (manifest, "doc", "miss", {"v": 1}),
+                (manifest, "doc", "hit", {"v": 1}),
+                (manifest, "lines", "miss", {"lines": ['{"v": 1}']}),
+                (edited, "doc", "miss", {"v": 1}),
+                (manifest, "doc", "hit", {"v": 1}),
+            ):
+                document, evidence = module.obtain(who, operation, "https://docs.example/v", None)
+                seen = (evidence["cache"], document, evidence["operation"], evidence["manifest_sha256"])
+                assert seen == (cache, want, operation, who["manifest_sha256"]), f"{operation}: {seen}"
+        finally:
+            setattr(module, "_store", saved[0])
+            setattr(module, "fetch", saved[1])
+
+
+# Each mutant weakens one guard one way; the case named beside it must fail on it. Applied by
 # source replacement into a fresh module, never by patching the imported one.
 MUTANTS = (
     (
@@ -119,6 +185,31 @@ MUTANTS = (
         "    if reason := None:",
         "test_fetch_refuses_before_any_request",
     ),
+    ("cut_inventory_kept", "    if not inflater.eof:", "    if False:", "test_inventory_cut_short_is_refused"),
+    (
+        "inventory_limit_off_by_one",
+        "inflater.decompress(head[4], limit + 1)",
+        "inflater.decompress(head[4], limit)",
+        "test_inventory_cut_short_is_refused",
+    ),
+    (
+        "any_digit_is_an_index",
+        "ARRAY_INDEX.fullmatch(key)",
+        "key.isdigit()",
+        "test_pointer_takes_only_rfc_6901_indices",
+    ),
+    (
+        "cache_ignores_the_manifest",
+        "{manifest['manifest_sha256']} {operation} {method}",
+        "{operation} {method}",
+        "test_kept_answer_belongs_to_its_manifest_and_operation",
+    ),
+    (
+        "cache_ignores_the_operation",
+        "{manifest['manifest_sha256']} {operation} {method}",
+        "{manifest['manifest_sha256']} {method}",
+        "test_kept_answer_belongs_to_its_manifest_and_operation",
+    ),
 )
 
 
@@ -135,6 +226,9 @@ def _mutant(old: str, new: str) -> types.ModuleType:
 KILLERS = {
     "test_host_guard_refuses_every_other_spelling": test_host_guard_refuses_every_other_spelling,
     "test_fetch_refuses_before_any_request": test_fetch_refuses_before_any_request,
+    "test_inventory_cut_short_is_refused": test_inventory_cut_short_is_refused,
+    "test_pointer_takes_only_rfc_6901_indices": test_pointer_takes_only_rfc_6901_indices,
+    "test_kept_answer_belongs_to_its_manifest_and_operation": test_kept_answer_belongs_to_its_manifest_and_operation,
 }
 
 
@@ -157,6 +251,9 @@ def main() -> int:
         test_host_guard_refuses_every_other_spelling,
         test_manifest_with_unlisted_host_is_refused,
         test_fetch_refuses_before_any_request,
+        test_inventory_cut_short_is_refused,
+        test_pointer_takes_only_rfc_6901_indices,
+        test_kept_answer_belongs_to_its_manifest_and_operation,
         test_every_mutant_is_killed_by_its_case,
     )
     failed = 0

@@ -37,7 +37,7 @@ def run(module: ModuleType) -> None:
     scope_cases()
     batch_cases()
     prompt_cases()
-    for part in ("mcp_resources_test", "mcp_apps_test", "mcp_names_test"):
+    for part in ("mcp_resources_test", "mcp_apps_test", "mcp_names_test", "mcp_bounds_test"):
         importlib.import_module(part).run(module)
     featured_cases()
     portability_cases()
