@@ -18,15 +18,18 @@ from unittest import mock
 
 
 def _releases(atlas_cli: ModuleType, cache: Path) -> list[str]:
-    """Five locked release trees, oldest first, plus one unmarked: only the newest KEPT_RELEASES stay."""
-    for i in range(5):
+    """Four locked release trees, oldest first, one unmarked, and a fifth installed: the newest KEPT_RELEASES stay."""
+    for i in range(4):
         tree = cache / f"atlas-1.0.{i}"
         (tree / "scripts").mkdir(parents=True)
         (tree / atlas_cli.MARKER).write_text("x\n")
         os.utime(tree / atlas_cli.MARKER, (1000 + i, 1000 + i))
         (cache / "pycache" / str(tree).lstrip("/")).mkdir(parents=True)
     (cache / "atlas-unpacking").mkdir()  # no marker: an interrupted unpack is never counted as a release
-    atlas_cli._prune_releases(cache)
+    work = cache / "work"
+    (work / "tree").mkdir(parents=True)
+    (work / "tree" / atlas_cli.MARKER).write_text("x\n")
+    atlas_cli._publish(work / "tree", cache / "atlas-1.0.4", work, "1.0.4")
     return sorted(p.name for p in cache.glob("atlas-*")) + sorted(p.name for p in (cache / "pycache").rglob("atlas-*"))
 
 

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import yaml
@@ -31,6 +32,7 @@ FLAG = "--atlas-root"
 RELEASES = "https://github.com/HLIntel/Headron/releases/download"
 INSTALLED_FROM = "the checkout this entry point was installed from"
 MARKER = ".headron-release.sha256"  # written last: an unmarked cache is never used
+MAX_DOWNLOAD = 64 * 1024 * 1024  # a release is about 2 MB
 # REFUSE RATHER THAN INVENT (3.47.0): a key not known by name is refused at its file:line.
 SECTIONS, PIN = ("atlas", "stack_tiers", "markdown_policy"), ("ref", "root", "task", "change_class", "process")
 
@@ -140,24 +142,65 @@ def _get(url: str) -> bytes:
 
     try:
         with urllib.request.urlopen(url, timeout=60) as r:  # noqa: S310 — a fixed https base
-            return r.read()
+            blob = r.read(MAX_DOWNLOAD + 1)
     except (OSError, ValueError) as exc:
         raise FetchError(f"cannot download {url}: {exc}") from None
+    if len(blob) > MAX_DOWNLOAD:
+        raise FetchError(f"{url} answered more than {MAX_DOWNLOAD} bytes")
+    return blob
 
 
 def _manifest(tree: Path) -> list[str]:
-    """`sha256sum` lines for every file under `tree` but the marker: `sha256sum -c` re-checks it by hand."""
-    files = sorted(p for p in tree.rglob("*") if p.is_file() and p.name != MARKER)
-    return [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(tree).as_posix()}" for p in files]
+    """`sha256sum -c` lines for every file under `tree` but the marker; a link is a comment naming its target."""
+
+    def line(path: Path) -> str:
+        name = path.relative_to(tree).as_posix()
+        if path.is_symlink():
+            return f"# link to {os.readlink(path)}  {name}"
+        with path.open("rb") as f:
+            return f"{hashlib.file_digest(f, 'sha256').hexdigest()}  {name}"
+
+    return [line(p) for p in sorted(tree.rglob("*")) if (p.is_symlink() or p.is_file()) and p != tree / MARKER]
 
 
-KEPT_RELEASES = 3  # a pruned release re-fetches
+KEPT_RELEASES = 3  # the most recently used; a pruned release re-fetches
 
 
-def _prune_releases(cache: Path) -> None:
-    for mark in sorted(cache.glob(f"atlas-*/{MARKER}"), key=os.path.getmtime)[:-KEPT_RELEASES]:
-        shutil.rmtree(mark.parent, ignore_errors=True)
-    shutil.rmtree(cache / "pycache", ignore_errors=True)  # bytecode: rebuilt on import
+@contextlib.contextmanager
+def _cache_lock(cache: Path) -> Iterator[None]:
+    """One run at a time moves trees in or out. Not atomicfile's lock: a bare install ships this module alone."""
+    with (cache / ".install.lock").open("a") as held:
+        with contextlib.suppress(ImportError):  # Windows: there a rename onto a tree refuses
+            import fcntl  # noqa: PLC0415
+
+            fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
+def _kept(dest: Path, version: str) -> bool:
+    """Whether `dest` holds release v<version>; one changed since its download is a FetchError."""
+    if not (dest / MARKER).is_file():
+        return False
+    changed = set((dest / MARKER).read_text().splitlines()[1:]) ^ set(_manifest(dest))
+    if changed:
+        path = min(changed).partition("  ")[2]
+        raise FetchError(f"{dest}: {path} changed after download; remove {dest} to fetch v{version} again")
+    with contextlib.suppress(OSError):  # a cache another user owns still serves
+        os.utime(dest / MARKER)  # pruning keeps what is in use
+    return True
+
+
+def _publish(tree: Path, dest: Path, work: Path, version: str) -> None:
+    """Move `tree` to `dest`, unless another run did first: something may be running from that one."""
+    with _cache_lock(dest.parent):
+        if _kept(dest, version):
+            return
+        if dest.exists():
+            dest.rename(work / "interrupted")  # unmarked; the caller removes `work`
+        tree.rename(dest)
+        for mark in sorted(dest.parent.glob(f"atlas-*/{MARKER}"), key=os.path.getmtime)[:-KEPT_RELEASES]:
+            mark.parent.rename(work / f"pruned-{mark.parent.name}")
+    shutil.rmtree(dest.parent / "pycache", ignore_errors=True)  # bytecode: rebuilt on import
 
 
 def release_cache() -> Path:
@@ -167,11 +210,7 @@ def release_cache() -> Path:
 def fetch_atlas(version: str) -> Path:
     """Release v<version>'s tree, cached or downloaded and sha256-checked; else FetchError."""
     dest = release_cache() / f"atlas-{version}"
-    if (dest / MARKER).is_file():
-        changed = set((dest / MARKER).read_text().splitlines()[1:]) ^ set(_manifest(dest))
-        if changed:
-            path = min(changed).partition("  ")[2]
-            raise FetchError(f"{dest}: {path} changed after download; remove {dest} to fetch v{version} again")
+    if _kept(dest, version):
         return dest
     name = f"headron-v{version}.tar.gz"
     url = f"{RELEASES}/v{version}/{name}"
@@ -194,9 +233,7 @@ def fetch_atlas(version: str) -> Path:
         for path in tree.rglob("*"):
             if path.is_file():
                 path.chmod(path.stat().st_mode & ~0o222)  # read-only, marker too: an edit fails on the spot
-        shutil.rmtree(dest, ignore_errors=True)  # an unmarked, interrupted unpack
-        os.replace(tree, dest)
-        _prune_releases(dest.parent)
+        _publish(tree, dest, work, version)
     except (tarfile.TarError, OSError, TypeError) as exc:  # TypeError: no data filter before 3.11.4
         raise FetchError(f"{name} could not be unpacked: {exc}") from None
     finally:

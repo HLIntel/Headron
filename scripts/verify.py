@@ -36,6 +36,7 @@ import impact
 import receipt
 import refusal
 import resilience
+import verifyinputs
 from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
 from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
@@ -118,9 +119,7 @@ def gate_key(gate: dict, root: Path = ROOT) -> str | None:
     None when the program is a shim (localtools.program_identity): nothing is REUSED or written under it.
 
     WHY (3.47.0). Byte-identical inputs on another interpreter or with an upgraded tool are a new
-    measurement, so evidence from one environment is never REUSED in another; it is re-run instead.
-
-    WHY (3.60.0). The lock file digest: a gate that passes on one dependency set may fail on another.
+    measurement: never REUSED, always re-run. So is another dependency set, or another Headron's verifier.
 
     WHY `env` IS DECLARED, NEVER os.environ. A gate's `env` names the variables that change what it
     measures: ATLAS_SHARD runs half the suite, and that half's PASS must not stand for the whole. The whole
@@ -143,6 +142,7 @@ def gate_key(gate: dict, root: Path = ROOT) -> str | None:
         "prefix": sys.prefix,
         "env": {name: os.environ.get(name) for name in gate.get("env") or []},
         "deps": _dependency_digest(root),
+        "verifier": verifyinputs.verifier_identity(),
         # ONLY WHEN DECLARED: a key every gate carried would re-run every gate once for no change in what it measures.
         **({"shards": gate["shards"]} if gate.get("shards") else {}),
     }

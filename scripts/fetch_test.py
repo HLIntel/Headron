@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -101,6 +102,7 @@ def _fetch_problems() -> list[str]:
         if want not in said or "BUT" in said:
             problems.append(f"{label}: {said[:200]}")
     problems += _lock_problems(atlas_cli, version, served(good), calls)
+    problems += _install_problems(atlas_cli, version, served(good))
     with (
         tempfile.TemporaryDirectory() as away,
         contextlib.chdir(away),
@@ -114,6 +116,63 @@ def _fetch_problems() -> list[str]:
         root, rule = atlas_cli._resolved(["doctor"])
         if len(calls) != before or "HEADRON_NO_FETCH" not in (rule or ""):
             problems.append(f"HEADRON_NO_FETCH=1 still fetched or was not named: {rule}")
+    return problems
+
+
+def _install_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes]) -> list[str]:
+    """Two runs installing one release leave the first one's tree in place; pruning spares what is in use."""
+    from unittest import mock
+
+    import atomicfile
+
+    problems: list[str] = []
+    real_rename, opened = Path.rename, []
+    with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": home}):
+        cache = Path(home, "headron")
+        dest, first = cache / f"atlas-{version}", []
+
+        def urlopen(url: str, timeout: float | None = None) -> io.BytesIO:
+            if url.endswith(".tar.gz") and not first:  # a second run starts and ends while this one downloads
+                first.append(0)
+                first[0] = atlas_cli.fetch_atlas(version).stat().st_ino
+            opened.append(io.BytesIO(files[url]))
+            return contextlib.nullcontext(opened[-1])  # pyright: ignore[reportReturnType]
+
+        def rename(path: Path, target: Path) -> Path:
+            try:
+                with atomicfile.locked(cache / ".install.lock", timeout=0):
+                    problems.append(f"{path.name} moved with the cache unlocked")
+            except TimeoutError:
+                pass
+            return real_rename(path, target)
+
+        with mock.patch("urllib" + ".request.urlopen", urlopen), mock.patch.object(Path, "rename", rename):
+            atlas_cli.fetch_atlas(version)
+            if dest.stat().st_ino != first[0]:
+                problems.append("a second run replaced the tree the first one was already running from")
+            os.utime(dest / atlas_cli.MARKER, (0, 0))
+            atlas_cli.fetch_atlas(version)  # used again, so no longer the oldest
+            for age, name in enumerate(("atlas-1", "atlas-2", "atlas-3"), start=100):
+                (cache / name).mkdir()
+                (cache / name / atlas_cli.MARKER).write_text("planted\n")
+                os.utime(cache / name / atlas_cli.MARKER, (age, age))
+            (cache / "new").mkdir()
+            (cache / "new" / atlas_cli.MARKER).write_text("planted\n")
+            (cache / "atlas-4").mkdir()  # an interrupted unpack: no marker
+            (cache / "work").mkdir()
+            atlas_cli._publish(cache / "new", cache / "atlas-4", cache / "work", "4")
+        kept = sorted(p.parent.name for p in cache.glob(f"atlas-*/{atlas_cli.MARKER}"))
+        if kept != ["atlas-3", "atlas-4", dest.name]:
+            problems.append(f"pruning kept {kept}, not the three most recently used")
+        shutil.rmtree(dest)
+        opened.clear()
+        with mock.patch("urllib" + ".request.urlopen", urlopen), mock.patch.object(atlas_cli, "MAX_DOWNLOAD", 8):
+            try:
+                atlas_cli.fetch_atlas(version)
+                problems.append("an oversized answer was used")
+            except atlas_cli.FetchError as exc:
+                if "more than 8 bytes" not in str(exc) or any(stream.tell() > 9 for stream in opened):
+                    problems.append(f"an oversized answer was read past its limit: {exc}")
     return problems
 
 
@@ -140,12 +199,18 @@ def _lock_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes],
         (tree / "atlas.yaml").chmod(0o644)
         (tree / "atlas.yaml").write_text("version: edited\n")
 
+    def swap(tree: Path) -> None:
+        (tree / "atlas.yaml").rename(tree.parent / "elsewhere.yaml")
+        (tree / "atlas.yaml").symlink_to(tree.parent / "elsewhere.yaml")
+
     problems = []
     cases = {
         "an untouched tree": (lambda tree: None, "served"),
         "an edited file": (edit, "atlas.yaml changed after download"),
         "an added file": (lambda t: (t / "planted.py").write_text("x\n"), "planted.py changed after download"),
         "a removed file": (lambda t: (t / "VERSION").unlink(), "VERSION changed after download"),
+        "a file swapped for a link to equal bytes": (swap, "atlas.yaml changed after download"),
+        "a linked directory": (lambda t: (t / "planted").symlink_to(t.parent), "planted changed after download"),
         "a writable file": (
             lambda t: problems.extend(
                 f"{p.name} is writable" for p in t.rglob("*") if p.is_file() and p.stat().st_mode & stat.S_IWUSR
@@ -297,7 +362,8 @@ def run(module: ModuleType) -> None:
         (
             "a bare install fetches its own release, sha256-verified; a bad checksum, no network, another "
             "version, a misnamed or doubled digest, a climbing path and HEADRON_NO_FETCH each refuse; the tree is "
-            "read-only, keeps bytecode outside, and an edited, added or removed file refuses the next run",
+            "read-only, keeps bytecode outside, and an edited, added, removed or linked file refuses the next run; "
+            "a second run never replaces the first one's tree, and an oversized answer is cut at its limit",
             "an index install that runs an unverified, different-version or since-edited atlas, or none at all",
         )
     )
