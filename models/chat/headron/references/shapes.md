@@ -138,3 +138,5 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_count_check_masking_its_cause` (any): SUITE_ERRORS is non-empty when the count check fires
 - `an_unchecked_model_claim` (any): opening each cited function shows a body that does what the claim says is missing
 - `a_server_that_exits_before_its_handshake` (any): piping one initialize line into the launcher with the configured env exits non-zero and stderr names the missing root
+- `a_verifier_that_raises_instead_of_refusing` (any): the same key read by `.get` in one condition and by index in the next, on input nobody has validated yet
+- `a_conformance_suite_that_omits_a_rule` (any): delete one condition from the reference and the suite stays green

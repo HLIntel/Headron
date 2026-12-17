@@ -12,3 +12,4 @@ computation_id_unchecked	findings.append("receipt_id does not match the computat
 computation_verdict_unchecked	if verification["verdict"] != derived:	if False:
 computation_status_unchecked	if (receipt["status"] == "ok") != (derived == "PASS"):	if False:
 computation_rederive_skipped	findings.extend(_computation_verdict_findings(receipt))	pass
+missing_schema_raises	    schema = receipt.get("schema")\n    if receipt.get("kind") != COMPUTATION_KIND	    schema = receipt["schema"]\n    if receipt.get("kind") != COMPUTATION_KIND

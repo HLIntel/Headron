@@ -98,6 +98,31 @@ FULL = {
 }
 
 
+def _file(**fields: object) -> list[dict[str, object]]:
+    return [{"path": "a", **fields}]
+
+
+# (name, path, value, rebind): one field of the wrong type or range, resealed so that only its own rule refuses it.
+ILL_TYPED: list[tuple[str, tuple[str | int, ...], object, bool]] = [
+    ("input digest not a digest", ("input_digest",), "c" * 63, True),
+    ("policy digest not a digest", ("policy", "digest"), "b" * 63, True),
+    ("check id not a string", ("checks", 0, "id"), 7, True),
+    ("why not a string", ("checks", 0, "why"), 7, True),
+    ("short head commit", ("head_commit",), "d" * 12, False),
+    ("branch not a string", ("branch",), 7, False),
+    ("diff summary not a string", ("diff_summary",), None, False),
+    ("failure ids not an array", ("failure_ids",), {}, False),
+    ("files not an array", ("files_touched",), {}, False),
+    ("file not an object", ("files_touched",), [""], False),
+    ("empty file path", ("files_touched",), _file(path=""), False),
+    ("change class not a string", ("files_touched",), _file(change_class=7), False),
+    ("negative lines added", ("files_touched",), _file(lines_added=-1), False),
+    ("boolean lines added", ("files_touched",), _file(lines_added=True), False),
+    ("lines removed as a string", ("files_touched",), _file(lines_removed="1"), False),
+    ("negative lines removed", ("files_touched",), _file(lines_removed=-1), False),
+]
+
+
 def vectors() -> list[dict]:
     good = make()
     one = text(good)
@@ -162,6 +187,13 @@ def vectors() -> list[dict]:
         ("check judged by another policy", text(edit(put(("policy", "digest"), "f" * 64))), "evidence"),
         ("pass without base commit", text(edit(put(("base_commit",), None))), "unpinned"),
         ("pass without policy digest", text(make(policy={"source": "base", "digest": None})), "unpinned"),
+        *((name, text(edit(put(path, value), rebind=rebind)), "shape") for name, path, value, rebind in ILL_TYPED),
+        ("unknown schema over schema 1 checks", text(edit(put(("schema",), 3), base=make(schema=1))), "shape"),
+        ("boolean schema", text(edit(put(("schema",), True), base=make(schema=1))), "shape"),
+        ("check not an object", text(edit(put(("checks",), [["id", "state"]]))), "shape"),
+        ("checks not an array", text(edit(put(("checks",), {}), base=make(()))), "shape"),
+        ("policy not an object", text(edit(put(("policy",), ["source", "digest"]))), "shape"),
+        ("counts not an object", text(edit(put(("counts",), list(R.STATES)))), "shape"),
     ]
     return [{"name": name, "expect": expect, "text": body} for name, body, expect in cases]
 

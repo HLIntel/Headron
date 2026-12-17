@@ -3784,6 +3784,20 @@ agent_failure_modes:
     prevented_by: 'dispatching every agent through one wrapper that polls the agent''s session log for the cap event and ends the run with a distinct exit code the parent maps to the next ladder rung, never discarding the agent''s output'
     unenforceable: 'the dispatcher and the agent''s session log live in the operator''s agent harness, outside this tree'
     closed_by: 'a dispatch wrapper with a mutation-tested cap check (a fake agent that writes the real cap event then idles must end with the cap code within seconds) and a scan that refuses any second, unwrapped dispatch path'
+  a_verifier_that_raises_instead_of_refusing:
+    shape: 'a verifier reads one field with a safe lookup in its guard and with a bare index on the next line, so malformed input ends in an exception where the contract promises a list of findings'
+    looks_like: 'a traceback with exit 1. A caller that reads only the exit code sees a refusal, and one that reads the JSON error contract gets no JSON at all'
+    tell: 'the same key read by `.get` in one condition and by index in the next, on input nobody has validated yet'
+    prevented_by: 'bind the field once and branch on the binding; then drop every field and set every field to every JSON type, and assert an answer each time'
+    enforced_by: [receipt_conformance_test.test_no_input_raises]
+    sightings: 1
+  a_conformance_suite_that_omits_a_rule:
+    shape: 'the reference implementation enforces a rule no conformance case exercises, so a second implementation omits the rule, passes the whole suite and answers the same input differently'
+    looks_like: 'two verifiers, both conformant, one calling a receipt intact that the other refuses. Every published case agrees'
+    tell: 'delete one condition from the reference and the suite stays green. Measured before the repair, 59 of 100 such deletions went unnoticed'
+    prevented_by: 'sweep the reference: delete each condition in turn and require a case to notice, with the few rules another rule backs up named beside the reason'
+    enforced_by: [receipt_conformance_test.test_every_rule_has_a_case]
+    sightings: 1
 # WHAT COUNTS AS A SUCCESS (3.45.0). A success is a MOVE worth repeating, never a record that something was
 # built: "shipped X", "fixed Y" and "merged Z" are accomplishments and are refused. Each success declares
 # which kinds of benefit it carries, and each kind is checked, not claimed (knowledge.success_kind_errors).

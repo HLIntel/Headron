@@ -75,7 +75,7 @@ def _resealed(receipt: ModuleType, body: dict) -> bytes:
     return json.dumps({"receipt_id": receipt.digest(body), **body}).encode()
 
 
-_VECTOR_PIN = "af9cebf31dfddd96"
+_VECTOR_PIN = "bbc3246cea491224"
 _SPEC_OBJECTS = {"receipt": None, "policy": "policy", "check": "check", "counts": "counts", "file": "file_touched"}
 
 
