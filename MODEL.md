@@ -44,7 +44,7 @@ Each runtime's route and adapter are in the generated roster above; what each lo
 ## Context economy & memory hygiene
 
 - **Source of Truth:** Active workspace files (`atlas.yaml`, `server.json`, `integrations/MCP-PROFILES.md`, `MODEL.md`) and live git state (`git status`, `git log -n 5`).
-- **Purge Stale History:** Ignore prior chat summaries, legacy `TheaSoftware` naming, old contract versions, cached assumptions.
+- **Purge Stale History:** Ignore prior chat summaries, old contract versions, cached assumptions.
 - **Cold-Start Verification:** Inspect actual file tree and current schema definitions before generating code/docs.
 - **Output Format:** Caveman density. Imperative steps, exact paths, zero padding, mandatory verification criteria per step.
 - Load one pack's docs and boundary docs only when crossing. Prefer symbols, tests, schemas and manifests over whole dumps; reuse tool output. Never compress away an invariant.
