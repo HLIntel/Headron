@@ -953,3 +953,17 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: Connection closed on every reconnect, with no reason in the client
 - tell: piping one initialize line into the launcher with the configured env exits non-zero and stderr names the missing root
 - do instead: on a root it cannot serve, answer initialize with a JSON-RPC error carrying the hint, then exit
+
+## a_verifier_that_raises_instead_of_refusing
+
+- shape: a verifier reads one field with a safe lookup in its guard and with a bare index on the next line, so malformed input ends in an exception where the contract promises a list of findings
+- looks like: a traceback with exit 1. A caller that reads only the exit code sees a refusal, and one that reads the JSON error contract gets no JSON at all
+- tell: the same key read by `.get` in one condition and by index in the next, on input nobody has validated yet
+- do instead: bind the field once and branch on the binding; then drop every field and set every field to every JSON type, and assert an answer each time
+
+## a_conformance_suite_that_omits_a_rule
+
+- shape: the reference implementation enforces a rule no conformance case exercises, so a second implementation omits the rule, passes the whole suite and answers the same input differently
+- looks like: two verifiers, both conformant, one calling a receipt intact that the other refuses. Every published case agrees
+- tell: delete one condition from the reference and the suite stays green. Measured before the repair, 59 of 100 such deletions went unnoticed
+- do instead: sweep the reference: delete each condition in turn and require a case to notice, with the few rules another rule backs up named beside the reason

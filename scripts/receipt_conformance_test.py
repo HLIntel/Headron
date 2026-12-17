@@ -2,20 +2,22 @@
 """Receipt conformance: the reference verifier answers every conformance vector and every computation case.
 
 proves: `receipt.verify_bytes` gives each vector of receiptvectors.py its labelled answer, and refuses a computation
-  receipt whose verification verdict or status the checks contradict, without raising on any input. It imports only
-  receipt and receiptvectors, so the mutation runner can run it against a weakened copy
-  (receipt_conformance_mutants.tsv).
+  receipt whose verification verdict or status the checks contradict, without raising on any input. Deleting any rule
+  of the verifier fails some case, except the few BACKSTOPPED names. It imports only receipt and receiptvectors, so
+  the mutation runner can run it against a weakened copy (receipt_conformance_mutants.tsv).
 does_not_prove: that another implementation agrees; run it against `python scripts/receiptvectors.py` for that.
 """
 
 from __future__ import annotations
 
+import ast
 import io
 import json
 from collections.abc import Callable
 from contextlib import redirect_stdout, suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import ModuleType
 
 import receipt
 import receiptvectors
@@ -69,9 +71,12 @@ def _legacy() -> dict:
 
 
 def computation_cases() -> list[tuple[str, bytes, str]]:
-    """(name, bytes, expected): "" for intact, else a phrase some finding must contain."""
+    """(name, bytes, expected): "" for intact, else a phrase some finding must contain, short enough that a second
+    implementation's own wording carries it."""
     ok, legacy = _computation(), _legacy()
     failed = {"verdict": "FAIL", "checks": [{"id": "finance.variance.c0", "state": "FAIL"}]}
+    passed = ok["verification"]
+    invented = [*passed["checks"], {"id": "x", "state": "OK"}]
     overflow = receipt.canonical({**legacy, "verification": {**legacy["verification"], "tolerance": "BIG"}})
     return [
         ("v2 ok", receipt.canonical(ok), ""),
@@ -86,7 +91,104 @@ def computation_cases() -> list[tuple[str, bytes, str]]:
         ("status the verdict contradicts", _sealed({**ok, "verification": failed}), "contradicts the checks"),
         ("number too large for a float", overflow.replace(b'"BIG"', b"1e999"), "non-finite"),
         ("not a number", overflow.replace(b'"BIG"', b"NaN"), "non-finite"),
+        ("no schema", _sealed({k: v for k, v in ok.items() if k != "schema"}), "schema or kind is invalid"),
+        ("boolean schema", _sealed({**legacy, "schema": True}), "schema or kind is invalid"),
+        ("unknown schema", _sealed({**ok, "schema": 3}), "schema or kind is invalid"),
+        ("v2 unlisted field", _sealed({**ok, "note": "x"}), "field"),
+        ("v1 claims provenance", _sealed({**legacy, "provenance": "fresh"}), "field"),
+        ("invented provenance", _sealed({**ok, "provenance": "maybe"}), "provenance is invalid"),
+        ("input digest not a digest", _sealed({**ok, "input_digest": "c" * 63}), "input_digest"),
+        ("output digest not a digest", _sealed({**ok, "output_digest": "c" * 63}), "output_digest must be"),
+        ("ok without an output", _sealed({**ok, "output_digest": None}), "output_digest is null"),
+        ("program not a string", _sealed({**ok, "program": 7}), "program"),
+        ("blank program", _sealed({**ok, "program": " "}), "program"),
+        ("version not a string", _sealed({**ok, "version": 7}), "version"),
+        ("blank version", _sealed({**ok, "version": " "}), "version"),
+        ("invented status", _sealed({**legacy, "status": "done"}), "status"),
+        ("v1 verification not an object", _sealed({**legacy, "verification": []}), "verification must be"),
+        ("evidence refs not an array", _sealed({**ok, "evidence_refs": {}}), "evidence_refs must be"),
+        ("evidence ref not a string", _sealed({**ok, "evidence_refs": [1]}), "evidence_refs must be"),
+        ("unlisted verification field", _sealed({**ok, "verification": {**passed, "x": 1}}), "fields are invalid"),
+        ("no checks", _sealed({**ok, "verification": {**passed, "checks": []}}), "not a non-empty array"),
+        ("checks not an array", _sealed({**ok, "verification": {**passed, "checks": {"a": 1}}}), "not a non-empty"),
+        ("oversize", receipt.canonical(ok) + b" " * receipt.MAX_RECEIPT_BYTES, "exceeds"),
+        ("invented state", _sealed({**ok, "verification": {**passed, "checks": invented}}), "state"),
     ]
+
+
+VERIFIER = {"verify_bytes", "verify_computation_receipt", "_computation_verdict_findings"}
+
+# Rules whose removal changes the wording of a refusal and never the answer: each names what still refuses.
+BACKSTOPPED = {
+    "not _is_sha_hex(receipt['receipt_id'], 64)": "the recomputed digest",
+    "set(counts) != set(STATES)": "the recomputed counts",
+    "receipt['verdict'] not in STATES": "the recomputed verdict",
+    "receipt.get('kind') != COMPUTATION_KIND": "verify_bytes dispatches on kind",
+}
+
+
+def _answers(module: ModuleType) -> bool:
+    """Whether a verifier answers every vector and every computation case as labelled."""
+    if misanswered(module.verify_bytes):
+        return False
+    for _, data, phrase in computation_cases():
+        try:
+            found = module.verify_bytes(data)
+        except Exception:  # noqa: BLE001 - a verifier that raises gave no answer
+            return False
+        if bool(found) != bool(phrase) or (phrase and not any(phrase in f for f in found)):
+            return False
+    return True
+
+
+def undefended_rules(source: str) -> set[str]:
+    """Each `if` of the verifier, and each side of its `or`, that can be deleted with every answer unchanged."""
+    from atlascore import walked  # noqa: PLC0415 - kept out of a standalone run, which the mutation runner makes
+
+    tree, undefended = ast.parse(source), set()
+    owners = [n for n in tree.body if isinstance(n, ast.FunctionDef) and (n.name in VERIFIER or "_error" in n.name)]
+    for branch in [n for owner in owners for n in walked(owner) if isinstance(n, ast.If)]:
+        rule = branch.test
+        sides = rule.values if isinstance(rule, ast.BoolOp) and isinstance(rule.op, ast.Or) else []
+        for side in (None, *range(len(sides))):
+            deleted = rule if side is None else sides[side]
+            if side is None:
+                branch.test = ast.Constant(False)
+            else:
+                sides[side] = ast.Constant(False)
+            weakened = ModuleType(receipt.__name__)
+            weakened.__file__ = receipt.__file__
+            exec(compile(ast.fix_missing_locations(tree), "receipt.py", "exec"), weakened.__dict__)  # noqa: S102
+            if _answers(weakened):
+                undefended.add(ast.unparse(deleted))
+            if side is None:
+                branch.test = rule
+            else:
+                sides[side] = deleted
+    return undefended
+
+
+def test_every_rule_has_a_case() -> None:
+    """A rule no case covers is one a second implementation can omit and still conform (the hosted verifier did)."""
+    source = Path(receipt.__file__).read_text(encoding="utf-8")
+    assert undefended_rules(source) == set(BACKSTOPPED), undefended_rules(source) ^ set(BACKSTOPPED)
+    anchor = '    if receipt["verdict"] not in STATES:\n'
+    planted = source.replace(anchor, '    if receipt.get("repo") == "planted":\n        return "planted"\n' + anchor)
+    assert undefended_rules(planted) - set(BACKSTOPPED) == {"receipt.get('repo') == 'planted'"}, "missed a planted rule"
+
+
+def test_no_input_raises() -> None:
+    """Every field dropped, and every field set to every JSON type: an answer each time, never an exception."""
+    values = (None, True, -1, 1.5, "", "x", [], [[]], ["id", "state"], {}, {"a": []})
+    inputs = [b"[" * 200_000]
+    for base in (_computation(), _legacy(), receiptvectors.make(), receiptvectors.make(schema=1)):
+        inputs += [_sealed({k: v for k, v in base.items() if k != gone}) for gone in base]
+        inputs += [_sealed({**base, field: value}) for field in base for value in values]
+    for data in inputs:
+        try:
+            receipt.verify_bytes(data)
+        except Exception as error:
+            raise AssertionError(f"raised {type(error).__name__}: {error} on {data[:120]!r}") from error
 
 
 def test_compact_receipt_fits_reader_limit() -> None:
@@ -178,6 +280,7 @@ def main() -> int:
     for case in (
         test_every_vector_answers_as_labelled,
         test_every_computation_case_answers_as_expected,
+        test_no_input_raises,
         test_compact_receipt_fits_reader_limit,
         test_features_cli,
     ):
@@ -195,6 +298,7 @@ def run_cases() -> None:
     row of receipt_conformance_mutants.tsv. It adds no CASES row, so the shard pins in testgroups.py do not move."""
     if main():
         raise SystemExit("FAIL receipt conformance")
+    test_every_rule_has_a_case()
     import mutants_test  # noqa: PLC0415 - kept out of a standalone run, which the mutation runner makes
 
     mutants_test.run_cases()

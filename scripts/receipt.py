@@ -171,13 +171,11 @@ def _check_error(check: object, keys: frozenset[str]) -> str | None:
 
 def _shape_error(receipt: dict) -> str | None:
     """Check schema 1 or 2 with the standard library, including nested fields. Schema 2 adds one required field
-    per check, `evidence_digest`; schema 1 has none."""
+    per check, `evidence_digest`; schema 1 has none. `verify_bytes` settled kind, schema and missing fields."""
     keys = set(receipt)
     schema = receipt.get("schema")
-    if not {*REQUIRED, "schema", "kind"} <= keys or not keys <= ALLOWED:
+    if not keys <= ALLOWED:
         return f"receipt fields do not match schema {schema}"
-    if isinstance(schema, bool) or schema not in RECEIPT_SCHEMAS or receipt["kind"] != KIND:
-        return "receipt schema or kind is invalid"
     check_keys = CHECK_KEYS_V2 if schema == 2 else CHECK_KEYS
     if not _is_sha_hex(receipt["receipt_id"], 64) or not _is_sha_hex(receipt["input_digest"], 64):
         return "receipt_id or input_digest is not a sha256 digest"
@@ -424,14 +422,15 @@ COMPUTATION_REQUIRED = (
 
 
 def _computation_shape_error(receipt: dict) -> str | None:
-    if receipt.get("kind") != COMPUTATION_KIND or isinstance(receipt.get("schema"), bool):
+    schema = receipt.get("schema")
+    if receipt.get("kind") != COMPUTATION_KIND or isinstance(schema, bool):
         return "computation receipt schema or kind is invalid"
-    if receipt["schema"] == COMPUTATION_SCHEMA:
+    if schema == COMPUTATION_SCHEMA:
         if set(receipt) != {*COMPUTATION_REQUIRED, "provenance"}:
             return "computation receipt fields do not match schema 2"
         if receipt["provenance"] not in PROVENANCE:
             return "computation receipt provenance is invalid: it must say fresh or reused"
-    elif receipt["schema"] == 1:
+    elif schema == 1:
         # A v1 computation receipt predates provenance: it verifies, and it cannot claim either way.
         if set(receipt) != set(COMPUTATION_REQUIRED):
             return "computation receipt fields do not match schema 1"
