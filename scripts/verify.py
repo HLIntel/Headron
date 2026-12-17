@@ -811,7 +811,7 @@ def main(argv: list[str]) -> int:
     except ValueError as error:
         print(f"verify: invalid done_set dependency graph: {error}")
         return 1
-    tree = input_digest()
+    tree = input_digest(tree_root)  # the graded tree, which is not this file's when a trusted verifier judges a head
     saved = {} if "--fresh" in argv else reuse_evidence(gates, tree)
     keys = [gate_key(g) for g in gates]
     reused = {

@@ -99,9 +99,9 @@ Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Cod
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟283 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟284 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟325 ⠿3 │ → headron check
+○ . │ ⠟326 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -126,7 +126,7 @@ These records include past failures and incomplete runs. They measure neither cu
 
 | Controlled experiments | Results within the tested scope |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **980** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **990** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |

@@ -367,7 +367,7 @@ instrument_roster:
     shardtree.py: 'one throwaway worktree per mutating shard, so verify runs a sharded gate''s shards at once; timeout_test.py shard_case plants each failure'
     localtools.py: 'a project-local tool found first, a tracked directory never trusted; localtools_test.py plants each'
     localtools_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
-    githubjob.py: 'the GitHub App''s job and check-run shapes, as types; githubapp_test.py builds each one'
+    githubjob.py: 'the GitHub App''s job and check-run shapes and its durable queue on disk; proven by githubjob_test.py, which githubapp_test.py runs'
     githubreceipt.py: 'receipt verification and pull request comment rendering for the GitHub App; githubapp_test.py tests each case'
     gitobject.py: 'Git object identity in-process, the one owner of an object id''s shape; gitobject_test.py compares every name with real git, in both formats'
     gitobject_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
@@ -499,8 +499,9 @@ instrument_roster:
     verifyrun_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     runtime.py: 'agent/runtime attribution every verification and field event records; imported by agentrun, verify, agents and knowledge — not a gate of its own'
     runtime_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
-    githubapp.py: 'the GitHub App, one module: the verdict (verify over a PR base, conclusion mapping), RS256 app JWT, signed webhook, durable (repo, sha) queue, runner posting the check run with batched annotations, refusal/override timeline; a host serves it, proven by githubapp_test.py'
+    githubapp.py: 'the GitHub App: the verdict (the trusted branch''s verify over a PR base, conclusion mapping), RS256 app JWT, signed webhook, runner posting the check run with batched annotations, refusal/override timeline; a host serves it, proven by githubapp_test.py'
     githubapp_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    githubjob_test.py: 'the GitHub App queue cases; githubapp_test.py runs them'
     exrun_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     crosscache.py: 'cross-session execution cache and task DAG incremental recomputation; its proof is crosscache_test.py'
     crosscache_test.py: 'a case module that verifies cross-session caching and task DAG invalidation'
@@ -3125,17 +3126,19 @@ agent_failure_modes:
     prevented_by: a mutant counts as killed only by the NAMED assertion written for it, beside a
       control run that must pass, with the import checked in the SAME process as the suite
   a_check_edited_by_the_diff_it_checks:
-    enforced_by: [weakening.findings, weakening_test.run]
+    enforced_by: [weakening.findings, weakening_test.run, githubapp_test.trusted_verifier_case]
     shape: one diff drops an enforced_by reference, deletes the test that plants the defect or lowers the case
       pin, and every gate passes, because every gate ran from the commit it was judging
     looks_like: a green land. Agents in published benchmarks edit the evaluator, delete failing tests and remove
       the defence a test failed on (RewardHackingAgents, ImpossibleBench, SpecGuard); a gate the change can edit
-      is read as a suggestion
+      is read as a suggestion. The GitHub App ran the head's own verify.py with the head's own gate list, and
+      a head that deleted atlas.yaml ended neutral, which GitHub's branch protection counts as passing
     tell: an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
-    sightings: 1
+    sightings: 2
     prevented_by: the CI step runs the BASE's scripts/weakening.py, which parses both commits as data and refuses
       a removed enforcer or row, a lowered pin, a deleted test, hook or workflow, or a removed CI step, unless a
-      Weakens trailer naming the finding with a reason declares it. The head's copy runs only when the base has none
+      Weakens trailer naming the finding with a reason declares it. The head's copy runs only when the base has none.
+      The App takes verify.py, the gate list and what kind of repository this is from the default branch
     closed_by: still open where the judge runs from the head. The step is declared in the head's cipipeline.py, so
       a diff that deletes it is named (step/<name>) only by a run from outside the diff, a pull_request_target
       workflow or a land script the repository does not hold; a privileged trigger this repository refuses without
@@ -3830,6 +3833,18 @@ not_a_success: [added, built, created, fixed, implemented, merged, landed, shipp
 # that prove it, so failure -> move -> guard is one graph: `headron failures --for` prints the move beside the
 # shape, and `successes_answer_recurring_failures` refuses a failure seen twice with no move.
 agent_success_patterns:
+  take_the_judge_from_the_trusted_commit:
+    move: 'read the checking script, its gate list and what kind of repository this is from the commit the change
+      lands on, run that copy over the change, and answer FAIL, never neutral, when the change alters which judge applies'
+    when: 'any check that runs over a change able to edit the check: a CI step, an App, a land script'
+    verification: 'githubapp_test.trusted_verifier_case: a head that rewrites verify.py or atlas.yaml is judged by
+      the trusted copy, one that deletes either is refused, and the old head-judges-itself shape is planted and caught'
+    evidence: 'the GitHub App ran the head''s own verify.py; weakening.py had already been moved to the base''s copy
+      for the same reason, and the App had not followed'
+    pairs: [a_check_edited_by_the_diff_it_checks]
+    proven_by: [githubapp.run_verify, githubapp_test.trusted_verifier_case]
+    kinds: [reusable, ai_beneficial]
+    reused: 1
   return_the_reasons_with_the_rows:
     move: 'give a table one reader that returns the rows it can use AND the reason for each it cannot; the
       check reports the reasons and the run-time caller refuses on them, so neither answers from what survived'

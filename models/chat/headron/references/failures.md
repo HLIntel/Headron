@@ -282,6 +282,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: every mutant is scored killed, or every one survived, though no test actually executed
 - do instead: a mutant counts as killed only by the NAMED assertion written for it, beside a control run that must pass, with the import checked in the SAME process as the suite
 
+## a_check_edited_by_the_diff_it_checks
+
+- shape: one diff drops an enforced_by reference, deletes the test that plants the defect or lowers the case pin, and every gate passes, because every gate ran from the commit it was judging
+- looks like: a green land. Agents in published benchmarks edit the evaluator, delete failing tests and remove the defence a test failed on (RewardHackingAgents, ImpossibleBench, SpecGuard); a gate the change can edit is read as a suggestion. The GitHub App ran the head's own verify.py with the head's own gate list, and a head that deleted atlas.yaml ended neutral, which GitHub's branch protection counts as passing
+- tell: an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
+- do instead: the CI step runs the BASE's scripts/weakening.py, which parses both commits as data and refuses a removed enforcer or row, a lowered pin, a deleted test, hook or workflow, or a removed CI step, unless a Weakens trailer naming the finding with a reason declares it. The head's copy runs only when the base has none. The App takes verify.py, the gate list and what kind of repository this is from the default branch
+
 ## a_lane_on_a_replaced_history
 
 - shape: a branch forked from a history the base later replaced; it shows as conflicted ("dirty") forever, cannot merge, and its real change is stranded — then closed, because a stuck pull request looks finished
@@ -582,13 +589,6 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a script that printed ok. Three failure-mode entries were each anchored on the previous; the first was erased by a concurrent restore, so the second's insert did nothing, removing the third's anchor. Three records lost, zero errors, found only by listing the keys
 - tell: the edit script printed ok and `git diff` does not show the insert
 - do instead: safeedit.replace_once (refuses 0 or 2+ matches), write_verified (every write read back), anchoring on a COMMITTED key and never on a sibling written in the same batch, and verifying each record by parsing the file after the write rather than by the script's exit
-
-## a_check_edited_by_the_diff_it_checks
-
-- shape: one diff drops an enforced_by reference, deletes the test that plants the defect or lowers the case pin, and every gate passes, because every gate ran from the commit it was judging
-- looks like: a green land. Agents in published benchmarks edit the evaluator, delete failing tests and remove the defence a test failed on (RewardHackingAgents, ImpossibleBench, SpecGuard); a gate the change can edit is read as a suggestion
-- tell: an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
-- do instead: the CI step runs the BASE's scripts/weakening.py, which parses both commits as data and refuses a removed enforcer or row, a lowered pin, a deleted test, hook or workflow, or a removed CI step, unless a Weakens trailer naming the finding with a reason declares it. The head's copy runs only when the base has none
 
 ## a_pull_that_leaves_a_half_merge
 

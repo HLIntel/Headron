@@ -53,26 +53,37 @@ harvested from the App's first, out-of-repository webhook and keep its wire beha
 
 ### Sequence
 
-1. **Delivery.** A `pull_request` `opened`/`synchronize`/`reopened`, a `check_suite` `requested`/
-   `rerequested`, or a `check_run` `rerequested` on `Headron verify` arrives. An unsigned, wrongly signed,
-   or secret-less delivery is `401` before the body is parsed (`X-Hub-Signature-256`, HMAC-SHA256,
-   `hmac.compare_digest`).
+1. **Delivery.** A `pull_request` `opened`/`synchronize`/`reopened`, or `edited` when its base moved, a
+   `check_suite` `requested`/`rerequested`, or a `check_run` `rerequested` on `Headron verify` arrives. An
+   unsigned, wrongly signed, or secret-less delivery is `401` before the body is parsed
+   (`X-Hub-Signature-256`, HMAC-SHA256, `hmac.compare_digest`).
 2. **Queue.** The job `{repo, clone_url, head_sha, base_sha, pr, installation_id, owner}` goes to
-   `pending/`, keyed by (repo, head SHA): the pull request and its check suite for the same push, or a
-   redelivery, verify once (`200`, not `202`). A rerequest re-queues a finished head. `installation` and
+   `pending/`, keyed by (repo, head SHA, base SHA): the pull request and its check suite for the same push,
+   or a redelivery, verify once (`200`, not `202`), and a pull request moved to another base verifies again.
+   A rerequest re-queues a finished head. A queue that stays locked answers `503`. `installation` and
    `installation_repositories` append to `installations.jsonl`.
-3. **Claim.** The worker moves the job to `running/` by atomic rename; a worker that dies leaves it to
-   lease recovery, and three failures end it NOT RUN.
+3. **Claim.** Under one lock the worker stamps the newest ready job with its own token and moves it to
+   `running/` by atomic rename. Older waiting jobs of the same pull request end NOT RUN, and one for this
+   same commit hands over its check run, so a late neutral never covers the newer verdict; no other job is
+   touched. A worker that dies leaves its job to lease recovery, three failures end it NOT RUN, and a worker
+   past its lease posts nothing. An unreadable record moves to `bad/` and the queue goes on.
 4. **Token.** App JWT (RS256 by `openssl`, `iat` -60 s, `exp` +540 s, `iss` = App id) →
    `POST /app/installations/{id}/access_tokens`, for the installation that sent the event.
 5. **Check run starts.** `POST /repos/{repo}/check-runs` `{name: "Headron verify", head_sha, status: in_progress}`.
 6. **Allowlist.** Verify runs the graded repository's own gates, so a head is code this host executes:
    only when the repository's owner AND the head's owner are in `HEADRON_APP_RUN_OWNERS`. A fork's PR or
-   an unlisted installation gets a neutral NOT RUN that says why — never a silent skip, never green.
-7. **Verify.** Full-history fetch of head and base (a shallow one fails the contract gate; the token
-   reaches git as an http header through env — never argv, never `.git/config`), detach at head,
-   `build_report(base, head, tree)`: `scripts/verify.py --json --changed` with `HEADRON_BASE`, the CLI's own
-   path. No base (a push with no PR) is a full verify. A head with no `atlas.yaml` is NOT RUN.
+   an unlisted installation gets a neutral NOT RUN that says why, never a silent skip. Neutral is not a block:
+   GitHub's branch protection counts a neutral required check as passing, so such a head needs a reviewer.
+7. **Verify.** Full-history fetch of head, base and the default branch (a shallow one fails the contract
+   gate; the token reaches git as an http header through env — never argv, never `.git/config`), detach at
+   head, install the head's hash lock into an environment of this job's own, then
+   `build_report(base, head, tree)`: `scripts/verify.py --json --fresh --base <sha>`. An atlas head is judged
+   by the DEFAULT BRANCH's `verify.py` and gate list, so a pull request cannot pass by editing either. A
+   repository whose default branch carries no verifier is a consumer, judged by the installed one.
+   `atlas.yaml` and `scripts/verify.py` together say which of the two it is, so a head that adds or deletes
+   one and changes that answer is a FAIL; land it by hand. The gate scripts, the hash lock and a consumer's
+   `.atlas.yaml` are still read from the head, so a diff to one needs a reviewer. A repository that never had
+   `atlas.yaml` is NOT RUN.
 8. **Check run completes.** A fresh token (a long suite outlives the first one's hour). Each FAIL /
    NOT RUN gate on a changed file becomes an annotation, sent in batches of 50 (GitHub's cap; later
    PATCHes append); the last PATCH carries `status: completed` and `conclusion`: `success` only when
