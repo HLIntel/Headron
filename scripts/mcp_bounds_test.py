@@ -12,9 +12,11 @@ import io
 import json
 import os
 import select
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
@@ -64,20 +66,41 @@ mcp.__file__ = path
 exec(compile(source.replace(old, new) if old else source, path, "exec"), mcp.__dict__)
 mcp.TIMEOUT = 30 if mode == "terminated" else 1
 
+go = os.dup(0)  # the harness closes its end once every process has reported in
+
 def hold(name):  # a process that holds its FIFO open for as long as it lives
-    return ["/bin/sh", "-c", 'exec 3>"$0"; echo up >&3; exec sleep 8', os.path.join(home, name)]
+    return ["/bin/sh", "-c", 'exec 3>"$0"; echo $$ >&3; exec sleep 180', os.path.join(home, name)]
+
+def up(name):  # this process holds its FIFO the same way
+    os.write(os.open(os.path.join(home, name), os.O_WRONLY), b"%d" % os.getpid())
 
 def closed(argv):
     os.close(1)
     os.close(2)
+    up("child")
+    os.read(go, 1)
     time.sleep(8)
 
-def tree(argv):
+def tree(argv, wait=subprocess.Popen.wait):
+    def waiting(process, timeout=None):  # the runner is inside the try that stops its gate
+        subprocess.Popen.wait = wait
+        up("child")
+        return wait(process, timeout)
+
     subprocess.Popen(hold("group"))
-    gaterunner.run(hold("session"), timeout=30)
+    subprocess.Popen.wait = waiting
+    gaterunner.run(hold("session"), timeout=180)
+
+def read_both(reads, deadline, real=mcp._read_both):  # inside the guard: what is left of the deadline waits for the go
+    global began
+    left = max(1, deadline - time.monotonic())
+    up("server")
+    os.read(go, 1)
+    began = time.monotonic()
+    return real(reads, began + left)
 
 atlas.main = closed if mode == "closed" else tree
-began = time.monotonic()
+mcp._read_both = read_both
 try:
     mcp._forked([mode])
 except subprocess.TimeoutExpired:
@@ -86,26 +109,43 @@ except subprocess.TimeoutExpired:
 
 
 def _stop_answers(mode: str, old: str = "", new: str = "") -> dict[str, str]:
-    """One probe of how a forked call ends: what it answered, and which of its descendants outlived it."""
-    names = () if mode == "closed" else ("group", "session")
+    """One probe of how a forked call ends: what it answered, and which of its processes outlived it.
+
+    Its one second starts only once every process is up. Counted from the fork, a loaded runner spent it on
+    starting them, and the case failed on a server that was right.
+    """
+    names = ("server", "child") if mode == "closed" else ("server", "child", "group", "session")
     with tempfile.TemporaryDirectory() as home:
         held = {}
         for name in names:
             os.mkfifo(Path(home) / name)
             held[name] = os.open(Path(home) / name, os.O_RDONLY | os.O_NONBLOCK)
         probe = subprocess.Popen(  # noqa: S603
-            [sys.executable, "-c", _STOP_PROBE, str(SCRIPTS), home, mode, old, new], stdout=subprocess.PIPE, text=True
+            [sys.executable, "-c", _STOP_PROBE, str(SCRIPTS), home, mode, old, new],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
         )
         try:
             # The reader of a FIFO sees data while a holder lives, then EOF once the last one is gone. A zombie holds nothing.
-            started = [bool(select.select([fd], [], [], 30)[0]) and os.read(fd, 16) == b"up\n" for fd in held.values()]
+            limit = time.monotonic() + 120  # a ceiling under the holders' own life, never a wait
+            pids = {}
+            for name, fd in held.items():
+                ready = select.select([fd], [], [], max(0, limit - time.monotonic()))[0]
+                pids[name] = int(os.read(fd, 16) or 0) if ready else 0
             if mode == "terminated":
                 probe.terminate()
-            said = probe.communicate(timeout=60)[0].strip()
-            answers = {"said": said, "started": str(all(started))}
+            try:
+                said = probe.communicate(timeout=60)[0].strip()
+            except subprocess.TimeoutExpired:
+                probe.kill()
+                said = "hung"
+            answers = {"said": said, "started": str(all(pids.values()))}
             for name, fd in held.items():
                 ended = select.select([fd], [], [], 3)[0] and os.read(fd, 16) == b""
                 answers[name] = "ended" if ended else "survived"
+                if pids[name] and not ended:  # its FIFO is still open, so the pid is still its own
+                    os.kill(pids[name], signal.SIGKILL)
         finally:
             probe.kill()
             probe.wait()
@@ -116,9 +156,9 @@ def _stop_answers(mode: str, old: str = "", new: str = "") -> dict[str, str]:
 
 def mcp_fork_stop_case() -> None:
     """A forked call ends by its deadline and takes its descendants with it, whichever way it ends."""
-    gone = {"started": "True", "group": "ended", "session": "ended"}
+    gone = {"started": "True", "server": "ended", "child": "ended", "group": "ended", "session": "ended"}
     want = {
-        "closed": {"said": "expired in time", "started": "True"},
+        "closed": {"said": "expired in time", "started": "True", "server": "ended", "child": "ended"},
         "tree": {"said": "expired in time"} | gone,
         "terminated": {"said": ""} | gone,
     }
@@ -131,7 +171,7 @@ def mcp_fork_stop_case() -> None:
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:  # each probe is its own process, mostly asleep
         got = dict(zip(want, pool.map(_stop_answers, want), strict=True))
         if got != want:
-            raise SystemExit(f"FAIL headron-mcp fork stop: wanted {want}, got {got}")
+            raise SystemExit(f"FAIL headron-mcp fork stop: got {got}, wanted {want}")
         for (mode, old, new), answers in zip(planted, pool.map(lambda p: _stop_answers(*p), planted), strict=True):
             if answers == want[mode]:
                 raise SystemExit(f"FAIL the fork stop probe did not notice '{new}' planted for '{old}'")
