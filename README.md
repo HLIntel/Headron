@@ -18,7 +18,7 @@
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-**34,602** recorded checks · **64** verification gates · **40** languages
+**36,334** recorded checks · **64** verification gates · **40** languages
 
 [Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)
 
@@ -117,10 +117,10 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 <!-- prettier-ignore -->
 | Field evidence | Owner-operated history |
 | :--- | :--- |
-| Recorded checks | **34,602** · 21,121 PASS, 1,464 REUSED, 1,933 FAIL, 10,084 NOT RUN |
-| Verification runs | **1,691** · 413 clean, 965 failed, 313 incomplete |
-| Coverage | 313 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
-| Operations | **797** recorded landings · **1,246** refusals |
+| Recorded checks | **36,334** · 22,645 PASS, 1,506 REUSED, 1,954 FAIL, 10,229 NOT RUN |
+| Verification runs | **1,766** · 463 clean, 982 failed, 321 incomplete |
+| Coverage | 321 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
+| Operations | **860** recorded landings · **1,256** refusals |
 
 These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
 
