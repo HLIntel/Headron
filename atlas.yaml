@@ -3806,6 +3806,15 @@ agent_failure_modes:
     prevented_by: 'walk the table in one loop that stops at a named terminal state, and halt on no answer or on a state already visited'
     enforced_by: [pipeline_test.test_a_table_it_cannot_follow_halts]
     sightings: 1
+  a_real_first_frame_fault_filed_as_a_flake:
+    shape: 'a page is wrong only until its script settles it, so a test that measures early fails and the rerun, which measures later, passes; the pass is read as the verdict and the fault ships'
+    looks_like: a browser test that fails once under load and passes on the rerun with no edit between them
+    tell: 'the failed value is an exact size the page really holds before its script runs (44 px, then 0), not a timeout or a missing element'
+    prevented_by: 'before rerunning, explain the failed value: put the page back in its first-frame state and measure it there; a rerun settles only a failure whose cause was outside the page'
+    unenforceable: 'the page and its test live in a consuming repository, and nothing here sees that a run was repeated'
+    closed_by: 'a test in that repository that plants the first-frame state and fails without the fix, as the workspace first-run case does'
+    intake: 3.68.0
+    sightings: 1
 # WHAT COUNTS AS A SUCCESS (3.45.0). A success is a MOVE worth repeating, never a record that something was
 # built: "shipped X", "fixed Y" and "merged Z" are accomplishments and are refused. Each success declares
 # which kinds of benefit it carries, and each kind is checked, not claimed (knowledge.success_kind_errors).
