@@ -43,13 +43,16 @@ code 2 until checks run. Run the checks in the CLI to produce verification evide
 ```bash
 # Claude Code
 claude mcp add headron -- uvx headron-software
-# Gemini CLI (reads gemini-extension.json; needs the installed CLI below)
+# Gemini CLI: the local server through uvx, and the hosted endpoint
 gemini extensions install https://github.com/HLIntel/Headron
+# Codex: the plugin, with its skills and both servers
+codex plugin marketplace add HLIntel/Headron && codex plugin add headron@headron
 ```
 
 Claude Code plugin, with the `headron` skill and advisory hooks besides the MCP tools:
 `/plugin marketplace add HLIntel/Headron`, then `/plugin install headron@headron`.
-Windsurf, Cline, Zed and Claude Desktop take the JSON above.
+Windsurf, Cline, Junie and Claude Desktop take the JSON above. Zed takes the same entry under
+`"context_servers"`.
 
 The read-only tools:
 
@@ -66,6 +69,51 @@ discover the current catalog. Public documentation and Headronist design guidanc
 are available there. Follow the endpoint's authorization instructions for protected
 operations. In a workbench, keep design findings alongside the software verification
 receipt so a reviewer can see which checks ran and what each result covers.
+
+<a href="https://vscode.dev/redirect/mcp/install?name=headron-hosted&amp;config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fheadron.tech%2Fmcp%22%7D"><img src="https://img.shields.io/badge/VS_Code-Install_hosted-0098FF" alt="Install the hosted endpoint in VS Code"></a>
+<a href="https://cursor.com/en/install-mcp?name=headron-hosted&amp;config=eyJ1cmwiOiJodHRwczovL2hlYWRyb24udGVjaC9tY3AifQ%3D%3D"><img src="https://img.shields.io/badge/Cursor-Install_hosted-000000" alt="Install the hosted endpoint in Cursor"></a>
+<a href="https://goose-docs.ai/extension/?url=https%3A%2F%2Fheadron.tech%2Fmcp&amp;type=streamable_http&amp;id=headron-hosted&amp;name=Headron&amp;description=Checks+a+change+owes%2C+from+headron.tech"><img src="https://img.shields.io/badge/Goose-Install_hosted-5A5A5A" alt="Install the hosted endpoint in Goose"></a>
+
+```bash
+# Claude Code
+claude mcp add --transport http headron-hosted https://headron.tech/mcp
+# OpenCode 2
+opencode mcp add headron-hosted --url https://headron.tech/mcp
+```
+
+Each client names the same endpoint its own way. The key that holds the servers comes first:
+
+| Client | File | Entry |
+| :--- | :--- | :--- |
+| Claude Code | `<your repo>/.mcp.json` | `mcpServers` → `{"type": "http", "url": "https://headron.tech/mcp"}` |
+| Cursor | `<your repo>/.cursor/mcp.json` | `mcpServers` → `{"url": "https://headron.tech/mcp"}` |
+| Junie | `<your repo>/.junie/mcp/mcp.json` | `mcpServers` → `{"url": "https://headron.tech/mcp"}` |
+| VS Code | `<your repo>/.vscode/mcp.json` | `servers` → `{"type": "http", "url": "https://headron.tech/mcp"}` |
+| Zed | its settings file | `"context_servers"` → `{"url": "https://headron.tech/mcp"}` |
+| Devin Desktop, Windsurf | `~/.config/devin/mcp_config.json` | `mcpServers` → `{"url": "https://headron.tech/mcp", "transport": "http"}` |
+| Antigravity | its MCP config | `mcpServers` → `{"serverUrl": "https://headron.tech/mcp"}` |
+| Gemini CLI | `<your repo>/.gemini/settings.json` | `mcpServers` → `{"httpUrl": "https://headron.tech/mcp"}` |
+| OpenCode 2 | `opencode.jsonc` | `mcp.servers` → `{"type": "remote", "url": "https://headron.tech/mcp"}` |
+
+Claude Code reads an entry without `type` as a local command and skips it.
+
+Continue takes a file of its own, `<your repo>/.continue/mcpServers/headron.yaml`:
+
+```yaml
+name: Headron
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: headron-hosted
+    type: streamable-http
+    url: https://headron.tech/mcp
+```
+
+Trae opens this address, pasted into a browser:
+
+```text
+trae://trae.ai-ide/mcp-import?type=http&name=headron-hosted&config=eyJ1cmwiOiJodHRwczovL2hlYWRyb24udGVjaC9tY3AifQ%3D%3D
+```
 
 ## CLI only
 

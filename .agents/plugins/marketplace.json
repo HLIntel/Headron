@@ -1,0 +1,20 @@
+{
+  "name": "headron",
+  "interface": {
+    "displayName": "Headron"
+  },
+  "plugins": [
+    {
+      "name": "headron",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/HLIntel/Headron.git"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
