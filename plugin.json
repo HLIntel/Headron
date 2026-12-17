@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "headron",
   "version": "3.68.0",
-  "description": "Routes each file to the checks it owes, plans a change's gates and searches recorded failures, as read-only MCP tools and skills that run on your machine.",
+  "description": "Routes each file to the checks it owes, plans a change's gates and searches recorded failures, as skills and read-only MCP tools on your machine, with the hosted Headron endpoint beside them.",
   "author": {
     "name": "HLIntel LLC",
     "url": "https://headron.tech"

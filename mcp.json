@@ -7,6 +7,10 @@
       "args": [
         "headron-software"
       ]
+    },
+    "headron-hosted": {
+      "type": "streamable-http",
+      "url": "https://headron.tech/mcp"
     }
   }
 }

@@ -81,6 +81,7 @@ examples/swift/** linguist-detectable=false
 /.agents/HEADRON.md merge=headron-generated
 /.claude-plugin/HEADRON.md merge=headron-generated
 /.claude/HEADRON.md merge=headron-generated
+/.cursor-plugin/HEADRON.md merge=headron-generated
 /.gemini/HEADRON.md merge=headron-generated
 /.githooks/HEADRON.md merge=headron-generated
 /.github/HEADRON.md merge=headron-generated

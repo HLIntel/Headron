@@ -91,8 +91,8 @@
     "instruments": 96,
     "invariants": 54,
     "languages": 40,
-    "lazy_docs": 176,
-    "lazy_kib": 819,
+    "lazy_docs": 177,
+    "lazy_kib": 822,
     "pair_checks": 9,
     "pairs": 360,
     "pairs_absent": 250,
@@ -108,7 +108,7 @@
     "tool_entries": 385,
     "tool_manifests": 40,
     "version": "3.68.0",
-    "version_sites": 12
+    "version_sites": 13
   },
   "schema": 1
 }

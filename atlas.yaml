@@ -1489,6 +1489,7 @@ version_sites:
   gemini-extension.json: '^  "version": "(\S+)",$'
   # The Agent Plugins manifest other clients read beside .claude-plugin/plugin.json.
   plugin.json: '^  "version": "(\S+)",$'
+  .cursor-plugin/plugin.json: '^  "version": "(\S+)",$'
 
 # THE FILES THIS REPOSITORY WRITES WHOLE, DECLARED ONCE AND READ BY EVERYTHING THAT NEEDS THEM.
 # The generator owned this roster and `agentpolicy` imported the generator to read it — which was
@@ -5263,6 +5264,12 @@ directory_scopes:
     proves: [contract, agent_controls]
     never: []
     traps: [a_check_proven_on_one_shape_of_input, a_prerequisite_reported_as_the_capability]
+  .cursor-plugin:
+    is: the opt-in Cursor plugin manifest — it points at the same skills folder and mcp.json the other clients read, and holds no copy of either
+    label: area/model
+    proves: [contract]
+    never: []
+    traps: [a_prerequisite_reported_as_the_capability]
   .agents:
     is: agent skills and rules discovered by Antigravity — one folder per skill, each with a SKILL.md
     label: area/agent
