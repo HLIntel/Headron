@@ -40,6 +40,26 @@ REFUSALS: tuple[tuple[str, tuple[str, ...], dict[str, tuple[int, bytes]]], ...] 
 )
 
 
+def _check_split_plans() -> None:
+    """A class list too long for one request is split whole, and answers from two policy revisions refuse."""
+    import mind_verifier
+
+    many = [f"class_{n}" for n in range(mind_verifier.PLAN_BATCH + 1)]
+    answer = {"required_gates": ["formatter"], "policy_revision": "r1"}
+    with mock.patch.object(mind_verifier, "hosted_plan", return_value=answer) as asked:
+        mind_verifier.hosted_gates("http://unused", KEY, many, [])
+    if [call.args[2] for call in asked.call_args_list] != [many[:-1], many[-1:]]:
+        raise SystemExit("FAIL a class list longer than the service takes was not split into full requests")
+    moved = [answer, answer | {"policy_revision": "r2"}]
+    with mock.patch.object(mind_verifier, "hosted_plan", side_effect=moved):
+        try:
+            mind_verifier.hosted_gates("http://unused", KEY, many, [])
+        except ValueError:
+            pass
+        else:
+            raise SystemExit("FAIL one plan was assembled from two policy revisions")
+
+
 def activation_case(module: ModuleType) -> None:
     """The key gates the hosted plan: no key asks nothing, an active key plans, anything else stops the step."""
     import mind_verifier
@@ -93,20 +113,7 @@ def activation_case(module: ModuleType) -> None:
                 raise SystemExit(
                     f"FAIL activation did not verify the key and then plan every class in one request: {plans}"
                 )
-            many = [f"class_{n}" for n in range(mind_verifier.PLAN_BATCH + 1)]
-            answer = {"required_gates": ["formatter"], "policy_revision": "r1"}
-            with mock.patch.object(mind_verifier, "hosted_plan", return_value=answer) as asked:
-                mind_verifier.hosted_gates("http://unused", KEY, many, [])
-            if [call.args[2] for call in asked.call_args_list] != [many[:-1], many[-1:]]:
-                raise SystemExit("FAIL a class list longer than the service takes was not split into full requests")
-            moved = [answer, answer | {"policy_revision": "r2"}]
-            with mock.patch.object(mind_verifier, "hosted_plan", side_effect=moved):
-                try:
-                    mind_verifier.hosted_gates("http://unused", KEY, many, [])
-                except ValueError:
-                    pass
-                else:
-                    raise SystemExit("FAIL one plan was assembled from two policy revisions")
+            _check_split_plans()
             if "HEADRON_MIND_KEY" in child.call_args.kwargs["env"] or child.call_args.args[0][-2:] != ["a.py", "b.py"]:
                 raise SystemExit("FAIL activation handed the Mind key to the classifier")
             unknown = json.dumps({"category": "unknown", "classes": [], "unknown": True})
