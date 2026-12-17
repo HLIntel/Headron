@@ -134,10 +134,10 @@ def trusted_tree(tree: Path, commit: str) -> Iterator[Path]:
 
 
 def run_verify(
-    base: str | None, tree: Path | None = None, trusted: str | None = None, python: Path | None = None
+    base: str | None, tree: Path | None = None, judge_ref: str | None = None, python: Path | None = None
 ) -> dict:
-    """Grade `tree` with a verifier it does not control; `trusted` names that commit, else the base does."""
-    cwd, commit, atlas_pair = tree or ROOT, trusted or base, {POLICY, VERIFIER}
+    """Grade `tree` with a verifier it does not control; `judge_ref` names that commit, else the base does."""
+    cwd, commit, atlas_pair = tree or ROOT, judge_ref or base, {POLICY, VERIFIER}
     held = {name for name in atlas_pair if (cwd / name).is_file()}
     # The trusted commit says what this repository is, never the head. verify.py reads that off the graded tree
     # (verifyinputs.is_atlas_checkout), so no choice of judge undoes a head that changed the answer: deleting
@@ -282,7 +282,7 @@ def build_report(
     head: str = "HEAD",
     tree: Path | None = None,
     execute: bool = True,
-    trusted: str | None = None,
+    judge_ref: str | None = None,
     python: Path | None = None,
 ) -> dict:
     """Assemble check-run, comment, and metrics from a base/head pair (base None = full verify, no diff)."""
@@ -323,7 +323,7 @@ def build_report(
         }
     else:
         dry = {"exit": 2, "verify": {}, "stderr_tail": "dry-run"}
-        verify_result = run_verify(base, tree, trusted, python) if execute else dry
+        verify_result = run_verify(base, tree, judge_ref, python) if execute else dry
     if files_error and execute:
         # An unresolvable base is incomplete, never a green merge.
         verify_result = {**verify_result, "exit": 2, "files_error": files_error}
@@ -680,7 +680,7 @@ def run_job(work: QueuedJob, queue: Queue, transport: Transport, token_for: Call
         with tempfile.TemporaryDirectory(prefix="headron-app-head-") as scratch:
             tree = Path(scratch) / "tree"
             python = checkout(work, tree, token)
-            report = build_report(work.get("base_sha"), work["head_sha"], tree, trusted=TRUSTED_REF, python=python)
+            report = build_report(work.get("base_sha"), work["head_sha"], tree, judge_ref=TRUSTED_REF, python=python)
     else:
         why = f"owner {work['owner']} is not in this host's run allowlist (HEADRON_APP_RUN_OWNERS); its code is not executed here"
         report = refused_report(work["head_sha"], why)
