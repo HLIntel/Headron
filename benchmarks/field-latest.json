@@ -1,80 +1,132 @@
 {
-  "events": 5933,
+  "events": 6162,
   "broken_chains": 1,
-  "refusals": 1246,
-  "gate_refusals": 240,
-  "refusal_shapes": 38,
-  "refires": 705,
+  "refusals": 1256,
+  "gate_refusals": 258,
+  "refusal_shapes": 39,
+  "refires": 709,
   "refusals_by_control": {
     "unattributed": 1113,
-    "audit": 133
+    "audit": 143
   },
   "refires_by_control": {
     "unattributed": 656,
-    "audit": 49
+    "audit": 53
   },
   "refusals_without_session": 164,
-  "verify_runs": 1691,
-  "verify_pass": 413,
-  "verify_fail": 1278,
+  "verify_runs": 1766,
+  "verify_pass": 463,
+  "verify_fail": 1303,
   "verify_exit_codes": {
-    "0": 413,
-    "1": 965,
-    "2": 313
+    "0": 463,
+    "1": 982,
+    "2": 321
   },
-  "verify_other_nonzero": 313,
+  "verify_other_nonzero": 321,
   "verify_check_verdicts": {
-    "PASS": 21121,
-    "REUSED": 1464,
-    "FAIL": 1933,
-    "NOT RUN": 10084
+    "PASS": 22645,
+    "REUSED": 1506,
+    "FAIL": 1954,
+    "NOT RUN": 10229
   },
   "verify_measurements": {
     "wall_seconds": {
-      "runs": 814,
-      "total": 392768.88
+      "runs": 889,
+      "total": 447610.0
     },
     "spared_seconds": {
-      "runs": 174,
-      "total": 3395.0
+      "runs": 249,
+      "total": 4116.8
     },
     "ran_seconds": {
-      "runs": 52,
-      "total": 41606.1
+      "runs": 127,
+      "total": 111301.2
     },
     "duplicate_checks_avoided": {
-      "runs": 174,
-      "total": 2
+      "runs": 249,
+      "total": 82
     }
   },
-  "verify_runs_with_split_gate_lists": 802,
+  "verify_intact_stream_runs": 1062,
+  "intact_events": 3190,
+  "compromised_events": 2972,
+  "compromised_verify_runs": 704,
+  "intact_verify_check_verdicts": {
+    "PASS": 18646,
+    "REUSED": 644,
+    "FAIL": 1270,
+    "NOT RUN": 3663
+  },
+  "verify_not_run_by_reason": {
+    "other": 85
+  },
+  "verify_cpu_seconds": {
+    "runs": 70,
+    "total": 112499.9
+  },
+  "verify_recent_planted_suite": {
+    "observations": 62,
+    "window": 30,
+    "last_ts": 1797394933.907,
+    "counts": {
+      "PASS": 27,
+      "FAIL": 1,
+      "NOT RUN": 1,
+      "SKIP": 0,
+      "REUSED": 1
+    },
+    "executed": 28,
+    "failure_rate": 0.03571428571428571
+  },
+  "verify_task_costs": {
+    "tasks": 0,
+    "verified": 0,
+    "attempts": 0,
+    "wall_seconds": {
+      "tasks": 0,
+      "mean": null
+    },
+    "cpu_seconds": {
+      "tasks": 0,
+      "mean": null
+    },
+    "ran_seconds": {
+      "tasks": 0,
+      "mean": null
+    },
+    "spared_seconds": {
+      "tasks": 0,
+      "mean": null
+    }
+  },
+  "verify_runs_with_split_gate_lists": 877,
   "verify_failed_gates": {
-    "planted_suite": 164,
-    "unpushed_bound": 140,
-    "contract": 117,
-    "input_stability": 59,
+    "planted_suite": 171,
+    "unpushed_bound": 143,
+    "contract": 121,
+    "input_stability": 60,
     "compiler_or_typechecker": 49,
     "unit_tests": 46,
     "formatter": 45,
-    "own_enforcement": 36,
+    "own_enforcement": 40,
     "typecheck": 24,
     "format": 14,
     "hooks_active": 14,
     "code_shape": 10
   },
   "verify_not_run_gates": {
-    "planted_suite": 165,
-    "secret_scan": 151,
-    "agent_controls": 106,
-    "artifacts_tests": 106,
-    "cidrift": 106,
-    "cli_smoke": 106,
-    "code_shape": 106,
-    "context_cost": 106,
-    "examples": 106,
-    "format": 106,
-    "index_check": 106,
-    "invariants": 106
+    "planted_suite": 169,
+    "secret_scan": 155,
+    "agent_controls": 110,
+    "artifacts_tests": 110,
+    "cidrift": 110,
+    "cli_smoke": 110,
+    "code_shape": 110,
+    "context_cost": 110,
+    "examples": 110,
+    "format": 110,
+    "index_check": 110,
+    "invariants": 110
   },
   "verify_chronic_not_run": [
     "planted_suite",
@@ -104,40 +156,42 @@
     "changed_files",
     "other"
   ],
-  "verify_gaps_held": 313,
+  "verify_gaps_held": 321,
   "verify_clean_with_gap": 0,
-  "sessions_failed": 73,
-  "sessions_recovered": 32,
+  "sessions_failed": 77,
+  "sessions_recovered": 33,
   "lessons_served": 1016,
   "lessons_shown": 1503,
   "lesson_shapes": 103,
-  "lands": 797,
-  "lands_armed": 548,
-  "lands_not_armed": 249,
-  "landing_retries": 81,
+  "lands": 860,
+  "lands_armed": 581,
+  "lands_not_armed": 279,
+  "landing_retries": 94,
   "lands_refused_by_reason": {
     "unrecorded": 59,
-    "replay": 75,
-    "rebase": 3,
-    "gate": 37,
-    "merge": 2,
-    "diverged": 1
+    "replay": 91,
+    "rebase": 4,
+    "gate": 44,
+    "merge": 3,
+    "diverged": 3
   },
-  "sessions_ended": 943,
-  "events_without_session": 2484,
-  "events_without_task": 5933,
+  "sessions_ended": 1006,
+  "events_without_session": 2618,
+  "events_with_task": 0,
+  "events_without_task": 6162,
+  "task_correlation_rate": 0.0,
   "months": 9,
   "current_months": 3,
   "archived_months": 6,
   "reporting_window": "all readable field streams (current and archived)",
-  "measured_at": "3.66.1",
+  "measured_at": "3.68.0",
   "headline": {
-    "verifications": 1691,
-    "clean_verifications": 413,
-    "refusals": 1246,
-    "landings": 797,
+    "verifications": 1766,
+    "clean_verifications": 463,
+    "refusals": 1256,
+    "landings": 860,
     "lessons": 1016,
-    "sessions": 943
+    "sessions": 1006
   },
   "headline_dropped": {},
   "accepted_broken_chains": 1,
