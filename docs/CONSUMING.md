@@ -141,11 +141,11 @@ Inputs: `command`, `args`, `mind-key`, `mind-url` (default `https://headron.tech
 | `policy-revision` | Revision of the policy the plan was read from |
 
 `action.yml` is the source of truth for these names. The command runs with `HEADRON_ROOT` set to the
-action's own checkout, so the atlas is the pinned tag's. Without `mind-key` the Mind step reports
-`inactive` and passes. With a key it fails closed: an invalid key, no active plan, an unreachable service,
+action's own checkout, so the atlas is the pinned tag's. Without `mind-key` the Mind step
+passes. With a key it fails closed: an invalid key, no active plan, an unreachable service,
 or changed files it cannot read fails the step. When `mind-files` is empty, check out with
-`fetch-depth: 0` so the event's changed files can be read. The hosted plan adds gates; it never replaces
-the command's own verdict.
+`fetch-depth: 0` so the event's changed files can be read. The command's exit code is the verdict; a
+warning names each planned gate with no passing check.
 
 ### Evidence and adoption
 

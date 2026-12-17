@@ -3,13 +3,13 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-179 modules and 557 imports between them, read from the source; 103 test modules are left out of the rows. `atlascore` is left out of the imports column, because 121 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+179 modules and 558 imports between them, read from the source; 103 test modules are left out of the rows. `atlascore` is left out of the imports column, because 121 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
 | [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 121 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +18 |
 | [agentpolicy](../scripts/agentpolicy.py) | The agent execution policy: six verdicts,… | 33 | agenteffects, agentvocab, dirscope, headronlang, packmanifest, processpolicy, shellsplit | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +11 |
-| [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 19 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [githubjob_test](../scripts/githubjob_test.py) |
+| [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 20 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [githubjob_test](../scripts/githubjob_test.py) |
 | [dirscope](../scripts/dirscope.py) | Directory scopes: what a PLACE in this… | 16 | knowledge | [atlas_rules_test](../scripts/atlas_rules_test.py), [cli_test](../scripts/cli_test.py) +1 |
 | [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 |  | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [receipt](../scripts/receipt.py) | Headron receipt v2: one verify run as a… | 12 | receiptsign, safeedit | [computation_receipt_test](../scripts/computation_receipt_test.py), [compute_compose_test](../scripts/compute_compose_test.py) +8 |
@@ -38,7 +38,7 @@
 | [graph](../scripts/graph.py) | Knowledge graph module — pointers, links,… | 4 | claims, exrun | [decide_test](../scripts/decide_test.py), [microprogram_test](../scripts/microprogram_test.py) |
 | [impact](../scripts/impact.py) | The runtime test-impact map: which… | 4 | atomicfile, importgraph, safeedit, testgroups | [atlas_rules_test](../scripts/atlas_rules_test.py), [impact_test](../scripts/impact_test.py) |
 | [microresult](../scripts/microresult.py) | The answer every microprogram step gives:… | 4 |  | [cilocal_test](../scripts/cilocal_test.py) |
-| [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 4 | githubreceipt, receipt, resilience | [githubapp_test](../scripts/githubapp_test.py), [mcp_apps_test](../scripts/mcp_apps_test.py) +2 |
+| [mind_verifier](../scripts/mind_verifier.py) | Optional entitlement verification for… | 4 | atomicfile, githubreceipt, receipt, resilience | [githubapp_test](../scripts/githubapp_test.py), [mcp_apps_test](../scripts/mcp_apps_test.py) +2 |
 | [polyglot_boundary](../scripts/polyglot_boundary.py) | Discover contract artifacts without… | 4 |  | [polyglot_test](../scripts/polyglot_test.py) |
 | [verify](../scripts/verify.py) | Run the declared checks and return a verdict… | 4 | agentpolicy, agents, atomicfile, branchstate, consumergates, dirscope, edges, gateplace, impact, localtools, mind_verifier, presentation, receipt, refusal, resilience, runtime, safeedit, shardtree, upstream, verifyinputs | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +11 |
 | [agenteffects](../scripts/agenteffects.py) | Effects: what a task may DO, as a kind… | 3 | agentpolicy | [agent_test](../scripts/agent_test.py) |

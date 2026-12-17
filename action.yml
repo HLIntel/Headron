@@ -72,6 +72,7 @@ runs:
         HEADRON_CMD: ${{ inputs.command }}
         HEADRON_ARGS: ${{ inputs.args }}
         HEADRON_COMMENT_PR: ${{ inputs.comment-pr }}
+        MIND_REQUIRED_GATES: ${{ steps.mind.outputs.required-gates }}
         GH_TOKEN: ${{ github.token }}
       run: |
         export HEADRON_ROOT="$GITHUB_ACTION_PATH"
@@ -81,4 +82,5 @@ runs:
         fi
         python3 "$GITHUB_ACTION_PATH/scripts/mind_verifier.py" action \
           --summary "$GITHUB_STEP_SUMMARY" --event "$GITHUB_EVENT_PATH" \
-          --repo "$GITHUB_REPOSITORY" --comment-pr "$HEADRON_COMMENT_PR"
+          --repo "$GITHUB_REPOSITORY" --comment-pr "$HEADRON_COMMENT_PR" \
+          --required-gates "$MIND_REQUIRED_GATES"

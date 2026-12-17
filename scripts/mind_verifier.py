@@ -21,6 +21,7 @@ from http.client import HTTPMessage
 from pathlib import Path
 from typing import IO, Any
 
+import atomicfile
 import githubreceipt
 import receipt
 from atlascore import strict_yaml, text_of
@@ -155,7 +156,9 @@ def hosted_plan(base: str, key: str, classes: list[str], risk_modifiers: list[st
 
 
 def hosted_gates(base: str, key: str, classes: list[str], risk_modifiers: list[str]) -> tuple[list[str], list[str]]:
-    """Every class planned in as few requests as the service takes: (gates in first-seen order, revisions seen)."""
+    """Every class planned in as few requests as the service takes: (gates in first-seen order, the one revision).
+
+    ONE PLAN IS ONE POLICY: batches answered from two revisions are refused, never merged into a plan no policy held."""
     gates: list[str] = []
     revisions: list[str] = []
     for start in range(0, len(classes), PLAN_BATCH):
@@ -163,6 +166,8 @@ def hosted_gates(base: str, key: str, classes: list[str], risk_modifiers: list[s
         gates += [gate for gate in result["required_gates"] if gate not in gates]
         if result["policy_revision"] not in revisions:
             revisions.append(result["policy_revision"])
+    if len(revisions) > 1:
+        raise ValueError(f"hosted Mind changed policy while planning ({', '.join(revisions)}): run the step again")
     return gates, revisions
 
 
@@ -194,9 +199,10 @@ def changed_files(event_path: str) -> list[str] | None:
     return None if out is None else [path for path in out.split("\0") if path]
 
 
-def local_classes(files: list[str]) -> list[str] | None:
-    """Change classes the installed headron infers for the files: [] when it names none, None when it failed."""
+def local_classes(files: list[str]) -> tuple[list[str], int] | None:
+    """(change classes the installed headron infers, files in batches it named no class for), or None when it failed."""
     found: list[str] = []
+    unnamed = 0
     for start in range(0, len(files), CLASSIFY_BATCH):
         out = _run(["headron", "mind", "--classify", "--json", "--", *files[start : start + CLASSIFY_BATCH]])
         try:
@@ -206,15 +212,18 @@ def local_classes(files: list[str]) -> list[str] | None:
         if not isinstance(result, dict) or not isinstance(result.get("category"), str):
             return None
         if result.get("unknown"):
+            unnamed += len(files[start : start + CLASSIFY_BATCH])
             continue
         names = result.get("classes") or [result["category"]]
         if not isinstance(names, list) or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names):
             return None
         found += [name for name in names if name not in found]
-    return found
+    return found, unnamed
 
 
-def _report(args: argparse.Namespace, status: str, classes: list[str], gates: list[str], revisions: list[str]) -> None:
+def _report(
+    args: argparse.Namespace, status: str, classes: list[str], gates: list[str], revisions: list[str], unnamed: int = 0
+) -> None:
     """One result, three readers: the log, the step outputs, and the job summary."""
     outputs = {
         "mind-status": status,
@@ -233,9 +242,14 @@ def _report(args: argparse.Namespace, status: str, classes: list[str], gates: li
         f"- Required gates: {', '.join(gates) or 'none'}",
         f"- Policy revision: {', '.join(revisions) or 'none'}",
     ]
+    if unnamed:
+        plan.append(f"- No change class: {unnamed} changed file(s), so this plan asks no gate for them")
     print("\n".join(plan))
     if args.summary:
-        scope = "The plan lists the gates for the inferred classes. This step does not run them."
+        scope = (
+            "The plan lists the gates for the inferred classes. This step does not run them; "
+            "the command step names each one its receipt has no check for."
+        )
         with open(args.summary, "a", encoding="utf-8") as handle:
             handle.write("\n".join(["### Hosted Mind plan", "", *plan, "", scope, ""]))
 
@@ -258,17 +272,18 @@ def _activate(args: argparse.Namespace) -> int:
     if files is None:
         print("cannot tell which files changed: set mind-files, or check out with fetch-depth: 0", file=sys.stderr)
         return 1
-    classes = local_classes(files) if files else []
-    if classes is None:
+    named = local_classes(files) if files else ([], 0)
+    if named is None:
         print("headron could not classify the changed files", file=sys.stderr)
         return 1
+    classes, unnamed = named
     modifiers = [name for name in re.split(r"[\s,]+", args.risk_modifiers) if name]
     try:
         gates, revisions = hosted_gates(base, key, classes, modifiers)
     except ValueError as refused:
         print(str(refused), file=sys.stderr)
         return 1
-    _report(args, "active", classes, gates, revisions)
+    _report(args, "active", classes, gates, revisions, unnamed)
     return 0
 
 
@@ -298,7 +313,8 @@ def paired_device() -> dict[str, Any] | None:
 def _save_device(record: dict[str, Any]) -> None:
     path = _device_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    # BORN PRIVATE: a plain write left the device's private key readable until the chmod, and torn if killed.
+    atomicfile.write_text(path, json.dumps(record, indent=2) + "\n")
     os.chmod(path, 0o600)
 
 
@@ -499,7 +515,11 @@ def finish_verify_receipt(
             rows, base_commit=pin["base_commit"], policy_digest=pin["digest"], input_digest=tree, **extra
         )
         rid = body["receipt_id"]
-        receipt_to.write_text(receipt.dumps(body), encoding="utf-8")
+        if receipt_to.is_symlink() or (receipt_to.exists() and not receipt_to.is_file()):
+            receipt_to.write_text(receipt.dumps(body), encoding="utf-8")  # a link or a device is written through
+        else:
+            receipt_to.touch()  # a new receipt keeps the umask's mode: a container's receipt is read by its runner
+            atomicfile.write_text(receipt_to, receipt.dumps(body))
     return {
         "base": pin["base_commit"] if pin else None,
         "policy_digest": pin["digest"] if pin else None,
@@ -615,12 +635,36 @@ def _action_surface(rec: dict, summary_path: str, comment_pr: bool, event_path: 
             )
 
 
+def unproven_gates(required: list[str], rec: dict | None) -> list[str]:
+    """The hosted plan's gates with no PASS under their own name in this run's receipt: all of them with no receipt.
+
+    A consumer's check id is `gate:path`. A gate passes here when every check carrying its name did."""
+    states: dict[str, set[str]] = {}
+    for check in (rec or {}).get("checks") or []:
+        states.setdefault(str(check.get("id")).split(":", 1)[0], set()).add(str(check.get("state")))
+    return [gate for gate in required if states.get(gate) != {"PASS"}]
+
+
+def _reconcile(required: list[str], rec: dict | None, summary_path: str) -> None:
+    """Say which hosted gates this run did not prove. It reports: the command's own exit code stays the verdict."""
+    if not (missing := unproven_gates(required, rec)):
+        return
+    names = ", ".join(missing)
+    why = "no passing check carries the name" if rec else "this command wrote no receipt to compare"
+    print(f"::warning title=Hosted Mind gates not proven::{names} ({why})", flush=True)
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(f"\n### Hosted Mind gates not proven by this run\n\n{names}: {why}.\n")
+
+
 def _run_action(args: argparse.Namespace) -> int:
     cmd = (os.environ.get("HEADRON_CMD") or "verify").strip() or "verify"
     cli_args = shlex.split((os.environ.get("HEADRON_ARGS") or "").strip())
     summary_path = args.summary or ""
     event_path = args.event or ""
     comment_pr = (args.comment_pr or "").strip().lower() == "true"
+    required = [gate for gate in (args.required_gates or "").split(",") if NAME.fullmatch(gate)]
+    proof: dict | None = None
     explicit = _receipt_flag_path(cli_args)
     auto_receipt = cmd == "verify" and explicit is None and "--changed" not in cli_args and "--json" not in cli_args
     with tempfile.TemporaryDirectory(prefix="headron-action-") as tmp:
@@ -631,7 +675,8 @@ def _run_action(args: argparse.Namespace) -> int:
         if receipt_path and receipt_path.is_file():
             try:
                 rec = json.loads(text_of(receipt_path))
-                if isinstance(rec, dict) and rec.get("checks") is not None:
+                if isinstance(rec, dict) and isinstance(rec.get("checks"), list):
+                    proof = rec
                     _action_surface(rec, summary_path, comment_pr, event_path, args.repo or "")
             except (OSError, ValueError):
                 pass
@@ -640,6 +685,7 @@ def _run_action(args: argparse.Namespace) -> int:
                 handle.write(
                     f"### Headron `{cmd}`\n\nExit code: `{done.returncode}` · [Headron](https://headron.tech)\n"
                 )
+        _reconcile(required, proof, summary_path)
         return done.returncode
 
 
@@ -651,6 +697,7 @@ def main(argv: list[str] | None = None) -> int:
     action_cmd.add_argument("--event", default="", help="path to the GitHub event payload")
     action_cmd.add_argument("--repo", default="", help="owner/repo fallback when event omits repository")
     action_cmd.add_argument("--comment-pr", default="false", help="set true to post sticky PR receipt comment")
+    action_cmd.add_argument("--required-gates", default="", help="gates the hosted plan named, comma separated")
     activate = commands.add_parser("activate", help="check HEADRON_MIND_KEY, then plan the changed files' gates")
     activate.add_argument("--url", default=HOSTED, help="hosted Mind base URL")
     activate.add_argument("--files", default="", help="changed files, one per line; empty reads --event")
