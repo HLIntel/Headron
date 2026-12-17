@@ -974,3 +974,10 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a clean exit with a full history. Measured: with the table missing, a failing change and a forbidden path both ended at exit
 - tell: the success state is the code after the last branch, and a lookup that can answer None is compared only against the refusing names
 - do instead: walk the table in one loop that stops at a named terminal state, and halt on no answer or on a state already visited
+
+## a_real_first_frame_fault_filed_as_a_flake
+
+- shape: a page is wrong only until its script settles it, so a test that measures early fails and the rerun, which measures later, passes; the pass is read as the verdict and the fault ships
+- looks like: a browser test that fails once under load and passes on the rerun with no edit between them
+- tell: the failed value is an exact size the page really holds before its script runs (44 px, then 0), not a timeout or a missing element
+- do instead: before rerunning, explain the failed value: put the page back in its first-frame state and measure it there; a rerun settles only a failure whose cause was outside the page

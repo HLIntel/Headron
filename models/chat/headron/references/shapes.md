@@ -141,3 +141,4 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_verifier_that_raises_instead_of_refusing` (any): the same key read by `.get` in one condition and by index in the next, on input nobody has validated yet
 - `a_conformance_suite_that_omits_a_rule` (any): delete one condition from the reference and the suite stays green
 - `a_missing_transition_that_reads_as_success` (any): the success state is the code after the last branch, and a lookup that can answer None is compared only against the refusing names
+- `a_real_first_frame_fault_filed_as_a_flake` (any): the failed value is an exact size the page really holds before its script runs (44 px, then 0), not a timeout or a missing element
