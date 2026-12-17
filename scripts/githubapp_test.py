@@ -872,8 +872,8 @@ def _drain(queue: githubjob.Queue, work: Path, default_tip: str) -> FakeGitHub:
     }
     saved_verify, saved_env = githubapp.run_verify, {k: os.environ.get(k) for k in env}
 
-    def graded(base_sha: str | None, tree: Path, trusted: str, python: Path) -> dict:
-        if _git(tree, "rev-parse", trusted) != default_tip or not python.is_file():
+    def graded(base_sha: str | None, tree: Path, judge_ref: str, python: Path) -> dict:
+        if _git(tree, "rev-parse", judge_ref) != default_tip or not python.is_file():
             raise SystemExit("FAIL the fetched head was not handed the default branch's tip as its judge")
         return canned
 
