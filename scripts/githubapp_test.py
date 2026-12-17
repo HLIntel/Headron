@@ -103,6 +103,13 @@ def action_surface_case(tmp_path: Path) -> None:
     event_file = tmp_path / "event.json"
     event_file.write_text(json.dumps({"pull_request": {"number": 12}, "repository": {"full_name": "o/r"}}))
     posted: list[tuple[str, str, dict | None]] = []
+    heading = githubreceipt.REPORT_HEADING
+    # NOT OURS: a person's comment opening with the report, and a bot quoting it lower down.
+    thread: list[dict] = [
+        {"id": 1, "user": {"type": "User"}, "body": f"{heading}\nwhy did this fail?"},
+        {"id": 2, "user": {"type": "Bot"}, "body": f"> {heading}\nquoted"},
+        {"id": 3, "user": None, "body": heading},
+    ]
 
     def fake_run(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         idx = argv.index("--receipt")
@@ -111,21 +118,36 @@ def action_surface_case(tmp_path: Path) -> None:
 
     def fake_gh(_token: str, method: str, path: str, body: dict | None = None) -> object:
         posted.append((method, path, body))
-        return [] if method == "GET" else {"id": 99}
+        return thread if method == "GET" else {"id": 99}
 
     import argparse
 
     env = {"HEADRON_CMD": "verify", "HEADRON_ARGS": "", "GH_TOKEN": "tok"}
-    ns = argparse.Namespace(summary=str(summary_file), event=str(event_file), repo="", comment_pr="true")
+    ns = argparse.Namespace(
+        summary=str(summary_file), event=str(event_file), repo="", comment_pr="true", required_gates="typecheck,codeql"
+    )
     with (
         mock.patch.dict(os.environ, env, clear=False),
         mock.patch.object(mind_verifier.subprocess, "run", side_effect=fake_run),
         mock.patch.object(mind_verifier, "_gh_api", side_effect=fake_gh),
     ):
         assert mind_verifier._run_action(ns) == 1
-    assert "## Headron Verification" in summary_file.read_text(encoding="utf-8")
-    assert posted[0][:2] == ("GET", "/repos/o/r/issues/12/comments")
-    assert posted[1][:2] == ("POST", "/repos/o/r/issues/12/comments")
+        assert "## Headron Verification" in summary_file.read_text(encoding="utf-8")
+        # A FAIL AND AN ABSENT CHECK ARE BOTH NAMED, and the command's exit code stays the verdict.
+        assert "typecheck, codeql: no passing check" in summary_file.read_text(encoding="utf-8")
+        assert posted[0][:2] == ("GET", "/repos/o/r/issues/12/comments?per_page=100")
+        assert posted[1][:2] == ("POST", "/repos/o/r/issues/12/comments"), "another author's comment was taken as ours"
+        thread.append({"id": 4, "user": {"type": "Bot"}, "body": f"{heading}\nlast run"})
+        assert mind_verifier._run_action(ns) == 1
+        assert posted[-1][:2] == ("PATCH", "/repos/o/r/issues/comments/4")
+        ns.required_gates = ""
+        summary_file.write_text("", encoding="utf-8")
+        assert mind_verifier._run_action(ns) == 1
+        assert "not proven" not in summary_file.read_text(encoding="utf-8")
+    split = {"checks": [{"id": "lint:a.py", "state": "PASS"}, {"id": "lint:b.py", "state": "NOT RUN"}]}
+    split["checks"].append({"id": "formatter:a.py", "state": "PASS"})
+    assert mind_verifier.unproven_gates(["formatter", "lint", "form"], split) == ["lint", "form"]
+    assert mind_verifier.unproven_gates(["formatter"], None) == ["formatter"]
 
 
 def run(module: ModuleType) -> None:

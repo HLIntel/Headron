@@ -128,8 +128,16 @@ def comment_markdown(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _is_our_report(comment: Mapping) -> bool:
+    bot = (comment.get("user") or {}).get("type") == "Bot"
+    return bot and (comment.get("body") or "").startswith(REPORT_HEADING)
+
+
 def post_pr_comment(call: Callable, work: Mapping, report: dict) -> None:
-    """Post or update the HEADRON REPORT receipt summary comment on the pull request."""
+    """Post or update the HEADRON REPORT receipt summary comment on the pull request.
+
+    ONLY A BOT'S COMMENT THAT OPENS WITH THE HEADING IS OURS TO REWRITE: a person who quoted a report had their own
+    comment replaced by the next run."""
     pr_number = work.get("pr")
     if not pr_number:
         return
@@ -137,11 +145,8 @@ def post_pr_comment(call: Callable, work: Mapping, report: dict) -> None:
     if not body:
         return
     try:
-        comments = call("GET", f"/repos/{work['repo']}/issues/{pr_number}/comments")
-        existing = next(
-            (c for c in (comments if isinstance(comments, list) else []) if REPORT_HEADING in (c.get("body") or "")),
-            None,
-        )
+        comments = call("GET", f"/repos/{work['repo']}/issues/{pr_number}/comments?per_page=100")
+        existing = next((c for c in (comments if isinstance(comments, list) else []) if _is_our_report(c)), None)
         if existing and existing.get("id"):
             call("PATCH", f"/repos/{work['repo']}/issues/comments/{existing['id']}", {"body": body})
         else:

@@ -4,6 +4,7 @@ its install and execution steps use the pinned checkout."""
 
 from __future__ import annotations
 
+import contextlib
 import http.server
 import json
 import os
@@ -98,8 +99,23 @@ def activation_case(module: ModuleType) -> None:
                 mind_verifier.hosted_gates("http://unused", KEY, many, [])
             if [call.args[2] for call in asked.call_args_list] != [many[:-1], many[-1:]]:
                 raise SystemExit("FAIL a class list longer than the service takes was not split into full requests")
+            moved = [answer, answer | {"policy_revision": "r2"}]
+            with mock.patch.object(mind_verifier, "hosted_plan", side_effect=moved):
+                try:
+                    mind_verifier.hosted_gates("http://unused", KEY, many, [])
+                except ValueError:
+                    pass
+                else:
+                    raise SystemExit("FAIL one plan was assembled from two policy revisions")
             if "HEADRON_MIND_KEY" in child.call_args.kwargs["env"] or child.call_args.args[0][-2:] != ["a.py", "b.py"]:
                 raise SystemExit("FAIL activation handed the Mind key to the classifier")
+            unknown = json.dumps({"category": "unknown", "classes": [], "unknown": True})
+            summary = Path(tmp) / "summary"
+            child.return_value = subprocess.CompletedProcess([], 0, unknown, "")
+            code, text = activate(KEY, "--files", "a.csv\nb.csv", "--summary", str(summary))
+            if code or "No change class: 2 changed file(s)" not in summary.read_text(encoding="utf-8"):
+                raise SystemExit(f"FAIL files no class was inferred for left the plan unsaid: {code} {text!r}")
+            child.return_value = classifier
             for what, extra, changed in REFUSALS:
                 code, text = activate(KEY, *extra, **changed)
                 if code != 1 or "mind-status=active" in text or ("/verify" in changed and len(requests) != 1):
@@ -154,6 +170,32 @@ def install_case(module: ModuleType) -> None:
     print(f"  ok    the Action's install step is pinned to its checkout; {len(plants)} planted drifts caught")
 
 
+def receipt_write_case(root: Path, tmp_path: Path) -> None:
+    """The receipt and the device key are written whole, through a link, and with the right mode."""
+    import mind_verifier
+
+    # A WRITE THAT DIES LEAVES THE LAST WHOLE RECEIPT, and a device key is never on disk readable by others.
+    kept, link = tmp_path / "kept.json", tmp_path / "link.json"
+    kept.write_text("whole", encoding="utf-8")
+    pin, rows = {"base_commit": "a" * 40, "digest": "b" * 64}, [{"id": "x", "verdict": "PASS"}]
+    with mock.patch.object(os, "replace", side_effect=OSError("killed")), contextlib.suppress(OSError):
+        mind_verifier.finish_verify_receipt(kept, rows, pin, "c" * 64, root, [])
+    assert kept.read_text(encoding="utf-8") == "whole", "a receipt write that died tore the last receipt"
+    fresh, plain = tmp_path / "fresh.json", tmp_path / "plain.json"
+    plain.touch()
+    mind_verifier.finish_verify_receipt(fresh, rows, pin, "c" * 64, root, [])
+    assert fresh.stat().st_mode == plain.stat().st_mode, "a new receipt lost the umask's mode"
+    link.symlink_to(kept)
+    mind_verifier.finish_verify_receipt(link, rows, pin, "c" * 64, root, [])
+    assert link.is_symlink() and json.loads(kept.read_text(encoding="utf-8"))["checks"], "the link was replaced"
+    with mock.patch.dict(os.environ, {"HEADRON_HOME": str(tmp_path / "home")}), mock.patch.object(os, "chmod"):
+        mind_verifier._save_device({"private": "k"})
+    saved = next((tmp_path / "home").rglob("device.json"))
+    assert os.name == "nt" or saved.stat().st_mode & 0o077 == 0, "the device key was born readable"
+
+
 def run(module: ModuleType) -> None:
     activation_case(module)
     install_case(module)
+    with tempfile.TemporaryDirectory(prefix="headron-receipt-write-") as scratch:
+        receipt_write_case(module.ROOT, Path(scratch))
