@@ -967,3 +967,10 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: two verifiers, both conformant, one calling a receipt intact that the other refuses. Every published case agrees
 - tell: delete one condition from the reference and the suite stays green. Measured before the repair, 59 of 100 such deletions went unnoticed
 - do instead: sweep the reference: delete each condition in turn and require a case to notice, with the few rules another rule backs up named beside the reason
+
+## a_missing_transition_that_reads_as_success
+
+- shape: a state machine handles each refusing outcome by name and lets everything else continue, so a move its table does not declare walks on to the success state
+- looks like: a clean exit with a full history. Measured: with the table missing, a failing change and a forbidden path both ended at exit
+- tell: the success state is the code after the last branch, and a lookup that can answer None is compared only against the refusing names
+- do instead: walk the table in one loop that stops at a named terminal state, and halt on no answer or on a state already visited

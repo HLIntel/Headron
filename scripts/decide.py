@@ -143,7 +143,7 @@ def transition(current_state: str, verdict: str) -> str | None:
 
     proves: a (state, verdict) pair maps to exactly one next state
     does_not_prove: that the transition is correct — only that it is declared
-    closed_by: pipeline_test.py, which plants a cycle and asserts refusal
+    closed_by: pipeline_test.py, which plants a loop and an undeclared move and asserts each halts
     """
     tables = _load_tables()
     state_map = (tables.get("transitions") or {}).get(current_state) or {}
