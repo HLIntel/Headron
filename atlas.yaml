@@ -1789,7 +1789,7 @@ context_policy:
     # closure, because --require-hashes refuses anything it does not pin; the invariant
     # dependency_count_is_the_closure holds this number to the lock AND to the installed metadata.
     resolved_closure: 8
-    module_bytes: 12619
+    module_bytes: 14154
     slack_bytes: 2048
     # A RISE MUST NAME WHAT EARNED IT. Written as only-falls, this ratchet twice refused a genuine
     # capability and was twice paid for by removing something real — which is the ratchet working.
@@ -1813,6 +1813,9 @@ context_policy:
       headron_mcp.py an approved client entry runs, so the pinned directory must top its own git checkout,
       not the pinning project''s own, at the pinned ref when declared; a copied tree refuses, and no git refuses
       in the reply rather than crashing before it (fetch_test plants eight).
+      3.69.0 RAISED 12619 -> 14154 for installs that share one cache: trees move in and out under a lock, a
+      second run never replaces the tree a first one is running from, pruning spares what was used last, a
+      download stops at a byte limit, and a file swapped for a link refuses (fetch_test plants each).
       3.60.0 RAISED resolved_closure 2 -> 8 for receipt_test: its planted schema cases import jsonschema,
       which lives in the hash lock only (optional in third_party; scripts/requirements.txt stays runtime-only),
       plus its six pinned dependencies.'

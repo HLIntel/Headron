@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -13,6 +14,14 @@ import atomicfile
 from atlascore import ROOT, atlas, ls_files, resolved_once
 
 CHUNK_BYTES = 65536
+
+
+@functools.cache
+def verifier_identity() -> str:
+    """The release and code that grade a gate. Another repository's tree holds neither, so an upgrade re-measures it."""
+    here = Path(__file__).resolve().parent
+    graders = (here.parent / "VERSION", here / "verify.py", here / "verifyinputs.py")
+    return hashlib.sha256(b"\0".join(path.read_bytes() for path in graders)).hexdigest()
 
 
 def _input_names(root: Path) -> list[bytes]:

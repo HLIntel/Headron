@@ -547,8 +547,11 @@ def key_sees_declared_env_case(module: ModuleType | SimpleNamespace) -> None:
 
 def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> None:
     """run_gate runs "python" as sys.executable, so that is the program whose identity counts, and two venvs
-    on one base interpreter are told apart by sys.prefix."""
+    on one base interpreter are told apart by sys.prefix. The verifier that graded it counts too."""
+    from unittest import mock
+
     import verify
+    import verifyinputs
 
     gate = {"id": "g", "argv": ["python", "g.py"], "mutates": False}
     asked: list[str] = []
@@ -580,7 +583,25 @@ def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> 
             if k1 in (k0, k2) or k2 == k0:
                 raise SystemExit(f"FAIL lock {lock} was not included in dependency digest: {k0}, {k1}, {k2}")
             (root / lock).unlink()
-    module.CASES.append(("the key names the interpreter that runs the gate", "a PASS from another venv reused here"))
+    with (
+        tempfile.TemporaryDirectory() as scratch,
+        mock.patch.object(verifyinputs, "__file__", str(Path(scratch, "scripts", "verifyinputs.py"))),
+    ):
+        Path(scratch, "scripts").mkdir()
+        graders = [Path(scratch, name) for name in ("VERSION", "scripts/verify.py", "scripts/verifyinputs.py")]
+        for grader in graders:
+            grader.write_text("one")
+        seen = [verifyinputs.verifier_identity.__wrapped__()]
+        for grader in graders:
+            grader.write_text("two")
+            seen.append(verifyinputs.verifier_identity.__wrapped__())
+        with mock.patch.object(verifyinputs, "verifier_identity", lambda: "another release"):
+            upgraded = verify.gate_key(gate)
+        if len(set(seen)) != 4 or upgraded == verify.gate_key(gate):
+            raise SystemExit("FAIL gate_key: another Headron's verifier reuses a PASS this one never gave")
+    module.CASES.append(
+        ("the key names the interpreter and the verifier", "a PASS from another venv or an older Headron reused here")
+    )
     print("  ok    the evidence key names the running interpreter and its venv")
 
 

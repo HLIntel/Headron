@@ -58,6 +58,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Refuse an atlas-ref that can move
+        env:
+          ATLAS_REF: ${{ inputs.atlas-ref }}
+        run: |
+          if [[ ! "$ATLAS_REF" =~ ^([0-9a-f]{40}|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::atlas-ref must be a release tag such as v3.68.0 or a full commit sha, never a branch"
+            exit 1
+          fi
+
       - name: Check out the pinned atlas
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

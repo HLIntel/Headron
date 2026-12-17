@@ -83,13 +83,47 @@ def ci_base_case(module: ModuleType) -> None:
             raise SystemExit(
                 f"FAIL atlasci passed a PR it could not diff: rc={blind.returncode} {blind.stdout[-300:]!r}"
             )
+    _moving_ref_refused(module)
     module.CASES.append(
         (
-            "atlasci diffs a PR against origin/<base>, fetching it, and a diff it cannot take is NOT RUN",
+            "atlasci diffs a PR against origin/<base>, fetching it, and a diff it cannot take is NOT RUN; the "
+            "reusable workflow refuses an atlas-ref that can move",
             "a reusable CI job exiting 0 over zero files because the base ref was a bare name",
         )
     )
     print("  ok    atlasci: PR base is origin/<base>, fetched when absent; a failed diff is NOT RUN")
+
+
+def _moving_ref_refused(module: ModuleType) -> None:
+    """The reusable workflow's own step, run by bash: a release tag or a full commit passes, all else refuses."""
+    import yaml
+
+    workflow = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "atlas-reusable.yml"
+    steps = yaml.safe_load(workflow.read_text())["jobs"]["resolve"]["steps"]
+    names = [step["name"] for step in steps]
+    check, pinned = names.index("Refuse an atlas-ref that can move"), names.index("Check out the pinned atlas")
+    refs = {
+        "v3.68.0": 0,
+        "a" * 40: 0,
+        "main": 1,
+        "v3": 1,
+        "v3.68.0-next": 1,
+        "": 1,
+        "a" * 39: 1,
+        "refs/heads/v3.68.0": 1,
+        "main\nv3.68.0": 1,
+    }
+    for ref, want in refs.items():
+        ran = subprocess.run(
+            ["bash", "-e", "-c", steps[check]["run"]],
+            env=_env(module, ATLAS_REF=ref),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if check > pinned or ran.returncode != want or ("::error::" in ran.stdout) != bool(want):
+            raise SystemExit(f"FAIL atlas-ref {ref!r}: rc={ran.returncode}, before its checkout={check < pinned}")
 
 
 def _javascript_impact(impact: ModuleType) -> None:
