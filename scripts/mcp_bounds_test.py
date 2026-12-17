@@ -26,8 +26,29 @@ CASES: list[tuple[str, str]] = []  # bound by run() to the running atlas_test mo
 def run(module: ModuleType) -> None:
     global CASES
     CASES = module.CASES
+    _fork_probe_waits()
     mcp_fork_stop_case()
     crash_reply_case()
+
+
+def _busy_steps(probe: str) -> list[str]:
+    """The last statement of each step that still works after its answer is printed."""
+    ends = [step.strip().splitlines()[-1] for step in probe.split("input()")[:-1]]
+    return [end for end in ends if not end.startswith("print(")]
+
+
+def _fork_probe_waits() -> None:
+    """A printed line releases the harness to plant its next edit, so the probe must be waiting by then.
+
+    SECOND SIGHTING: the probe read atlas.yaml after printing, met it half-written and died on a broken pipe.
+    """
+    import mcp_test
+
+    probe = mcp_test._FORK_PROBE
+    if busy := _busy_steps(probe):
+        raise SystemExit(f"FAIL the fork probe races the next planted edit: {busy} runs after a printed answer")
+    if not _busy_steps(probe.replace("input()", "atlascore.atlas()\ninput()", 1)):
+        raise SystemExit("FAIL the fork probe check did not notice a read planted after a printed answer")
 
 
 _STOP_PROBE = """
