@@ -981,3 +981,17 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a browser test that fails once under load and passes on the rerun with no edit between them
 - tell: the failed value is an exact size the page really holds before its script runs (44 px, then 0), not a timeout or a missing element
 - do instead: before rerunning, explain the failed value: put the page back in its first-frame state and measure it there; a rerun settles only a failure whose cause was outside the page
+
+## a_layout_that_follows_the_slower_of_two_signals
+
+- shape: the platform reports one change through two values that settle at different times, and the layout follows only the slower one, so it holds the old geometry after the screen has already moved
+- looks like: closing the phone keyboard flashes a blank band for about half a second, then the page corrects itself. Desktop phone emulation never shows it, so every local check passes
+- tell: log both values through the change: on iOS Safari window.innerHeight is back to full height about 500 ms before visualViewport.height is, and the gap lasts exactly that long
+- do instead: settle on whichever value arrives first: once innerHeight is back, size the frame from it. Prove it on a simulator or device with the software keyboard, never on emulation alone
+
+## a_page_transition_that_draws_both_pages_at_once
+
+- shape: a cross-document transition fades the old page out while the new one fades in, so any two pages whose layouts differ are drawn over each other on every navigation
+- looks like: a smooth fade in the stylesheet and a correct page before and after; a person tapping links sees ghosted text and a flicker, while a check that reads only the settled page passes
+- tell: a frame captured mid-navigation holds text from both pages, and the source declares @view-transition with navigation: auto
+- do instead: swap pages in one frame; animate only an element both pages share, and judge a transition from a mid-flight frame rather than from its end state

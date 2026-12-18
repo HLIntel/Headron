@@ -142,3 +142,5 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_conformance_suite_that_omits_a_rule` (any): delete one condition from the reference and the suite stays green
 - `a_missing_transition_that_reads_as_success` (any): the success state is the code after the last branch, and a lookup that can answer None is compared only against the refusing names
 - `a_real_first_frame_fault_filed_as_a_flake` (any): the failed value is an exact size the page really holds before its script runs (44 px, then 0), not a timeout or a missing element
+- `a_layout_that_follows_the_slower_of_two_signals` (any): log both values through the change: on iOS Safari window.innerHeight is back to full height about 500 ms before visualViewport.height is, and the gap lasts exactly that long
+- `a_page_transition_that_draws_both_pages_at_once` (any): a frame captured mid-navigation holds text from both pages, and the source declares @view-transition with navigation: auto
