@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -86,6 +87,7 @@ def shard_case(module: ModuleType) -> None:
         raise SystemExit(f"FAIL every failing shard was not run and named: {failed!r}")
     _isolated_shards(verify)
     _ledgers_home()
+    _dead_owner_swept()
     if verify.gate_key({"id": "t", "argv": pick}) == verify.gate_key({"id": "t", "argv": pick, "shards": {"S": ["a"]}}):
         raise SystemExit("FAIL a sharded gate shared its reuse key with the whole run")
     bad = ({"S": ["a"]}, {"S": ["a", "a"]}, {"s": ["a", "b"]}, {"S": ["a"], "T": ["b"]}, ["a", "b"], {"S": "ab"})
@@ -183,6 +185,8 @@ def _ledgers_home() -> None:
         with patch.dict(os.environ, {"GIT_DIR": "invalid", "GIT_WORK_TREE": "invalid", "HEADRON_ROOT": "invalid"}):
             trees = shardtree.shard_trees(repo, 2)
         try:
+            if any(not (o := shardtree.OWNED.match(tree.name)) or int(o[1]) != os.getpid() for tree in trees):
+                raise SystemExit(f"FAIL a shard tree does not name the process that owns it: {trees}")
             for n, tree in enumerate(trees):
                 if (
                     (tree / "probe").read_bytes() != b"line\r\n"
@@ -202,6 +206,37 @@ def _ledgers_home() -> None:
     lost = sorted({"case-0", "case-1", *(f"race-{k}" for k in range(200))} - set(rows))
     if lost:
         raise SystemExit(f"FAIL shards at once lost {len(lost)} edge row(s): {lost[:5]}")
+
+
+def _dead_owner_swept() -> None:
+    """A killed run's tree goes on the next run; a live run's, a person's and another repository's all stay."""
+    base = Path(tempfile.mkdtemp(prefix="shard-sweep-")).resolve()
+    gone = subprocess.Popen([sys.executable, "-c", ""])  # a real id that no process holds once it is reaped
+    gone.wait(timeout=60)
+    try:
+        for name in ("repo", "other"):
+            (base / name).mkdir()
+            ident = ["-c", "user.name=t", "-c", "user.email=", "-c", "commit.gpgsign=false"]
+            for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"]):
+                subprocess.run(["git", *ident, *args], cwd=base / name, capture_output=True, check=True, timeout=600)
+        dead, locked = base / f"headron-shard-{gone.pid}-a", base / f"headron-shard-{gone.pid}-b"
+        kept = [base / f"headron-shard-{os.getpid()}-a", base / "headron-shard-person", base / "lane"]
+        foreign = base / f"headron-shard-{gone.pid}-c"
+        for home, trees in (("repo", [dead, locked, *kept]), ("other", [foreign])):
+            for tree in trees:
+                add = ["git", "worktree", "add", "-q", "--detach", str(tree)]
+                subprocess.run(add, cwd=base / home, check=True, timeout=600)
+        subprocess.run(["git", "worktree", "lock", str(locked)], cwd=base / "repo", check=True, timeout=600)
+        (dead / "planted").write_text("x", encoding="utf-8")  # a dirty tree needs the force
+        ran = shardtree.fan_out(base / "repo", ["a"], True, lambda *_: {"verdict": "PASS"}, 1, time.monotonic() + 60)
+        stayed = [tree.name for tree in (dead, locked) if tree.exists()]
+        lost = [tree.name for tree in (*kept, foreign) if not tree.exists()]
+        if stayed or lost or ran[0]["verdict"] != "PASS":
+            raise SystemExit(f"FAIL the shard sweep left {stayed}, took {lost} or failed the run: {ran}")
+        if shardtree.sweep_dead(base, time.monotonic() + 60):  # not a repository: nothing to sweep, no error
+            raise SystemExit("FAIL a sweep outside a repository claimed a tree")
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
 
 
 def _worktrees(root: Path) -> str:

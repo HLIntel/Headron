@@ -52,7 +52,7 @@ from cilocal import close_landing, merged_head, post_local_ci, record_landing, r
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
 from dirscope import consumer_pin
-from landregen import regenerate_derived, update_onto
+from landregen import push_refused, regenerate_derived, update_onto
 
 
 def merged_by_patch(branch: str, base_ref: str) -> bool:
@@ -613,6 +613,10 @@ def _land_once(branch: str) -> int:
     head = _git("rev-parse", "HEAD")
     if not head:
         return refuse("gate", "cannot resolve landing commit")
+    unpushable = push_refused(head, branch, _tree(), subprocess.run)
+    if unpushable:  # seconds here, or the whole replay first and the same answer after it
+        print(f"land: the remote would refuse this push, so no gate was run — {unpushable}")
+        return refuse("push")
     refused = clean_checkout_errors(None, head)
     if refused:
         busy = refused.startswith("NOT RUN")

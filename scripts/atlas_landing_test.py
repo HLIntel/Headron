@@ -13,6 +13,7 @@ from types import ModuleType
 from typing import Any, cast
 
 import safeedit
+from landregen_test import landing_reason_cases, real_pushes
 
 T: Any = None
 
@@ -33,7 +34,7 @@ def run(module: ModuleType):
     fast_gate_cases()
     full_replay_cases()
     landing_commit_race_cases()
-    landing_reason_cases()
+    landing_reason_cases(CASES)
     shard_split_cases()
     repo_reach_cases()
     local_ci_cases()
@@ -144,10 +145,8 @@ def fast_gate_cases() -> None:
         finally:
             for name, value in real.items():
                 setattr(branchstate, name, value)
-    if code != 65 or any(c[:2] == ["git", "push"] for c in calls):
-        raise SystemExit(
-            f"FAIL a red fast gate returned {code} and pushed={any(c[:2] == ['git', 'push'] for c in calls)}"
-        )
+    if code != 65 or real_pushes(calls):
+        raise SystemExit(f"FAIL a red fast gate returned {code} and pushed={bool(real_pushes(calls))}")
     if cilocal.refusal != {"reason": "gate", "gate": "ci-local.sh fast"}:
         raise SystemExit(f"FAIL a red fast gate recorded {cilocal.refusal}, not the gate it was")
     CASES.append(
@@ -170,7 +169,7 @@ def full_replay_cases() -> None:
     verdict = False
 
     def fake(argv: Sequence[str], **_):
-        events.append(" ".join(argv[:2]))
+        events.append(" ".join(argv[: 3 if "--dry-run" in argv else 2]))
         return subprocess.CompletedProcess(argv, 1 if argv[:2] == ["git", "show-ref"] else 0, "", "")
 
     def replay(_tree: Path, sha: str) -> bool:
@@ -293,12 +292,12 @@ def landing_commit_race_cases(mutant: bool = False) -> None:
         setattr(branchstate, name, value)
     try:
         result = branchstate._land_once("lane")
-        if result != 65 or any(c[:2] == ["git", "push"] for c in calls):
+        if result != 65 or real_pushes(calls):
             raise SystemExit(f"FAIL commit drift published a landing: {result} {calls}")
         current[0], drift[0] = "verified", False
         calls.clear()
         branchstate._land_once("lane")
-        pushes = [c for c in calls if c[:2] == ["git", "push"]]
+        pushes = real_pushes(calls)
         merges = [c for c in calls if c[:3] == ["gh", "pr", "merge"]]
         if pushes != [["git", "push", "-u", "origin", "verified:refs/heads/lane"]]:
             raise SystemExit(f"FAIL push is not bound to the proved commit: {pushes}")
@@ -331,109 +330,6 @@ def landing_commit_race_cases(mutant: bool = False) -> None:
         ("landing binds verification, push and merge to one commit", "a changed HEAD published an unverified commit")
     )
     print("  ok    landing binds verification, push and merge to one commit")
-
-
-def landing_reason_cases() -> None:
-    """Every 65 in a landing names its declared cause on field_landed, and never the gate's output.
-
-    MEASURED 2026-11: 47 of 182 landings exited 65 with only the code recorded, so no fix could be ranked.
-    """
-    import types
-
-    import agents
-    import branchstate
-    import cilocal
-    from agents_test import scratch_home
-
-    def refused(codes: dict[tuple[str, ...], int], **stubs: object) -> tuple[int, dict[str, str]]:
-        def fake(argv: Sequence[str], **_):
-            code = next((c for k, c in codes.items() if tuple(argv[: len(k)]) == k), 0)
-            return subprocess.CompletedProcess(argv, code, "", "")
-
-        with tempfile.TemporaryDirectory() as tree:
-            fakes = {
-                "subprocess": types.SimpleNamespace(run=fake, TimeoutExpired=subprocess.TimeoutExpired),
-                "_git": lambda *a: "1" if a[:2] == ("rev-list", "--count") else "abc" if a[0] == "rev-parse" else "",
-                "_tree": lambda: Path(tree),
-                "_pass_ledger": lambda: Path(tree) / "atlas-clean-pass",
-                "_is_atlas": lambda: False,
-                "clean_checkout_errors": lambda *a: None,
-                "_pull_request": lambda b: (None, True),
-                "replay_local_ci": lambda *a: True,
-                "post_local_ci": lambda *a, **k: True,
-                **stubs,
-            }
-            real = {name: getattr(branchstate, name) for name in fakes}
-            for name, value in fakes.items():
-                setattr(branchstate, name, value)
-            cilocal.refusal.clear(), cilocal.REPLAY.clear()
-            try:
-                return branchstate._land_once("lane"), dict(cilocal.refusal)
-            finally:
-                for name, value in real.items():
-                    setattr(branchstate, name, value)
-
-    red_gate = "`/opt/py/bin/python3 /opt/x/scripts/verify.py --fast` exited 1: token=PLANTED-OUTPUT"
-    table = [
-        ({("git", "show-ref"): 2}, {}, {"reason": "uninspectable"}),
-        ({("git", "show-ref"): 0, ("git", "merge-base"): 1}, {}, {"reason": "diverged"}),
-        ({("git", "show-ref"): 1, ("git", "rebase"): 1}, {}, {"reason": "rebase"}),
-        ({("git", "merge"): 1}, {}, {"reason": "merge"}),
-        (
-            {("git", "show-ref"): 1},
-            {"clean_checkout_errors": lambda *a: red_gate},
-            {"reason": "gate", "gate": "verify.py --fast"},
-        ),
-        (
-            {("git", "show-ref"): 1},
-            {"_is_atlas": lambda: True, "replay_local_ci": lambda *a: cilocal.REPLAY.update(exit="2") or False},
-            {"reason": "replay", "exit": "2"},
-        ),
-        (
-            {("git", "show-ref"): 1},
-            {"_is_atlas": lambda: True, "post_local_ci": lambda *a, **k: False},
-            {"reason": "post_ci"},
-        ),
-    ]
-    for codes, stubs, want in table:
-        got = refused(codes, **stubs)
-        if got != (65, want):
-            raise SystemExit(f"FAIL a landing refused by {codes} {sorted(stubs)} recorded {got}, want (65, {want})")
-    timed_out = lambda *a: cilocal.REPLAY.update(not_run="TimeoutExpired") or False  # noqa: E731
-    if refused({("git", "show-ref"): 1}, _is_atlas=lambda: True, replay_local_ci=timed_out) != (75, {}):
-        raise SystemExit("FAIL a replay that never finished was refused as a failing commit (65), not NOT RUN")
-    if {want["reason"] for *_, want in table} != set(cilocal.LAND_REFUSALS):
-        raise SystemExit(f"FAIL a declared refusal reason has no landing path proving it: {cilocal.LAND_REFUSALS}")
-    try:
-        cilocal.refuse("flaky")
-        raise SystemExit("FAIL an undeclared refusal reason was recorded")
-    except ValueError:
-        pass
-
-    # Through land() onto a ledger: the cause reaches the event, and an attempt that names none never
-    # inherits the previous attempt's cause.
-    cilocal.refuse("replay", red_gate)
-    assert cilocal.refusal == {"reason": "replay"}
-    saved = branchstate._land_once
-    with scratch_home():
-        try:
-            for stub in (lambda b: cilocal.refuse("replay", "2"), lambda b: 65, lambda b: 0):
-                branchstate._land_once = stub
-                branchstate.land("lane")
-        finally:
-            branchstate._land_once = saved
-        text = agents.field_stream().read_text(encoding="utf-8")
-    bodies = [e["body"] for e in map(json.loads, text.splitlines()) if e.get("event") == "field_landed"]
-    recorded = [(b.get("result_code"), b.get("reason"), b.get("exit")) for b in bodies]
-    if recorded != [(65, "replay", "2"), (65, "unattributed", None), (0, None, None)]:
-        raise SystemExit(f"FAIL field_landed recorded {recorded}, want the cause on each 65 and none on a 0")
-    CASES.append(
-        (
-            f"each of {len(table)} landing refusals records its declared cause, never the gate's output",
-            "47 of 182 landings exited 65 and no fix could be ranked: the ledger held the code alone",
-        )
-    )
-    print(f"  ok    {len(table)} landing refusals each record their declared cause on field_landed")
 
 
 def shard_split_cases() -> None:
@@ -604,7 +500,6 @@ def local_ci_cases() -> None:
 
 def immediate_merge_cases() -> None:
     """An immediately merged PR is accepted only for the exact head and base."""
-    import json
 
     import cilocal
 
@@ -785,7 +680,6 @@ def _placed(files: dict[str, str], target: str, gate: str, argv: list[str], *, r
 
 def consumer_check_cases() -> None:
     """`check` in a consumer's checkout answers for that tree and writes nothing; Headron's contract is not its."""
-    import json  # noqa: PLC0415
 
     def probe(repo: str, *flags: str) -> tuple[int, str]:
         argv = [sys.executable, str(ROOT / "scripts" / "atlas.py"), "check", *flags]

@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import tempfile
 import types
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import branchstate
 import landregen
 import mergegen
+
+
+def real_pushes(calls: Sequence[Sequence[str]]) -> list:
+    """The pushes that send something: a landing's dry run asks the remote first and publishes nothing."""
+    return [c for c in calls if list(c[:2]) == ["git", "push"] and "--dry-run" not in c]
 
 
 def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base: bool = False) -> tuple:
@@ -100,7 +107,8 @@ def regen_before_push_case() -> list[str]:
     finally:
         for name, value in real.items():
             setattr(branchstate, name, value)
-    order = [" ".join(c[:2]) if c[0] == "git" else " ".join(c[-2:]) for c in calls]
+    sent = [c for c in calls if "--dry-run" not in c]
+    order = [" ".join(c[:2]) if c[0] == "git" else " ".join(c[-2:]) for c in sent]
     want = ["git rebase", "index --write", "git commit", "git push"]
     if [step for step in order if step in want] != want or code == 65:
         raise SystemExit(f"FAIL a rebase's generated drift must be regenerated and committed before the push: {order}")
@@ -111,8 +119,130 @@ def regen_before_push_case() -> list[str]:
     ]
 
 
+def check_push_refused() -> None:
+    """The remote's own words come back without the credential a URL carries; silence is not consent."""
+
+    def answer(code: int, said: str = "", slow: bool = False):
+        def fake(argv: Sequence[str], **kwargs: Any):
+            if "--dry-run" not in argv:
+                raise SystemExit(f"FAIL the push preflight would have published: {argv}")
+            if slow:
+                raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+            return subprocess.CompletedProcess(argv, code, "", said)
+
+        return landregen.push_refused("abc", "lane", Path("."), fake)
+
+    said = answer(128, "fatal: Authentication failed for 'https://PLANTED:x@example.invalid/r.git/'")
+    if not said or "PLANTED" in said or "Authentication failed" not in said:
+        raise SystemExit(f"FAIL a refused push lost its cause or printed the URL's credential: {said}")
+    if answer(0) is not None or not answer(1) or not answer(0, slow=True):
+        raise SystemExit("FAIL the push preflight misread a yes, a silent no or no answer")
+
+
+def landing_reason_cases(cases: list) -> None:
+    """Every 65 in a landing names its declared cause on field_landed, and never the gate's output.
+
+    MEASURED 2026-11: 47 of 182 landings exited 65 with only the code recorded, so no fix could be ranked.
+    """
+    import agents
+    import cilocal
+    from agents_test import scratch_home
+
+    def refused(codes: dict[tuple[str, ...], int], **stubs: object) -> tuple[int, dict[str, str]]:
+        def fake(argv: Sequence[str], **_):
+            code = next((c for k, c in codes.items() if tuple(argv[: len(k)]) == k), 0)
+            return subprocess.CompletedProcess(argv, code, "", "")
+
+        with tempfile.TemporaryDirectory() as tree:
+            fakes = {
+                "subprocess": types.SimpleNamespace(run=fake, TimeoutExpired=subprocess.TimeoutExpired),
+                "_git": lambda *a: "1" if a[:2] == ("rev-list", "--count") else "abc" if a[0] == "rev-parse" else "",
+                "_tree": lambda: Path(tree),
+                "_pass_ledger": lambda: Path(tree) / "atlas-clean-pass",
+                "_is_atlas": lambda: False,
+                "clean_checkout_errors": lambda *a: None,
+                "_pull_request": lambda b: (None, True),
+                "replay_local_ci": lambda *a: True,
+                "post_local_ci": lambda *a, **k: True,
+                **stubs,
+            }
+            real = {name: getattr(branchstate, name) for name in fakes}
+            for name, value in fakes.items():
+                setattr(branchstate, name, value)
+            cilocal.refusal.clear(), cilocal.REPLAY.clear()
+            try:
+                return branchstate._land_once("lane"), dict(cilocal.refusal)
+            finally:
+                for name, value in real.items():
+                    setattr(branchstate, name, value)
+
+    red_gate = "`/opt/py/bin/python3 /opt/x/scripts/verify.py --fast` exited 1: token=PLANTED-OUTPUT"
+    table = [
+        ({("git", "show-ref"): 2}, {}, {"reason": "uninspectable"}),
+        ({("git", "show-ref"): 0, ("git", "merge-base"): 1}, {}, {"reason": "diverged"}),
+        ({("git", "show-ref"): 1, ("git", "rebase"): 1}, {}, {"reason": "rebase"}),
+        ({("git", "merge"): 1}, {}, {"reason": "merge"}),
+        ({("git", "push", "--dry-run"): 1}, {}, {"reason": "push"}),
+        (
+            {("git", "show-ref"): 1},
+            {"clean_checkout_errors": lambda *a: red_gate},
+            {"reason": "gate", "gate": "verify.py --fast"},
+        ),
+        (
+            {("git", "show-ref"): 1},
+            {"_is_atlas": lambda: True, "replay_local_ci": lambda *a: cilocal.REPLAY.update(exit="2") or False},
+            {"reason": "replay", "exit": "2"},
+        ),
+        (
+            {("git", "show-ref"): 1},
+            {"_is_atlas": lambda: True, "post_local_ci": lambda *a, **k: False},
+            {"reason": "post_ci"},
+        ),
+    ]
+    for codes, stubs, want in table:
+        got = refused(codes, **stubs)
+        if got != (65, want):
+            raise SystemExit(f"FAIL a landing refused by {codes} {sorted(stubs)} recorded {got}, want (65, {want})")
+    timed_out = lambda *a: cilocal.REPLAY.update(not_run="TimeoutExpired") or False  # noqa: E731
+    if refused({("git", "show-ref"): 1}, _is_atlas=lambda: True, replay_local_ci=timed_out) != (75, {}):
+        raise SystemExit("FAIL a replay that never finished was refused as a failing commit (65), not NOT RUN")
+    if {want["reason"] for *_, want in table} != set(cilocal.LAND_REFUSALS):
+        raise SystemExit(f"FAIL a declared refusal reason has no landing path proving it: {cilocal.LAND_REFUSALS}")
+    try:
+        cilocal.refuse("flaky")
+        raise SystemExit("FAIL an undeclared refusal reason was recorded")
+    except ValueError:
+        pass
+
+    # Through land() onto a ledger: the cause reaches the event, and an attempt that names none never
+    # inherits the previous attempt's cause.
+    cilocal.refuse("replay", red_gate)
+    assert cilocal.refusal == {"reason": "replay"}
+    saved = branchstate._land_once
+    with scratch_home():
+        try:
+            for stub in (lambda b: cilocal.refuse("replay", "2"), lambda b: 65, lambda b: 0):
+                branchstate._land_once = stub
+                branchstate.land("lane")
+        finally:
+            branchstate._land_once = saved
+        text = agents.field_stream().read_text(encoding="utf-8")
+    bodies = [e["body"] for e in map(json.loads, text.splitlines()) if e.get("event") == "field_landed"]
+    recorded = [(b.get("result_code"), b.get("reason"), b.get("exit")) for b in bodies]
+    if recorded != [(65, "replay", "2"), (65, "unattributed", None), (0, None, None)]:
+        raise SystemExit(f"FAIL field_landed recorded {recorded}, want the cause on each 65 and none on a 0")
+    cases.append(
+        (
+            f"each of {len(table)} landing refusals records its declared cause, never the gate's output",
+            "47 of 182 landings exited 65 and no fix could be ranked: the ledger held the code alone",
+        )
+    )
+    print(f"  ok    {len(table)} landing refusals each record their declared cause on field_landed")
+
+
 def run(module: ModuleType | None) -> None:
     check_update_onto()
+    check_push_refused()
     case = regen_before_push_case()
     if module is not None:
         module.CASES.append(tuple(case))

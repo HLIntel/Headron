@@ -11,7 +11,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [artifacts](../scripts/artifacts.py) | Artifact adapters: structured records and deterministic checks for office and archive files | 1 |  | [artifacts_test](../scripts/artifacts_test.py) |
 | [cacheinv](../scripts/cacheinv.py) | Refuse cache artifacts in the repository index or unignored source tree | 1 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [chatskill](../scripts/chatskill.py) | The claude.ai skill: Headron for a chat, with or without a sandbox, generated whole from… | 1 | agentpolicy, entryglance | [agent_test](../scripts/agent_test.py) |
-| [cilocal](../scripts/cilocal.py) | `headron ci`: run the jobs scripts/cipipeline.py declares, on this machine, as one graph of… | 1 | agents, cipipeline, fieldstats, gaterunner, micrograph, microresult, slot | [atlas_landing_test](../scripts/atlas_landing_test.py), [cilocal_test](../scripts/cilocal_test.py) +1 |
+| [cilocal](../scripts/cilocal.py) | `headron ci`: run the jobs scripts/cipipeline.py declares, on this machine, as one graph of… | 1 | agents, cipipeline, fieldstats, gaterunner, micrograph, microresult, slot | [atlas_landing_test](../scripts/atlas_landing_test.py), [cilocal_test](../scripts/cilocal_test.py) +2 |
 | [closureinv](../scripts/closureinv.py) | The dependency-closure invariant: a dependency count is the CLOSURE an install pulls in | 1 |  |  |
 | [codexbrief](../scripts/codexbrief.py) | Compact machine context for Codex and other runtimes | 1 | agentpolicy, dirscope |  |
 | [consumerimpact](../scripts/consumerimpact.py) | Conservative Python and JavaScript/TypeScript import impact from a consumer's base commit | 1 |  | [consumer_test](../scripts/consumer_test.py) |

@@ -17,7 +17,7 @@ FIELD_GATE_CHRONIC = 3  # a gate not run in at least this many runs is a chronic
 
 # WHY A LANDING NEEDS A HAND, declared (field ledger 2026-11: 47 of 182 landings exited 65, cause unrecorded,
 # so no fix could be ranked). Every 65 in branchstate._land_once names one; one that names none is "unattributed".
-LAND_REFUSALS = ("uninspectable", "diverged", "rebase", "merge", "gate", "replay", "post_ci")
+LAND_REFUSALS = ("uninspectable", "diverged", "rebase", "merge", "push", "gate", "replay", "post_ci")
 LAND_UNATTRIBUTED = "unattributed"  # a 65 whose cause no `refuse` named: the role known, its value not
 
 
