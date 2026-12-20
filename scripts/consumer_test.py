@@ -194,7 +194,17 @@ def _javascript_impact(impact: ModuleType) -> None:
                     raise SystemExit(f"FAIL {text!r} read as a complete scan: {partial!r}")
                 _git(tree, "rm", "-q", name)
                 _git(tree, "commit", "-qm", "readable again")
-        for text in ('{"name": ["mine"]}', '{"name": {"a": 1}}', '{"name": 5}', "{bad", "[" * 200_000):
+        for text in (
+            '{"name": ["mine"]}',
+            '{"name": {"a": 1}}',
+            '{"name": 5}',
+            "{bad",
+            "[" * 200_000,
+            "[]",
+            '"mine"',
+            "null",
+            "5",
+        ):
             (tree / "package.json").write_text(text)
             _git(tree, "commit", "-qam", "malformed manifest")
             try:

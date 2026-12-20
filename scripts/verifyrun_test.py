@@ -24,6 +24,9 @@ def javascript_placement_cases(placed: Callable[..., dict]) -> None:
     missing = placed({"package.json": "{}", "a.ts": ""}, "a.ts", "unit_tests", ["vitest", "run"])
     if missing.get("argv") != ["vitest", "run"]:
         raise SystemExit(f"FAIL a missing test script changed the fallback: {missing}")
+    for text in ("[]", "null", '"x"', '{"scripts":["test"]}', "[" * 200_000):
+        refused = placed({"package.json": text, "a.ts": ""}, "a.ts", "unit_tests", ["vitest", "run"])
+        assert "test script is unknown" in refused.get("why", ""), (text[:20], refused)
     invalid = placed({"package.json": '{"scripts":{"test":42}}', "a.ts": ""}, "a.ts", "unit_tests", ["vitest", "run"])
     if "invalid test script" not in invalid.get("why", ""):
         raise SystemExit(f"FAIL an invalid test script was accepted: {invalid}")
@@ -300,7 +303,8 @@ def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
             ("malformed", "{torn", "verify"),
             ("malformed", "[" * 200_000, "verify"),
         ]:
-            record = json.dumps({"exit": code, "rows": [], "input_digest": digest})
+            rows = [{"id": "unit_tests", "verdict": "FAIL" if code else "PASS"}]
+            record = json.dumps({"exit": code, "rows": rows, "input_digest": digest})
             marker.write_text(code if isinstance(code, str) else record)
 
             def git(root: Path, *args: str):

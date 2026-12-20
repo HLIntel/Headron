@@ -169,10 +169,11 @@ def javascript_test(path: Path) -> dict | None:
         return None
     try:
         package = json.loads(text_of(home / "package.json"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {"why": "package.json could not be read as JSON; its test script is unknown"}
-    scripts = package.get("scripts") if isinstance(package, dict) else None
-    if not isinstance(scripts, dict) or "test" not in scripts:
+    if not isinstance(package, dict) or not isinstance(scripts := package.get("scripts", {}), dict):
+        return {"why": "package.json, or its scripts, is not a JSON object; its test script is unknown"}
+    if "test" not in scripts:
         return None
     if not isinstance(scripts["test"], str) or not scripts["test"].strip():
         return {"why": "package.json declares an invalid test script"}

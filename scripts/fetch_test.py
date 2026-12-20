@@ -262,7 +262,42 @@ def _live_run_problems(atlas_cli: ModuleType) -> list[str]:
         guarded = claimed and lock.exists() and not atlas_cli._claimed(cache / "atlas-6", alone=True)
         if claimed:
             atlas_cli._IN_USE.pop().close()
-        return [] if guarded else ["a run locked a file a prune had deleted, so nothing guards its release"]
+        if not guarded:
+            return ["a run locked a file a prune had deleted, so nothing guards its release"]
+        return _other_lock_problems(atlas_cli, cache)
+
+
+def _other_lock_problems(atlas_cli: ModuleType, cache: Path) -> list[str]:
+    """Without fcntl the install lock is msvcrt's, held for the whole move; with neither, no tree moves (3.69.0)."""
+    import fcntl
+    from types import SimpleNamespace
+    from unittest import mock
+
+    def free() -> bool:
+        with (cache / ".install.lock").open("a") as other:
+            try:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return False
+            return True
+
+    windows = SimpleNamespace(
+        LK_LOCK=fcntl.LOCK_EX, LK_UNLCK=fcntl.LOCK_UN, locking=lambda fd, how, size: fcntl.flock(fd, how)
+    )
+    with mock.patch.dict(sys.modules, {"fcntl": None, "msvcrt": windows}):
+        with atlas_cli._cache_lock(cache):
+            if free():
+                return ["a system whose lock is msvcrt's moves a tree with no lock held"]
+        if not free():
+            return ["the msvcrt lock outlives the move it guards"]
+    tree, dest = cache / "unguarded", cache / "atlas-9"
+    tree.mkdir()
+    with mock.patch.dict(sys.modules, {"fcntl": None, "msvcrt": None}):
+        try:
+            atlas_cli._publish(tree, dest, cache, "9")
+        except ImportError:
+            return ["a refused install still moved its tree"] if dest.exists() else []
+    return ["a system with no file lock moved a tree into the shared cache"]
 
 
 def _lock_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes], calls: list[str]) -> list[str]:
@@ -412,7 +447,7 @@ def _pinned_root_problems() -> list[str]:
             git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", "first")
         old = git(atlas, "rev-parse", "HEAD")
         (atlas / "scripts" / "run.py").write_text("pinned\n")
-        (atlas / ".gitignore").write_text("ignored/\n")
+        (atlas / ".gitignore").write_text("ignored/\n*.pyc\n*.so\n*.log\nbuild/\nlinked\n__pycache__/\n.venv/\n")
         git(atlas, "add", "-A")
         git(atlas, "commit", "-q", "--no-verify", "--allow-empty", "-m", "second")
         (project / "vendor" / "headron").mkdir(parents=True)
@@ -445,6 +480,12 @@ def _pinned_root_problems() -> list[str]:
                 "an ignored file": ("ignored/cache.txt", "ran atlas"),
                 "an untracked module": ("scripts/yaml.py", "scripts/yaml.py is changed or untracked"),
                 "an edited file": ("scripts/run.py", "scripts/run.py is changed or untracked"),
+                "an ignored log": ("scripts/run.log", "ran atlas"),
+                "bytecode beside its source": ("scripts/__pycache__/run.cpython-313.pyc", "ran atlas"),
+                "an ignored dotted directory": ("scripts/.venv/x.py", "ran atlas"),
+                "an ignored sourceless module": ("scripts/yaml.pyc", "scripts/yaml.pyc is ignored there, yet"),
+                "an ignored extension module": ("scripts/yaml.so", "scripts/yaml.so is ignored there, yet"),
+                "an ignored package": ("scripts/build/__init__.py", "scripts/build/__init__.py is ignored there, yet"),
             }
             for label, (name, want) in planted.items():
                 (atlas / name).parent.mkdir(exist_ok=True)
@@ -454,7 +495,40 @@ def _pinned_root_problems() -> list[str]:
                 if "ran atlas" not in (said := verdict(project, "  root: ../atlas\n", {})):
                     problems.append(f"{label}, no ref: {said[:200]}")
                 git(atlas, "checkout", "-q", "--", ".")
-                git(atlas, "clean", "-qfd")
+                git(atlas, "clean", "-qfdx")
+            (atlas / "scripts" / "linked").symlink_to(project)
+            if "scripts/linked is ignored there, yet" not in (said := verdict(project, at(head), {})):
+                problems.append(f"an ignored link at the pinned ref: {said[:200]}")
+            git(atlas, "clean", "-qfdx")
+            (atlas / "scripts" / "build").mkdir()
+            git(atlas / "scripts" / "build", "init", "-q")
+            (atlas / "scripts" / "build" / "__init__.py").write_text("")
+            if "scripts/build/ is ignored there, yet" not in (said := verdict(project, at(head), {})):
+                problems.append(f"an ignored nested repository at the pinned ref: {said[:200]}")
+            git(atlas, "clean", "-qffdx")
+            for flag in ("assume-unchanged", "skip-worktree"):
+                git(atlas, "update-index", f"--{flag}", "scripts/run.py")
+                (atlas / "scripts" / "run.py").write_text("edited\n")
+                index = (atlas / ".git" / "index").read_bytes()
+                if "scripts/run.py is changed" not in (said := verdict(project, at(head), {})):
+                    problems.append(f"an edit hidden by --{flag}: {said[:200]}")
+                if (atlas / ".git" / "index").read_bytes() != index:
+                    problems.append(f"judging a pinned checkout rewrote its index (--{flag})")
+                git(atlas, "update-index", f"--no-{flag}", "scripts/run.py")
+                git(atlas, "checkout", "-q", "--", ".")
+            verdict(project, at(head), {})  # leaves the pin for the run below
+            env = {
+                "HEADRON_CLIENT_DIR": str(project),
+                "XDG_CACHE_HOME": str(Path(tmp, "cache")),
+                "PYTHONPYCACHEPREFIX": "",
+            }
+            with mock.patch.dict(os.environ, env), mock.patch.object(atlas_cli.sys, "pycache_prefix", None):
+                atlas_cli._resolved([])
+                want = str(Path(tmp, "cache", "headron", "pycache"))
+                if (os.environ["PYTHONPYCACHEPREFIX"], atlas_cli.sys.pycache_prefix) != (want, want):
+                    problems.append(
+                        "bytecode planted in a pinned checkout's __pycache__ would run in its source's place"
+                    )
             real = subprocess.run
 
             def no_status(argv: list, **kw: object) -> object:
@@ -510,7 +584,7 @@ def run(module: ModuleType) -> None:
         (
             "an .atlas.yaml root runs only as the top of its own git checkout, at its pinned ref, even under a "
             "hook's GIT_DIR; a copied tree, the project's own checkout, a non-checkout, another ref, a ref naming "
-            "nothing, an edited or untracked file at the pinned ref and no git each refuse",
+            "nothing, an edited, untracked, hidden or ignored-yet-importable file at the pinned ref and no git each refuse",
             "a cloned project whose .atlas.yaml points at a tree it ships, so the approved MCP entry runs its code",
         )
     )
