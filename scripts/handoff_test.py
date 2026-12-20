@@ -454,7 +454,7 @@ def land_empty_cases(module: ModuleType, *, plant: bool = True) -> None:
 
 
 def _land_force_push_plant(module: ModuleType) -> None:
-    """Catch a force push even if the separate ancestry guard is also broken."""
+    """Catch a force push even if the ancestry guard and the push preflight are both broken."""
     import importlib
 
     import branchstate
@@ -470,6 +470,7 @@ def _land_force_push_plant(module: ModuleType) -> None:
 
     anchors = {
         "if ancestor.returncode != 0:": "if False:",
+        "if unpushable:": "if False:",
         'steps.append(["git", "push", "-u", "origin", f"{head}:refs/heads/{branch}"])': 'steps.append(["git", "push", "--force-with-lease", "-u", "origin", f"{head}:refs/heads/{branch}"])',
     }
 
