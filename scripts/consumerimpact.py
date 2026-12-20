@@ -139,8 +139,11 @@ def javascript_dependents(tree: Path, deleted: list[str], base: str | None) -> t
         for p in listed:
             if PurePosixPath(p).name == "package.json":
                 manifest = json.loads(_git(tree, "show", f"{commit}:{p}"))
-                own.add(manifest.get("name") if isinstance(manifest, dict) else None)
-    except (subprocess.SubprocessError, OSError, ValueError):
+                name = manifest.get("name") if isinstance(manifest, dict) else None
+                if not isinstance(name, str | None):
+                    return [], False  # a name of another type hides which imports are the package's own
+                own.add(name)
+    except (subprocess.SubprocessError, OSError, ValueError, RecursionError):
         return [], False
     complete = not aliased
     uses: dict[str, set[str]] = {}

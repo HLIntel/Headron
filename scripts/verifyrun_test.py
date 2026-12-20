@@ -296,8 +296,12 @@ def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
             (None, 0, "verify"),
             ("current", 1, "verify"),
             ("current", 0, "commit"),
+            ("malformed", "[]", "verify"),
+            ("malformed", "{torn", "verify"),
+            ("malformed", "[" * 200_000, "verify"),
         ]:
-            marker.write_text(json.dumps({"exit": code, "rows": [], "input_digest": digest}))
+            record = json.dumps({"exit": code, "rows": [], "input_digest": digest})
+            marker.write_text(code if isinstance(code, str) else record)
 
             def git(root: Path, *args: str):
                 return SimpleNamespace(
@@ -317,7 +321,7 @@ def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
             ):
                 knowledgecli.resume(True)
             if expected not in json.loads(output.getvalue())["next"]:
-                raise SystemExit(f"FAIL resume accepted verification: digest={digest}, exit={code}")
+                raise SystemExit(f"FAIL resume accepted verification: digest={digest}, exit={str(code)[:20]}")
     module.CASES.append(("resume binds verification to the current tree", "stale verification recommends committing"))
     print("  ok    resume requires current passing verification")
 

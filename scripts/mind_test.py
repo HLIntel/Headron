@@ -584,7 +584,8 @@ def test_gathered_receipt_keeps_the_time_it_was_measured():
 
 
 def test_gather_leads_with_the_current_verdict():
-    """The last verdict leads, whatever the limit."""
+    """The last verdict leads, whatever the limit; a malformed record is no verdict, not a crash."""
+    import mind
     import safeedit
 
     with tempfile.TemporaryDirectory() as directory:
@@ -594,6 +595,9 @@ def test_gather_leads_with_the_current_verdict():
         )
         with patch.object(safeedit, "_git_path", side_effect=lambda name: tmp_path / name):
             gathered = gather_receipts(limit=1)
+            for bad in ("[]", "{torn", "[" * 200_000):
+                (tmp_path / "headron-last-verify.json").write_text(bad, encoding="utf-8")
+                assert "last_verify_exit" not in mind._health_snapshot(), bad[:20]
     assert [g["verdict"] for g in gathered] == ["FAIL"], gathered
 
     print("✓ test_gather_leads_with_the_current_verdict")

@@ -441,6 +441,24 @@ def _snapshot_case(module: ModuleType, receipt: ModuleType) -> None:
         marker.write_text(json.dumps({"rows": rows, "measured_at": 1.0, "contract": "3.64.0"}))
         with patch.object(receipt, "_marker_path", return_value=marker):
             snap = receipt.snapshot()
+            row = {"id": "a", "verdict": "PASS"}
+            for bad in (
+                b"[]",
+                b'"x"',
+                b"{torn",
+                b"\xff\xfe",
+                b"[" * 200_000,
+                *(json.dumps({"rows": rows}).encode() for rows in (5, {"a": 1}, [1], [{}], [row | {"inputs": 5}])),
+                json.dumps({"rows": [row | {"verdict": ["PASS"]}]}).encode(),
+                json.dumps({"rows": [row], "base": 5}).encode(),
+            ):
+                marker.write_bytes(bad)
+                try:
+                    said = receipt.snapshot().get("note"), receipt.gather_receipts()
+                except Exception as exc:  # noqa: BLE001 - whatever escapes is the defect this plants
+                    said = type(exc).__name__
+                if said != ("unreadable marker", []):
+                    raise SystemExit(f"FAIL a malformed last-verify marker {bad[:40]!r} was not refused: {said!r}")
     name = "receipt snapshot collapses the last verify's rows into one background-brain record"
     ok = (
         snap["total_checks"] == 4

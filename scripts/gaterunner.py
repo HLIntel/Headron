@@ -8,6 +8,8 @@ SIGTERM (a `timeout`, a cancelled CI job) ends Python without running `finally` 
 every child here sits in its own session, so the default action orphaned the whole group (measured: a gate's
 `sleep` outlived its terminated runner). `stop_children_on_sigterm` turns SIGTERM into SystemExit(143) so the
 stop paths run; `run` wears it, and so does every entry point that holds children of its own.
+SIGINT already raises, but raised while `run` starts a child it orphaned that child the same way, so both
+signals wait until the child can be stopped (3.69.0).
 """
 
 from __future__ import annotations
@@ -51,7 +53,7 @@ def _drain(
         ended.set()
 
 
-_held: list[int] | None = None  # a list while `run` starts a child: SIGTERM waits in it
+_held: list[int] | None = None  # a list while `run` starts a child: a signal waits in it
 
 
 def _exit_on_sigterm(signum: int, _frame: object) -> None:
@@ -81,25 +83,35 @@ def stop_children_on_sigterm() -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def _sigterm_held() -> Iterator[Callable[[], None]]:
-    """Hold SIGTERM while a child starts: the child is alive before `run` has it, so nothing could stop it yet.
+def _signals_held() -> Iterator[Callable[[], None]]:
+    """Hold SIGTERM and SIGINT while a child starts: it is alive before `run` has it, so nothing could stop it yet.
 
-    Yields the release, which raises what was held. The handler waits, not a signal mask: a child inherits a mask.
+    Yields the release, which delivers what was held: SIGTERM first, else SIGINT to the handler it would have met.
+    The handler waits, not a signal mask: a child inherits a mask. An ignored or default SIGINT is left as it is.
     """
     global _held
     if threading.current_thread() is not threading.main_thread():  # handlers run in the main thread alone
         yield lambda: None
         return
     held: list[int] = []
-    _held = held
+    interrupt = signal.getsignal(signal.SIGINT)
 
     def release() -> None:
         global _held
         _held = None
-        if held:
-            _exit_on_sigterm(held.pop(), None)
+        if callable(interrupt):
+            signal.signal(signal.SIGINT, interrupt)
+        waiting = set(held)
+        held.clear()
+        if signal.SIGTERM in waiting:
+            _exit_on_sigterm(signal.SIGTERM, None)
+        if waiting and callable(interrupt):
+            interrupt(signal.SIGINT, None)
 
     try:
+        _held = held
+        if callable(interrupt):
+            signal.signal(signal.SIGINT, lambda signum, _frame: held.append(signum))
         yield release
     finally:
         release()  # no child started: the signal still ends this process
@@ -136,7 +148,7 @@ def run(
     deadline = time.monotonic() + timeout
     with (
         stop_children_on_sigterm(),
-        _sigterm_held() as release,
+        _signals_held() as release,
         subprocess.Popen(
             argv,
             cwd=cwd,

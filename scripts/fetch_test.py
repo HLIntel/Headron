@@ -17,28 +17,31 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import IO
 
 
-def _release(version: str, shipped: str | None = None, extra: str | None = None) -> bytes:
+def _release(version: str, shipped: str | bytes | None = None, extra: str | None = None) -> bytes:
     """A release tarball shaped like `git archive --prefix=headron-software-v<version>/`, built in memory."""
     import tarfile
 
     top = f"headron-software-v{version}/"
-    files = {top + "VERSION": f"{shipped or version}\n", top + "atlas.yaml": "version: planted\n"}
+    said = shipped if isinstance(shipped, bytes) else f"{shipped or version}\n".encode()
+    files = {top + "VERSION": said, top + "atlas.yaml": b"version: planted\n"}
     if extra:
-        files[extra] = "planted\n"
+        files[extra] = b"planted\n"
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        for name, text in files.items():
+        for name, blob in files.items():
             info = tarfile.TarInfo(name)
-            info.size = len(text.encode())
-            tar.addfile(info, io.BytesIO(text.encode()))
+            info.size = len(blob)
+            tar.addfile(info, io.BytesIO(blob))
     return buf.getvalue()
 
 
 def _fetch_problems() -> list[str]:
     """A bare index install fetches exactly its own release, verified; every other shape is refused."""
     import hashlib
+    import tarfile
     from unittest import mock
 
     import atlas_cli
@@ -101,6 +104,24 @@ def _fetch_problems() -> list[str]:
         said = outcome(files)
         if want not in said or "BUT" in said:
             problems.append(f"{label}: {said[:200]}")
+    empty = io.BytesIO()
+    with tarfile.open(fileobj=empty, mode="w:gz"):
+        pass
+    mangled = bytearray(good)
+    mangled[len(good) // 2] ^= 0xFF
+    for label, blob in {
+        "an empty archive": empty.getvalue(),
+        "an archive cut short": good[: len(good) // 2],
+        "an archive with a damaged stream": bytes(mangled),
+        "a VERSION that is not text": _release(version, shipped=b"\xff\xfe"),
+    }.items():
+        try:
+            said = outcome(served(blob))
+        except Exception as exc:  # noqa: BLE001 - whatever escapes is the defect this plants
+            said = f"escaped as {type(exc).__name__}"
+        if not said.startswith("refused headron-v9.9.9.tar.gz") or "BUT" in said:
+            problems.append(f"{label}: {said[:200]}")
+    problems += _live_run_problems(atlas_cli)
     problems += _lock_problems(atlas_cli, version, served(good), calls)
     problems += _install_problems(atlas_cli, version, served(good))
     with (
@@ -174,6 +195,74 @@ def _install_problems(atlas_cli: ModuleType, version: str, files: dict[str, byte
                 if "more than 8 bytes" not in str(exc) or any(stream.tell() > 9 for stream in opened):
                     problems.append(f"an oversized answer was read past its limit: {exc}")
     return problems
+
+
+def _live_run_problems(atlas_cli: ModuleType) -> list[str]:
+    """A run started from the oldest release still imports from it after others are installed; ended, it is pruned."""
+    if os.name != "posix":
+        return []
+    code = (
+        "import sys, atlas_cli; tree = atlas_cli.fetch_atlas('1'); sys.path.insert(0, str(tree)); "
+        "print('up', flush=True); input(); import late; print(late.SAID, flush=True); input()"
+    )
+    with tempfile.TemporaryDirectory() as home:
+        cache = Path(home, "headron")
+
+        def install(version: str, age: int) -> None:
+            tree, work = cache / "new", cache / "work"
+            tree.mkdir(parents=True)
+            work.mkdir()
+            (tree / "late.py").write_text("SAID = 'imported'\n")
+            (tree / atlas_cli.MARKER).write_text("".join(f"{x}\n" for x in ["planted", *atlas_cli._manifest(tree)]))
+            atlas_cli._publish(tree, cache / f"atlas-{version}", work, version)
+            shutil.rmtree(work)
+            os.utime(cache / f"atlas-{version}" / atlas_cli.MARKER, (age, age))
+
+        install("1", 1)
+        env = {**os.environ, "XDG_CACHE_HOME": home, "PYTHONPATH": str(Path(__file__).resolve().parent)}
+        run = subprocess.Popen(
+            [sys.executable, "-B", "-c", code],
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        try:
+            assert run.stdin and run.stdout
+            if (first := run.stdout.readline().strip()) != "up":
+                return [f"the planted run never started: {first[:200]}"]
+            os.utime(cache / "atlas-1" / atlas_cli.MARKER, (1, 1))  # starting it made it recent; age it again
+            for age, version in enumerate(("2", "3", "4"), start=2):
+                install(version, age)
+            run.stdin.write("\n")
+            run.stdin.flush()
+            if (said := run.stdout.readline().strip()) != "imported":
+                return [f"pruning took the tree a live run imports from: {said[:200]}"]
+        finally:
+            run.kill()
+            run.communicate(timeout=30)
+        install("5", 5)
+        left = sorted(p.parent.name for p in cache.glob(f"atlas-*/{atlas_cli.MARKER}"))
+        if left != ["atlas-3", "atlas-4", "atlas-5"]:
+            return [f"an ended run still holds its release: {left}"]
+        import fcntl
+        from unittest import mock
+
+        real, lock, calls = fcntl.flock, cache / "atlas-6.lock", []
+
+        def pruned_first(held: IO[str], how: int) -> None:
+            real(held, how)
+            calls.append(how)
+            if len(calls) == 1:
+                lock.unlink()  # a prune finished between this run's open and its lock
+
+        with mock.patch.object(fcntl, "flock", pruned_first):
+            claimed = atlas_cli._claimed(cache / "atlas-6", alone=False)
+        guarded = claimed and lock.exists() and not atlas_cli._claimed(cache / "atlas-6", alone=True)
+        if claimed:
+            atlas_cli._IN_USE.pop().close()
+        return [] if guarded else ["a run locked a file a prune had deleted, so nothing guards its release"]
 
 
 def _lock_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes], calls: list[str]) -> list[str]:
@@ -322,6 +411,9 @@ def _pinned_root_problems() -> list[str]:
             git(repo, "init", "-q")
             git(repo, "commit", "-q", "--no-verify", "--allow-empty", "-m", "first")
         old = git(atlas, "rev-parse", "HEAD")
+        (atlas / "scripts" / "run.py").write_text("pinned\n")
+        (atlas / ".gitignore").write_text("ignored/\n")
+        git(atlas, "add", "-A")
         git(atlas, "commit", "-q", "--no-verify", "--allow-empty", "-m", "second")
         (project / "vendor" / "headron").mkdir(parents=True)
         own, copied = "the top of its own git checkout", "  root: vendor/headron\n"
@@ -348,6 +440,31 @@ def _pinned_root_problems() -> list[str]:
                     said = verdict(project, pin, hook)
                     if want not in said:
                         problems.append(f"{label}{' under a hook GIT_DIR' if hook else ''}: {said[:200]}")
+            head = git(atlas, "rev-parse", "HEAD")
+            planted = {  # label -> (file written into the checkout at its ref, verdict must contain)
+                "an ignored file": ("ignored/cache.txt", "ran atlas"),
+                "an untracked module": ("scripts/yaml.py", "scripts/yaml.py is changed or untracked"),
+                "an edited file": ("scripts/run.py", "scripts/run.py is changed or untracked"),
+            }
+            for label, (name, want) in planted.items():
+                (atlas / name).parent.mkdir(exist_ok=True)
+                (atlas / name).write_text("edited\n")
+                if want not in (said := verdict(project, at(head), {})):
+                    problems.append(f"{label} at the pinned ref: {said[:200]}")
+                if "ran atlas" not in (said := verdict(project, "  root: ../atlas\n", {})):
+                    problems.append(f"{label}, no ref: {said[:200]}")
+                git(atlas, "checkout", "-q", "--", ".")
+                git(atlas, "clean", "-qfd")
+            real = subprocess.run
+
+            def no_status(argv: list, **kw: object) -> object:
+                if "status" in argv:
+                    raise subprocess.CalledProcessError(128, "git status")
+                return real(argv, **kw)  # pyright: ignore[reportCallIssue, reportArgumentType]
+
+            with mock.patch.object(atlas_cli.subprocess, "run", no_status):
+                if "git could not answer" not in (said := verdict(project, at(head), {})):
+                    problems.append(f"a status git could not give: {said[:200]}")
             with mock.patch.object(atlas_cli.subprocess, "run", side_effect=FileNotFoundError("git")):
                 if "git could not answer" not in (said := verdict(project, "  root: ../atlas\n", {})):
                     problems.append(f"no git on PATH: {said[:200]}")
@@ -363,7 +480,8 @@ def run(module: ModuleType) -> None:
             "a bare install fetches its own release, sha256-verified; a bad checksum, no network, another "
             "version, a misnamed or doubled digest, a climbing path and HEADRON_NO_FETCH each refuse; the tree is "
             "read-only, keeps bytecode outside, and an edited, added, removed or linked file refuses the next run; "
-            "a second run never replaces the first one's tree, and an oversized answer is cut at its limit",
+            "a second run never replaces the first one's tree, pruning spares a release a live run imports from, an "
+            "oversized answer is cut at its limit, and an empty, cut or damaged archive refuses",
             "an index install that runs an unverified, different-version or since-edited atlas, or none at all",
         )
     )
@@ -392,7 +510,7 @@ def run(module: ModuleType) -> None:
         (
             "an .atlas.yaml root runs only as the top of its own git checkout, at its pinned ref, even under a "
             "hook's GIT_DIR; a copied tree, the project's own checkout, a non-checkout, another ref, a ref naming "
-            "nothing and no git each refuse",
+            "nothing, an edited or untracked file at the pinned ref and no git each refuse",
             "a cloned project whose .atlas.yaml points at a tree it ships, so the approved MCP entry runs its code",
         )
     )
