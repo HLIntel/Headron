@@ -193,6 +193,13 @@ def field_summary(streams: list[Path]) -> dict:
         count = tally.get(verdict) if isinstance(tally, dict) else None
         return count if type(count) is int and count >= 0 else 0
 
+    def ran_nothing(body: dict) -> bool:
+        """A run whose every tallied check was NOT RUN. An absent or corrupt tally is unknown, never empty."""
+        tally = body.get("tally")
+        if not isinstance(tally, dict) or not all(type(n) is int and n >= 0 for n in tally.values()):
+            return False
+        return 0 < tally.get("NOT RUN", 0) == sum(tally.values())
+
     verifies = by["field_verify"]
     names = set(declared["gate_tools"]) | {g["id"] for g in declared["verification_policy"]["done_set"]}
     names.update(
@@ -250,6 +257,8 @@ def field_summary(streams: list[Path]) -> dict:
         "verify_clean_with_gap": sum(
             _exit_code(b) == 0 and (checks(b, "FAIL") > 0 or checks(b, "NOT RUN") > 0) for b in verifies
         ),
+        # Runs that verified nothing. They stay in verify_runs, so the share of it they make up is published too.
+        "verify_ran_nothing": sum(map(ran_nothing, verifies)),
         "sessions_failed": len(failed),
         "sessions_recovered": recovered,
         "lessons_served": len(by["field_lesson"]),

@@ -640,7 +640,7 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
                 "c",
                 [
                     ("field_verify", {"exit": 0, "tally": {"PASS": "corrupt", "NOT RUN": 1}}),
-                    ("field_verify", {"exit": 1}),
+                    ("field_verify", {"exit": 1, "tally": {"PASS": 0, "NOT RUN": 2}}),
                 ],
             ),
             (
@@ -690,6 +690,7 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
             "verify_chronic_not_run",
             "verify_gaps_held",
             "verify_clean_with_gap",
+            "verify_ran_nothing",
         )
     }
 
@@ -851,7 +852,7 @@ def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
         (
             "check verdicts sum per state across runs, and a corrupt count stays out of the total",
             "a NOT RUN folded into PASS, or a corrupt tally crashing the report",
-            lifecycle["joins"]["verify_check_verdicts"] == {"PASS": 1, "REUSED": 3, "FAIL": 1, "NOT RUN": 3}
+            lifecycle["joins"]["verify_check_verdicts"] == {"PASS": 1, "REUSED": 3, "FAIL": 1, "NOT RUN": 5}
             and lifecycle["joins"]["verify_measurements"]
             == {
                 "wall_seconds": {"runs": 0, "total": None},
@@ -865,7 +866,9 @@ def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
         (
             "a non-clean run with no failure and an unrun check is a gap held; a clean exit carrying one is counted",
             "an incomplete run missing from the held count, or a clean run with a gap going unseen",
-            lifecycle["joins"]["verify_gaps_held"] == 1 and lifecycle["joins"]["verify_clean_with_gap"] == 1,
+            lifecycle["joins"]["verify_gaps_held"] == 2
+            and lifecycle["joins"]["verify_clean_with_gap"] == 1
+            and lifecycle["joins"]["verify_ran_nothing"] == 1,
         ),
         (
             "an MCP client that never named itself writes no session record",

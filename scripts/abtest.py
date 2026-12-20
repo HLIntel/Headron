@@ -378,6 +378,7 @@ def verification_row() -> str:
     codes = figures.get("verify_exit_codes")
     verdicts = figures.get("verify_check_verdicts")
     held, gapped = figures.get("verify_gaps_held"), figures.get("verify_clean_with_gap")
+    empty = figures.get("verify_ran_nothing")
     states = ("PASS", "REUSED", "FAIL", "NOT RUN")
     if not (
         isinstance(codes, dict)
@@ -386,6 +387,7 @@ def verification_row() -> str:
         and all(isinstance(verdicts.get(state), int) for state in states)
         and isinstance(held, int)
         and isinstance(gapped, int)
+        and isinstance(empty, int)
     ):
         return "| Verification outcomes | not recorded |"
     shown = ", ".join(f"{verdicts[state]:,} {state}" for state in states)
@@ -394,6 +396,7 @@ def verification_row() -> str:
         f"| Recorded checks | **{total:,}** · {shown} |\n"
         f"| Verification runs | **{sum(codes.values()):,}** · {codes.get('0', 0):,} clean, {codes.get('1', 0):,} failed, "
         f"{codes.get('2', 0):,} incomplete |\n| Coverage | {held:,} stopped with an unrun check. "
+        f"{empty:,} of those runs ran no check. "
         f"{gapped} reported clean despite a failed or unrun check |"
     )
 

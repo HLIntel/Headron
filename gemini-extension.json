@@ -1,6 +1,6 @@
 {
   "name": "headron",
-  "version": "3.68.0",
+  "version": "3.69.0",
   "description": "Routes each file to the checks it owes, plans a change's gates and searches recorded failures.",
   "mcpServers": {
     "headron": {

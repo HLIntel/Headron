@@ -18,7 +18,7 @@
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-**36,334** recorded checks · **64** verification gates · **40** languages
+**37,956** recorded checks · **64** verification gates · **40** languages
 
 [Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)
 
@@ -35,7 +35,7 @@ what passed, failed or never ran. A run with an unrun check is never reported cl
 # install
 uv tool install headron-software && headron doctor
 # editable, to change Headron itself
-git clone --depth 1 --branch v3.68.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 
 <!-- END generated: install -->
@@ -117,10 +117,10 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 <!-- prettier-ignore -->
 | Field evidence | Owner-operated history |
 | :--- | :--- |
-| Recorded checks | **36,334** · 22,645 PASS, 1,506 REUSED, 1,954 FAIL, 10,229 NOT RUN |
-| Verification runs | **1,766** · 463 clean, 982 failed, 321 incomplete |
-| Coverage | 321 stopped with an unrun check. 0 reported clean despite a failed or unrun check |
-| Operations | **860** recorded landings · **1,256** refusals |
+| Recorded checks | **37,956** · 23,677 PASS, 1,506 REUSED, 1,988 FAIL, 10,785 NOT RUN |
+| Verification runs | **1,940** · 485 clean, 999 failed, 456 incomplete |
+| Coverage | 456 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
+| Operations | **886** recorded landings · **1,256** refusals |
 
 These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
 
@@ -148,7 +148,7 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosting is optional:
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
 
-**Contract 3.68.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
+**Contract 3.69.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
 
 <!-- END generated: badges -->
 
@@ -160,4 +160,4 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosting is optional:
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
 
-Updated: contract v3.68.0
+Updated: contract v3.69.0
