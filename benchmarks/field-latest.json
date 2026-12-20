@@ -1,8 +1,8 @@
 {
-  "events": 6162,
+  "events": 6406,
   "broken_chains": 1,
   "refusals": 1256,
-  "gate_refusals": 258,
+  "gate_refusals": 267,
   "refusal_shapes": 39,
   "refires": 709,
   "refusals_by_control": {
@@ -14,69 +14,71 @@
     "audit": 53
   },
   "refusals_without_session": 164,
-  "verify_runs": 1766,
-  "verify_pass": 463,
-  "verify_fail": 1303,
+  "verify_runs": 1940,
+  "verify_pass": 485,
+  "verify_fail": 1455,
   "verify_exit_codes": {
-    "0": 463,
-    "1": 982,
-    "2": 321
+    "0": 485,
+    "1": 999,
+    "2": 456
   },
-  "verify_other_nonzero": 321,
+  "verify_other_nonzero": 456,
   "verify_check_verdicts": {
-    "PASS": 22645,
+    "PASS": 23677,
     "REUSED": 1506,
-    "FAIL": 1954,
-    "NOT RUN": 10229
+    "FAIL": 1988,
+    "NOT RUN": 10785
   },
   "verify_measurements": {
     "wall_seconds": {
-      "runs": 889,
-      "total": 447610.0
+      "runs": 1063,
+      "total": 469848.97
     },
     "spared_seconds": {
-      "runs": 249,
+      "runs": 423,
       "total": 4116.8
     },
     "ran_seconds": {
-      "runs": 127,
-      "total": 111301.2
+      "runs": 301,
+      "total": 139443.0
     },
     "duplicate_checks_avoided": {
-      "runs": 249,
-      "total": 82
+      "runs": 423,
+      "total": 212
     }
   },
-  "verify_intact_stream_runs": 1062,
-  "intact_events": 3190,
+  "verify_intact_stream_runs": 1236,
+  "intact_events": 3434,
   "compromised_events": 2972,
   "compromised_verify_runs": 704,
   "intact_verify_check_verdicts": {
-    "PASS": 18646,
+    "PASS": 19678,
     "REUSED": 644,
-    "FAIL": 1270,
-    "NOT RUN": 3663
+    "FAIL": 1304,
+    "NOT RUN": 4219
   },
   "verify_not_run_by_reason": {
-    "other": 85
+    "other": 568,
+    "undecided": 72,
+    "timeout": 1
   },
   "verify_cpu_seconds": {
-    "runs": 70,
-    "total": 112499.9
+    "runs": 244,
+    "total": 176649.92
   },
   "verify_recent_planted_suite": {
-    "observations": 62,
+    "observations": 100,
     "window": 30,
-    "last_ts": 1797394933.907,
+    "last_ts": 1797729612.87,
     "counts": {
-      "PASS": 27,
-      "FAIL": 1,
-      "NOT RUN": 1,
+      "PASS": 22,
+      "FAIL": 2,
+      "NOT RUN": 6,
       "SKIP": 0,
-      "REUSED": 1
+      "REUSED": 0
     },
-    "executed": 28,
-    "failure_rate": 0.03571428571428571
+    "executed": 24,
+    "failure_rate": 0.08333333333333333
   },
   "verify_task_costs": {
     "tasks": 0,
@@ -99,38 +101,40 @@
       "mean": null
     }
   },
-  "verify_runs_with_split_gate_lists": 877,
+  "verify_runs_with_split_gate_lists": 1051,
   "verify_failed_gates": {
-    "planted_suite": 171,
-    "unpushed_bound": 143,
-    "contract": 121,
+    "planted_suite": 173,
+    "unpushed_bound": 145,
+    "contract": 129,
     "input_stability": 60,
-    "compiler_or_typechecker": 49,
-    "unit_tests": 46,
+    "compiler_or_typechecker": 50,
+    "unit_tests": 49,
     "formatter": 45,
-    "own_enforcement": 40,
-    "typecheck": 24,
-    "format": 14,
-    "hooks_active": 14,
+    "own_enforcement": 41,
+    "typecheck": 25,
+    "hooks_active": 17,
+    "format": 15,
     "code_shape": 10
   },
   "verify_not_run_gates": {
-    "planted_suite": 169,
-    "secret_scan": 155,
-    "agent_controls": 110,
-    "artifacts_tests": 110,
-    "cidrift": 110,
-    "cli_smoke": 110,
-    "code_shape": 110,
-    "context_cost": 110,
-    "examples": 110,
-    "format": 110,
-    "index_check": 110,
-    "invariants": 110
+    "planted_suite": 178,
+    "secret_scan": 163,
+    "changed_files": 148,
+    "other": 139,
+    "agent_controls": 118,
+    "artifacts_tests": 118,
+    "cidrift": 118,
+    "cli_smoke": 118,
+    "code_shape": 118,
+    "context_cost": 118,
+    "examples": 118,
+    "format": 118
   },
   "verify_chronic_not_run": [
     "planted_suite",
     "secret_scan",
+    "changed_files",
+    "other",
     "agent_controls",
     "artifacts_tests",
     "cidrift",
@@ -149,49 +153,49 @@
     "typecheck",
     "workflow_audit",
     "workflow_lint",
-    "unit_tests",
     "formatter",
+    "unit_tests",
     "upstream_bound",
     "compiler_or_typechecker",
-    "changed_files",
-    "other"
+    "policy_mutations"
   ],
-  "verify_gaps_held": 321,
+  "verify_gaps_held": 456,
   "verify_clean_with_gap": 0,
-  "sessions_failed": 77,
-  "sessions_recovered": 33,
+  "verify_ran_nothing": 271,
+  "sessions_failed": 80,
+  "sessions_recovered": 34,
   "lessons_served": 1016,
   "lessons_shown": 1503,
   "lesson_shapes": 103,
-  "lands": 860,
-  "lands_armed": 581,
-  "lands_not_armed": 279,
-  "landing_retries": 94,
+  "lands": 886,
+  "lands_armed": 598,
+  "lands_not_armed": 288,
+  "landing_retries": 99,
   "lands_refused_by_reason": {
     "unrecorded": 59,
-    "replay": 91,
+    "replay": 94,
     "rebase": 4,
-    "gate": 44,
-    "merge": 3,
+    "gate": 47,
+    "merge": 4,
     "diverged": 3
   },
-  "sessions_ended": 1006,
-  "events_without_session": 2618,
+  "sessions_ended": 1041,
+  "events_without_session": 2674,
   "events_with_task": 0,
-  "events_without_task": 6162,
+  "events_without_task": 6406,
   "task_correlation_rate": 0.0,
   "months": 9,
   "current_months": 3,
   "archived_months": 6,
   "reporting_window": "all readable field streams (current and archived)",
-  "measured_at": "3.68.0",
+  "measured_at": "3.69.0",
   "headline": {
-    "verifications": 1766,
-    "clean_verifications": 463,
+    "verifications": 1940,
+    "clean_verifications": 485,
     "refusals": 1256,
-    "landings": 860,
+    "landings": 886,
     "lessons": 1016,
-    "sessions": 1006
+    "sessions": 1041
   },
   "headline_dropped": {},
   "accepted_broken_chains": 1,

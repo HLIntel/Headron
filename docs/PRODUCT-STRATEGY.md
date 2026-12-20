@@ -1,6 +1,6 @@
 # Product boundary and package architecture
 
-**Repository contract: v3.68.0**
+**Repository contract: v3.69.0**
 
 Headron is an open-source verification foundation for AI-assisted engineering. It provides local verification, contracts, receipts, agent integrations, and a read-only MCP interface. The local core does not require an account.
 

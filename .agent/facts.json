@@ -36,53 +36,53 @@
     "failures_recurring_host_only": 4,
     "failures_sightings": 246,
     "field_headline": {
-      "clean_verifications": 463,
-      "landings": 860,
+      "clean_verifications": 485,
+      "landings": 886,
       "lessons": 1016,
       "refusals": 1256,
-      "sessions": 1006,
-      "verifications": 1766
+      "sessions": 1041,
+      "verifications": 1940
     },
-    "field_lands": 860,
-    "field_lands_armed": 581,
+    "field_lands": 886,
+    "field_lands_armed": 598,
     "field_lessons": 1503,
     "field_lessons_served": 1016,
     "field_refires": 709,
     "field_refusal_shapes": 39,
     "field_refusals": 1256,
-    "field_sessions": 1006,
+    "field_sessions": 1041,
     "field_verify_check_verdicts": {
-      "FAIL": 1954,
-      "NOT RUN": 10229,
-      "PASS": 22645,
+      "FAIL": 1988,
+      "NOT RUN": 10785,
+      "PASS": 23677,
       "REUSED": 1506
     },
     "field_verify_exit_codes": {
-      "0": 463,
-      "1": 982,
-      "2": 321
+      "0": 485,
+      "1": 999,
+      "2": 456
     },
-    "field_verify_fail": 1303,
+    "field_verify_fail": 1455,
     "field_verify_measurements": {
       "duplicate_checks_avoided": {
-        "runs": 249,
-        "total": 82
+        "runs": 423,
+        "total": 212
       },
       "ran_seconds": {
-        "runs": 127,
-        "total": 111301.2
+        "runs": 301,
+        "total": 139443.0
       },
       "spared_seconds": {
-        "runs": 249,
+        "runs": 423,
         "total": 4116.8
       },
       "wall_seconds": {
-        "runs": 889,
-        "total": 447610.0
+        "runs": 1063,
+        "total": 469848.97
       }
     },
-    "field_verify_pass": 463,
-    "field_verify_runs": 1766,
+    "field_verify_pass": 485,
+    "field_verify_runs": 1940,
     "gate_classes": 7,
     "gates": 64,
     "harness_py": 283,
@@ -107,7 +107,7 @@
     "tok_fewer": 89,
     "tool_entries": 385,
     "tool_manifests": 40,
-    "version": "3.68.0",
+    "version": "3.69.0",
     "version_sites": 13
   },
   "schema": 1
