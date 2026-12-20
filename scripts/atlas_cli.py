@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import importlib
 import io
 import json
 import os
@@ -25,7 +26,7 @@ import tempfile
 import zlib
 from collections.abc import Iterator
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 
 import yaml
 
@@ -121,15 +122,37 @@ def _untrusted(base: Path, ref: str | None, home: Path) -> str:
 
 
 def _edited(base: Path, env: dict[str, str]) -> str:
-    """HEAD names the pinned commit, not the files that run: an edited or untracked one refuses; an ignored one may stay."""
-    argv = ["git", "-C", base, "--no-optional-locks", "-c", "core.fsmonitor=false"]
-    argv += ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]
+    """HEAD names the pinned commit, not the files that run: an edited or untracked one refuses.
+
+    Judged through an index read fresh from HEAD, so a file git was told not to compare is compared (3.69.0).
+    An ignored file may stay unless Python could import it."""
+    keep = ("core.fsmonitor=false", "core.sparseCheckout=false", "core.splitIndex=false")
+    git = ["git", "-C", base, "--no-optional-locks", *(part for value in keep for part in ("-c", value))]
+    look = [*git, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]
+    asks = ([*git, "read-tree", "HEAD"], look, [*look, "--ignored", "--", "scripts"])
     try:
-        said = subprocess.run(argv, capture_output=True, check=True, env=env, timeout=30).stdout
+        with tempfile.TemporaryDirectory() as held:
+            own = {**env, "GIT_INDEX_FILE": str(Path(held, "index"))}
+            _, said, left = (
+                subprocess.run(a, capture_output=True, check=True, env=own, timeout=30).stdout for a in asks
+            )
     except (OSError, subprocess.SubprocessError) as exc:
         return f"verifiable; git could not answer ({exc})"
     path = os.fsdecode(said.split(b"\0")[0][3:])
-    return f"the commit its ref pins: {path} is changed or untracked there" if path else ""
+    if path:
+        return f"the commit its ref pins: {path} is changed or untracked there"
+    for name in (line[3:] for line in os.fsdecode(left).split("\0")[:-1]):
+        if _importable(base / name, name):
+            return f"the commit its ref pins: {name} is ignored there, yet Python would import it"
+    return ""
+
+
+def _importable(path: Path, name: str) -> bool:
+    """Whether an import could load this. `__pycache__` is never read (`_bytecode_in`), nor a dotted directory.
+
+    Git names a directory, with a trailing slash, only for a nested repository it will not look inside."""
+    hidden = any(part == "__pycache__" or part[:1] == "." for part in name.split("/"))
+    return not hidden and (name[-1:] == "/" or path.is_symlink() or path.suffix in (".py", ".pyc", ".so", ".pyd"))
 
 
 def resolve_root(argv: list[str], cwd: Path) -> tuple[Path, str]:
@@ -186,10 +209,19 @@ KEPT_RELEASES = 3  # the most recently used; a pruned release re-fetches
 def _cache_lock(cache: Path) -> Iterator[None]:
     """One run at a time moves trees in or out. Not atomicfile's lock: a bare install ships this module alone."""
     with (cache / ".install.lock").open("a") as held:
-        with contextlib.suppress(ImportError):  # Windows: there a rename onto a tree refuses
+        try:
             import fcntl  # noqa: PLC0415
-
-            fcntl.flock(held, fcntl.LOCK_EX)
+        except ImportError:  # Windows; a system with neither lock refuses here, never moves a tree unguarded (3.69.0)
+            msvcrt: Any = importlib.import_module("msvcrt")
+            held.seek(0)
+            msvcrt.locking(held.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                held.seek(0)
+                msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
+            return
+        fcntl.flock(held, fcntl.LOCK_EX)
         yield
 
 
@@ -284,16 +316,30 @@ def fetch_atlas(version: str) -> Path:
             if path.is_file():
                 path.chmod(path.stat().st_mode & ~0o222)  # read-only, marker too: an edit fails on the spot
         _publish(tree, dest, work, version)
-    except (tarfile.TarError, zlib.error, EOFError, OSError, TypeError) as exc:  # TypeError: no filter before 3.11.4
+    except (
+        tarfile.TarError,
+        zlib.error,
+        EOFError,
+        OSError,
+        ImportError,
+        TypeError,
+    ) as exc:  # TypeError: no filter before 3.11.4
         raise FetchError(f"{name} could not be unpacked: {exc}") from None
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return dest
 
 
+def _bytecode_in(cache: Path) -> None:
+    """Bytecode is read from and written to `cache`, here and in every child, never the tree that runs."""
+    os.environ["PYTHONPYCACHEPREFIX"] = sys.pycache_prefix = str(cache / "pycache")
+
+
 def _resolved(argv: list[str]) -> tuple:
     try:
         root, rule = resolve_root(argv, Path(os.getenv("HEADRON_CLIENT_DIR", "")).resolve())
+        if rule.startswith("root declared"):  # a planted .pyc there would run in its source's place, unseen by git
+            _bytecode_in(release_cache())
         if rule != INSTALLED_FROM or (root / "atlas.yaml").exists():
             return root, rule
         if os.environ.get("HEADRON_NO_FETCH") == "1":
@@ -301,8 +347,7 @@ def _resolved(argv: list[str]) -> tuple:
         from importlib.metadata import version  # noqa: PLC0415
 
         root = fetch_atlas(version("headron-software"))
-        # Bytecode goes beside the locked tree, never into it, here and in every child.
-        os.environ["PYTHONPYCACHEPREFIX"] = sys.pycache_prefix = str(root.parent / "pycache")
+        _bytecode_in(root.parent)
         return root, "its own release, sha256-checked and locked"
     except (ConfigError, FetchError, ImportError) as exc:
         print(f"refused: {exc}", file=sys.stderr)

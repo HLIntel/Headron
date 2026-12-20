@@ -451,6 +451,13 @@ def _snapshot_case(module: ModuleType, receipt: ModuleType) -> None:
                 *(json.dumps({"rows": rows}).encode() for rows in (5, {"a": 1}, [1], [{}], [row | {"inputs": 5}])),
                 json.dumps({"rows": [row | {"verdict": ["PASS"]}]}).encode(),
                 json.dumps({"rows": [row], "base": 5}).encode(),
+                json.dumps({"rows": [row | {"verdict": "passed"}]}).encode(),
+                *(json.dumps({"rows": [row | {"exit": code}]}).encode() for code in (1, True, False, "0", "")),
+                *(json.dumps({"rows": [row], "exit": code}).encode() for code in (1, 2, 99, False, None, "0")),
+                *(
+                    json.dumps({"rows": [row | {"verdict": v}], "exit": 0}).encode()
+                    for v in ("FAIL", "NOT RUN", "SKIP")
+                ),
             ):
                 marker.write_bytes(bad)
                 try:
@@ -459,6 +466,10 @@ def _snapshot_case(module: ModuleType, receipt: ModuleType) -> None:
                     said = type(exc).__name__
                 if said != ("unreadable marker", []):
                     raise SystemExit(f"FAIL a malformed last-verify marker {bad[:40]!r} was not refused: {said!r}")
+            for verdict, code in (("PASS", 0), ("REUSED", 0), ("FAIL", 1), ("NOT RUN", 2), ("SKIP", 2)):
+                marker.write_text(json.dumps({"rows": [row | {"verdict": verdict, "exit": None}], "exit": code}))
+                if receipt.snapshot()["total_checks"] != 1:
+                    raise SystemExit(f"FAIL a {verdict} record that exits {code}, as verify writes it, was refused")
     name = "receipt snapshot collapses the last verify's rows into one background-brain record"
     ok = (
         snap["total_checks"] == 4

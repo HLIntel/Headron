@@ -1789,7 +1789,7 @@ context_policy:
     # closure, because --require-hashes refuses anything it does not pin; the invariant
     # dependency_count_is_the_closure holds this number to the lock AND to the installed metadata.
     resolved_closure: 8
-    module_bytes: 16695
+    module_bytes: 18611
     slack_bytes: 2048
     # A RISE MUST NAME WHAT EARNED IT. Written as only-falls, this ratchet twice refused a genuine
     # capability and was twice paid for by removing something real — which is the ratchet working.
@@ -1819,6 +1819,9 @@ context_policy:
       3.69.0 RAISED 14154 -> 16695 for three refusals at the same boundary: a checkout at its pinned ref whose
       files were edited or added refuses, pruning spares a release a live run still imports from, and an empty,
       cut or damaged archive is a named refusal, not a traceback (fetch_test plants each).
+      3.69.0 RAISED 16695 -> 18611 for what git status leaves out of a pinned checkout: an ignored file Python
+      would import and an edit git is told not to compare both refuse, bytecode is never read from the tree that
+      runs, and a system with no fcntl installs under msvcrt''s lock or refuses (fetch_test plants each).
       3.60.0 RAISED resolved_closure 2 -> 8 for receipt_test: its planted schema cases import jsonschema,
       which lives in the hash lock only (optional in third_party; scripts/requirements.txt stays runtime-only),
       plus its six pinned dependencies.'

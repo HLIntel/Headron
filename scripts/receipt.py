@@ -570,7 +570,10 @@ def _marker_path() -> Path:
 
 
 def read_marker(path: Path) -> dict | None:
-    """The last verify's record, or None when the file is not one. Its readers trust this shape, so it is checked once."""
+    """The last verify's record, or None when the file is not one. Its readers trust this shape, so it is checked once.
+
+    A record that contradicts itself is not one (3.69.0): a verdict verify never writes, a PASS over a nonzero exit,
+    or an `exit` its own rows do not add up to."""
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
@@ -583,11 +586,19 @@ def read_marker(path: Path) -> dict | None:
     shaped = isinstance(rows, list) and all(
         isinstance(row, dict)
         and isinstance(row.get("id"), str)
-        and isinstance(row.get("verdict"), str)
+        and row.get("verdict") in (*STATES, "REUSED")
+        and type(code := row.get("exit")) in (int, type(None))
+        and not (code and check_state(row["verdict"]) == "PASS")
         and isinstance(row.get("inputs"), list | None)
         for row in rows
     )
-    return doc if shaped else None
+    if not shaped:
+        return None
+    if "exit" in doc:  # absent from a record written by hand; verify always writes it
+        want = {"PASS": 0, "FAIL": 1, "NOT RUN": 2}[verdict_of([check_state(row["verdict"]) for row in rows])]
+        if type(doc["exit"]) is not int or doc["exit"] != want:
+            return None
+    return doc
 
 
 def _load_last_verify_receipt(seen: set[str], records: list[dict]) -> None:
