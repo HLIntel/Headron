@@ -10,8 +10,8 @@
   <a href="https://headron.tech">headron.tech</a></p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
-    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/pypi/v/headron-software?label=PyPI" alt="PyPI"></a>
-    <a href="https://pepy.tech/projects/headron-software"><img src="https://static.pepy.tech/personalized-badge/headron-software?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads" alt="PyPI Downloads"></a>
+    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/badge/dynamic/json?url=https://pypi.org/pypi/headron-software/json&query=info.version&prefix=v&label=PyPI" alt="PyPI"></a>
+    <a href="https://pepy.tech/projects/headron-software"><img src="https://static.pepy.tech/personalized-badge/headron-software?period=total&left_color=BLACK" alt="PyPI Downloads"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
   </p>
 </div>
