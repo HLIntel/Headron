@@ -13,6 +13,7 @@ closed_by: landregen_test.py
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -40,6 +41,24 @@ def update_onto(
     run(["git", verb, "--abort"], cwd=tree, capture_output=True, check=False, timeout=600)
     print(f"land: the {verb} onto origin/{base} failed — aborted and REFUSING; reconcile by hand, then land")
     return verb
+
+
+def push_refused(head: str, branch: str, tree: Path, run: Callable[..., subprocess.CompletedProcess]) -> str | None:
+    """None when the remote would take this push; else git's own words, asked before any gate is paid for.
+
+    WHY. MEASURED at 3.68.0: a stale `url.insteadOf` made every push fail authentication, and the land said so
+    only after a seven-minute replay. A dry run meets the same URL, credential and ref update and sends nothing,
+    so the pre-push hook, which judges what is sent, is left to the real push.
+    """
+    ask = ["git", "push", "--dry-run", "--no-verify", "origin", f"{head}:refs/heads/{branch}"]
+    try:
+        done = run(ask, cwd=tree, capture_output=True, text=True, check=False, timeout=120)
+    except subprocess.TimeoutExpired:
+        return "`git push --dry-run` gave no answer in 120s"
+    if done.returncode == 0:
+        return None
+    said = re.sub(r"//[^/@\s]+@", "//", done.stderr or "").strip()  # a URL in git's message may carry a token
+    return said[-300:] or f"`git push --dry-run` exited {done.returncode}"
 
 
 def regenerate_derived(

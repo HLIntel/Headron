@@ -391,6 +391,10 @@ def land_empty_cases(module: ModuleType, *, plant: bool = True) -> None:
             git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "work")
             ahead = branchstate._land_once("claude/empty")
             ahead_why = dict(cilocal.refusal)
+            # A push-only URL rewrite: every fetch works, so only a push can tell. The gate must not be paid for.
+            git("config", f"url.{tmp}/gone/.pushInsteadOf", f"{tmp}/")
+            unpushable, unpushable_why = branchstate._land_once("claude/empty"), dict(cilocal.refusal)
+            git("config", "--remove-section", f"url.{tmp}/gone/")
         finally:
             os.chdir(here)
             branchstate.clean_checkout_errors = real
@@ -431,6 +435,9 @@ def land_empty_cases(module: ModuleType, *, plant: bool = True) -> None:
             "landing must refuse a divergent remote without rewriting its tip"
         )
     assert empty == 0 and gated == [1], f"ahead=0 must finish before the gate (rc {empty}, gate runs {len(gated)})"
+    assert (unpushable, unpushable_why) == (65, {"reason": "push"}), (
+        f"a remote that refuses the push must stop the land (rc {unpushable}, {unpushable_why})"
+    )
     assert ahead == 65, f"a lane with a commit must reach the gate (rc {ahead})"
     # the refusal names its cause for the field ledger; a planted refusal names no gate, so none is guessed
     assert ahead_why == {"reason": "gate", "gate": "unattributed"}, f"a gate refusal recorded {ahead_why}"

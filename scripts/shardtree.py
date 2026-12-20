@@ -11,6 +11,7 @@ the editable install (which points at the root checkout) never shadows a plant.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,6 +21,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from atlascore import ls_files
+
+OWNED = re.compile(r"headron-shard-(\d+)-")  # the process that made the tree, in its name
 
 
 def _clean(env: dict) -> dict:
@@ -60,6 +63,43 @@ def _populate(cwd: Path, tree: Path, names: list[str], deadline: float) -> None:
             shutil.copy2(source, target)
 
 
+def _running(pid: int) -> bool:
+    """Whether a process holds this id. A reused id reads as running: the tree is then kept, never taken."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (OSError, OverflowError):
+        return True
+    return True
+
+
+def sweep_dead(cwd: Path, deadline: float) -> list[Path]:
+    """Remove this repository's shard trees whose owner is gone, and return them.
+
+    WHY. A killed run never reaches its `finally`. MEASURED at 3.68.0: seven trees outlived their runs, two still
+    holding a planted defect, and a salvage pass saved them as if they were someone's work. The owner is in the
+    name, so only a tree whose process is gone is taken; one git does not list for `cwd` belongs to another
+    repository. A sweep that cannot finish leaves the tree to the next run and never fails this one.
+    """
+    gone: list[Path] = []
+    try:
+        listed = os.fsdecode(_git(cwd, deadline, "worktree", "list", "--porcelain", "-z")).split("\0")
+    except (OSError, subprocess.SubprocessError):
+        return gone
+    for tree in (Path(line.removeprefix("worktree ")) for line in listed if line.startswith("worktree ")):
+        owner = OWNED.match(tree.name)
+        if not owner or _running(int(owner[1])):
+            continue
+        try:
+            # Twice forced: a run killed inside `worktree add` leaves its tree locked.
+            _git(cwd, deadline, "worktree", "remove", "--force", "--force", str(tree))
+        except (OSError, subprocess.SubprocessError):
+            continue
+        gone.append(tree)
+    return gone
+
+
 def shard_trees(cwd: Path, count: int, deadline: float | None = None) -> list[Path]:
     """Build detached trees with independent working files and no shared .venv link."""
     deadline = deadline if deadline is not None else time.monotonic() + 600
@@ -72,7 +112,7 @@ def shard_trees(cwd: Path, count: int, deadline: float | None = None) -> list[Pa
     trees: list[Path] = []
     try:
         for _ in range(count):
-            trees.append(Path(tempfile.mkdtemp(prefix="headron-shard-")))
+            trees.append(Path(tempfile.mkdtemp(prefix=f"headron-shard-{os.getpid()}-")))
             _populate(cwd, trees[-1], names, deadline)
     except BaseException:
         drop_trees(cwd, trees, deadline)
@@ -128,6 +168,8 @@ def fan_out(
                     row.update(verdict="NOT RUN", reason_code="shard_cleanup")
         return row | {"shard": value}
 
+    if isolate:
+        sweep_dead(cwd, min(deadline, time.monotonic() + 60))
     with ThreadPoolExecutor(max_workers=min(workers, len(values))) as pool:
         return list(pool.map(attempt, values))
 
