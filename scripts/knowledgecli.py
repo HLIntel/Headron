@@ -26,6 +26,7 @@ from knowledge import (
     successes,
 )
 from linkcheck import edited_link_errors
+from receipt import read_marker
 
 if TYPE_CHECKING:
     import argparse
@@ -248,8 +249,9 @@ def resume(as_json: bool) -> int:
     counts = git("rev-list", "--left-right", "--count", "@{upstream}...HEAD").split() or ["?", "?"]
     dirty = len([ln for ln in git("status", "--porcelain").splitlines() if ln])
     last_verify = _git_path("headron-last-verify.json")
-    verdict = _json.loads(text_of(last_verify)) if last_verify.is_file() else None
     from verifyinputs import input_digest  # noqa: PLC0415
+
+    verdict = read_marker(last_verify)  # absent or malformed: nothing has proven this tree
 
     current_verdict = bool(verdict and verdict.get("input_digest") == input_digest())
     audits = sorted((ROOT / ".agent" / "audit").glob("*.jsonl"), key=lambda p: p.stat().st_mtime)

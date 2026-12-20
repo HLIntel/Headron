@@ -39,7 +39,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 import adaptive as _adaptive
-from atlascore import atlas, text_of
+from atlascore import atlas
 from mind_diagnostics import Escalation as Escalation
 from mind_diagnostics import Failure as Failure
 from mind_diagnostics import RecoveryAction as RecoveryAction
@@ -49,6 +49,7 @@ from mind_diagnostics import escalate as escalate
 from mind_diagnostics import recover as recover
 from mind_diagnostics import refuse as refuse
 from receipt import gather_receipts as gather_receipts
+from receipt import read_marker
 
 if TYPE_CHECKING:
     import argparse
@@ -750,15 +751,13 @@ def _health_snapshot() -> dict:
         from safeedit import _git_path  # noqa: PLC0415
         from verifyinputs import input_digest  # noqa: PLC0415
 
-        last_v = _git_path("headron-last-verify.json")
-        if last_v.is_file():
-            data = json.loads(text_of(last_v))
-            if isinstance(data, dict) and data.get("input_digest") == input_digest():
-                snap["last_verify_exit"] = data.get("exit")
-                if "telemetry" in data:
-                    snap["verification_telemetry"] = data["telemetry"]
+        data = read_marker(_git_path("headron-last-verify.json"))
+        if data and data.get("input_digest") == input_digest():
+            snap["last_verify_exit"] = data.get("exit")
+            if "telemetry" in data:
+                snap["verification_telemetry"] = data["telemetry"]
     except (ImportError, OSError, ValueError, subprocess.SubprocessError):
-        # No git, no record, or a torn one (ValueError is JSONDecodeError): the snapshot omits the verify fields.
+        # No git to ask: the snapshot omits the verify fields, as it does for an absent or malformed record.
         pass
     try:
         import slot  # noqa: PLC0415

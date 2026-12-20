@@ -22,8 +22,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
+from typing import IO
 
 import yaml
 
@@ -113,7 +115,21 @@ def _untrusted(base: Path, ref: str | None, home: Path) -> str:
         return "the top of its own git checkout; a tree copied into a project never runs"
     if own and Path(own).resolve() == base:
         return "a checkout apart from the project that pins it"
-    return f"checked out at its pinned ref {ref}" if ref and want != head else ""
+    if not ref:
+        return ""
+    return _edited(base, env) if want == head else f"checked out at its pinned ref {ref}"
+
+
+def _edited(base: Path, env: dict[str, str]) -> str:
+    """HEAD names the pinned commit, not the files that run: an edited or untracked one refuses; an ignored one may stay."""
+    argv = ["git", "-C", base, "--no-optional-locks", "-c", "core.fsmonitor=false"]
+    argv += ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]
+    try:
+        said = subprocess.run(argv, capture_output=True, check=True, env=env, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        return f"verifiable; git could not answer ({exc})"
+    path = os.fsdecode(said.split(b"\0")[0][3:])
+    return f"the commit its ref pins: {path} is changed or untracked there" if path else ""
 
 
 def resolve_root(argv: list[str], cwd: Path) -> tuple[Path, str]:
@@ -177,11 +193,39 @@ def _cache_lock(cache: Path) -> Iterator[None]:
         yield
 
 
+_IN_USE: list[IO[str]] = []  # open until this process exits: closing one would release its lock
+
+
+def _claimed(dest: Path, *, alone: bool) -> bool:
+    """Lock `dest` for this process: shared by the runs using it, `alone` to prune it, which never waits.
+
+    The lock file sits beside the tree: inside, it would read as a file added after download. An owner who cannot
+    write the cache, or a system with no such lock, claims nothing, so it runs unguarded and prunes nothing."""
+    try:
+        import fcntl  # noqa: PLC0415
+
+        lock = dest.with_name(f"{dest.name}.lock")
+        while True:
+            held = lock.open("a")
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB if alone else fcntl.LOCK_SH)
+            except OSError:
+                held.close()
+                return False
+            with contextlib.suppress(FileNotFoundError):
+                if os.path.samestat(os.fstat(held.fileno()), lock.stat()):
+                    _IN_USE.append(held)
+                    return True
+            held.close()  # a prune deleted this file before the lock was ours: it guards nothing, so take the new one
+    except (ImportError, OSError):
+        return False
+
+
 def _kept(dest: Path, version: str) -> bool:
     """Whether `dest` holds release v<version>; one changed since its download is a FetchError."""
     if not (dest / MARKER).is_file():
         return False
-    changed = set((dest / MARKER).read_text().splitlines()[1:]) ^ set(_manifest(dest))
+    changed = set((dest / MARKER).read_text(errors="replace").splitlines()[1:]) ^ set(_manifest(dest))
     if changed:
         path = min(changed).partition("  ")[2]
         raise FetchError(f"{dest}: {path} changed after download; remove {dest} to fetch v{version} again")
@@ -199,7 +243,10 @@ def _publish(tree: Path, dest: Path, work: Path, version: str) -> None:
             dest.rename(work / "interrupted")  # unmarked; the caller removes `work`
         tree.rename(dest)
         for mark in sorted(dest.parent.glob(f"atlas-*/{MARKER}"), key=os.path.getmtime)[:-KEPT_RELEASES]:
-            mark.parent.rename(work / f"pruned-{mark.parent.name}")
+            if _claimed(mark.parent, alone=True):  # else a live run still imports from it
+                mark.parent.rename(work / f"pruned-{mark.parent.name}")
+                mark.parent.with_name(f"{mark.parent.name}.lock").unlink()
+                _IN_USE.pop().close()
     shutil.rmtree(dest.parent / "pycache", ignore_errors=True)  # bytecode: rebuilt on import
 
 
@@ -210,6 +257,9 @@ def release_cache() -> Path:
 def fetch_atlas(version: str) -> Path:
     """Release v<version>'s tree, cached or downloaded and sha256-checked; else FetchError."""
     dest = release_cache() / f"atlas-{version}"
+    with contextlib.suppress(OSError):  # a cache that cannot be written may still serve
+        dest.parent.mkdir(parents=True, exist_ok=True)
+    _claimed(dest, alone=False)  # before the look: a tree found is then never pruned from under this run
     if _kept(dest, version):
         return dest
     name = f"headron-v{version}.tar.gz"
@@ -226,15 +276,15 @@ def fetch_atlas(version: str) -> Path:
         with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
             tops = {m.name.split("/")[0] for m in tar}
             tar.extractall(work, filter="data")  # refuses absolute, climbing and escaping links
-        tree = work / tops.pop()
-        if tops or (tree / "VERSION").read_text().strip() != version:
+        tree = work / min(tops, default="")
+        if len(tops) != 1 or (tree / "VERSION").read_text(errors="replace").strip() != version:
             raise FetchError(f"{name} is not one tree of contract {version}")
         (tree / MARKER).write_text("".join(f"{line}\n" for line in [f"{want[0]}  {name}", *_manifest(tree)]))
         for path in tree.rglob("*"):
             if path.is_file():
                 path.chmod(path.stat().st_mode & ~0o222)  # read-only, marker too: an edit fails on the spot
         _publish(tree, dest, work, version)
-    except (tarfile.TarError, OSError, TypeError) as exc:  # TypeError: no data filter before 3.11.4
+    except (tarfile.TarError, zlib.error, EOFError, OSError, TypeError) as exc:  # TypeError: no filter before 3.11.4
         raise FetchError(f"{name} could not be unpacked: {exc}") from None
     finally:
         shutil.rmtree(work, ignore_errors=True)

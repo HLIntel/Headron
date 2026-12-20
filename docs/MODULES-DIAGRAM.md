@@ -16,7 +16,7 @@ flowchart LR
   m_headronlang["headronlang (8)"]
   m_knowledge["knowledge (15)"]
   m_packmanifest["packmanifest (8)"]
-  m_receipt["receipt (12)"]
+  m_receipt["receipt (13)"]
   m_resilience["resilience (11)"]
   m_safeedit["safeedit (8)"]
   m_agentpolicy --> m_dirscope

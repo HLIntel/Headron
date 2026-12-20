@@ -569,36 +569,55 @@ def _marker_path() -> Path:
     return _git_path("headron-last-verify.json")
 
 
+def read_marker(path: Path) -> dict | None:
+    """The last verify's record, or None when the file is not one. Its readers trust this shape, so it is checked once."""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(doc, dict) or not isinstance(doc.get("measured_at"), int | float | None):
+        return None
+    if any(not isinstance(doc.get(key), str | None) for key in ("base", "policy_digest", "input_digest")):
+        return None
+    rows = doc.setdefault("rows", [])
+    shaped = isinstance(rows, list) and all(
+        isinstance(row, dict)
+        and isinstance(row.get("id"), str)
+        and isinstance(row.get("verdict"), str)
+        and isinstance(row.get("inputs"), list | None)
+        for row in rows
+    )
+    return doc if shaped else None
+
+
 def _load_last_verify_receipt(seen: set[str], records: list[dict]) -> None:
-    with contextlib.suppress(OSError, json.JSONDecodeError, KeyError):
+    with contextlib.suppress(OSError):
         last_v = _marker_path()
-        if last_v.is_file():
-            d = json.loads(last_v.read_text(encoding="utf-8"))
-            if rows := d.get("rows", []):
-                # NO PLACEHOLDER DIGESTS: a field the run did not record stays empty, so the entry reads invalid.
-                built = build(
-                    rows,
-                    base_commit=d.get("base"),
-                    policy_digest=d.get("policy_digest"),
-                    input_digest=d.get("input_digest") or "",
+        if (d := read_marker(last_v)) and (rows := d["rows"]):
+            # NO PLACEHOLDER DIGESTS: a field the run did not record stays empty, so the entry reads invalid.
+            built = build(
+                rows,
+                base_commit=d.get("base"),
+                policy_digest=d.get("policy_digest"),
+                input_digest=d.get("input_digest") or "",
+            )
+            if (rid := built["receipt_id"]) not in seen:
+                cnt, pol = built.get("counts") or {}, built.get("policy") or {}
+                valid = len(verify_bytes(canonical(built))) == 0
+                records.append(
+                    ReceiptSummary(
+                        rid,
+                        built["verdict"],
+                        built["base_commit"],
+                        pol.get("digest", ""),
+                        len(built.get("checks", [])),
+                        int(cnt.get("PASS", 0)),
+                        int(cnt.get("FAIL", 0)),
+                        valid,
+                        last_v.stat().st_mtime,  # when it was measured: reading an old verdict must not freshen it
+                    ).to_dict()
                 )
-                if (rid := built["receipt_id"]) not in seen:
-                    cnt, pol = built.get("counts") or {}, built.get("policy") or {}
-                    valid = len(verify_bytes(canonical(built))) == 0
-                    records.append(
-                        ReceiptSummary(
-                            rid,
-                            built["verdict"],
-                            built["base_commit"],
-                            pol.get("digest", ""),
-                            len(built.get("checks", [])),
-                            int(cnt.get("PASS", 0)),
-                            int(cnt.get("FAIL", 0)),
-                            valid,
-                            last_v.stat().st_mtime,  # when it was measured: reading an old verdict must not freshen it
-                        ).to_dict()
-                    )
-                    seen.add(rid)
+                seen.add(rid)
 
 
 def gather_receipts(limit: int = 20) -> list[dict]:
@@ -675,9 +694,8 @@ def snapshot(top_files: int = 10) -> dict:
             "open_gates": [],
             "note": "no verify on record",
         }
-    with contextlib.suppress(OSError, json.JSONDecodeError):
-        data = json.loads(marker.read_text(encoding="utf-8"))
-        rows = data.get("rows") or []
+    if data := read_marker(marker):
+        rows = data["rows"]
         tally = Counter(str(r.get("verdict")) for r in rows)
         total = len(rows)
         passed = tally.get("PASS", 0) + tally.get("REUSED", 0)
