@@ -7,6 +7,7 @@ import contextlib
 import copy
 import io
 import pathlib
+import sys
 import tempfile
 from collections.abc import Callable
 from types import ModuleType
@@ -338,6 +339,8 @@ def fairness_case(module: ModuleType) -> None:
         seen.extend(argv)
         raise Spawned
 
+    # A GATE THE CASE OWNS: a runner with no ruff on PATH skipped the real one, and the dirty seed passed.
+    lint = [sys.executable, "-c", "import sys; sys.exit('import os' in open('m.py').read())"]
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         for name, source in (("dirty", "import os\n"), ("clean", "")):
@@ -345,15 +348,15 @@ def fairness_case(module: ModuleType) -> None:
             spec = {"prompt": "p", "source": "m.py", "test": ["python3", "-c", "raise SystemExit(1)"]}
             (root / name / "task.json").write_text(json.dumps(spec), encoding="utf-8")
             (root / name / "m.py").write_text(source + "X = 1\n", encoding="utf-8")
-        real, spawn = agentbench.TASKS, agentbench.subprocess
-        agentbench.TASKS = root
+        real, spawn, lines = agentbench.TASKS, agentbench.subprocess, agentbench.gate_lines
+        agentbench.TASKS, agentbench.gate_lines = root, lambda *_: [lint]
         try:
             dirty, clean = agentbench.seed_problem("dirty"), agentbench.seed_problem("clean")
             agentbench.subprocess = types.SimpleNamespace(run=spy, TimeoutExpired=spawn.TimeoutExpired)
             with contextlib.suppress(Spawned):
                 agentbench.run("clean", "blind", "m")
         finally:
-            agentbench.TASKS, agentbench.subprocess = real, spawn
+            agentbench.TASKS, agentbench.subprocess, agentbench.gate_lines = real, spawn, lines
     if "already fails" not in str(dirty) or clean is not None:
         raise SystemExit(f"FAIL agentbench seed preflight: dirty={dirty} clean={clean}")
     if missing := {"--safe-mode", "--strict-mcp-config"} - set(seen):
