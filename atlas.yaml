@@ -419,6 +419,7 @@ instrument_roster:
     frontpackage.py: 'writes the build input of `headron`, the short index name that requires headron-software; cli_test.py (front_package_case) holds its version, commands and upload order'
     ronvectors.py: 'writes the conformance cases of a .ron bundle as JSON; ron_conformance_test.py pins them and holds ronbundle.py to them'
     ron_conformance_test.py: 'the bundle conformance cases: every ronvectors.py case answers as labelled, and deleting a rule of ronbundle.py or planting a row of its mutant table fails one; receipt_test.py runs it in the planted suite; it does not prove another implementation agrees'
+    goverify_conformance_test.py: 'builds cmd/headron-verify and holds it to receipt.py and ronbundle.py over every vector and a seeded differential; receipt_test.py runs it in the planted suite; without Go it is NOT RUN, and it does not prove who signed'
     ron_conformance_mutants.tsv: 'planted faults for the bundle verifier''s path, manifest, file, contract and standing rules; ron_conformance_test.py requires every row caught'
     receiptsign_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is ron_conformance_test.py and receiptsign_test.py (ron_cases)'
@@ -5411,6 +5412,18 @@ directory_scopes:
     proves: [contract, agent_controls]
     never: [tools/agent-task.schema.json]
     traps: [a_validator_that_diverges_from_its_spec, a_round_trip_that_drops_what_the_format_allowed]
+  cmd:
+    is: the Go commands of the root module — headron-verify reads a receipt or a .ron bundle with no Python
+    label: area/polyglot
+    proves: [contract]
+    never: []
+    traps: [a_named_mechanism_that_does_not_exist, a_check_satisfied_by_a_rendering]
+  internal:
+    is: the Go packages only this module imports — the verifier that cmd/headron-verify runs
+    label: area/polyglot
+    proves: [contract]
+    never: []
+    traps: [a_named_mechanism_that_does_not_exist, a_check_satisfied_by_a_rendering]
   languages:
     is: the language packs — one guide, one operating card and one tool manifest per route
     label: area/polyglot
