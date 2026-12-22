@@ -25,7 +25,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [finance_catalog](../scripts/finance_catalog.py) | Static instrument identifiers; no prices, trading venue or live ranking is implied | 1 |  | [microprogram_test](../scripts/microprogram_test.py) |
 | [finance_knowledge](../scripts/finance_knowledge.py) | On-demand finance vocabulary; definitions are not project inputs | 1 |  |  |
 | [formula](../scripts/formula.py) | Spreadsheet formulas for the data kit: parsed and evaluated, never executed | 1 |  | [formula_test](../scripts/formula_test.py) |
-| [ghaudit](../scripts/ghaudit.py) | ghaudit — does the LIVE GitHub configuration match config/github-controls.json? | 1 |  | [atlas_rules_test](../scripts/atlas_rules_test.py) |
+| [ghaudit](../scripts/ghaudit.py) | ghaudit — does the LIVE GitHub configuration match config/github-controls.json? | 1 |  | [atlas_rules_test](../scripts/atlas_rules_test.py), [ghaudit_test](../scripts/ghaudit_test.py) |
 | [githubapp](../scripts/githubapp.py) | The Headron GitHub App, one module: every pushed head gets a real "Headron verify" check run | 1 | agentpolicy, dirscope, githubjob, githubreceipt, knowledge, runtime | [githubapp_test](../scripts/githubapp_test.py), [githubjob_test](../scripts/githubjob_test.py) +1 |
 | [githubjob](../scripts/githubjob.py) | The GitHub App's jobs: their wire and check-run shapes, and the durable queue that holds them… | 1 | atomicfile | [githubapp_test](../scripts/githubapp_test.py), [githubjob_test](../scripts/githubjob_test.py) |
 | [help_cap_auth](../scripts/help_cap_auth.py) | Headron capability authorization matrix and idempotency engine (contract v1) | 1 | capability_catalog | [help_cap_auth_test](../scripts/help_cap_auth_test.py) |
