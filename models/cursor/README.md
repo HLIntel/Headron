@@ -9,7 +9,7 @@ and let it point here: a second copy of the rules is the drift this repository r
 
 Cursor reads MCP servers only from `<your repo>/.cursor/mcp.json` and `~/.cursor/mcp.json`, never a root
 `.mcp.json`. `headron init` adds a `headron` entry there and keeps your own when one is already
-there: `uvx --from headron-software headron-mcp` with `HEADRON_CLIENT_DIR` set to `${workspaceFolder}`.
+there: `uvx --from headron headron-mcp` with `HEADRON_CLIENT_DIR` set to `${workspaceFolder}`.
 It holds no absolute path, so a committed copy works in every clone.
 
 ## Cursor-family engines (including Grok Bot)

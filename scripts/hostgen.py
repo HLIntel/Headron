@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import functools
 import json
+import tomllib
 from collections.abc import Callable
 from typing import Any
 
-from atlascore import atlas
+from atlascore import atlas, read
 
 
 def agent_plugins(servers: dict[str, dict[str, Any]], declared: dict[str, Any]) -> dict[str, Any]:
@@ -91,7 +92,8 @@ def mcp_registry(servers: dict[str, dict[str, Any]], declared: dict[str, Any]) -
         "packages": [
             {
                 "registryType": "pypi",
-                "identifier": servers["headron"]["args"][0],
+                # a client runs `uvx <identifier>`: only the code package has a command of its own name that serves
+                "identifier": tomllib.loads(read("pyproject.toml"))["project"]["name"],
                 "version": version,
                 "transport": {"type": "stdio"},
             }

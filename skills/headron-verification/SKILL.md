@@ -53,6 +53,6 @@ Never claim a run you did not make.
 
 - CLI: the install block in the [README](https://github.com/HLIntel/Headron#quickstart)
   (CI runs that exact command).
-- MCP (stdio, read-only): `uvx --from headron-software headron-mcp` with
+- MCP (stdio, read-only): `uvx --from headron headron-mcp` with
   HEADRON_ROOT set to the checkout. Registry name: io.github.HLIntel/headron.
 - Hosted planning: https://headron.tech/mcp (plan_change needs a Headron Mind key).

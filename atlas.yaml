@@ -1507,7 +1507,7 @@ version_sites:
 mcp_servers:
   about: Routes each file to the checks it owes, plans a change's gates and searches recorded failures.
   servers:
-    headron: {command: uvx, args: [headron-software]}
+    headron: {command: uvx, args: [--from, headron, headron-mcp]}
     headron-hosted: {url: 'https://headron.tech/mcp'}
   # What a plugin or registry listing says about Headron, once. A description is `about` plus `listing.beside`.
   listing:
@@ -1527,7 +1527,7 @@ mcp_servers:
   init:
     claude: {command: headron-mcp, args: []}
     codex: {command: headron-mcp}
-    cursor: {command: uvx, args: [--from, headron-software, headron-mcp], env: {HEADRON_CLIENT_DIR: '${workspaceFolder}'}}
+    cursor: {command: uvx, args: [--from, headron, headron-mcp], env: {HEADRON_CLIENT_DIR: '${workspaceFolder}'}}
   manifests:
     mcp.json: agent_plugins
     gemini-extension.json: gemini_extension
@@ -6571,7 +6571,7 @@ public_surface:
 install_commands:
   index:
     label: install
-    command: uv tool install headron-software && headron doctor
+    command: uv tool install headron && headron doctor
     proves: the latest published release installs from the package index and `headron doctor` exits 0; never HEAD
   release_checkout:
     label: editable, to change Headron itself

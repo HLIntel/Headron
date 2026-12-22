@@ -180,7 +180,7 @@ mismatch or no network refuses, never another version. `HEADRON_NO_FETCH=1` turn
 <!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
 ```bash
 # install
-uv tool install headron-software && headron doctor
+uv tool install headron && headron doctor
 # editable, to change Headron itself
 git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```

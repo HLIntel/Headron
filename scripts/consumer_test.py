@@ -406,6 +406,12 @@ def documented_install_cases(module: ModuleType) -> None:
             "an install line in a document that nothing executes",
         ),
         (
+            "llms-install.md",
+            "uvx --from headron headron-mcp",
+            "uvx headron-software",
+            "a pointer at the old package name, which still works and so is never reported",
+        ),
+        (
             "scripts/cipipeline.py",
             "python scripts/cli_test.py --install",
             "true",
@@ -423,8 +429,58 @@ def documented_install_cases(module: ModuleType) -> None:
             )
 
 
+def _closure_verdict(has_git: bool, installed: set[str]) -> str | None:
+    """The closure invariant's answer for a tree with or without .git and exactly these packages installed."""
+    import importlib.metadata as md
+
+    import closureinv
+
+    declared = {
+        "headron-software": ["pyyaml<7", "defusedxml<1", 'jsonschema>=4; extra == "crosscheck"'],
+        "jsonschema": ["rpds-py>=1"],
+    }
+
+    def requires(name: str) -> list[str]:
+        if name not in installed:
+            raise md.PackageNotFoundError(name)
+        return declared.get(name, [])
+
+    with tempfile.TemporaryDirectory() as tree:
+        if has_git:
+            (Path(tree) / ".git").mkdir()
+        with (
+            patch.object(md, "requires", requires),
+            patch.object(md, "version", lambda name: str(requires(name))),
+            patch.object(closureinv, "ROOT", Path(tree)),
+        ):
+            return closureinv._inv_dependency_count_is_the_closure()
+
+
+def plain_install_case(module: ModuleType) -> None:
+    """SIGHTED at 3.69.0: every clean install answered FAIL to `headron`, over an extra nobody had asked for."""
+    plain = {"headron-software", "pyyaml", "defusedxml"}
+    passes = _closure_verdict(False, plain)
+    fails = {
+        "a git checkout": _closure_verdict(True, plain),
+        "half an extra": _closure_verdict(False, plain | {"jsonschema"}),
+        "a missing dependency": _closure_verdict(False, plain - {"pyyaml"}),
+    }
+    quiet = [name for name, why in fails.items() if "locked but not installed" not in str(why)]
+    if passes is not None or quiet:
+        raise SystemExit(f"FAIL the closure check: a plain install answered {passes!r}; passed wrongly: {quiet}")
+    name = "a plain install passes the closure check; a checkout, half an extra or a missing dependency fails"
+    module.CASES.append((name, "a clean install answering FAIL to its own first command"))
+    print(f"  ok    {name}")
+
+
 def run(module: ModuleType) -> None:
     from testgroups import run_group
 
-    for group in (ci_base_case, consumer_verify_case, ignored_directory_case, documented_install_cases):
+    for group in (
+        ci_base_case,
+        consumer_verify_case,
+        ignored_directory_case,
+        documented_install_cases,
+        plain_install_case,
+    ):
         run_group(module, group.__name__, group)
