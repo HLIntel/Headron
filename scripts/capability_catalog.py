@@ -9,8 +9,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from copy import deepcopy
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Final
 
 from atlascore import ROOT, route_targets, text_of
@@ -210,6 +212,28 @@ def catalog_schema(schema: dict) -> dict:
         for cap in list_capabilities()
     ]
     return generated
+
+
+def answer(as_json: bool, root: Path = ROOT) -> int:
+    """`headron capabilities`: a compact projection of the generated file, which is all it reads."""
+    path = root / "tools" / "operations.json"
+    try:
+        held = json.loads(text_of(path))["operations"]
+        version = text_of(root / "VERSION").strip()
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"REFUSED: cannot read {path} ({type(exc).__name__})", file=sys.stderr)
+        return 2
+    rows = [
+        {"id": op["id"], "cli": op["cli"] and op["cli"]["argv"], "mcp": op["mcp"] and op["mcp"]["tool"]} for op in held
+    ]
+    record = {"schema": "headron-capabilities/1", "version": version, "file": str(path), "operations": rows}
+    if as_json:
+        print(json.dumps(record, separators=(",", ":")))
+        return 0
+    print(f"headron {version}: {len(rows)} operations, described in {path}")
+    for row in rows:
+        print(f"  {row['id']:<20} {row['mcp'] or ''}".rstrip())
+    return 0
 
 
 def main() -> int:

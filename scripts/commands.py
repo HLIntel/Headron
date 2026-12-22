@@ -126,6 +126,21 @@ def command_table(parser: argparse.ArgumentParser | None = None) -> dict[str, di
     }  # noqa: SLF001
 
 
+def argument_bindings(actions: list[argparse.Action]) -> list[dict]:
+    """How each argument is spelled in argv, so a client in any language can build a command line."""
+    rows = []
+    for action in actions:
+        many = action.nargs in ("+", "*")
+        if not action.option_strings:
+            style, flag = "positional_list" if many else "positional", None
+        else:
+            flag = action.option_strings[-1]
+            repeated = isinstance(action, argparse._AppendAction)  # noqa: SLF001
+            style = "switch" if action.nargs == 0 else "repeat" if repeated else "list" if many else "value"
+        rows.append({"name": action.dest, "flag": flag, "style": style})
+    return rows
+
+
 ARGPARSE_PRIVATE = re.compile(r"\._(?:choices_actions|actions|option_string_actions)\b|_SubParsersAction\b")
 
 
@@ -280,6 +295,12 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         "every command and instrument, as text or JSON",
         "emit the roster as a JSON record",
         (_arg("--inventory", **_ON, help="emit the installed Core discovery contract as JSON"),),
+    ),
+    (
+        "capabilities",
+        "operation ids with their CLI verb and MCP tool, read from tools/operations.json",
+        "emit one compact JSON object",
+        (),
     ),
     (
         "check",

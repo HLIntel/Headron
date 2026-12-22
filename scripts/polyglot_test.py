@@ -1,22 +1,36 @@
-"""Tests for Headron polyglot capability resolver and boundary detector."""
+"""Tests for the polyglot capability resolver, the boundary detector and the generated operations file."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
+from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+import headron_mcp
+import mcp_tools
+import packmanifest
+from atlascore import ROOT
 from capability_catalog import (
     COMPILE_OR_TYPECHECK,
     EXECUTE_TESTS,
     IDENTIFY_LANGUAGE,
     PRODUCE_EVIDENCE,
+    answer,
     catalog_schema,
     get_capability,
     is_valid_capability,
     list_capabilities,
 )
+from commands import command_table
+from operations_file import operations, operations_errors, operations_text
 from polyglot import _revision, capabilities, explain, inspect
 from polyglot import main as polyglot_main
 from polyglot_boundary import detect_cross_language_contracts
@@ -157,6 +171,84 @@ def test_cli_reports_incomplete_scan():
         assert polyglot_main(["--json"]) == 1
 
 
+def _violations(record: dict, schema_name: str) -> list[str]:
+    """The repository's validator, then the reference one where it is installed."""
+    schema = json.loads((ROOT / "tools" / schema_name).read_text(encoding="utf-8"))
+    found = packmanifest.validate(record, schema, schema_name)
+    try:
+        from jsonschema import Draft202012Validator  # noqa: PLC0415 — optional, as in atlas_test
+    except ImportError:
+        return found
+    Draft202012Validator.check_schema(schema)
+    return found + [e.message for e in Draft202012Validator(schema).iter_errors(record)]
+
+
+def test_operations_file_matches_its_schema():
+    held = json.loads((ROOT / "tools" / "operations.json").read_bytes())
+    assert not _violations(held, "operations.schema.json")
+    bad = deepcopy(held)
+    bad["operations"][0]["effect"] = "harmless"
+    assert _violations(bad, "operations.schema.json"), "the schema must refuse an effect it does not name"
+
+
+def test_operations_hold_every_verb_and_tool_exactly_once():
+    rows = operations()["operations"]
+    assert not [k for k, n in Counter(r["id"] for r in rows).items() if n > 1], "ids must be unique"
+    argv = Counter(tuple(r["cli"]["argv"]) for r in rows if r["cli"])
+    assert not [k for k, n in argv.items() if n > 1], "one operation per CLI binding"
+    verbs = [r["id"] for r in rows if r["cli"] and len(r["cli"]["argv"]) == 1]
+    assert sorted(verbs) == sorted(command_table())
+    with patch.dict(os.environ):
+        os.environ.pop("HEADRON_MCP_VERBS", None)  # a narrowed server offers fewer tools than exist
+        offered = sorted(t["name"] for t in headron_mcp.tools())
+    assert sorted(r["mcp"]["tool"] for r in rows if r["mcp"]) == offered
+
+
+def test_operations_freshness_refuses_a_hand_edit_and_a_moved_source():
+    assert not operations_errors()
+    with tempfile.TemporaryDirectory() as tmp:
+        edited = Path(tmp) / "operations.json"
+        edited.write_text(operations_text().replace('"undeclared"', '"read"', 1), encoding="utf-8")
+        assert operations_errors(edited), "a hand edit must read as stale"
+        assert operations_errors(Path(tmp) / "absent.json"), "a missing file must read as stale"
+    with patch.dict(mcp_tools.UNOFFERED, {"init": "planted"}):
+        assert operations_errors(), "a change in mcp_tools must make the file stale"
+
+
+def test_operations_bytes_do_not_depend_on_hash_seed_or_directory():
+    code = "from operations_file import operations_text; print(operations_text(), end='')"
+    with tempfile.TemporaryDirectory() as tmp:
+        for seed in ("1", "2"):
+            env = os.environ | {"PYTHONHASHSEED": seed, "PYTHONPATH": str(ROOT / "scripts"), "HOME": tmp}
+            made = subprocess.run(
+                [sys.executable, "-c", code], cwd=tmp, env=env, capture_output=True, check=True, timeout=60
+            )
+            assert made.stdout == (ROOT / "tools" / "operations.json").read_bytes()
+
+
+def test_capabilities_answer_is_one_compact_record_of_the_file():
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        assert answer(True) == 0
+    record = json.loads(said.getvalue())
+    assert said.getvalue().count("\n") == 1
+    assert not _violations(record, "headron-capabilities.schema.json")
+    assert [r["id"] for r in record["operations"]] == [r["id"] for r in operations()["operations"]]
+    assert record["version"] == (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    full = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "atlas.py"), "capabilities", "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    assert full.stdout == said.getvalue(), "the launcher's shortcut and the engine must answer alike"
+    refused = io.StringIO()
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(refused):
+        assert answer(True, Path(tmp)) == 2
+    assert refused.getvalue().startswith("REFUSED:")
+
+
 def main() -> int:
     cases = (
         test_capability_catalog_completeness,
@@ -170,6 +262,11 @@ def main() -> int:
         test_scan_refuses_truncation_and_ignores_symlinks,
         test_cli_reports_incomplete_scan,
         test_revision_labels_commit_as_worktree_base,
+        test_operations_file_matches_its_schema,
+        test_operations_hold_every_verb_and_tool_exactly_once,
+        test_operations_freshness_refuses_a_hand_edit_and_a_moved_source,
+        test_operations_bytes_do_not_depend_on_hash_seed_or_directory,
+        test_capabilities_answer_is_one_compact_record_of_the_file,
     )
     for fn in cases:
         fn()
