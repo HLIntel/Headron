@@ -756,7 +756,7 @@ def within_root(path: Path, root: Path = ROOT) -> bool:
 def root_coherence_error() -> str | None:
     """The ONE error a misdirected ROOT earns, instead of one per declaration it hides.
 
-    FOUND THIS SESSION. `HEADRON_ROOT` pointed at one checkout while the interpreter imported this
+    THE CASE: `HEADRON_ROOT` pointed at one checkout while the interpreter imported this
     module from ANOTHER, so every invariant's `__code__.co_filename` lay outside ROOT. `rel()` raised,
     the edge loop's `except ValueError: continue` swallowed it, and the check printed 132 'resolves to
     no file' findings for ONE environment mismatch. A guard that reads `__file__` must first prove the

@@ -584,7 +584,7 @@ def packages_block() -> str:
     """What this repository declares as a package, and what it depends on."""
     requirements = [ln.strip() for ln in read("scripts/requirements.txt").splitlines() if ln.strip()]
     rows = [
-        ("harness package", f"`{pyproject_field('name')}`", "declared in `pyproject.toml`; released to the index once `PYPI_PUBLISH` is on"),
+        ("harness package", f"`{pyproject_field('name')}`", "declared in `pyproject.toml`; published to the index by each release"),
         ("python required", f"`{pyproject_field('requires-python')}`", "`pyproject.toml`"),
         ("runtime dependency", ", ".join(f"`{r}`" for r in requirements),
          "`scripts/requirements.txt`, mirrored in `pyproject.toml`"),

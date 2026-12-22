@@ -45,7 +45,7 @@ def suite_holds_worktree() -> bool:
     """Is ANOTHER process's mutating suite planting defects in this worktree right now?
 
     WHY (3.9.0). An audit agent told to read only ran atlas_test, which plants defects in tracked files
-    and restores them, while this session was editing the same files. The suite's own lock stopped a
+    and restores them, while an agent was editing the same files. The suite's own lock stopped a
     second suite, and nothing stopped an editor: an edit landing inside a plant window is erased by the
     restore, or restores a planted defect. The lock is the one the suite holds; its own process may write.
     """

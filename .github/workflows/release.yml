@@ -207,11 +207,10 @@ jobs:
           gh release upload "${TAG}" "${assets[@]}" --clobber
           gh release edit "${TAG}" --draft=false
 
-  # Preserve the existing index package as a secondary release channel.
-  # OFF UNTIL THE OWNER TURNS IT ON: set the repository variable PYPI_PUBLISH to `true` only after
-  # creating, on the index, a pending trusted publisher for this repository, workflow `release.yml`
-  # and environment `pypi`. No token is stored anywhere: the index trusts this job's OIDC identity.
-  # Once on, a rejection FAILS the release loudly; it is never swallowed. It runs after `artifact`,
+  # The index package, a secondary release channel. The repository variable PYPI_PUBLISH is its
+  # switch, and `true` needs a trusted publisher on the index for this repository, workflow
+  # `release.yml` and environment `pypi`. No token is stored anywhere: the index trusts this job's
+  # OIDC identity. A rejection FAILS the release loudly; it is never swallowed. It runs after `artifact`,
   # so the tarball the installed CLI fetches exists before the package that fetches it does.
   package:
     name: Index package
@@ -261,3 +260,41 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
+
+  # The Marketplace listing moves only by a checkbox a signed-in owner ticks: GitHub offers no API for
+  # it. So this job says what is listed and where to click, and re-running it alone confirms the click.
+  # Nothing needs it and it may not fail the run: a listing that lags is stale, never a broken release.
+  marketplace:
+    name: Marketplace listing
+    needs: artifact
+    if: needs.artifact.outputs.skip != '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.artifact.outputs.tag }}
+
+      - name: Compare the listing with this release
+        env:
+          TAG: ${{ needs.artifact.outputs.tag }}
+        run: |
+          set -euo pipefail
+          slug="$(sed -n "s/^name: *//p" action.yml | tr -d "\"'" | tr '[:upper:] ' '[:lower:]-')"
+          page="https://github.com/marketplace/actions/${slug}"
+          code="$(curl -sL --max-time 30 -o listing.html -w '%{http_code}' "${page}" || true)"
+          listed="$(grep -oE '"latestRelease":\{"tagName":"[^"]+"' listing.html 2>/dev/null | head -1 | cut -d'"' -f6 || true)"
+          case "${code}:${listed}" in
+            "200:${TAG}") echo "Marketplace lists ${TAG}"; exit 0 ;;
+            200:?*) say="Marketplace lists ${listed}, not ${TAG}" ;;
+            404:*) say="the action is not listed on the Marketplace" ;;
+            *) say="the Marketplace listing could not be read (HTTP ${code})" ;;
+          esac
+          fix="open ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/edit/${TAG}, tick 'Publish this Action to the GitHub Marketplace', update the release, then re-run this job to confirm"
+          echo "::warning title=Marketplace::${say}; ${fix}"
+          printf '### Marketplace\n\n%s: %s.\n' "${say}" "${fix}" >> "${GITHUB_STEP_SUMMARY}"

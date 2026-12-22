@@ -6321,7 +6321,7 @@ branch_policy:
     merged: the default branch contains it, which is the first state a reader can stumble onto
     published: the rendered page shows it, which lags the merge by a cache and is the ONLY state
       anybody outside actually observes
-  # A PUSH REJECTED FOR A STALE REF IS A RACE, NEVER A REASON TO FORCE. Seen this session on a
+  # A PUSH REJECTED FOR A STALE REF IS A RACE, NEVER A REASON TO FORCE. Seen on a
   # backup remote: `cannot lock ref 'refs/heads/main': is at <a> but expected <b>` means another
   # writer advanced the remote between the fetch and the push. The commits a force would remove
   # are that writer's, and they are usually the ones nobody has a second copy of.

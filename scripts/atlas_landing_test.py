@@ -303,6 +303,9 @@ def landing_commit_race_cases(mutant: bool = False) -> None:
             raise SystemExit(f"FAIL push is not bound to the proved commit: {pushes}")
         if len(merges) != 1 or merges[0][-2:] != ["--match-head-commit", "verified"]:
             raise SystemExit(f"FAIL merge is not bound to the proved commit: {merges}")
+        opened = [c for c in calls if c[:3] == ["gh", "pr", "create"]]
+        if len(opened) != 1 or "--fill-first" not in opened[0]:
+            raise SystemExit(f"FAIL a pull request is titled by its branch name, not its first commit: {opened}")
     finally:
         for name, value in real.items():
             setattr(branchstate, name, value)

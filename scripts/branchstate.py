@@ -634,7 +634,7 @@ def _land_once(branch: str) -> int:
         print("land: the forge did not answer, so no merge can be armed — REFUSING to half-land")
         return 2
     if not pr:
-        steps.append(["gh", "pr", "create", "--base", base, "--head", branch, "--fill"])
+        steps.append(["gh", "pr", "create", "--base", base, "--head", branch, "--fill-first"])
     steps.append(
         ["gh", "pr", "merge", branch, "--auto", merge_method(f"origin/{base}", head), "--match-head-commit", head]
     )
