@@ -187,6 +187,7 @@ JOBS: tuple[Job, ...] = (
             ),
             Step("Test policy mutations", "python scripts/mutants.py scripts/policy_pin_mutants.tsv", timeout_s=480),
             Step("Check CI and the done set name the same gates", "python scripts/cidrift.py check", timeout_s=480),
+            Step("Check the front package builds", "python scripts/frontpackage.py --check", timeout_s=60),
             UV,
             Step(
                 "Check the pinned linter",

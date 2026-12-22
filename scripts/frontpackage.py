@@ -7,6 +7,7 @@ cannot move to the short name instead: `pip install -U headron-software` would i
 `atlas_cli.py` and then delete that same file with the old one.
 
   python scripts/frontpackage.py OUT       # writes OUT/pyproject.toml; `python -m build OUT` does the rest
+  python scripts/frontpackage.py --check   # writes nothing; exit 1 when pyproject.toml lacks a field it copies
 
 does_not_prove: that the index holds the version it requires. release.yml uploads that one first.
 """
@@ -65,9 +66,19 @@ def main(argv: list[str]) -> int:
     if {"-h", "--help"} & set(argv):  # a script with no parser would RUN on --help
         print(__doc__)
         return 0
-    if len(argv) != 1:
-        print("usage: python scripts/frontpackage.py OUT", file=sys.stderr)
+    if len(argv) != 1 or (argv[0].startswith("-") and argv != ["--check"]):
+        print("usage: python scripts/frontpackage.py OUT | --check", file=sys.stderr)
         return 2
+    if argv == ["--check"]:
+        try:
+            made = tomllib.loads(front())["project"]
+        except KeyError as exc:
+            print(f"FAIL  front package: pyproject.toml no longer declares {exc}")
+            return 1
+        print(
+            f"front package: {made['name']} requires {made['dependencies'][0]} and names {', '.join(made['scripts'])}"
+        )
+        return 0
     out = Path(argv[0])
     out.mkdir(parents=True, exist_ok=True)
     (out / "pyproject.toml").write_text(front(), encoding="utf-8")
