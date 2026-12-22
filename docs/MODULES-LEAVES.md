@@ -11,7 +11,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [artifacts](../scripts/artifacts.py) | Artifact adapters: structured records and deterministic checks for office and archive files | 1 |  | [artifacts_test](../scripts/artifacts_test.py) |
 | [cacheinv](../scripts/cacheinv.py) | Refuse cache artifacts in the repository index or unignored source tree | 1 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [chatskill](../scripts/chatskill.py) | The claude.ai skill: Headron for a chat, with or without a sandbox, generated whole from… | 1 | agentpolicy, entryglance | [agent_test](../scripts/agent_test.py) |
-| [cilocal](../scripts/cilocal.py) | `headron ci`: run the jobs scripts/cipipeline.py declares, on this machine, as one graph of… | 1 | agents, cipipeline, fieldstats, gaterunner, micrograph, microresult, slot | [agents_test](../scripts/agents_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +3 |
+| [cilocal](../scripts/cilocal.py) | `headron ci`: run the jobs scripts/cipipeline.py declares, on this machine, as one graph of… | 1 | agents, cievents, cipipeline, fieldstats, gaterunner, micrograph, microresult, slot | [agents_test](../scripts/agents_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +3 |
 | [closureinv](../scripts/closureinv.py) | The dependency-closure invariant: a dependency count is the CLOSURE an install pulls in | 1 |  |  |
 | [codexbrief](../scripts/codexbrief.py) | Compact machine context for Codex and other runtimes | 1 | agentpolicy, dirscope |  |
 | [consumerimpact](../scripts/consumerimpact.py) | Conservative Python and JavaScript/TypeScript import impact from a consumer's base commit | 1 |  | [consumer_test](../scripts/consumer_test.py) |
@@ -77,7 +77,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [brainstorm](../scripts/brainstorm.py) | brainstorm — a strategic brainstorm as a record a program can refuse: diverge, pre-mortem,… | 0 |  | [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [bridge](../scripts/bridge.py) | The interaction bridge: keyless public sources, one declarative manifest each, one engine for… | 0 | atomicfile, mind_verifier, packmanifest, resilience | [bridge_test](../scripts/bridge_test.py) |
 | [cadence](../scripts/cadence.py) | The time-boxed session, declared once and printed as a clock — `headron cadence [--minutes N]` | 0 |  | [atlas_guards_test](../scripts/atlas_guards_test.py) |
-| [ci](../scripts/ci.py) | `headron ci`: run THIS checkout's CI, the jobs its own scripts/cipipeline.py declares | 0 |  | [cilocal_test](../scripts/cilocal_test.py) |
+| [ci](../scripts/ci.py) | `headron ci`: run THIS checkout's CI, the jobs its own scripts/cipipeline.py declares | 0 | cievents | [cilocal_test](../scripts/cilocal_test.py) |
 | [claude_hook](../scripts/claude_hook.py) | Claude Code PreToolUse adapter: refuses the pushes and bypasses the repository forbids, before… | 0 | boundedinput, gitobject | [claude_hook_test](../scripts/claude_hook_test.py) |
 | [datakit](../scripts/datakit.py) | Data kit: read tables from data files, check them against a schema, trace a report's numbers | 0 | artifacts, formula | [datakit_test](../scripts/datakit_test.py) |
 | [economic_benchmark](../scripts/economic_benchmark.py) | Economic benchmark: Headron-assisted vs unassisted agents, from the recorded runs only | 0 |  | [economic_benchmark_test](../scripts/economic_benchmark_test.py) |

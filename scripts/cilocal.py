@@ -16,7 +16,7 @@ proves: a unit is ok only when every one of its steps exited 0 within its bound,
 does_not_prove: that a step's command checks what its name says; that is the step's own instrument
 closed_by: cilocal_test.py, which plants a failed need, a hung step, a missing tool, a killed child and a dirty tree
 
-See also: cipipeline.py (job declarations), micrograph.py (DAG ordering), microprogram.py (step results),
+See also: cievents.py (the failure log), cipipeline.py (job declarations), micrograph.py (DAG ordering), microprogram.py (step results),
 gaterunner.py (step execution), slot.py (core budgeting).
 """
 
@@ -36,6 +36,7 @@ from pathlib import Path
 from types import ModuleType
 
 import agents
+import cievents
 import cipipeline
 import gaterunner
 import micrograph
@@ -124,6 +125,15 @@ def run_step(step: cipipeline.Step, unit: str, *, tree: Path, env: dict[str, str
     return _answer(unit, "ok", step.name, "")
 
 
+def _alert(answer: MicroResult, step: str) -> None:
+    """The failure on this run's log now: a landing prints a unit's output only when the unit ends."""
+    tail = str(answer.output or "").strip()[-600:]
+    why = "; ".join(answer.evidence_refs) + (f"\n{tail}" if tail else "")
+    cievents.failed(
+        Path.cwd(), os.environ.get("HEADRON_CI_RUN", ""), answer.program, step, answer.status, why, answer.next or ""
+    )
+
+
 def run_unit(job: cipipeline.Job, unit: str, *, temp: Path, artifacts: Path, timeout_s: float) -> MicroResult:
     """Every step of one unit in order, in this tree; the first non-ok step is the unit's answer."""
     scratch = temp / unit.replace(":", "-")
@@ -136,12 +146,14 @@ def run_unit(job: cipipeline.Job, unit: str, *, temp: Path, artifacts: Path, tim
         "HEADRON_CI_TEMP": str(scratch),
         "HEADRON_CI_ARTIFACTS": str(artifacts),
         "HEADRON_CI_SHARD": shard,
+        "HEADRON_CI_UNIT": unit,
     }
     deadline = time.monotonic() + timeout_s
     for step in job.steps:
         print(f"::: {unit} / {step.name}", flush=True)
         answer = run_step(step, unit, tree=Path.cwd(), env=env, left_s=deadline - time.monotonic())
         if not answer.actionable:
+            _alert(answer, step.name)
             return answer
     return _answer(unit, "ok", f"{len(job.steps)} steps", "")
 
@@ -186,10 +198,20 @@ class _Child:
             return None
         self._close()
         status = STATUS_OF.get(rc, "unknown")
-        return _answer(self.unit, status, f"child exit {rc}", f"run `headron ci --unit {self.unit}` in place")
+        answer = _answer(self.unit, status, f"child exit {rc}", f"run `headron ci --unit {self.unit}` in place")
+        self._own_alert(answer)
+        return answer
+
+    def _own_alert(self, answer: MicroResult) -> None:
+        """A child that was killed, or died before its first step, recorded nothing itself."""
+        if not answer.actionable and not cievents.recorded(Path.cwd(), os.environ.get("HEADRON_CI_RUN", ""), self.unit):
+            _alert(answer, "the unit itself")
 
     def stop(self) -> None:
         if self.process.poll() is None:
+            self._own_alert(
+                _answer(self.unit, "unknown", "stopped while it ran", f"run `headron ci --unit {self.unit}`")
+            )
             try:
                 os.killpg(self.process.pid, signal.SIGTERM)
             except ProcessLookupError:
@@ -208,6 +230,12 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
     job_of = {unit: job for job in jobs for unit in job.units()}
     artifacts = Path(os.environ.get("HEADRON_CI_ARTIFACTS") or runner_temp / ".artifacts")
     began = time.monotonic()
+    # HANDED DOWN BY NAME: the units and their suites write to this run, and a planted repository that inherits
+    # the name holds no such run. A run of named jobs, or of a tree with edits, never answers for the commit.
+    run = cievents.begin(Path.cwd(), whole=head is not None, jobs=" ".join(job.name for job in jobs))
+    os.environ["HEADRON_CI_RUN"] = run
+    if run:
+        print("ci: `headron ci --watch` in this repository answers at the first failure", flush=True)
     held = None
     if head and width > 1:
         # ONE ADMISSION. Each unit's planted suite takes the machine slot (atlas_test.host_lock), so three
@@ -234,6 +262,7 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
             )
 
         admit = lambda: True  # noqa: E731
+    cievents.running(Path.cwd(), run)
     try:
         results = micrograph.run(graph, start, budget_s=sum(node.timeout_s for node in graph), width=width, admit=admit)
     finally:
@@ -244,7 +273,9 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
     print(
         f"ci: {sum(r.actionable for r in results.values())}/{len(results)} ok — width {width}, {time.monotonic() - began:.0f}s"
     )
-    return verdict(results.values())
+    answer = verdict(results.values())
+    cievents.end(Path.cwd(), run, answer)
+    return answer
 
 
 def verdict(results: Iterable[MicroResult]) -> int:

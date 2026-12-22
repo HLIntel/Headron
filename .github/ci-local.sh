@@ -9,6 +9,7 @@
 #   .github/ci-local.sh                  the CONTRACT jobs the `local-ci` status waits on (fast, mutation, edge-coverage, exercises)
 #   .github/ci-local.sh fast             the named jobs only, in place (lint, format, type check, contract check)
 #   .github/ci-local.sh --pipeline polyglot   every job of one pipeline: polyglot (the example packs), fuzz (atheris)
+#   headron ci --watch               beside a run: exit 1 at its first failure while it goes on, 0 when it ends clean
 #   .github/ci-local.sh --plan           the units a run would start, in order; runs nothing
 #   .github/ci-local.sh --install-hook   OPT-IN: a pre-push hook that runs `fast`; --uninstall-hook removes it
 set -euo pipefail
