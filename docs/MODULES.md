@@ -3,18 +3,18 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-182 modules and 565 imports between them, read from the source; 106 test modules are left out of the rows. `atlascore` is left out of the imports column, because 122 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 83 rows are the modules at least 2 others use; the other 99, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+183 modules and 570 imports between them, read from the source; 106 test modules are left out of the rows. `atlascore` is left out of the imports column, because 123 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 84 rows are the modules at least 2 others use; the other 99, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
-| [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 122 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +18 |
+| [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 123 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +18 |
 | [agentpolicy](../scripts/agentpolicy.py) | The agent execution policy: six verdicts,… | 33 | agenteffects, agentvocab, dirscope, headronlang, packmanifest, processpolicy, shellsplit | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +11 |
 | [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 20 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [fetch_test](../scripts/fetch_test.py) +1 |
 | [dirscope](../scripts/dirscope.py) | Directory scopes: what a PLACE in this… | 16 | knowledge | [atlas_rules_test](../scripts/atlas_rules_test.py), [cli_test](../scripts/cli_test.py) +1 |
 | [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 |  | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [receipt](../scripts/receipt.py) | Headron receipt v2: one verify run as a… | 14 | receiptsign, safeedit | [computation_receipt_test](../scripts/computation_receipt_test.py), [compute_compose_test](../scripts/compute_compose_test.py) +8 |
+| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 12 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +8 |
 | [gateplace](../scripts/gateplace.py) | Where one gate runs for one file, and… | 11 | agentpolicy | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +4 |
-| [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 11 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +7 |
 | [contextcost](../scripts/contextcost.py) | What this repository HANDS OVER before it is… | 9 | importgraph, intake | [deps_test](../scripts/deps_test.py) |
 | [commands](../scripts/commands.py) | What Headron answers, in one place: the… | 8 | presentation | [cli_test](../scripts/cli_test.py), [clihelp_test](../scripts/clihelp_test.py) +1 |
 | [headronlang](../scripts/headronlang.py) | The surface notation: a `.headron` program… | 8 | agenteffects, agentpolicy, dirscope, knowledge | [agent_test](../scripts/agent_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
@@ -49,6 +49,7 @@
 | [atlasinv](../scripts/atlasinv.py) | The hard invariants: one function per… | 3 | agentpolicy, atlasgen, cacheinv, callshape, cidrift, closureinv, contextcost, declcheck, failureledger, knowledge, langbar, leaks, nativetools, orphans, packmanifest, plantcheck, roster, schemainv, scoreboard, toolchaininv, treeformat, yamlshape | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
 | [boundedinput](../scripts/boundedinput.py) | Bounded UTF-8 stdin for hooks and local… | 3 |  | [readiness_test](../scripts/readiness_test.py) |
 | [cidrift](../scripts/cidrift.py) | Drift guard: every script CI runs is a… | 3 | cipipeline | [cilocal_test](../scripts/cilocal_test.py) |
+| [cievents](../scripts/cievents.py) | A CI run's failures as they happen: the… | 3 | resilience | [cilocal_test](../scripts/cilocal_test.py) |
 | [cipipeline](../scripts/cipipeline.py) | Headron's CI, declared in Python: every job,… | 3 | micrograph | [cilocal_test](../scripts/cilocal_test.py) |
 | [claims](../scripts/claims.py) | Claims: what Headron believes, the evidence… | 3 |  | [claims_test](../scripts/claims_test.py) |
 | [crosscache](../scripts/crosscache.py) | Cross-session execution cache and task DAG… | 3 | agentpolicy, atomicfile, localtools, safeedit | [crosscache_test](../scripts/crosscache_test.py) |
@@ -60,7 +61,7 @@
 | [reflex](../scripts/reflex.py) | Command classification primitives —… | 3 | callshape, decide, dirscope, importgraph | [reflex_test](../scripts/reflex_test.py) |
 | [roster](../scripts/roster.py) | instrument_roster: which scripts are… | 3 | cidrift, cipipeline, dirscope, importgraph | [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [sweep](../scripts/sweep.py) | Fast semantic sweep: repo-wide… | 3 | dirscope, graph | [sweep_test](../scripts/sweep_test.py) |
-| [testgroups](../scripts/testgroups.py) | Run independent planted groups without… | 3 | impact | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +12 |
+| [testgroups](../scripts/testgroups.py) | Run independent planted groups without… | 3 | cievents, impact | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +12 |
 | [adaptive](../scripts/adaptive.py) | Deterministic second-stage process selection… | 2 | mind, mind_diagnostics | [adaptive_scheduling_test](../scripts/adaptive_scheduling_test.py) |
 | [agentbench](../scripts/agentbench.py) | Does an agent FINISH more real tasks with… | 2 | agentpolicy, gateplace, knowledge | [agentbench_test](../scripts/agentbench_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
 | [agentrun](../scripts/agentrun.py) | The reference runner: the one caller in this… | 2 | agentaudit, agenteffects, agentpolicy, crosscache, headronlang, knowledge, obligations, runtime | [agent_test](../scripts/agent_test.py), [isolation_test](../scripts/isolation_test.py) +1 |

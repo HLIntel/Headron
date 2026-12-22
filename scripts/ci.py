@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import cievents
 from atlascore import text_of
 
 
@@ -50,6 +51,8 @@ def usage(found: Path | str) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--watch"]:  # any repository whose runner writes the log, whatever its CI is made of
+        return cievents.watch(argv[1:], Path.cwd())
     found = shim()
     if argv[:1] in (["-h"], ["--help"]):  # answered here: the shim would run the jobs
         print(usage(found))

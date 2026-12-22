@@ -460,6 +460,7 @@ instrument_roster:
     mind_action_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     cipipeline.py: 'Headron''s CI jobs declared once in Python; cilocal.py refuses to run a declaration its problems() names (a cycle, an undeclared need, an empty job, a step longer than its job, a $ in an env value); its proof is cilocal_test.py'
     cilocal_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    cievents.py: 'the failure log of a live CI run, and `headron ci --watch`, which answers at the first failure while the run goes on; its proof is cilocal_test.py'
     micrograph.py: 'the DAG runner under `headron ci`: a node starts once its needs answered ok, and a blocked, timed-out or over-budget node answers unknown; imported by cilocal.py; its proof is cilocal_test.py'
     effects.py: 'declared effects of each microprogram (write, spawn, net), enforced on its worker thread by an audit hook'
     microprogram.py: 'the one microprogram contract (MicroResult, its declared statuses, the registry wrapping classify, search, the graph edge-domain check, context.credit, task.obligations and memory.validate); dispatched as `headron mind --micro`; its proof is microprogram_test.py'
@@ -6479,6 +6480,8 @@ declared_inputs:
   HEADRON_PRIVACY_REQUIRE_DENY: {why: 'require privacy_guard.py to fail when the personal denylist is missing or empty', set_by: 'trusted CI and tests', absent: 'the name rule is optional and its absence is reported'}
   HEADRON_PINS_HELD: {why: 'a lane that moves counted cases without changing any shard count; skips the pinguard land-start refusal', set_by: 'the operator, for that one land', absent: 'a case change without a CORE_CASES / GUARD_PARTS bump is refused'}
   CI_LOCAL_WORKERS: {why: 'how many CI units a whole clean `headron ci` run starts at once; 1 runs them in place, one after another', set_by: 'the operator', absent: 'cilocal.WIDTH, and a unit past the first only while the machine has spare cores'}
+  HEADRON_CI_RUN: {why: 'the live CI run a failure belongs to, on the log `headron ci --watch` reads', set_by: 'cilocal.py, for the units it runs and their suites', absent: 'no failure is logged: nobody is watching a suite run by hand'}
+  HEADRON_CI_UNIT: {why: 'the CI unit a planted group runs in, so its failure names the unit to run again', set_by: 'cilocal.py, for each unit it runs', absent: 'the failure is filed under suite'}
   HEADRON_CI_ARTIFACTS: {why: 'the artifact store a CI unit shares with the units beside it', set_by: 'cilocal.py, for the units it fans out', absent: 'the run own runner temp'}
   CI_LOCAL_JOBS: {why: 'the job names `headron ci` runs, as ~/.claude/bin/ci-local -j exports them', set_by: 'the ci-local launcher, or the operator', absent: 'every unit of the CONTRACT jobs in scripts/cipipeline.py'}
   HEADRON_REPLAY_DIR: {why: 'the directory providers.py reads and writes recorded vendor responses to', set_by: 'a test, or the operator', absent: '~/.cache/headron/replay'}

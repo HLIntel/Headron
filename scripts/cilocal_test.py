@@ -3,22 +3,28 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import ci
 import cidrift
+import cievents
 import cilocal
 import cipipeline
 import micrograph
+import testgroups
 from cipipeline import Job, Step
 from micrograph import Node
 from microresult import MicroResult
+from resilience import wait_until
 from seats_test import _case
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -455,6 +461,139 @@ def run_cases(module: ModuleType, base: Path) -> None:
     )
 
 
+# HELD keeps a run open until the test lets it go; EARLY fails one shard at once and holds the other.
+HELD = """touch "$SHARED/open"; for _ in $(seq 150); do [ -e "$SHARED/release" ] && break; sleep 0.1; done"""
+EARLY = f"""[ "$HEADRON_CI_SHARD" = a ] && echo "why it failed" && exit 9
+{HELD}"""
+
+
+def _watch(repo: Path, *argv: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "ci.py"), "--watch", *argv],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+
+
+def alert_cases(module: ModuleType, base: Path) -> None:
+    """A run's first failure is answered while the run goes on, and silence is never a pass."""
+    repo, shared = _repo(base, "early", EARLY)
+    ran: list[subprocess.CompletedProcess[str]] = []
+    run = threading.Thread(target=lambda: ran.append(_ci(repo, shared)))
+    run.start()
+    first = _watch(repo)
+    going = run.is_alive() and not (shared / "release").exists()
+    (shared / "release").touch()
+    run.join()
+    whole = _watch(repo, "--all")
+    _case(
+        module,
+        "a failure early in a slow run is answered while the run goes on, with its unit, step, exit and next move",
+        "a landing that printed a failed unit only after every other unit had ended",
+        first.returncode == 1
+        and going
+        and "FAIL pair:a / meet the other shard [refused]: meet the other shard: exit 9\n" in first.stdout
+        and "why it failed" in first.stdout
+        and "next: run `headron ci pair`" in first.stdout
+        and "the run goes on" in first.stdout
+        and "the run goes on" not in _watch(repo).stdout
+        and [ran[0].returncode, whole.returncode] == [1, 1],
+    )
+    repo, shared = _repo(base, "silenced", HELD)  # held, so nothing but the kill can end it
+    killed = subprocess.Popen(
+        [sys.executable, str(ROOT / "scripts" / "cilocal.py"), "--runner-temp", str(shared / "rt2")],
+        cwd=repo,
+        env={**os.environ, "CI_LOCAL_JOBS": "", "SHARED": str(shared), "CI_LOCAL_WORKERS": "1"},
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    wait_until((shared / "open").exists, timeout=60, interval=0.05)
+    killed.kill()
+    killed.wait(timeout=60)
+    gone = _watch(repo)
+    (shared / "release").touch()
+    fresh, _ = _repo(base, "fresh")
+    never = _watch(fresh, "--wait", "0")
+    asked = cievents.begin(fresh, whole=True, jobs="planted")
+    queued = _watch(fresh, "--wait", "0")
+    _case(
+        module,
+        "a run killed before it answered, one still queued and one that never began are each NOT RUN, never a pass",
+        "a watcher that read a dead run's silence as nothing wrong",
+        [gone.returncode, never.returncode, queued.returncode] == [2, 2, 2]
+        and "stopped without an answer" in gone.stdout
+        and "has not begun" in never.stdout
+        and "still queued" in queued.stdout,
+    )
+    repo, shared = _repo(base, "again")
+    _ci(repo, shared, PLANT="kill")
+    died = _watch(repo)
+    passed = _ci(repo, shared)
+    after = _watch(repo)
+    _case(
+        module,
+        "a unit killed before it could speak is reported by the run that started it",
+        "a child ended by a signal, whose log held no failure at all",
+        died.returncode == 1 and "FAIL first / the unit itself [unknown]: child exit" in died.stdout,
+    )
+    _case(
+        module,
+        "a clean rerun of a commit that failed says so beside its pass",
+        "a flaky failure erased by running again",
+        passed.returncode == 0
+        and after.returncode == 0
+        and "an earlier run of this commit failed 1 time(s)" in after.stdout,
+    )
+    partial = cievents.begin(fresh, whole=False, jobs="fast")  # beside the live whole run, and over before it fails
+    cievents.end(fresh, partial, 0)
+    outer = os.environ.get("HEADRON_CI_RUN", "")  # the real CI run this suite may be inside
+    os.environ["HEADRON_CI_RUN"] = asked
+    real = testgroups.CHECKOUT, testgroups.impact
+    testgroups.CHECKOUT = fresh
+    testgroups.impact = SimpleNamespace(ROOT=fresh, enter=lambda: None, leave=lambda *_: None)
+    suite = ModuleType("planted_suite")
+    vars(suite)["CASES"] = []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            testgroups.run_group(suite, "early group", lambda _: sys.exit("planted refusal"))
+            testgroups.run_group(SimpleNamespace(CASES=[]), "a fake's group", lambda _: sys.exit("not the suite's"))
+    finally:
+        testgroups.CHECKOUT, testgroups.impact = real
+        os.environ["HEADRON_CI_RUN"] = outer
+    grouped = _watch(fresh)
+    every = _watch(fresh, "--all", "--wait", "0")
+    _case(
+        module,
+        "a failed planted group is answered while its suite goes on, and a fixture's planted failure is not",
+        "a group failure in the first minute, printed when the whole suite ended, or dropped for a run beside it",
+        grouped.returncode == 1
+        and "early group [refused]: planted refusal" in grouped.stdout
+        and "fake" not in every.stdout,
+    )
+    repo, shared = _repo(base, "partial")
+    some = _ci(repo, shared, "first")
+    named = _watch(repo, "--wait", "0")
+    (repo / "dirty.txt").write_text("an edit\n", encoding="utf-8")
+    edited = _ci(repo, shared, CI_LOCAL_WORKERS="1", PLANT="first")
+    dirty = _watch(repo, "--wait", "0")
+    (repo / "dirty.txt").unlink()
+    clean = _ci(repo, shared)
+    whole = _watch(repo)
+    _case(
+        module,
+        "a clean run of some jobs, or a failed one of a tree with edits, never answers for the commit",
+        "a pre-push `fast` read as the whole contract passing before the landing's replay had begun",
+        [some.returncode, named.returncode, edited.returncode, dirty.returncode] == [0, 2, 1, 2]
+        and "has not begun" in named.stdout
+        and "FAIL" not in dirty.stdout
+        and [clean.returncode, whole.returncode] == [0, 0]
+        and "an earlier run" not in whole.stdout,
+    )
+
+
 def hook_cases(module: ModuleType, base: Path) -> None:
     """The opt-in hook through the real command, in a real repository: it writes and removes only its own."""
     repo = base / "hook"
@@ -595,5 +734,6 @@ def run(module: ModuleType) -> None:
         drift_cases(module)
         install_cases(module, base)
         run_cases(module, base)
+        alert_cases(module, base)
         rescue_tag_cases(module, base)
         hook_cases(module, base)

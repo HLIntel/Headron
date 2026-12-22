@@ -93,6 +93,7 @@ is translated and no hosted runner starts them; a landing posts the `local-ci` s
 .github/ci-local.sh fast             # lint, format, type check, workflow lint and audit, `atlas.py check`
 .github/ci-local.sh --pipeline polyglot   # the example packs; `--pipeline fuzz` runs the atheris campaign
 .github/ci-local.sh --plan           # the units a run would start, in order; runs nothing
+headron ci --watch                   # beside a run: exit 1 at its first failure while it goes on, 0 when it ends clean
 .github/ci-local.sh --install-hook   # opt-in pre-push hook running `fast`; --uninstall-hook removes it
 ```
 

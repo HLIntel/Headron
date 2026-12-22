@@ -10,9 +10,11 @@ from types import ModuleType, SimpleNamespace
 from typing import TypeVar
 
 import atlascore
+import cievents
 import impact
 from atlascore import ROOT, nodes_of, parsed_python, text_of
 
+CHECKOUT = Path(__file__).resolve().parents[1]  # whose run is live: never atlascore.ROOT, which a fixture moves
 # A group is handed the suite module, or the SimpleNamespace fake a standalone run stands in for it.
 Harness = TypeVar("Harness", ModuleType, SimpleNamespace)
 
@@ -40,6 +42,10 @@ def repo_settings() -> str:
 def _group_failed(module: Harness, name: str, detail: str) -> None:
     vars(module).setdefault("SUITE_ERRORS", []).append(f"{name}: {detail}")
     print(f"FAIL group {name}: {detail}; continuing independent groups")
+    if isinstance(module, ModuleType):  # the counted suite; a planted group's fake is a SimpleNamespace
+        again = "read the group's lines in this unit's log, fix the cause, then run its unit again"
+        run, unit = os.environ.get("HEADRON_CI_RUN", ""), os.environ.get("HEADRON_CI_UNIT", "suite")
+        cievents.failed(CHECKOUT, run, unit, name, "refused", detail, again)
 
 
 class SuiteTerminated(SystemExit):
@@ -214,7 +220,7 @@ def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = Non
 # alone, never intended or derived; only the sums are derived, so a new case moves exactly one literal.
 SHARDS = ("all", "core", "guards", "guards-0", "guards-1")
 CORE_CASES = 178
-GUARD_PARTS = (304, 363)
+GUARD_PARTS = (304, 369)
 GUARDS_CASES = sum(GUARD_PARTS)
 
 
