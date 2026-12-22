@@ -62,6 +62,9 @@ def front(root: Path = ROOT) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if {"-h", "--help"} & set(argv):  # a script with no parser would RUN on --help
+        print(__doc__)
+        return 0
     if len(argv) != 1:
         print("usage: python scripts/frontpackage.py OUT", file=sys.stderr)
         return 2
