@@ -325,6 +325,7 @@ JOBS: tuple[Job, ...] = (
             Step("Refuse duplicate structures and code blobs", "python scripts/astshape.py", timeout_s=600),
             Step("Exercise every example the runner can build", "python scripts/exrun.py --jobs 4", timeout_s=600),
             GO,
+            Step("Test the Go receipt verifier", "go test ./cmd/... ./internal/...", timeout_s=300),
             Step(
                 "Fuzz the bounded pool",
                 "go test -run '^$' -fuzz FuzzPool -fuzztime 30s .",

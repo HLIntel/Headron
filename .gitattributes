@@ -152,3 +152,5 @@ examples/swift/** linguist-detectable=false
 /languages/README.md merge=headron-blocks
 /llms-install.md merge=headron-blocks
 /models/README.md merge=headron-blocks
+/cmd/HEADRON.md merge=headron-generated
+/internal/HEADRON.md merge=headron-generated

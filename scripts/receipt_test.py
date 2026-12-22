@@ -20,6 +20,7 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
+import goverify_conformance_test
 import mind_verifier
 import receipt_conformance_test
 import receiptexport_test
@@ -687,6 +688,7 @@ def run(module: ModuleType) -> None:
         print(f"  ok    {name}")
     receipt_conformance_test.run_cases()
     ron_conformance_test.run_cases()
+    goverify_conformance_test.run_cases()
     receiptexport_test.run_cases()
 
 

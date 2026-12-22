@@ -161,11 +161,13 @@ are local, and an agent editing one place should not have to read all of them.
 | [`.kilo/`](../.kilo/HEADRON.md) | `area/agent` | `contract` | 1 |
 | [`.vscode/`](../.vscode/HEADRON.md) | `area/ide` | `contract` | 2 |
 | [`benchmarks/`](../benchmarks/HEADRON.md) | `area/atlas` | `contract` | 4 |
+| [`cmd/`](../cmd/HEADRON.md) | `area/polyglot` | `contract` | 2 |
 | [`config/`](../config/HEADRON.md) | `area/ci` | `contract` | 2 |
 | [`docs/`](../docs/HEADRON.md) | `area/docs` | `contract`, `context_cost` | 6 |
 | [`examples/`](../examples/HEADRON.md) | `area/polyglot` | `contract`, `examples` | 2 |
 | [`fuzz/`](../fuzz/HEADRON.md) | `area/atlas` | `contract` | 2 |
 | [`integrations/`](../integrations/HEADRON.md) | `area/mcp` | `contract` | 3 |
+| [`internal/`](../internal/HEADRON.md) | `area/polyglot` | `contract` | 2 |
 | [`languages/`](../languages/HEADRON.md) | `area/polyglot` | `contract`, `own_enforcement` | 3 |
 | [`models/`](../models/HEADRON.md) | `area/model` | `contract`, `context_cost` | 5 |
 | [`scripts/`](../scripts/HEADRON.md) | `area/atlas` | `contract`, `planted_suite`, `code_shape`, `lint` | 5 |
