@@ -189,11 +189,15 @@ def _plugin_problems(section: str | None = None) -> list[str]:
         *[("PreToolUse", "Edit", {"file_path": f}) for f in (port_py, "/nonexistent/atlas.yaml")],
         *[("PostToolUse", "Edit", {"file_path": f}) for f in (str(ROOT / "LICENSE"), "/nonexistent/x")],
     ]
+
     def family(event: str, matcher: str) -> str:
         return "bash" if matcher == "Bash" else "post" if event == "PostToolUse" else "guard"
 
-    keys = [k for k in dict.fromkeys(key(*c) for c in planned if section in (None, family(*c[:2])))
-            if len(rows(k[0], k[1])) == 1]
+    keys = [
+        k
+        for k in dict.fromkeys(key(*c) for c in planned if section in (None, family(*c[:2])))
+        if len(rows(k[0], k[1])) == 1
+    ]
     with ThreadPoolExecutor(int(os.environ.get("HEADRON_SLOT_WORKERS") or 2)) as pool:
         answered = dict(zip(keys, pool.map(call, keys), strict=True))
 
