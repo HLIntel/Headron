@@ -322,7 +322,52 @@ def screen_case(module: ModuleType) -> None:
     )
 
 
-_CASES = (agentbench_case, runner_case, plant_case, record_case, screen_case)
+def fairness_case(module: ModuleType) -> None:
+    """A seed that failed lint on the repository's own width, and a blind arm that could load the tool under test."""
+    import json
+    import types
+
+    import agentbench
+
+    class Spawned(Exception):
+        pass
+
+    seen: list[str] = []
+
+    def spy(argv: list[str], **_: object) -> None:
+        seen.extend(argv)
+        raise Spawned
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for name, source in (("dirty", "import os\n"), ("clean", "")):
+            (root / name).mkdir()
+            spec = {"prompt": "p", "source": "m.py", "test": ["python3", "-c", "raise SystemExit(1)"]}
+            (root / name / "task.json").write_text(json.dumps(spec), encoding="utf-8")
+            (root / name / "m.py").write_text(source + "X = 1\n", encoding="utf-8")
+        real, spawn = agentbench.TASKS, agentbench.subprocess
+        agentbench.TASKS = root
+        try:
+            dirty, clean = agentbench.seed_problem("dirty"), agentbench.seed_problem("clean")
+            agentbench.subprocess = types.SimpleNamespace(run=spy, TimeoutExpired=spawn.TimeoutExpired)
+            with contextlib.suppress(Spawned):
+                agentbench.run("clean", "blind", "m")
+        finally:
+            agentbench.TASKS, agentbench.subprocess = real, spawn
+    if "already fails" not in str(dirty) or clean is not None:
+        raise SystemExit(f"FAIL agentbench seed preflight: dirty={dirty} clean={clean}")
+    if missing := {"--safe-mode", "--strict-mcp-config"} - set(seen):
+        raise SystemExit(f"FAIL the blind arm can load the host's tools: no {sorted(missing)}")
+    module.CASES.append(
+        (
+            "a seed already failing a gate is refused, and neither arm loads the host's own tools",
+            "a lint failure the harness caused was scored against one arm, and a plugin handed the blind arm the tool",
+        )
+    )
+    print("  ok    a dirty seed is refused and the arms run without host tools")
+
+
+_CASES = (agentbench_case, runner_case, plant_case, record_case, screen_case, fairness_case)
 
 
 def run(module: ModuleType) -> None:

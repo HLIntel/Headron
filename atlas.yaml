@@ -409,6 +409,7 @@ instrument_roster:
     edge_cases_test.py: 'a case module that atlas_test.py imports; its proof and limits are that instrument''s'
     identity_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     chatskill.py: 'the chat-skill builders that atlasgen.py maps into GENERATED_FILES; its proof and limits are that instrument''s'
+    hostgen.py: 'the host-manifest renderers that atlasgen.py maps into GENERATED_FILES; its proof and limits are that instrument''s'
     i18n.py: 'localized entry builders used by atlasgen.py; their proof and limits are that instrument''s'
     floor_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     enforce_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
@@ -1493,6 +1494,17 @@ version_sites:
   plugin.json: '^  "version": "(\S+)",$'
   .cursor-plugin/plugin.json: '^  "version": "(\S+)",$'
 
+# THE MCP SERVERS HOSTS ARE TOLD ABOUT, DECLARED ONCE. Each manifest names the config shape it takes and
+# scripts/hostgen.py renders it, so a changed command or URL reaches every host file in one `index --write`.
+mcp_servers:
+  about: Routes each file to the checks it owes, plans a change's gates and searches recorded failures.
+  servers:
+    headron: {command: uvx, args: [headron-software]}
+    headron-hosted: {url: 'https://headron.tech/mcp'}
+  manifests:
+    mcp.json: agent_plugins
+    gemini-extension.json: gemini_extension
+
 # THE FILES THIS REPOSITORY WRITES WHOLE, DECLARED ONCE AND READ BY EVERYTHING THAT NEEDS THEM.
 # The generator owned this roster and `agentpolicy` imported the generator to read it — which was
 # fine until the generator became development-only, at which point a CONSUMER validating a task
@@ -1500,6 +1512,8 @@ version_sites:
 # generator asserts its own map against it, and the policy reads it without importing anything.
 generated_files:
   - agreement.lock
+  - mcp.json
+  - gemini-extension.json
   - tools/mcp-tools.json
   - llms.txt
   - translations/llms-zh.txt
@@ -2822,6 +2836,20 @@ agent_failure_modes:
     sightings: 1
     prevented_by: a paired external record marks such a task blind_input absent and its code_only
       sum must equal the tasks the blind arm was given the input for
+  a_seed_that_fails_a_check_nobody_named:
+    shape: a task's untouched starting files already fail a gate, because the scratch copy lacks the repository's own tool settings
+    looks_like: two arms differ on clean gates while both pass the tests, and the gap sits on the same few tasks every time
+    tell: the failing gate reports a line the agent never edited, or passes when run inside the repository
+    prevented_by: copy the settings each gate reads into the scratch directory, and refuse any seed that fails a gate before an agent is spent
+    sightings: 1
+    enforced_by: [agentbench.seed_problem, agentbench_test.fairness_case]
+  a_control_arm_that_can_load_the_tool_under_test:
+    shape: the arm meant to work without the tool runs in a host that still loads it from a plugin or server configuration
+    looks_like: the two arms converge, and the control arm's transcript names a command only the tool provides
+    tell: the agent was started with the host's plugins and servers loaded, whatever its settings sources say
+    prevented_by: start both arms with plugins and external servers off, and assert those flags in a planted case
+    sightings: 1
+    enforced_by: [agentbench.run, agentbench_test.fairness_case]
   a_defective_task_carrying_the_difference:
     enforced_by: [agentbench.paired_record_errors]
     shape: one task cannot be answered from what either arm was shown, guesses split unevenly,

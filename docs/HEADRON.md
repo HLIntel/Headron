@@ -41,6 +41,7 @@ the routed documents — read when something names one, never breadth-first
 - [GITHUB-BACKEND.md](GITHUB-BACKEND.md)
 - [GITHUB-FINALIZATION.md](GITHUB-FINALIZATION.md)
 - [HEADRON-LANGUAGE.md](HEADRON-LANGUAGE.md)
+- [HOST-ADAPTERS.md](HOST-ADAPTERS.md)
 - [INDEX.md](INDEX.md)
 - [INSTRUMENTS.md](INSTRUMENTS.md)
 - [JSON.md](JSON.md)

@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-97 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+98 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -34,6 +34,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [help_provenance](../scripts/help_provenance.py) | Headron Help answer provenance and freshness evaluator (contract v1) | 1 |  | [help_provenance_test](../scripts/help_provenance_test.py) |
 | [help_redact](../scripts/help_redact.py) | Headron Help sensitive result redactor (contract v1) | 1 |  | [help_intent_test](../scripts/help_intent_test.py) |
 | [help_tests](../scripts/help_tests.py) | Read-only applicable checks, derived from the existing policy and impact map | 1 | agentpolicy, gateplace, impact | [help_tests_test](../scripts/help_tests_test.py) |
+| [hostgen](../scripts/hostgen.py) | Host manifests rendered from the one declaration in atlas.yaml/mcp_servers | 1 |  |  |
 | [hostshape](../scripts/hostshape.py) | Shapes that break on the operator's HOST, checked from the records the host hands in | 1 |  | [schedtargets_test](../scripts/schedtargets_test.py) |
 | [i18n](../scripts/i18n.py) | Localized entry points with canonical, generated command references | 1 |  |  |
 | [identity](../scripts/identity.py) | Who owns this tree, compared against the declaration — and the rename, as one operation | 1 |  | [identity_test](../scripts/identity_test.py) |

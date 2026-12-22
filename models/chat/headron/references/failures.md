@@ -492,6 +492,20 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: blind 0 of 8 and headron 7 of 8 on the gate-policy task moved a four-task total from 40.8% to 59.2%, while the three code tasks moved by 2 of 41
 - do instead: a paired external record marks such a task blind_input absent and its code_only sum must equal the tasks the blind arm was given the input for
 
+## a_seed_that_fails_a_check_nobody_named
+
+- shape: a task's untouched starting files already fail a gate, because the scratch copy lacks the repository's own tool settings
+- looks like: two arms differ on clean gates while both pass the tests, and the gap sits on the same few tasks every time
+- tell: the failing gate reports a line the agent never edited, or passes when run inside the repository
+- do instead: copy the settings each gate reads into the scratch directory, and refuse any seed that fails a gate before an agent is spent
+
+## a_control_arm_that_can_load_the_tool_under_test
+
+- shape: the arm meant to work without the tool runs in a host that still loads it from a plugin or server configuration
+- looks like: the two arms converge, and the control arm's transcript names a command only the tool provides
+- tell: the agent was started with the host's plugins and servers loaded, whatever its settings sources say
+- do instead: start both arms with plugins and external servers off, and assert those flags in a planted case
+
 ## a_defective_task_carrying_the_difference
 
 - shape: one task cannot be answered from what either arm was shown, guesses split unevenly, and that one task carries the whole difference between the arms

@@ -1,7 +1,7 @@
 # Headron Index
 
 <!-- BEGIN generated: glance (python scripts/atlas.py index --write) -->
-**40** languages · **60** extensions · **64** gates · **20** runtimes · **142** failure shapes · **56** success moves · **54** invariants · **96** instruments · **397** agreement edges · **2** dependency
+**40** languages · **60** extensions · **64** gates · **20** runtimes · **144** failure shapes · **56** success moves · **54** invariants · **96** instruments · **401** agreement edges · **2** dependency
 <!-- END generated: glance -->
 
 ## Use it
@@ -27,15 +27,15 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 
 | Need | Start |
 |---|---|
-| install, then wire a repository | [README quickstart](../README.md#quickstart) |
-| using this atlas from another repository | [CONSUMING.md](CONSUMING.md) |
+| install, then wire a repo | [README quickstart](../README.md#quickstart) |
+| using this atlas from another repository | [CONSUMING.md](CONSUMING.md) · [hosts](HOST-ADAPTERS.md) |
 | verification: gates, verdicts, receipts | [VERIFY.md](VERIFY.md) · [task to proof](../README.md#how-it-works) |
-| checking a receipt in another implementation | [SPEC.md](SPEC.md) · [conformance vectors](../scripts/receiptvectors.py) |
+| checking a receipt elsewhere | [SPEC.md](SPEC.md) · [conformance vectors](../scripts/receiptvectors.py) |
 | what each instrument proves | [instruments table](INSTRUMENTS.md) · [certification, per check](CERTIFICATION.md) |
 | how the code fits | [module map](MODULES.md) · [pointers](POINTERS.md) · [computation](COMPUTATION.md) |
 | reported measurements | [recorded results](../README.md#recorded-results), [polyglot benchmark](BENCHMARK-POLYGLOT.md) |
 | the `.headron` task surface | [HEADRON-LANGUAGE.md](HEADRON-LANGUAGE.md) |
-| security policy and platform controls | [SECURITY.md](../SECURITY.md) · [github-controls.json](../config/github-controls.json) |
+| security policy and controls | [SECURITY.md](../SECURITY.md) · [github-controls.json](../config/github-controls.json) |
 | package architecture and boundaries | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |
 | version contract | [VERSIONING.md](VERSIONING.md) |
 

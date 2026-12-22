@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from typing import Any
 
 from atlascore import ROOT, atlas, text_of
@@ -45,6 +46,30 @@ def gate_lines(task: str, source: str) -> list[list[str]]:
     rel = f"benchmarks/agent/{task}/{source}"
     rows = [gate_record(rel, g)["argv"] for g in required_gates({"change_class": "source_change"})]
     return [[source if a == rel else a for a in argv] for argv in rows if argv]
+
+
+def format_config() -> str:
+    """The repository's line length as a ruff.toml: without it the gate judges seeds at ruff's default width."""
+    width = tomllib.loads(text_of(ROOT / "pyproject.toml"))["tool"]["ruff"]["line-length"]
+    return f"line-length = {width}\n"
+
+
+def seed_problem(task: str) -> str | None:
+    """Why this task cannot measure an arm: before any agent, its gates must pass and its test must fail."""
+    spec = json.loads(text_of(TASKS / task / "task.json"))
+    with tempfile.TemporaryDirectory() as work:
+        for f in (TASKS / task).iterdir():
+            if f.is_file() and f.name != "task.json":
+                shutil.copy(f, work)
+        pathlib.Path(work, "ruff.toml").write_text(format_config(), encoding="utf-8")
+        for g in gate_lines(task, spec["source"]):
+            if g[0] == "pytest" or not shutil.which(g[0]):
+                continue
+            if subprocess.run(g, cwd=work, capture_output=True, timeout=120, check=False).returncode:
+                return f"{task}: the untouched seed already fails `{shlex.join(g)}`"
+        if not subprocess.run(spec["test"], cwd=work, capture_output=True, timeout=120, check=False).returncode:
+            return f"{task}: the untouched seed already passes its test"
+    return None
 
 
 def run(task: str, arm: str, model: str) -> dict:
@@ -69,6 +94,7 @@ def run(task: str, arm: str, model: str) -> dict:
         for f in (TASKS / task).iterdir():
             if f.is_file() and f.name != "task.json":
                 shutil.copy(f, work)
+        pathlib.Path(work, "ruff.toml").write_text(format_config(), encoding="utf-8")
         start = time.monotonic()
         try:
             done = subprocess.run(
@@ -81,6 +107,9 @@ def run(task: str, arm: str, model: str) -> dict:
                     model,
                     "--setting-sources",
                     "",  # noqa: S607
+                    # settings alone leave plugin tools loaded, and a plugin can hand the blind arm Headron itself
+                    "--safe-mode",
+                    "--strict-mcp-config",
                     "--permission-mode",
                     "acceptEdits",
                     "--allowedTools",
@@ -364,6 +393,10 @@ def main(argv: list[str]) -> int:
     if bad := plant_errors(tasks):
         # ratelimit's plant passed its own test in the first external freebench run: every arm "solved" it without a change
         print(f"agentbench: NOT RUN — a task cannot score a fix: {'; '.join(bad)}; nothing spent")
+        return 2
+    if unfair := [why for t in tasks if (why := seed_problem(t))]:
+        # a seed already failing a gate charges whichever arm was not told the gates for a defect it never wrote
+        print(f"agentbench: NOT RUN — a seed cannot measure an arm: {'; '.join(unfair)}; nothing spent")
         return 2
     results = {t: {arm: run(t, arm, model) for arm in arms} for t in tasks}
     for arm in arms:
