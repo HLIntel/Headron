@@ -24,6 +24,7 @@ import mind_verifier
 import receipt_conformance_test
 import receiptexport_test
 import receiptvectors
+import ron_conformance_test
 
 ROOT = Path(__file__).resolve().parent.parent
 PASS_ROWS = [{"id": "contract", "verdict": "PASS"}, {"id": "lint", "verdict": "PASS"}]
@@ -685,6 +686,7 @@ def run(module: ModuleType) -> None:
         module.CASES.append((name, kills))
         print(f"  ok    {name}")
     receipt_conformance_test.run_cases()
+    ron_conformance_test.run_cases()
     receiptexport_test.run_cases()
 
 

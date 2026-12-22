@@ -1,0 +1,66 @@
+# Each row weakens ronbundle.py in one way; ron_conformance_test.py must fail on every one.
+path_not_normalised	 rel != PurePosixPath(rel).as_posix() or n	 n
+path_segments_free	) or not all(SEGMENT.fullmatch(part) for part in parts)	)
+segment_prefix_match	SEGMENT.fullmatch(part)	SEGMENT.match(part)
+segment_leading_punctuation	[A-Za-z0-9][A-Za-z0-9._-]{0,119}	[A-Za-z0-9._-]{1,120}
+segment_any_length	{0,119}	*
+segment_any_letter	[A-Za-z0-9][A-Za-z0-9._-]{0,119}	\\w[\\w.-]{0,119}
+evidence_nested	(len(parts) == 2 and parts[0] == "evidence")	(len(parts) >= 2 and parts[0] == "evidence")
+receipts_nested	if len(parts) == 2 and parts[0] == "receipts"	if len(parts) >= 2 and parts[0] == "receipts"
+receipt_any_suffix	" and parts[1].endswith(".json")	"
+any_folder	len(parts) == 2 and parts[0] == "receipts" and	len(parts) == 2 and
+path_anywhere	    return f"{rel!r} is outside contract.json, receipts/<file>.json and evidence/<file>"	    return None
+unknown_tree_covers	 now != UNKNOWN_TREE and n	 n
+dirty_tree_covers	E and not now.endswith("+dirty")	E
+any_state_stands	if row["state"] == "proven" and covered	if covered
+any_tree_covers	d and row.get("tree") == now	d
+unbound_evidence_stands	w and row["id"] not in unbound	w
+evidence_backslash_kept	ref.replace("\\\\", "/")	ref
+evidence_type_free	held_by.strip() if isinstance(held_by, str) else ""	str(held_by[0] if isinstance(held_by, list) else held_by or "").strip()
+contract_is_evidence	(f"receipts/{name}", f"evidence/{name}")	(f"receipts/{name}", f"evidence/{name}", name)
+missing_evidence_holds	if not ref or not hits:	if not hits:\n            continue\n        if not ref:
+ambiguous_evidence_holds	elif len(hits) > 1:	elif False:
+failed_receipt_proves	if said != "PASS":	if False:
+duplicate_member	\n            object_pairs_hook=_unique_pairs,\n	\n
+nan_accepted	\n            parse_constant=_reject_nonfinite,\n	\n
+infinity_accepted	\n            parse_float=_finite_float,\n	\n
+utf8_replaced	data.decode("utf-8"),	data.decode("utf-8", "replace"),
+byte_order_mark	data.decode("utf-8"),	data.decode("utf-8-sig"),
+extra_manifest_key	set(manifest) != MANIFEST_KEYS	not set(manifest) >= MANIFEST_KEYS
+missing_manifest_key	set(manifest) != MANIFEST_KEYS	not set(manifest) <= MANIFEST_KEYS
+schema_type_free	 type(manifest["schema"]) is not int or m	 m
+schema_any_number	 manifest["schema"] != SCHEMA or m	 m
+kind_free	A or manifest["kind"] != KIND	A
+task_type_free	 not isinstance(manifest["task"], str) or n	 n
+tree_type_free	) or not isinstance(manifest["tree"], str)	)
+files_type_free	not isinstance(files, dict) or CONTRACT not in files	CONTRACT not in files
+contract_unlisted	) or CONTRACT not in files	)
+paths_unchecked	[problem for rel in files if (problem := path_problem(rel))]	[]
+digest_type_free	not isinstance(value, str) or not HEX64.fullmatch(value)	not HEX64.fullmatch(str(value))
+digest_form_free	) or not HEX64.fullmatch(value)	)
+digest_prefix_match	[0-9a-f]{64}	[0-9a-f]{63,}
+digest_uppercase	[0-9a-f]{64}	[0-9a-fA-F]{64}
+bundle_id_unchecked	if manifest["bundle_id"] != digest(body):	if False:
+bundle_id_only_strings	if manifest["bundle_id"] != digest(body):	if isinstance(manifest["bundle_id"], str) and manifest["bundle_id"] != digest(body):
+contract_type_free	not isinstance(contract, dict) or set(contract)	set(contract)
+extra_contract_key	set(contract) != {"task", "tree", "obligations"}	not set(contract) >= {"task", "tree", "obligations"}
+missing_contract_key	set(contract) != {"task", "tree", "obligations"}	not set(contract) <= {"task", "tree", "obligations"}
+contract_other_task	(contract["task"], contract["tree"]) != (manifest["task"], manifest["tree"])	contract["tree"] != manifest["tree"]
+contract_other_tree	(contract["task"], contract["tree"]) != (manifest["task"], manifest["tree"])	contract["task"] != manifest["task"]
+obligations_type_free	not isinstance(rows, list) or not rows	not rows
+obligations_empty	 or not rows:	:
+obligation_type_free	not isinstance(row, dict) or not all(	isinstance(row, dict) and not all(
+obligation_field_type_free	isinstance(row.get(f), str) and row[f]	row.get(f)
+obligation_field_empty	isinstance(row.get(f), str) and row[f]	isinstance(row.get(f), str)
+obligation_id_free	fields = ("id", "statement", "check", "state")	fields = ("statement", "check", "state")
+obligation_statement_free	fields = ("id", "statement", "check", "state")	fields = ("id", "check", "state")
+obligation_check_free	fields = ("id", "statement", "check", "state")	fields = ("id", "statement", "state")
+state_free	elif row["state"] not in STATES:	elif False:
+no_manifest_accepted	return [*findings, f"{MANIFEST} is missing"], None	return [], None
+loose_files_pass	\n    findings += [f"{rel} is not in {MANIFEST}" for rel in sorted(loose)]\n	\n
+signatures_folder_free	loose = present - listed - {MANIFEST, SIGNATURE}	loose = {rel for rel in present - listed - {MANIFEST} if not rel.startswith("signatures/")}
+signature_refused	{MANIFEST, SIGNATURE}	{MANIFEST}
+missing_files_pass	\n    findings += [f"{rel} is listed but missing" for rel in sorted(listed - present)]\n	\n
+digests_unchecked	if _sha(data) != manifest["files"][rel]:	if False:
+receipts_unchecked	elif rel.startswith("receipts/"):	elif False:
+contract_unparsed	findings = problems or _contract_problems(contract, manifest)	findings = [] if problems else _contract_problems(contract, manifest)

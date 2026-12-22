@@ -416,8 +416,11 @@ instrument_roster:
     bounds_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     receipt_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     receiptvectors.py: 'writes the conformance vectors of docs/SPEC.md; receipt_test.py pins them and holds the reference verifier to them'
+    ronvectors.py: 'writes the conformance cases of a .ron bundle as JSON; ron_conformance_test.py pins them and holds ronbundle.py to them'
+    ron_conformance_test.py: 'the bundle conformance cases: every ronvectors.py case answers as labelled, and deleting a rule of ronbundle.py or planting a row of its mutant table fails one; receipt_test.py runs it in the planted suite; it does not prove another implementation agrees'
+    ron_conformance_mutants.tsv: 'planted faults for the bundle verifier''s path, manifest, file, contract and standing rules; ron_conformance_test.py requires every row caught'
     receiptsign_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
-    ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is receiptsign_test.py (ron_cases)'
+    ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is ron_conformance_test.py and receiptsign_test.py (ron_cases)'
     trustbundle.py: 'an Agent Trust Bundle: distribution and verification of authorized agent keys and pinned policy; its proof is receiptsign_test.py (trust_bundle_cases)'
     receiptsign.py: 'who wrote a receipt: a detached signature over its exact bytes, checked against the reader''s trust and revocation lists; receiptsign_test.py plants a rewritten receipt, a wrong signer, a wrong namespace, a revoked key and a missing tool, and it does not prove the checks ran as claimed'
     presentation.py: 'shared terminal modes and verdict formatting, exercised by sweep_test.py and verifyrun_test.py'
@@ -3867,7 +3870,7 @@ agent_failure_modes:
     looks_like: 'two verifiers, both conformant, one calling a receipt intact that the other refuses. Every published case agrees'
     tell: 'delete one condition from the reference and the suite stays green. Measured before the repair, 59 of 100 such deletions went unnoticed'
     prevented_by: 'sweep the reference: delete each condition in turn and require a case to notice, with the few rules another rule backs up named beside the reason'
-    enforced_by: [receipt_conformance_test.test_every_rule_has_a_case]
+    enforced_by: [receipt_conformance_test.test_every_rule_has_a_case, ron_conformance_test.test_every_rule_and_mutant_is_caught]
     sightings: 1
   a_missing_transition_that_reads_as_success:
     shape: 'a state machine handles each refusing outcome by name and lets everything else continue, so a move its table does not declare walks on to the success state'
@@ -6628,7 +6631,6 @@ pointers:
 
 # A symbol named only by its own definition is deleted or declared here WITH its reason (orphans.py).
 orphan_exemptions:
-  scripts/receiptvectors.py: 'writes the conformance vectors for another implementation of docs/SPEC.md; run on demand and by receipt_test.py'
   scripts/trustbundle.py: 'Agent Trust Bundle creation, verification, and signer export; run on demand or via tests'
   scripts/economic_benchmark.py: 'analytical economic benchmark engine comparing assisted vs unassisted agents; run on demand'
   scripts/multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; run on demand'

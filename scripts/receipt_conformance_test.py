@@ -141,12 +141,25 @@ def _answers(module: ModuleType) -> bool:
     return True
 
 
-def undefended_rules(source: str) -> set[str]:
+def weakened(original: ModuleType, code: str | ast.Module) -> ModuleType:
+    """A verifier module run from changed source, in place of a copy of the checkout."""
+    module = ModuleType(original.__name__)
+    module.__file__ = original.__file__
+    exec(compile(code, f"{original.__name__}.py", "exec"), module.__dict__)  # noqa: S102
+    return module
+
+
+def undefended_rules(
+    source: str,
+    original: ModuleType = receipt,
+    verifier: Callable[[str], bool] = lambda name: name in VERIFIER or "_error" in name,
+    answers: Callable[[ModuleType], bool] = _answers,
+) -> set[str]:
     """Each `if` of the verifier, and each side of its `or`, that can be deleted with every answer unchanged."""
     from atlascore import walked  # noqa: PLC0415 - kept out of a standalone run, which the mutation runner makes
 
     tree, undefended = ast.parse(source), set()
-    owners = [n for n in tree.body if isinstance(n, ast.FunctionDef) and (n.name in VERIFIER or "_error" in n.name)]
+    owners = [n for n in tree.body if isinstance(n, ast.FunctionDef) and verifier(n.name)]
     for branch in [n for owner in owners for n in walked(owner) if isinstance(n, ast.If)]:
         rule = branch.test
         sides = rule.values if isinstance(rule, ast.BoolOp) and isinstance(rule.op, ast.Or) else []
@@ -156,10 +169,7 @@ def undefended_rules(source: str) -> set[str]:
                 branch.test = ast.Constant(False)
             else:
                 sides[side] = ast.Constant(False)
-            weakened = ModuleType(receipt.__name__)
-            weakened.__file__ = receipt.__file__
-            exec(compile(ast.fix_missing_locations(tree), "receipt.py", "exec"), weakened.__dict__)  # noqa: S102
-            if _answers(weakened):
+            if answers(weakened(original, ast.fix_missing_locations(tree))):
                 undefended.add(ast.unparse(deleted))
             if side is None:
                 branch.test = rule
@@ -275,15 +285,10 @@ def test_every_computation_case_answers_as_expected() -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def main() -> int:
+def report(*cases: Callable[[], None]) -> int:
+    """Run each test and print its line; 1 when any failed."""
     failed = 0
-    for case in (
-        test_every_vector_answers_as_labelled,
-        test_every_computation_case_answers_as_expected,
-        test_no_input_raises,
-        test_compact_receipt_fits_reader_limit,
-        test_features_cli,
-    ):
+    for case in cases:
         try:
             case()
             print(f"  ok    {case.__name__}")
@@ -291,6 +296,16 @@ def main() -> int:
             failed += 1
             print(f"  FAIL  {case.__name__}: {error}")
     return 1 if failed else 0
+
+
+def main() -> int:
+    return report(
+        test_every_vector_answers_as_labelled,
+        test_every_computation_case_answers_as_expected,
+        test_no_input_raises,
+        test_compact_receipt_fits_reader_limit,
+        test_features_cli,
+    )
 
 
 def run_cases() -> None:
