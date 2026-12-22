@@ -107,7 +107,7 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 <!-- prettier-ignore -->
 | Controlled experiments | Results within the tested scope |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **994** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **995** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |

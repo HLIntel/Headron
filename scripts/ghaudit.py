@@ -34,7 +34,7 @@ import textwrap
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,6 +77,27 @@ def check_pins(want: dict, detail: dict) -> tuple[list[str], list[str]]:
         for c in rule["parameters"]["required_status_checks"]
     ]
     return sorted(f"{c}@{check_app(want, c)}" for c in want["required_status_checks"]), sorted(live)
+
+
+def hook_host(hook: dict) -> str:
+    """The host a webhook posts to. Never its URL: a delivery URL can carry a token."""
+    return urlsplit(str((hook.get("config") or {}).get("url") or "")).hostname or "unreadable"
+
+
+def hook_pins(want: dict, hooks: list[dict]) -> tuple[list[str], list[str]]:
+    """Declared and live webhooks as `host:event+event`, so a swapped destination is drift.
+
+    A count called one webhook replaced by another a match, and a webhook is an outbound data path.
+    """
+    declared = [f"{h['host']}:{'+'.join(sorted(h['events']))}" for h in want["allowed"]]
+    live = [f"{hook_host(h)}:{'+'.join(sorted(h.get('events') or []))}" for h in hooks]
+    return sorted(declared), sorted(live)
+
+
+def hook_failures(hooks: list[dict]) -> list[str]:
+    """Each webhook whose last delivery was refused, as `host code`. No delivery yet is not a failure."""
+    codes = [(hook_host(h), (h.get("last_response") or {}).get("code")) for h in hooks]
+    return [f"{host} {code}" for host, code in codes if code is not None and not 200 <= code < 300]
 
 
 def ruleset_payload(declared: dict) -> dict:
@@ -155,6 +176,45 @@ def print_arm_values(card: dict, live: dict, published: float) -> None:
         gain = (sum(weights[n] * s for n, s in lifted.items()) / (total + weights[name])) - computed
         print(f"       +{gain:0.2f}  {name} inconclusive -> 10 (weight {weights[name]}, adds to the denominator)")
     print()
+
+
+def scorecard_rows(repo: str, card: dict) -> list[tuple[str, object, object]]:
+    """The published Scorecard reading against its floors. An unreadable reading is a note, never a pass."""
+    rows: list[tuple[str, object, object]] = []
+    # THE AGGREGATE HIDES WHICH CHECK FELL. One check dropping while another rises leaves the
+    # total unmoved, so every check carries its own floor and every shortfall is its own row.
+    try:
+        live_card = json.loads(
+            urlopen(f"https://api.securityscorecards.dev/projects/github.com/{repo}", timeout=TIMEOUT).read().decode()
+        )
+        live_checks = {c["name"]: c["score"] for c in live_card.get("checks", [])}
+        rows.append((f"scorecard aggregate >= {card['minimum']}", True, live_card["score"] >= card["minimum"]))
+        for name, floor in sorted((card.get("check_floors") or {}).items()):
+            got = live_checks.get(name)
+            if got is None:
+                rows.append((f"scorecard {name}", f">= {floor}", "not reported"))
+            elif got < floor:
+                rows.append((f"scorecard {name}", f">= {floor}", got))
+        below = [
+            n
+            for n, f in (card.get("check_floors") or {}).items()
+            if live_checks.get(n) is not None and live_checks[n] < f
+        ]
+        # A PUBLISHED SCORE DESCRIBES THE COMMIT IT SCANNED. Nothing rescans this repository on a
+        # schedule, so the reading names its date and commit instead of passing for today's.
+        print(
+            f"note scorecard scanned {live_card.get('date', 'at an unknown date')} "
+            f"at {str((live_card.get('repo') or {}).get('commit') or 'an unknown commit')[:12]}; "
+            "rows below describe that commit"
+        )
+        print(
+            f"note scorecard aggregate {live_card['score']} (floor {card['minimum']}), "
+            f"{len(card.get('check_floors') or {})} checks with a floor, {len(below)} below it"
+        )
+        print_arm_values(card, live_checks, live_card["score"])
+    except (URLError, OSError, ValueError, KeyError) as exc:
+        print(f"note scorecard unread ({exc.__class__.__name__}) — REPORTED as unknown, never as passing\n")
+    return rows
 
 
 def m8ven_rows(repo: str, want: dict, head: str) -> list[tuple[str, object, object]]:
@@ -318,7 +378,9 @@ def main(argv: list[str]) -> int:
         rows.append((key.replace("_", " "), want, live.get(key)))
 
     hooks = api(f"repos/{repo}/hooks")
-    rows.append(("webhooks", declared["webhooks"]["count"], len(hooks)))
+    rows.append(("webhooks", *hook_pins(declared["webhooks"], hooks)))
+    for failure in hook_failures(hooks):
+        print(f"note webhook last delivery refused: {failure}")
 
     envs = api(f"repos/{repo}/environments")
     live_envs = sorted(e["name"] for e in (envs.get("environments") or []))
@@ -352,36 +414,8 @@ def main(argv: list[str]) -> int:
         latest = (api(f"repos/{repo}/releases/latest") or {}).get("tag_name")
         rows.append(("latest release is VERSION on main", f"v{main_version}", latest))
 
-    card = declared.get("scorecard") or {}
-    if card:
-        # THE AGGREGATE HIDES WHICH CHECK FELL. One check dropping while another rises leaves the
-        # total unmoved, so every check carries its own floor and every shortfall is its own row.
-        try:
-            live_card = json.loads(
-                urlopen(f"https://api.securityscorecards.dev/projects/github.com/{repo}", timeout=TIMEOUT)
-                .read()
-                .decode()
-            )
-            live_checks = {c["name"]: c["score"] for c in live_card.get("checks", [])}
-            rows.append((f"scorecard aggregate >= {card['minimum']}", True, live_card["score"] >= card["minimum"]))
-            for name, floor in sorted((card.get("check_floors") or {}).items()):
-                got = live_checks.get(name)
-                if got is None:
-                    rows.append((f"scorecard {name}", f">= {floor}", "not reported"))
-                elif got < floor:
-                    rows.append((f"scorecard {name}", f">= {floor}", got))
-            below = [
-                n
-                for n, f in (card.get("check_floors") or {}).items()
-                if live_checks.get(n) is not None and live_checks[n] < f
-            ]
-            print(
-                f"note scorecard aggregate {live_card['score']} (floor {card['minimum']}), "
-                f"{len(card.get('check_floors') or {})} checks with a floor, {len(below)} below it"
-            )
-            print_arm_values(card, live_checks, live_card["score"])
-        except (URLError, OSError, ValueError, KeyError) as exc:
-            print(f"note scorecard unread ({exc.__class__.__name__}) — REPORTED as unknown, never as passing\n")
+    if declared.get("scorecard"):
+        rows += scorecard_rows(repo, declared["scorecard"])
 
     if declared.get("m8ven"):
         rows += m8ven_rows(repo, declared["m8ven"], api(f"repos/{repo}/commits/{declared['default_branch']}")["sha"])
