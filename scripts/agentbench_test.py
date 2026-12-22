@@ -40,8 +40,12 @@ def agentbench_case(module: ModuleType) -> None:
         "agent_error": True,
     }
     saved_run, saved_which, saved_root = agentbench.run, agentbench.shutil.which, agentbench.ROOT
+    preflight = {n: getattr(agentbench, n) for n in ("missing_runners", "plant_errors", "seed_problem")}
     agentbench.run = lambda task, arm, model: dict(dead)
     agentbench.shutil.which = lambda name: "/bin/true"
+    # the preflights have their own cases; left live, a machine without pytest stopped here and passed on the wrong NOT RUN
+    agentbench.missing_runners = agentbench.plant_errors = lambda tasks: []
+    agentbench.seed_problem = lambda task: None
     out = io.StringIO()
     with tempfile.TemporaryDirectory() as scratch:
         # the unfixed code wrote its zeros to ROOT/benchmarks/agent-latest.json: a plant must never reach the real record
@@ -52,8 +56,9 @@ def agentbench_case(module: ModuleType) -> None:
                 code = agentbench.main(["--record"])
         finally:
             agentbench.run, agentbench.shutil.which, agentbench.ROOT = saved_run, saved_which, saved_root
+            vars(agentbench).update(preflight)
         recorded = (pathlib.Path(scratch) / "benchmarks" / "agent-latest.json").exists()
-    if code != 2 or "NOT RUN" not in out.getvalue() or recorded:
+    if code != 2 or "(agent API error)" not in out.getvalue() or recorded:
         raise SystemExit(
             f"FAIL agentbench read an API-errored run as a result: exit {code}, recorded={recorded}: {out.getvalue()!r}"
         )
