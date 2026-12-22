@@ -74,7 +74,7 @@ PYTHON = Step(
     f"Check Python {_PY_VERSION}",
     f"python -c 'import sys; v = sys.version_info[: {len(_PY_V_PARTS)}]; "
     f"sys.exit(0 if v == {tuple(int(part) for part in _PY_V_PARTS)} "
-    f'else f"python {{v}} is not the pinned {_PY_VERSION}")\'',
+    f'else f"python {{v}} is not the pinned {_PY_VERSION}; run: uv sync --frozen --all-extras")\'',
     timeout_s=30,
     tools=("python",),
 )

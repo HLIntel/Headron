@@ -60,6 +60,13 @@ def _inv_toolchain_pins_agree() -> str | None:
             if stale := typed_uv(workflow, n, line):
                 return stale
 
+    # THE VENV'S PIN, where uv makes one: with none, a fresh worktree took the host's newest Python and every
+    # pinned gate refused it. The plural name on purpose: pyenv obeys `.python-version` and fails without that build.
+    venv_pin = ROOT / ".python-versions"
+    held = text_of(venv_pin).strip() if venv_pin.is_file() else None
+    if held != py:
+        return f".python-versions gives a new venv python {held!r}, not the declared {py!r}"
+
     # THE REPLAY SHELL PINS uv TOO (its uvx wrappers): a merge that moved the declaration kept the
     # shell's old literal once, and local-ci then refused every land on "uv is not the pinned" alone.
     shell = ROOT / ".github" / "ci-local.sh"

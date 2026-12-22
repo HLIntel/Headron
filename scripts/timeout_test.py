@@ -89,6 +89,7 @@ def shard_case(module: ModuleType) -> None:
         raise SystemExit(f"FAIL every failing shard was not run and named: {failed!r}")
     _isolated_shards(verify)
     _ledgers_home()
+    _added_file_is_tracked()
     _worktrees_take_turns()
     _dead_owner_swept()
     if verify.gate_key({"id": "t", "argv": pick}) == verify.gate_key({"id": "t", "argv": pick, "shards": {"S": ["a"]}}):
@@ -209,6 +210,38 @@ def _ledgers_home() -> None:
     lost = sorted({"case-0", "case-1", *(f"race-{k}" for k in range(200))} - set(rows))
     if lost:
         raise SystemExit(f"FAIL shards at once lost {len(lost)} edge row(s): {lost[:5]}")
+
+
+def _added_file_is_tracked() -> None:
+    """A shard's index is the source's: an added file is tracked, a removed one is not, an untracked one stays so."""
+    repo = Path(tempfile.mkdtemp(prefix="shard-index-"))
+
+    def git(*args: str, cwd: Path = repo) -> str:
+        ident = ["-c", "user.name=t", "-c", "user.email=", "-c", "commit.gpgsign=false"]
+        done = subprocess.run(["git", *ident, *args], cwd=cwd, capture_output=True, text=True, check=True, timeout=60)
+        return done.stdout
+
+    try:
+        git("init", "-q")
+        for name in ("kept", "removed"):
+            (repo / name).write_text(name, encoding="utf-8")
+        git("add", ".")
+        git("commit", "-q", "-m", "x")
+        git("rm", "-q", "removed")
+        for name in ("added", "intended", "loose"):
+            (repo / name).write_text(name, encoding="utf-8")
+        git("add", "added")
+        git("add", "-N", "intended")
+        trees = shardtree.shard_trees(repo, 1)
+        try:
+            tracked = git("ls-files", cwd=trees[0]).split()
+            copied = (trees[0] / "loose").is_file()
+        finally:
+            shardtree.drop_trees(repo, trees)
+    finally:
+        shutil.rmtree(repo, ignore_errors=True)
+    if tracked != ["added", "intended", "kept"] or not copied:
+        raise SystemExit(f"FAIL a shard's index is not its source's: tracked {tracked}, untracked copied {copied}")
 
 
 def _worktrees_take_turns() -> None:
