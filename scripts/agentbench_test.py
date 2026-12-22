@@ -56,7 +56,8 @@ def agentbench_case(module: ModuleType) -> None:
                 code = agentbench.main(["--record"])
         finally:
             agentbench.run, agentbench.shutil.which, agentbench.ROOT = saved_run, saved_which, saved_root
-            vars(agentbench).update(preflight)
+            for name, real in preflight.items():
+                setattr(agentbench, name, real)
         recorded = (pathlib.Path(scratch) / "benchmarks" / "agent-latest.json").exists()
     if code != 2 or "(agent API error)" not in out.getvalue() or recorded:
         raise SystemExit(
