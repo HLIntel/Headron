@@ -1,0 +1,8 @@
+# Allow list: the build context holds only what the two COPY lines read.
+*
+!VERSION
+!LICENSE
+!pyproject.toml
+!scripts/atlas_cli.py
+!scripts/requirements.lock.txt
+!scripts/build-requirements.lock.txt
