@@ -62,7 +62,7 @@ def sightings(owner: str) -> list[tuple[str, int, str]]:
     # A GENERATED FILE IS THE DECLARATION RENDERED, not an independent mention of it. The staged
     # successor is published to every runtime through the generated bootstrap record, and counting
     # that as a half-applied rename made this guard fire on the correct state — the third guard
-    # this session to refuse correct work and be NARROWED rather than exempted. It cannot drift on
+    # to refuse correct work and be NARROWED rather than exempted. It cannot drift on
     # its own: check() already asserts every generated file equals what the generator produces.
     generated = {str(p) for p in atlas().get("generated_files") or []}
     records = _records()

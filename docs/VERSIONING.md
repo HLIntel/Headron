@@ -40,6 +40,7 @@ any of them described. A version with no tag is a claim with no artifact.
 3. Run `python scripts/atlas.py check`, `python scripts/atlas_test.py` and `ruff check .`; every command must pass.
 4. Merge the version bump to `main`. `.github/workflows/release.yml` creates the tag, verifies the tree, builds and attests the artifacts, creates the GitHub release and optionally publishes the package.
 5. Verify the workflow completed and the tag, release and artifacts all resolve to the merged commit. Do not create the tag manually; release publication has one owner.
+6. Read the release run's `Marketplace listing` job. When the listing lags the tag, it warns with what to click; an owner does that in the browser, since GitHub offers no API for it, then re-runs that job to confirm.
 
 **Entries are kept in ascending semver order.** They were not: the list ran
 `1.0.1 → 1.1.0 → 1.0.2 → 1.0.0`, which made three versions unreadable in sequence and is the

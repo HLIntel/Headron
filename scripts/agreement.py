@@ -52,8 +52,8 @@ def _file_of(reference: str) -> str:
     # A REFERENCE OR NOTHING, DECIDED BEFORE THE IMPORT SYSTEM IS ASKED. `enforced_by` is MIXED in
     # two rosters — some rows name a callable, some describe a practice — and an empty string reached
     # importlib, which raises ValueError rather than ImportError, so this crashed on input another
-    # roster owns. That is `a_guard_that_crashes_on_another_guards_input`, met for the second time in
-    # this session; the shape is the same and so is the fix: decide what this function OWNS first.
+    # roster owns. That is `a_guard_that_crashes_on_another_guards_input`, met for the second
+    # time; the shape is the same and so is the fix: decide what this function OWNS first.
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*", str(reference).strip()):
         return ""
     module_name, _, attribute = str(reference).strip().partition(".")
@@ -115,7 +115,7 @@ def _declaration_edges() -> list[tuple[str, str, str]]:
     # is left alone when it does not. Refusing the prose rows would fire on correct content; reading
     # them as references would invent edges that point nowhere. Both are declared shapes here.
     # A ROW IS A MAPPING OR IT IS NOT THIS FUNCTION'S BUSINESS. branch_policy mixes mappings with
-    # plain scalars, and assuming otherwise crashed here — the THIRD time in this session that a
+    # plain scalars, and assuming otherwise crashed here — the THIRD time a
     # reader assumed the shape of a roster it does not own. Once is a bug and twice is a rule; the
     # rule is that every roster read here is filtered to the shape it is read for, first.
     for section in ("parser_discipline", "branch_policy"):

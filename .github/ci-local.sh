@@ -22,9 +22,9 @@ exec </dev/null
 export HEADRON_ROOT="$PWD"
 unset CODE_DEVELOPMENT_ROOT
 # A throwaway virtualenv, as GitHub's runner is: the install step adds hash-locked deps to a clean
-# Python, never to the Mac's own (PIP_REQUIRE_VIRTUALENV refuses that anyway).
+# Python, never to the machine's own (PIP_REQUIRE_VIRTUALENV refuses that anyway).
 # The REAL interpreter, never the pyenv shim: `pyenv exec` puts its own bin ahead of the venv's, so
-# every step ran the Mac's Python and pip refused the install. It loads the job declaration before
+# every step ran the machine's Python and pip refused the install. It loads the job declaration before
 # the install step fills the venv.
 if [ -x "$PWD/.venv/bin/python" ]; then
     runner="$PWD/.venv/bin/python"
@@ -58,7 +58,7 @@ else
 fi
 export VIRTUAL_ENV="$work/venv" PATH="$work/venv/bin:$PATH"
 # THE PINNED uv, RESOLVED NEVER INSTALLED: uvx runs the pinned version from its own cache, so the
-# replay's uv is the one CI runs and the Mac's own uv is untouched. A wrapper on this run's PATH,
+# replay's uv is the one CI runs and the machine's own uv is untouched. A wrapper on this run's PATH,
 # not a shim in ~/.local/bin: the machine's tools stay the machine's. The wrappers call the real
 # uvx by absolute path, so they cannot find themselves.
 if command -v uvx >/dev/null 2>&1; then
