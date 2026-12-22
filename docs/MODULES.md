@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-181 modules and 565 imports between them, read from the source; 106 test modules are left out of the rows. `atlascore` is left out of the imports column, because 122 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 83 rows are the modules at least 2 others use; the other 98, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+182 modules and 565 imports between them, read from the source; 106 test modules are left out of the rows. `atlascore` is left out of the imports column, because 122 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 83 rows are the modules at least 2 others use; the other 99, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|

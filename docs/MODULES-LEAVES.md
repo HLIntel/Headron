@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-98 modules that at most one other module imports: 35 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+99 modules that at most one other module imports: 36 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -82,6 +82,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [datakit](../scripts/datakit.py) | Data kit: read tables from data files, check them against a schema, trace a report's numbers | 0 | artifacts, formula | [datakit_test](../scripts/datakit_test.py) |
 | [economic_benchmark](../scripts/economic_benchmark.py) | Economic benchmark: Headron-assisted vs unassisted agents, from the recorded runs only | 0 |  | [economic_benchmark_test](../scripts/economic_benchmark_test.py) |
 | [freshness](../scripts/freshness.py) | Which parts of this tree have not been re-examined lately — measured in CONTRACT VERSIONS | 0 |  | [handoff_test](../scripts/handoff_test.py) |
+| [frontpackage](../scripts/frontpackage.py) | Write the build input of `headron`, the short name on the package index, from the root… | 0 |  | [cli_test](../scripts/cli_test.py) |
 | [handoff](../scripts/handoff.py) | A bounded, artifact-specific handoff — route evidence instead of a repository dump | 0 | agentpolicy, gateplace | [handoff_test](../scripts/handoff_test.py) |
 | [headron_edit](../scripts/headron_edit.py) | The MCP route that may EDIT — separate, opt-in, and bounded by the task contract it is started… | 0 | agentaudit, agentpolicy, headron_mcp, safeedit | [atlas_guards_test](../scripts/atlas_guards_test.py), [edit_version_test](../scripts/edit_version_test.py) |
 | [help_dispatch](../scripts/help_dispatch.py) | Headron Help unified query dispatcher (contract v1) | 0 | capability_catalog, help_cap_auth, help_intent, help_protocol, help_provenance, help_redact, help_tests, polyglot, polyglot_boundary, polyglot_plan | [help_dispatch_test](../scripts/help_dispatch_test.py) |

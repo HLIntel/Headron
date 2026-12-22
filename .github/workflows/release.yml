@@ -261,6 +261,59 @@ jobs:
         with:
           skip-existing: true
 
+  # The short name, `headron`: it holds no code and requires headron-software at this version, so it goes
+  # after `package`. The variable PYPI_PUBLISH_FRONT is its switch, and `true` needs a trusted publisher
+  # for the project `headron` with this repository, workflow and environment.
+  front-package:
+    name: Index front package
+    needs: [artifact, package]
+    if: vars.PYPI_PUBLISH_FRONT == 'true' && needs.artifact.outputs.skip != '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/headron/
+    permissions:
+      contents: read
+      id-token: write # trusted publishing, and signing the provenance
+      attestations: write
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.artifact.outputs.tag }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          check-latest: false
+
+      - name: Install the pinned build tools
+        run: python -m pip install --quiet --only-binary ':all:' --require-hashes -r scripts/build-requirements.lock.txt
+
+      - name: Build the sdist and wheel, and refuse a version that is not the tag
+        env:
+          TAG: ${{ needs.artifact.outputs.tag }}
+        run: |
+          set -euo pipefail
+          python scripts/frontpackage.py front
+          python -m build --no-isolation --sdist --wheel --outdir dist front
+          ls dist
+          test -f "dist/headron-${TAG#v}-py3-none-any.whl"
+          test -f "dist/headron-${TAG#v}.tar.gz"
+
+      - name: Attest the distribution files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Publish to the index by trusted publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
+
   # The Marketplace listing moves only by a checkbox a signed-in owner ticks: GitHub offers no API for
   # it. So this job says what is listed and where to click, and re-running it alone confirms the click.
   # Nothing needs it and it may not fail the run: a listing that lags is stale, never a broken release.
