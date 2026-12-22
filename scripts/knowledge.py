@@ -594,8 +594,7 @@ def proof_flow_block() -> str:
     """
     return ('<p align="center">\n'
             '  <img src="docs/media/headron-proof-flow.png" width="900"\n'
-            '       alt="CLI, MCP, Mind API and Workspace reach one verification layer: contract, named check outcomes, '
-            'weakening guard, then an evidence receipt a consumer re-verifies.">\n'
+            '       alt="Contract, named check outcomes, weakening guard, then a receipt you re-verify.">\n'
             '</p>')
 
 

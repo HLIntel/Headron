@@ -494,6 +494,15 @@ def measured_block() -> str:
     f = measured_figures()
     lines = [
         "<!-- prettier-ignore -->",
+        "| Controlled experiments | Results within the tested scope |",
+        "| :--- | :--- |",
+        f"| Enforcement | **{f.get('enf_refused', 'unknown')}/{f.get('enf_planted', 'unknown')}** introduced breaks refused across {f.get('enf_langs', 'unknown')} tested toolchains · **{f['planted']}** declared planted cases |",
+        f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted, across identified models |",
+        *task_rows(),
+        "",
+        "Task rows: the repository declares the answers, so they measure delivery, not skill.",
+        "",
+        "<!-- prettier-ignore -->",
         "| Field evidence | Owner-operated history |",
         "| :--- | :--- |",
         verification_row(),
@@ -502,12 +511,6 @@ def measured_block() -> str:
         else "| Operations | unavailable |",
         "",
         "These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.",
-        "",
-        "| Controlled experiments | Results within the tested scope |",
-        "| :--- | :--- |",
-        f"| Enforcement | **{f.get('enf_refused', 'unknown')}/{f.get('enf_planted', 'unknown')}** introduced breaks refused across {f.get('enf_langs', 'unknown')} tested toolchains · **{f['planted']}** declared planted cases |",
-        f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted, across identified models |",
-        *task_rows(),
         "",
         f"Entry context: ~{f['pre_tokens']:,} tokens. Each experiment uses its own contract and task set.",
         "[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
