@@ -752,7 +752,7 @@ def cli_record_cases() -> None:
     takes_json = {
         n for n, c in commands.command_table().items() if any("--json" in a.option_strings for a in c["arguments"])
     }
-    unsampled = (takes_json ^ set(samples)) - {"commands", "verify"}  # own schema; one producer, below
+    unsampled = (takes_json ^ set(samples)) - {"capabilities", "commands", "verify"}  # own schema; verify below
     assert not unsampled, f"--json commands and samples disagree: {sorted(unsampled)}"
     from unittest import mock
 

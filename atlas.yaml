@@ -523,6 +523,7 @@ instrument_roster:
     polyglot.py: 'polyglot capability resolver facade for project inspection and capability states; its proof is polyglot_test.py'
     polyglot_boundary.py: 'cross-language contract boundary detector for API schemas, protobuf, and migrations; its proof is polyglot_test.py'
     polyglot_test.py: 'a case module verifying polyglot inspection, boundaries, and capability resolution; run by test suite'
+    operations_file.py: 'generates tools/operations.json, every CLI verb and MCP tool once; its proof is polyglot_test.py'
     help_intent.py: 'deterministic model-free intent compiler, slot resolver, and page-aware question ranker; its proof is help_intent_test.py'
     help_redact.py: 'sensitive-result redactor scrubbing API keys, tokens, and private credentials; its proof is help_intent_test.py'
     help_intent_test.py: 'a case module verifying model-free intent compilation, slot resolution, and credential redaction'
@@ -1375,7 +1376,7 @@ code_shape:
                                    # 13 -> 6 when edited_link_errors moved from atlas to linkcheck,
                                    # TOOL/UNOFFERED moved from headron_mcp to mcp_tools, and doctor
                                    # computed its release_cache path without importing atlas_cli
-  lazy_imports: 256                # sibling imports written inside a function; TARGET under 100;
+  lazy_imports: 255                # sibling imports written inside a function; TARGET under 100;
                                    # 268 -> 265 on the same compaction moves; 262 -> 257 when agents.py
                                    # imported atlascore once, which fieldstats had already loaded;
                                    # 257 -> 256 when cilocal imported agents once
@@ -1549,6 +1550,7 @@ generated_files:
   - .cursor-plugin/plugin.json
   - server.json
   - tools/mcp-tools.json
+  - tools/operations.json
   - llms.txt
   - translations/llms-zh.txt
   - translations/llms-ja.txt
@@ -1650,7 +1652,7 @@ port:
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
     code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice, bridge]
-    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, pipeline, sweep, task, polyglot]
+    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, pipeline, sweep, task, polyglot, capabilities]
   hooks:
     shell: 'headron shell --json "<cmd>"'
     edit: 'headron port <file> --line'

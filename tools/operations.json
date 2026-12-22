@@ -1,0 +1,3808 @@
+{
+  "schema": "headron-operations/1",
+  "operations": [
+    {
+      "id": "commands",
+      "version": "c951329b2d24",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "inventory": {
+            "type": "boolean",
+            "description": "emit the installed Core discovery contract as JSON"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the roster as a JSON record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/headron-commands.schema.json",
+      "cli": {
+        "argv": [
+          "commands"
+        ],
+        "inputs": [
+          {
+            "name": "inventory",
+            "flag": "--inventory",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "capabilities",
+      "version": "b78206f6cb9e",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean",
+            "description": "emit one compact JSON object"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/headron-capabilities.schema.json",
+      "cli": {
+        "argv": [
+          "capabilities"
+        ],
+        "inputs": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "check",
+      "version": "791f768f35f8",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "fix": {
+            "type": "boolean",
+            "description": "repair what is MECHANICAL \u2014 regenerate drifted blocks, tighten a ratchet to what the tree costs \u2014 then re-check. It never raises a bound and never repairs a decision"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit every finding with its severity as a record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/check",
+      "cli": {
+        "argv": [
+          "check"
+        ],
+        "inputs": [
+          {
+            "name": "fix",
+            "flag": "--fix",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "slot",
+      "version": "651778e1dc1a",
+      "effect": "undeclared",
+      "input_schema": "undeclared",
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "slot"
+        ],
+        "inputs": "undeclared"
+      },
+      "mcp": null,
+      "mcp_withheld": "it runs the rest of its argv as a command"
+    },
+    {
+      "id": "verify",
+      "version": "d57d5590e54b",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "boolean",
+            "description": "compact single line"
+          },
+          "plain": {
+            "type": "boolean",
+            "description": "disable terminal colors"
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "show only the target or outcome"
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "show diagnostics as they become available"
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "only the changed files' own gates, plus the contract"
+          },
+          "fresh": {
+            "type": "boolean",
+            "description": "with --changed, ignore byte-identical local evidence and re-measure"
+          },
+          "base": {
+            "type": "string",
+            "description": "consumer trees: diff base when origin is missing (ref or commit)"
+          },
+          "change": {
+            "type": "string",
+            "description": "verify one declared change class, such as source_change or api_change"
+          },
+          "jobs": {
+            "type": "string",
+            "description": "workers for the read-only gates: a positive integer (default up to 8)"
+          },
+          "receipt": {
+            "type": "string",
+            "description": "write a receipt to this path; a whole run only, never with --changed"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the verdicts as a record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/verify",
+      "cli": {
+        "argv": [
+          "verify"
+        ],
+        "inputs": [
+          {
+            "name": "line",
+            "flag": "--line",
+            "style": "switch"
+          },
+          {
+            "name": "plain",
+            "flag": "--plain",
+            "style": "switch"
+          },
+          {
+            "name": "quiet",
+            "flag": "--quiet",
+            "style": "switch"
+          },
+          {
+            "name": "verbose",
+            "flag": "--verbose",
+            "style": "switch"
+          },
+          {
+            "name": "changed",
+            "flag": "--changed",
+            "style": "switch"
+          },
+          {
+            "name": "fresh",
+            "flag": "--fresh",
+            "style": "switch"
+          },
+          {
+            "name": "base",
+            "flag": "--base",
+            "style": "value"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "jobs",
+            "flag": "--jobs",
+            "style": "value"
+          },
+          {
+            "name": "receipt",
+            "flag": "--receipt",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null,
+      "mcp_withheld": "it runs declared gates; use the CLI, not read-only MCP"
+    },
+    {
+      "id": "proof",
+      "version": "c7a770c3abe5",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the artifact the agent changed or is about to change"
+          },
+          "task": {
+            "type": "string",
+            "default": "default",
+            "description": "a key of atlas.yaml/task_profiles"
+          },
+          "change": {
+            "type": "string",
+            "default": "source_change",
+            "description": "a key of verification_policy/profiles"
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a key of atlas.yaml/risk_modifiers; repeatable, and it only ADDS gates"
+          },
+          "verify": {
+            "type": "boolean",
+            "description": "run the changed-files verifier and attach only its stable verdict evidence"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the proof record as JSON"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/proof",
+      "cli": {
+        "argv": [
+          "proof"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "task",
+            "flag": "--task",
+            "style": "value"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "modifiers",
+            "flag": "--modifier",
+            "style": "repeat"
+          },
+          {
+            "name": "verify",
+            "flag": "--verify",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "list_file_gates",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Existing path, absolute or relative to the client directory."
+            },
+            "task": {
+              "type": "string",
+              "default": "default",
+              "description": "a key of atlas.yaml/task_profiles"
+            },
+            "change": {
+              "type": "string",
+              "default": "source_change",
+              "description": "a key of verification_policy/profiles"
+            },
+            "modifier": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "a key of atlas.yaml/risk_modifiers; repeatable, and it only ADDS gates"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "invariants",
+      "version": "8245f20ba8a3",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "invariants"
+        ],
+        "inputs": []
+      },
+      "mcp": null
+    },
+    {
+      "id": "doctor",
+      "version": "ec6824d54aa2",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean",
+            "description": "emit the environment as a record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/doctor",
+      "cli": {
+        "argv": [
+          "doctor"
+        ],
+        "inputs": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "init",
+      "version": "c6a5d27f5947",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "description": "preview setup without modifying files or installing hooks"
+          },
+          "no_wiring": {
+            "type": "boolean",
+            "description": "leave agent instructions, settings and Git hooks unchanged"
+          },
+          "no_run": {
+            "type": "boolean",
+            "description": "list the checks without running them"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the setup as a record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/init",
+      "cli": {
+        "argv": [
+          "init"
+        ],
+        "inputs": [
+          {
+            "name": "dry_run",
+            "flag": "--dry-run",
+            "style": "switch"
+          },
+          {
+            "name": "no_wiring",
+            "flag": "--no-wiring",
+            "style": "switch"
+          },
+          {
+            "name": "no_run",
+            "flag": "--no-run",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null,
+      "mcp_withheld": "it writes agent wiring files and runs declared checks; use the CLI"
+    },
+    {
+      "id": "index",
+      "version": "a8aba429fb78",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "write": {
+            "type": "boolean",
+            "description": "write"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "index"
+        ],
+        "inputs": [
+          {
+            "name": "write",
+            "flag": "--write",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "learn",
+      "version": "0c3fc1895d56",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "a route (python, go) or a file to route"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "learn"
+        ],
+        "inputs": [
+          {
+            "name": "language",
+            "flag": null,
+            "style": "positional"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "process",
+      "version": "12cae47e6e2d",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a key of atlas.yaml/processes"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the process as a JSON record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/process",
+      "cli": {
+        "argv": [
+          "process"
+        ],
+        "inputs": [
+          {
+            "name": "id",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "index-search",
+      "version": "d501f4434770",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "query"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 5,
+            "description": "limit"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "index-search"
+        ],
+        "inputs": [
+          {
+            "name": "query",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "slice",
+      "version": "0709b6bd2bc2",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a Python file"
+          },
+          "symbols": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "top-level names the slice must answer for; closure brings what they read"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the slice record as JSON"
+          }
+        },
+        "required": [
+          "path",
+          "symbols"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/slice",
+      "cli": {
+        "argv": [
+          "slice"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "symbols",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "find",
+      "version": "1f5e5d073d55",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "search query, symbol, acronym, or single letter"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 5,
+            "description": "max hits to return"
+          },
+          "tier": {
+            "type": "string",
+            "description": "filter by stack tier (frontend, middle, backend, database)"
+          },
+          "shard": {
+            "type": "string",
+            "description": "filter by architectural shard"
+          },
+          "path": {
+            "type": "string",
+            "description": "filter by path substring"
+          },
+          "exclude": {
+            "type": "string",
+            "description": "exclude paths or symbols matching term"
+          },
+          "exact": {
+            "type": "boolean",
+            "description": "only match exact symbols"
+          },
+          "snippet": {
+            "type": "boolean",
+            "description": "include inline code snippet preview"
+          },
+          "line": {
+            "type": "boolean",
+            "description": "emit each hit as a compact single line"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit hits as JSON"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/find",
+      "cli": {
+        "argv": [
+          "find"
+        ],
+        "inputs": [
+          {
+            "name": "query",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          },
+          {
+            "name": "tier",
+            "flag": "--tier",
+            "style": "value"
+          },
+          {
+            "name": "shard",
+            "flag": "--shard",
+            "style": "value"
+          },
+          {
+            "name": "path",
+            "flag": "--path",
+            "style": "value"
+          },
+          {
+            "name": "exclude",
+            "flag": "--exclude",
+            "style": "value"
+          },
+          {
+            "name": "exact",
+            "flag": "--exact",
+            "style": "switch"
+          },
+          {
+            "name": "snippet",
+            "flag": "--snippet",
+            "style": "switch"
+          },
+          {
+            "name": "line",
+            "flag": "--line",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "do",
+      "version": "8575a045f2b3",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "path"
+          },
+          "action": {
+            "type": "string",
+            "description": "a key of atlas.yaml/pack_actions"
+          },
+          "run": {
+            "type": "boolean",
+            "description": "execute it; printing is the default"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "do"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "action",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "run",
+            "flag": "--run",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "pick",
+      "version": "02394540bd68",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "axis": {
+            "type": "string",
+            "description": "a key of atlas.yaml/language_selection"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "pick"
+        ],
+        "inputs": [
+          {
+            "name": "axis",
+            "flag": null,
+            "style": "positional"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "decide",
+      "version": "b3ffc775f170",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a key of docs/systems/decisions.yaml"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/decide",
+      "cli": {
+        "argv": [
+          "decide"
+        ],
+        "inputs": [
+          {
+            "name": "id",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "decide-engine",
+      "version": "70705c69c130",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "a file path or shell command to classify"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "file",
+              "command"
+            ],
+            "default": "file",
+            "description": "classify as file or command"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the verdict as a JSON record"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/decide-engine",
+      "cli": {
+        "argv": [
+          "decide-engine"
+        ],
+        "inputs": [
+          {
+            "name": "target",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "mode",
+            "flag": "--mode",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "pipeline",
+      "version": "d87eb168dee8",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a file path to run through the pipeline"
+          },
+          "change": {
+            "type": "string",
+            "default": "source_change",
+            "description": "the change class"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the pipeline record as JSON"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/pipeline",
+      "cli": {
+        "argv": [
+          "pipeline"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "judge",
+      "version": "597066f6f9d6",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a key of docs/systems/judgments.yaml"
+          },
+          "answer": {
+            "type": "string",
+            "description": "answer"
+          },
+          "p": {
+            "type": "string",
+            "description": "the probability of that answer, 0..1"
+          },
+          "fact": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a declared fact; it forces its answer"
+          },
+          "calibrate": {
+            "type": "string",
+            "description": "score every bar against id/answer/p/pass|fail rows"
+          },
+          "state": {
+            "type": "string",
+            "description": "the state the student rung answers from; - reads stdin"
+          },
+          "to": {
+            "type": "string",
+            "description": "where the student bundle is: home | repo | DIR"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "judge"
+        ],
+        "inputs": [
+          {
+            "name": "id",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "answer",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "p",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "fact",
+            "flag": "--fact",
+            "style": "repeat"
+          },
+          {
+            "name": "calibrate",
+            "flag": "--calibrate",
+            "style": "value"
+          },
+          {
+            "name": "state",
+            "flag": "--state",
+            "style": "value"
+          },
+          {
+            "name": "to",
+            "flag": "--to",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "revise",
+      "version": "f86184ea0841",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "claim": {
+            "type": "string",
+            "description": "a key of docs/systems/claims.yaml; none checks them all"
+          },
+          "on": {
+            "type": "string",
+            "description": "a ref (symbol:mod.name, atlas:a/b, file:path): the claims it rests on"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the schema 1 record of the claim, its standing and every dependent to revise"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/revise",
+      "cli": {
+        "argv": [
+          "revise"
+        ],
+        "inputs": [
+          {
+            "name": "claim",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "on",
+            "flag": "--on",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "propose",
+      "version": "16d426829476",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "description": "hold one draft to the adaptation proof fields"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the schema 1 record of the drafts written, or of the errors a draft still carries (--check)"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/propose",
+      "cli": {
+        "argv": [
+          "propose"
+        ],
+        "inputs": [
+          {
+            "name": "check",
+            "flag": "--check",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "links",
+      "version": "20c29d441879",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean",
+            "description": "emit the schema 1 record the site build and Headron Desktop read"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/links",
+      "cli": {
+        "argv": [
+          "links"
+        ],
+        "inputs": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "model",
+      "version": "14d1f51528df",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "home | repo | DIR; default ./.headron/model when attached, else HEADRON_HOME/model"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the schema 1 record Headron Desktop's Model page parses"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/model",
+      "cli": {
+        "argv": [
+          "model"
+        ],
+        "inputs": [
+          {
+            "name": "to",
+            "flag": "--to",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "intake",
+      "version": "35b58ff9bfbb",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the prompt, as the user wrote it; optional with --brief"
+          },
+          "brief": {
+            "type": "boolean",
+            "description": "add the per-turn packet a host injects: file briefs and lessons, in budget"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the task as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/intake",
+      "cli": {
+        "argv": [
+          "intake"
+        ],
+        "inputs": [
+          {
+            "name": "prompt",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "brief",
+            "flag": "--brief",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "shell",
+      "version": "3d89d144512f",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the shell string, exactly as it would run"
+          },
+          "hook": {
+            "type": "boolean",
+            "description": "read a PreToolUse record on stdin; a refusal asks, never denies"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the verdict as a record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/shell",
+      "cli": {
+        "argv": [
+          "shell"
+        ],
+        "inputs": [
+          {
+            "name": "cmd",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "hook",
+            "flag": "--hook",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "delegate",
+      "version": "b86020b0baa0",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "what the delegate is for"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the brief as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/delegate",
+      "cli": {
+        "argv": [
+          "delegate"
+        ],
+        "inputs": [
+          {
+            "name": "task",
+            "flag": "--task",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "handoff",
+      "version": "0b137fbf2728",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "the artifact the recipient may work on"
+          },
+          "task": {
+            "type": "string",
+            "description": "the outcome this artifact serves"
+          },
+          "change": {
+            "type": "string",
+            "default": "source_change",
+            "description": "a declared verification change class"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the capsule as JSON"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/handoff",
+      "cli": {
+        "argv": [
+          "handoff"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "task",
+            "flag": "--task",
+            "style": "value"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "cadence",
+      "version": "35589cbb9318",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "description": "scale the declared box to this many minutes"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the schedule as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/cadence",
+      "cli": {
+        "argv": [
+          "cadence"
+        ],
+        "inputs": [
+          {
+            "name": "minutes",
+            "flag": "--minutes",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "schedtargets",
+      "version": "bccb739fb323",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string",
+            "description": "a fixture home to sweep instead of the real one"
+          },
+          "platform": {
+            "type": "string",
+            "description": "darwin or linux; defaults to this host"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "schedtargets"
+        ],
+        "inputs": [
+          {
+            "name": "root",
+            "flag": "--root",
+            "style": "value"
+          },
+          {
+            "name": "platform",
+            "flag": "--platform",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "mind",
+      "version": "20613bff41c6",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "classify": {
+            "type": "boolean",
+            "description": "classify the given files"
+          },
+          "plan": {
+            "type": "boolean",
+            "description": "generate a verification plan"
+          },
+          "route": {
+            "type": "boolean",
+            "description": "select an authorized agent"
+          },
+          "direct": {
+            "type": "boolean",
+            "description": "synthesize one-shot orchestration directive"
+          },
+          "search": {
+            "type": "string",
+            "description": "search codebase via fast index"
+          },
+          "micro": {
+            "type": "string",
+            "description": "run one registered microprogram (`list` names them)"
+          },
+          "health": {
+            "type": "boolean",
+            "description": "show health telemetry"
+          },
+          "receipts": {
+            "type": "boolean",
+            "description": "gather and verify audit receipts over time"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "maximum receipts to return (1 to 100)"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "files to classify"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the mind API result as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind"
+        ],
+        "inputs": [
+          {
+            "name": "classify",
+            "flag": "--classify",
+            "style": "switch"
+          },
+          {
+            "name": "plan",
+            "flag": "--plan",
+            "style": "switch"
+          },
+          {
+            "name": "route",
+            "flag": "--route",
+            "style": "switch"
+          },
+          {
+            "name": "direct",
+            "flag": "--direct",
+            "style": "switch"
+          },
+          {
+            "name": "search",
+            "flag": "--search",
+            "style": "value"
+          },
+          {
+            "name": "micro",
+            "flag": "--micro",
+            "style": "value"
+          },
+          {
+            "name": "health",
+            "flag": "--health",
+            "style": "switch"
+          },
+          {
+            "name": "receipts",
+            "flag": "--receipts",
+            "style": "switch"
+          },
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          },
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "polyglot",
+      "version": "c6f94c84bbb6",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "default": ".",
+            "description": "project root or file to inspect"
+          },
+          "capabilities": {
+            "type": "boolean",
+            "description": "list available native verification capabilities"
+          },
+          "boundaries": {
+            "type": "boolean",
+            "description": "list discovered cross-language contract boundaries"
+          },
+          "plan": {
+            "type": "integer",
+            "description": "plan verification for a capability ID (e.g. 200, 220)"
+          },
+          "explain": {
+            "type": "integer",
+            "description": "explain a capability ID and why it is available or missing"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the polyglot record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/polyglot",
+      "cli": {
+        "argv": [
+          "polyglot"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "capabilities",
+            "flag": "--capabilities",
+            "style": "switch"
+          },
+          {
+            "name": "boundaries",
+            "flag": "--boundaries",
+            "style": "switch"
+          },
+          {
+            "name": "plan",
+            "flag": "--plan",
+            "style": "value"
+          },
+          {
+            "name": "explain",
+            "flag": "--explain",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "bridge",
+      "version": "bd634da7e9ce",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "discover": {
+            "type": "boolean",
+            "description": "rank providers against --query and --category; offline"
+          },
+          "retrieve": {
+            "type": "string",
+            "description": "fetch one operation of this provider, read-only"
+          },
+          "read": {
+            "type": "string",
+            "description": "page through the stored document with this resource id"
+          },
+          "check": {
+            "type": "boolean",
+            "description": "validate every manifest; offline"
+          },
+          "doctor": {
+            "type": "boolean",
+            "description": "probe every operation live; flags changed schemas"
+          },
+          "provider": {
+            "type": "string",
+            "description": "the one provider --doctor probes"
+          },
+          "category": {
+            "type": "string",
+            "description": "the category --discover keeps"
+          },
+          "operation": {
+            "type": "string",
+            "description": "the operation --retrieve runs; default is the manifest's"
+          },
+          "query": {
+            "type": "string",
+            "description": "the --discover words, or the value of the operation's query parameter"
+          },
+          "params": {
+            "type": "string",
+            "description": "the operation's other parameters as a JSON object of strings"
+          },
+          "section": {
+            "type": "string",
+            "description": "a declared section name or a JSON Pointer for --read"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "the character --read starts at"
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "fetch even when the store holds a fresh answer"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the bridge record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/bridge",
+      "cli": {
+        "argv": [
+          "bridge"
+        ],
+        "inputs": [
+          {
+            "name": "discover",
+            "flag": "--discover",
+            "style": "switch"
+          },
+          {
+            "name": "retrieve",
+            "flag": "--retrieve",
+            "style": "value"
+          },
+          {
+            "name": "read",
+            "flag": "--read",
+            "style": "value"
+          },
+          {
+            "name": "check",
+            "flag": "--check",
+            "style": "switch"
+          },
+          {
+            "name": "doctor",
+            "flag": "--doctor",
+            "style": "switch"
+          },
+          {
+            "name": "provider",
+            "flag": "--provider",
+            "style": "value"
+          },
+          {
+            "name": "category",
+            "flag": "--category",
+            "style": "value"
+          },
+          {
+            "name": "operation",
+            "flag": "--operation",
+            "style": "value"
+          },
+          {
+            "name": "query",
+            "flag": "--query",
+            "style": "value"
+          },
+          {
+            "name": "params",
+            "flag": "--params",
+            "style": "value"
+          },
+          {
+            "name": "section",
+            "flag": "--section",
+            "style": "value"
+          },
+          {
+            "name": "offset",
+            "flag": "--offset",
+            "style": "value"
+          },
+          {
+            "name": "refresh",
+            "flag": "--refresh",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "ask",
+      "version": "87919bc73cc0",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "default": "",
+            "description": "the plain question or Help inquiry to answer"
+          },
+          "root": {
+            "type": "string",
+            "default": ".",
+            "description": "project root path"
+          },
+          "plan": {
+            "type": "string",
+            "default": "trust",
+            "description": "plan tier: trust, standard, team, enterprise"
+          },
+          "runtime": {
+            "type": "string",
+            "default": "offline",
+            "description": "runtime mode: offline, browser, local_driver"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the help dispatch record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/ask",
+      "cli": {
+        "argv": [
+          "ask"
+        ],
+        "inputs": [
+          {
+            "name": "query",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "root",
+            "flag": "--root",
+            "style": "value"
+          },
+          {
+            "name": "plan",
+            "flag": "--plan",
+            "style": "value"
+          },
+          {
+            "name": "runtime",
+            "flag": "--runtime",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "sweep",
+      "version": "13f77e67deb3",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "default": ".",
+            "description": "target path or directory; defaults to repo root"
+          },
+          "line": {
+            "type": "boolean",
+            "description": "emit as a compact single glyph line"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the sweep record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/sweep",
+      "cli": {
+        "argv": [
+          "sweep"
+        ],
+        "inputs": [
+          {
+            "name": "target",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "line",
+            "flag": "--line",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "role",
+      "version": "59776d916518",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "a key of atlas.yaml/agent_roles"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the role as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/role",
+      "cli": {
+        "argv": [
+          "role"
+        ],
+        "inputs": [
+          {
+            "name": "name",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "resume",
+      "version": "765228d2094f",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean",
+            "description": "emit the state as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/resume",
+      "cli": {
+        "argv": [
+          "resume"
+        ],
+        "inputs": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "steps",
+      "version": "dbd0bfcefd7d",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "path"
+          },
+          "runtime": {
+            "type": "string",
+            "default": "",
+            "description": "a runtime_entry id (cursor, claude, openai_codex, hermes, ...). Empty: resolve from HEADRON_AGENT / host signals"
+          },
+          "change": {
+            "type": "string",
+            "default": "source_change",
+            "description": "a key of verification_policy/profiles"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "small",
+              "mid",
+              "frontier"
+            ],
+            "default": "mid",
+            "description": "scaffolding for the model's size: small adds a work loop and a scope fence"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the steps as JSON"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/steps",
+      "cli": {
+        "argv": [
+          "steps"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "runtime",
+            "flag": "--runtime",
+            "style": "value"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "tier",
+            "flag": "--tier",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "plan_file_steps",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Existing path, absolute or relative to the client directory."
+            },
+            "runtime": {
+              "type": "string",
+              "default": "",
+              "description": "a runtime_entry id (cursor, claude, openai_codex, hermes, ...). Empty: resolve from HEADRON_AGENT / host signals"
+            },
+            "change": {
+              "type": "string",
+              "default": "source_change",
+              "description": "a key of verification_policy/profiles"
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "small",
+                "mid",
+                "frontier"
+              ],
+              "default": "mid",
+              "description": "scaffolding for the model's size: small adds a work loop and a scope fence"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "failures",
+      "version": "9ed63bfdaac4",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a key of atlas.yaml/agent_failure_modes, a file, or an error text"
+          },
+          "for_": {
+            "type": "string",
+            "description": "a file or task: only the shapes most relevant to it, with their tells"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 3,
+            "description": "how many shapes --for returns"
+          },
+          "match": {
+            "type": "string",
+            "description": "an error text: the shapes whose declared signature it matches (exit 1 when none does)"
+          },
+          "draft": {
+            "type": "string",
+            "description": "what just happened: prepares the ledger entry for <id>, writes nothing"
+          },
+          "shown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a shape a hook just showed an agent: sealed as a field_lesson event (repeatable; exit 2 on an unknown id)"
+          },
+          "route": {
+            "type": "string",
+            "description": "with --shown: the route of the file the lesson was shown for"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the ledger as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/failures",
+      "cli": {
+        "argv": [
+          "failures"
+        ],
+        "inputs": [
+          {
+            "name": "id",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "for_",
+            "flag": "--for",
+            "style": "value"
+          },
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          },
+          {
+            "name": "match",
+            "flag": "--match",
+            "style": "value"
+          },
+          {
+            "name": "draft",
+            "flag": "--draft",
+            "style": "value"
+          },
+          {
+            "name": "shown",
+            "flag": "--shown",
+            "style": "repeat"
+          },
+          {
+            "name": "route",
+            "flag": "--route",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "search_failures",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "a key of atlas.yaml/agent_failure_modes, a file, or an error text"
+            },
+            "for": {
+              "type": "string",
+              "description": "a file or task: only the shapes most relevant to it, with their tells"
+            },
+            "match": {
+              "type": "string",
+              "description": "an error text: the shapes whose declared signature it matches (exit 1 when none does)"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 3,
+              "description": "how many shapes --for returns"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "successes",
+      "version": "d3876651444c",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a key of atlas.yaml/agent_success_patterns, a file, or an error text"
+          },
+          "for_": {
+            "type": "string",
+            "description": "a file or task: only the moves most relevant to it"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 3,
+            "description": "how many moves --for returns"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the moves as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/successes",
+      "cli": {
+        "argv": [
+          "successes"
+        ],
+        "inputs": [
+          {
+            "name": "id",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "for_",
+            "flag": "--for",
+            "style": "value"
+          },
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "search_practices",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "a key of atlas.yaml/agent_success_patterns, a file, or an error text"
+            },
+            "for": {
+              "type": "string",
+              "description": "a file or task: only the moves most relevant to it"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 3,
+              "description": "how many moves --for returns"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "md",
+      "version": "e4d7951c4f13",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "a repository; the caller's own when omitted"
+          },
+          "staged": {
+            "type": "boolean",
+            "description": "the commit gate: a staged record may only grow"
+          },
+          "base": {
+            "type": "string",
+            "description": "a ref: may this branch have rewritten a record?"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "md"
+        ],
+        "inputs": [
+          {
+            "name": "repo",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "staged",
+            "flag": "--staged",
+            "style": "switch"
+          },
+          {
+            "name": "base",
+            "flag": "--base",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "landed",
+      "version": "f277bc30c807",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "description": "a branch or ref, e.g. origin/feature"
+          },
+          "base": {
+            "type": "string",
+            "default": "origin/main",
+            "description": "the ref the work should have reached"
+          }
+        },
+        "required": [
+          "branch"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "landed"
+        ],
+        "inputs": [
+          {
+            "name": "branch",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "base",
+            "flag": "--base",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "brainstorm",
+      "version": "6fd1fa1f57fb",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a brainstorm record (.yaml); with --new, the question"
+          },
+          "new": {
+            "type": "boolean",
+            "description": "print a skeleton record for the question"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the findings as a record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/brainstorm",
+      "cli": {
+        "argv": [
+          "brainstorm"
+        ],
+        "inputs": [
+          {
+            "name": "record",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "new",
+            "flag": "--new",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "inspect",
+      "version": "964af2616ffd",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "one or more .xlsx, .xlsm, .docx, .pptx, .zip or .pdf files"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the record as JSON"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/inspect",
+      "cli": {
+        "argv": [
+          "inspect"
+        ],
+        "inputs": [
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "data",
+      "version": "06d29ecf9ac1",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "read",
+              "check",
+              "trace",
+              "calc"
+            ],
+            "description": "read tables, check a schema, trace numbers, or recompute Excel formulas"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "data files to read or check; for trace, the report (.md or .txt)"
+          },
+          "schema": {
+            "type": "string",
+            "description": "check: a JSON schema of table, min_rows, columns, extra_columns, sha256"
+          },
+          "source": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "trace: a data file the report's numbers come from (repeat)"
+          },
+          "formula": {
+            "type": "string",
+            "description": "calc: evaluate one Excel expression, e.g. \"=SUM(B2:B9)\", against the file"
+          },
+          "limit": {
+            "type": "integer",
+            "default": 20,
+            "description": "max rows, findings or numbers listed"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the record as JSON"
+          }
+        },
+        "required": [
+          "action",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/data",
+      "cli": {
+        "argv": [
+          "data"
+        ],
+        "inputs": [
+          {
+            "name": "action",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "schema",
+            "flag": "--schema",
+            "style": "value"
+          },
+          {
+            "name": "source",
+            "flag": "--source",
+            "style": "repeat"
+          },
+          {
+            "name": "formula",
+            "flag": "--formula",
+            "style": "value"
+          },
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "task",
+      "version": "ffe68abe5f98",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "compile",
+              "run",
+              "resume",
+              "inspect"
+            ],
+            "description": "what to do with the image"
+          },
+          "target": {
+            "type": "string",
+            "description": "a .headron or .json contract; for inspect, a task id"
+          },
+          "execute": {
+            "type": "boolean",
+            "description": "run: run each resolvable gate (default: controls only)"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the image state as JSON"
+          }
+        },
+        "required": [
+          "action",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/task",
+      "cli": {
+        "argv": [
+          "task"
+        ],
+        "inputs": [
+          {
+            "name": "action",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "target",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "execute",
+            "flag": "--execute",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "port",
+      "version": "c4835b0ecb7c",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "default": ".",
+            "description": "a file, a directory, or . for the tree"
+          },
+          "lens": {
+            "type": "string",
+            "enum": [
+              "narrow",
+              "code",
+              "codebase"
+            ],
+            "description": "force the distance; inferred otherwise"
+          },
+          "frame": {
+            "type": "string",
+            "enum": [
+              "codebase",
+              "chat",
+              "tree",
+              "model",
+              "agent"
+            ],
+            "default": "codebase",
+            "description": "the audience: chat drops commands, model adds routes, agent adds the plug"
+          },
+          "runtime": {
+            "type": "string",
+            "description": "a runtime_entry id, for --frame agent"
+          },
+          "line": {
+            "type": "boolean",
+            "description": "compact single line"
+          },
+          "plain": {
+            "type": "boolean",
+            "description": "disable terminal colors"
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "show only the target or outcome"
+          },
+          "verbose": {
+            "type": "boolean",
+            "description": "show diagnostics as they become available"
+          },
+          "sweep": {
+            "type": "boolean",
+            "description": "perform a fast semantic sweep: tiers, shards, pointers, tunnels"
+          },
+          "hook": {
+            "type": "boolean",
+            "description": "read a PostToolUse record on stdin; answer the edited file's plug"
+          },
+          "guard": {
+            "type": "boolean",
+            "description": "read a PreToolUse record on stdin; ask before a hand edit to a generated file"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/port",
+      "cli": {
+        "argv": [
+          "port"
+        ],
+        "inputs": [
+          {
+            "name": "target",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "lens",
+            "flag": "--lens",
+            "style": "value"
+          },
+          {
+            "name": "frame",
+            "flag": "--frame",
+            "style": "value"
+          },
+          {
+            "name": "runtime",
+            "flag": "--runtime",
+            "style": "value"
+          },
+          {
+            "name": "line",
+            "flag": "--line",
+            "style": "switch"
+          },
+          {
+            "name": "plain",
+            "flag": "--plain",
+            "style": "switch"
+          },
+          {
+            "name": "quiet",
+            "flag": "--quiet",
+            "style": "switch"
+          },
+          {
+            "name": "verbose",
+            "flag": "--verbose",
+            "style": "switch"
+          },
+          {
+            "name": "sweep",
+            "flag": "--sweep",
+            "style": "switch"
+          },
+          {
+            "name": "hook",
+            "flag": "--hook",
+            "style": "switch"
+          },
+          {
+            "name": "guard",
+            "flag": "--guard",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "brief_file",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "default": ".",
+              "description": "a file, a directory, or . for the tree"
+            },
+            "runtime": {
+              "type": "string",
+              "description": "a runtime_entry id, for --frame agent"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "why",
+      "version": "d7d514c85644",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "a key of atlas.yaml/asymmetries"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "why"
+        ],
+        "inputs": [
+          {
+            "name": "id",
+            "flag": null,
+            "style": "positional"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "gate",
+      "version": "ff2b9425a570",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "path"
+          },
+          "gate": {
+            "type": "string",
+            "description": "a key of atlas.yaml/gate_tools; omit it for every gate the change needs"
+          },
+          "change": {
+            "type": "string",
+            "default": "source_change",
+            "description": "the change class, when no gate is named"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the resolution as a JSON record"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/gate",
+      "cli": {
+        "argv": [
+          "gate"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "gate",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "get_file_gate",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Existing path, absolute or relative to the client directory."
+            },
+            "gate": {
+              "type": "string",
+              "description": "a key of atlas.yaml/gate_tools; omit it for every gate the change needs"
+            },
+            "change": {
+              "type": "string",
+              "default": "source_change",
+              "description": "the change class, when no gate is named"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "route",
+      "version": "77b07c4a0c28",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "path"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the route as a JSON record"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/route",
+      "cli": {
+        "argv": [
+          "route"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "route_context",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Existing path, absolute or relative to the client directory."
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "compile",
+      "version": "40939c4abea6",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a .headron program"
+          },
+          "explain": {
+            "type": "boolean",
+            "description": "add where each element is decided, the labels it carries and the place it works in"
+          },
+          "labels": {
+            "type": "boolean",
+            "description": "print only the labels this program files under, one per line"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "compile"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "explain",
+            "flag": "--explain",
+            "style": "switch"
+          },
+          {
+            "name": "labels",
+            "flag": "--labels",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "plan",
+      "version": "0fae3bbcebc9",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "path"
+          },
+          "task": {
+            "type": "string",
+            "default": "default",
+            "description": "a key of atlas.yaml/task_profiles"
+          },
+          "change": {
+            "type": "string",
+            "description": "a key of atlas.yaml/verification_policy/profiles"
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a key of atlas.yaml/risk_modifiers; repeatable, and it only ADDS gates"
+          },
+          "headron": {
+            "type": "boolean",
+            "description": "emit a starter .headron program for this plan \u2014 route, profile, change class and gates as resolved, with the allowances derived from the gate commands and the effects from those allowances"
+          },
+          "objective": {
+            "type": "string",
+            "description": "one sentence: what would make this task DONE. Required by --headron, because it is the one field nothing in the tree can derive"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the plan as a JSON record"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/plan",
+      "cli": {
+        "argv": [
+          "plan"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "task",
+            "flag": "--task",
+            "style": "value"
+          },
+          {
+            "name": "change",
+            "flag": "--change",
+            "style": "value"
+          },
+          {
+            "name": "modifiers",
+            "flag": "--modifier",
+            "style": "repeat"
+          },
+          {
+            "name": "headron",
+            "flag": "--headron",
+            "style": "switch"
+          },
+          {
+            "name": "objective",
+            "flag": "--objective",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "mind.classify",
+      "version": "6433f5bf61ff",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "File paths to process"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind",
+          "--classify"
+        ],
+        "inputs": [
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "classify_changed_files",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "File paths to process"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "mind.plan",
+      "version": "c7cef0f078f8",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "File paths to process"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind",
+          "--plan"
+        ],
+        "inputs": [
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "plan_changed_files",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "File paths to process"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "mind.route",
+      "version": "c8817ee7e947",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "File paths to process"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind",
+          "--route"
+        ],
+        "inputs": [
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "recommend_agent",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "File paths to process"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "mind.health",
+      "version": "cb020d763673",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind",
+          "--health"
+        ],
+        "inputs": []
+      },
+      "mcp": {
+        "tool": "get_health",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "mind.receipts",
+      "version": "1b640ee99e99",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum receipts to return; local default is 20."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind",
+          "--receipts"
+        ],
+        "inputs": [
+          {
+            "name": "limit",
+            "flag": "--limit",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "list_receipts",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Maximum receipts to return; local default is 20."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "mind.search",
+      "version": "21a94e4fe406",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Symbol, path fragment or phrase to find"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/mind",
+      "cli": {
+        "argv": [
+          "mind",
+          "--search"
+        ],
+        "inputs": [
+          {
+            "name": "query",
+            "flag": null,
+            "style": "positional"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "search_code",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Symbol, path fragment or phrase to find"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "bridge.discover",
+      "version": "42dfd876a7a2",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words describing what you need"
+          },
+          "category": {
+            "type": "string",
+            "description": "Keep one category only"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/bridge",
+      "cli": {
+        "argv": [
+          "bridge",
+          "--discover"
+        ],
+        "inputs": [
+          {
+            "name": "query",
+            "flag": "--query",
+            "style": "value"
+          },
+          {
+            "name": "category",
+            "flag": "--category",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "search_sources",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Words describing what you need"
+            },
+            "category": {
+              "type": "string",
+              "description": "Keep one category only"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "bridge.retrieve",
+      "version": "6317fb09695b",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "A provider id discover returned"
+          },
+          "query": {
+            "type": "string",
+            "description": "The value of the operation's query parameter"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Other declared parameters"
+          },
+          "operation": {
+            "type": "string",
+            "description": "Operation name; default is the provider's"
+          },
+          "refresh": {
+            "type": "boolean",
+            "description": "Fetch even when a fresh cached answer exists"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/bridge",
+      "cli": {
+        "argv": [
+          "bridge",
+          "--retrieve"
+        ],
+        "inputs": [
+          {
+            "name": "provider",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "query",
+            "flag": "--query",
+            "style": "value"
+          },
+          {
+            "name": "params",
+            "flag": "--params",
+            "style": "json"
+          },
+          {
+            "name": "operation",
+            "flag": "--operation",
+            "style": "value"
+          },
+          {
+            "name": "refresh",
+            "flag": "--refresh",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "fetch_source",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "description": "A provider id discover returned"
+            },
+            "query": {
+              "type": "string",
+              "description": "The value of the operation's query parameter"
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Other declared parameters"
+            },
+            "operation": {
+              "type": "string",
+              "description": "Operation name; default is the provider's"
+            },
+            "refresh": {
+              "type": "boolean",
+              "description": "Fetch even when a fresh cached answer exists"
+            }
+          },
+          "required": [
+            "provider"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "bridge.read",
+      "version": "edbebba63fbb",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "The resource_id retrieve returned"
+          },
+          "section": {
+            "type": "string",
+            "description": "A section name retrieve listed, or a JSON Pointer such as /info"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Character offset; next_offset from the previous page"
+          }
+        },
+        "required": [
+          "resource_id"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/bridge",
+      "cli": {
+        "argv": [
+          "bridge",
+          "--read"
+        ],
+        "inputs": [
+          {
+            "name": "resource_id",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "section",
+            "flag": "--section",
+            "style": "value"
+          },
+          {
+            "name": "offset",
+            "flag": "--offset",
+            "style": "value"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "read_source",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "resource_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "The resource_id retrieve returned"
+            },
+            "section": {
+              "type": "string",
+              "description": "A section name retrieve listed, or a JSON Pointer such as /info"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Character offset; next_offset from the previous page"
+            }
+          },
+          "required": [
+            "resource_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "headron",
+      "version": "1585e6c4fed8",
+      "effect": "read",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "argv": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "batch": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          },
+          "parallel": {
+            "type": "boolean",
+            "default": false,
+            "description": "Run a validated read-only batch concurrently; defaults to ordered execution."
+          }
+        },
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": null,
+      "mcp": {
+        "tool": "headron",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "argv": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            "batch": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            },
+            "parallel": {
+              "type": "boolean",
+              "default": false,
+              "description": "Run a validated read-only batch concurrently; defaults to ordered execution."
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

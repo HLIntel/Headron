@@ -695,6 +695,7 @@ def public_facts() -> str:
 
 GENERATED_FILES: dict[str, Callable[[], str]] = {
     "tools/mcp-tools.json": lambda: __import__("headron_mcp").manifest(),
+    "tools/operations.json": lambda: __import__("operations_file").operations_text(),
     ".agent/facts.json": public_facts,
     "Brewfile": brewfile,
     "llms.txt": llms_txt,

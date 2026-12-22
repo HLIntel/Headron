@@ -19,6 +19,7 @@ from typing import Any, cast
 import agreement
 import declcheck
 import dirscope
+import roster
 from agentpolicy import (
     action_command,
     action_errors,
@@ -51,7 +52,7 @@ from atlascore import (
     tracked,
 )
 from atlasinv import BLOB_SUFFIXES, CODE_SUFFIXES, MAX_BLOB_BYTES, ORPHAN_ROOTS
-from capability_catalog import core_inventory
+from capability_catalog import answer, core_inventory
 from cidrift import workflow_files
 from commands import (
     RUN_BY_NAME,
@@ -483,7 +484,6 @@ def _after_the_parse_gate(version: str, errors: list[str], warnings: list[str]) 
     # EVERY INSTRUMENT IS NAMED, AND EVERY LIMIT HAS AN OWNER. A roster of scripts maintained by
     # hand narrows the moment one is added beside it, and a limit recorded as prose belongs to
     # nobody. Both are structural here: an unlisted script and an empty `closed_by` fail.
-    import roster
     roster_errors, instruments_named, scripts_present = roster.instrument_roster_errors()
     errors += roster_errors
 
@@ -867,6 +867,8 @@ def _run(argv: list[str] | None) -> int:
     if argv and (argv[0] in RUN_BY_NAME or argv[0] not in sub.choices and argv[0] in instruments_on_path()):
         return run_instrument(argv[0], argv[1:])
     args = parser.parse_args(argv)
+    if args.command == "capabilities":
+        return answer(args.json)
     if args.command == "commands":
         if args.inventory:
             from microprogram import registry_rows

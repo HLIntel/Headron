@@ -114,9 +114,14 @@ def _arguments(command: str) -> list[argparse.Action]:
 
 
 def _schema(command: str) -> dict:
-    """A JSON Schema for one command, read off its argparse arguments — never typed twice."""
+    """A JSON Schema for one command's offered arguments."""
+    return arguments_schema(_arguments(command))
+
+
+def arguments_schema(actions: list[argparse.Action]) -> dict:
+    """A JSON Schema for a command's arguments, read off argparse — never typed twice."""
     props, required = {}, []
-    for action in _arguments(command):
+    for action in actions:
         if isinstance(action, argparse._StoreTrueAction):  # noqa: SLF001
             kind = {"type": "boolean"}
         elif action.nargs in ("+", "*") or isinstance(action, argparse._AppendAction):  # noqa: SLF001
