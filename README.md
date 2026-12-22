@@ -3,7 +3,7 @@
 <!-- mcp-name: io.github.HLIntel/headron -->
 <div align="center">
   <img src="https://raw.githubusercontent.com/HLIntel/Headron/main/docs/media/headron-banner.jpg"
-       alt="Headron Core: four doors feed one verification layer ending in a receipt."
+       alt="Headron Core: one verification layer ending in a receipt."
        width="512">
   <h1>Headron</h1>
   <p><strong>Verification for agentic software.</strong><br>
@@ -24,8 +24,8 @@
 
 <!-- END generated: headline -->
 
-Headron tells a coding agent which checks a changed file needs, runs them and writes a receipt of
-what passed, failed or never ran. A run with an unrun check is never reported clean.
+**An agent says "done". Headron shows what was checked.** It names the checks a changed file needs,
+runs them and writes a receipt of what passed, failed or never ran. An unrun check is never clean.
 
 ## Quickstart
 
@@ -57,7 +57,7 @@ Preview before applying; `headron init --no-wiring` leaves agent settings alone.
 
 <p align="center">
   <img src="docs/media/headron-proof-flow.png" width="900"
-       alt="CLI, MCP, Mind API and Workspace reach one verification layer: contract, named check outcomes, weakening guard, then an evidence receipt a consumer re-verifies.">
+       alt="Contract, named check outcomes, weakening guard, then a receipt you re-verify.">
 </p>
 
 <!-- END generated: proof-flow -->
@@ -79,40 +79,41 @@ $ headron gate scripts/doctor.py
 
 ## MCP server
 
-17 read-only tools over stdio; `uvx` needs no install step.
+| | Local (stdio) | Hosted: `https://headron.tech/mcp` |
+| :--- | :--- | :--- |
+| For | your repository: 17 read-only tools | supplied inputs, no install |
+| Access | free, MIT | Design, docs public; Mind on Trust and Pro, 3 free previews a day |
 
 ```bash
 claude mcp add headron -- uvx headron-software
 ```
 
 Any client: `{"mcpServers": {"headron": {"command": "uvx", "args": ["headron-software"]}}}`.
-Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Code plugin, the tool list](llms-install.md#clients).
 
 ## Agent entry points
 
-- [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [adapters](models/README.md)
-- [`.agent/bootstrap.json`](.agent/bootstrap.json) · [`.headron` language](docs/HEADRON-LANGUAGE.md)
+Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf, Cline, Zed, Junie and Claude Desktop:
+[setup](llms-install.md#clients) · [host adapters](docs/HOST-ADAPTERS.md). Chat-only: [CHAT.md](CHAT.md).
 
-<!-- BEGIN generated: port-example (python scripts/atlas.py index --write) -->
-
-```console
-$ headron port scripts/doctor.py --line
-◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
-$ headron port scripts --line
-◎ scripts │ ⠟286 │ ⌂scripts │ → headron brainstorm
-$ headron port . --line
-○ . │ ⠟328 ⠿3 │ → headron check
-```
-
-<!-- END generated: port-example -->
-
-All verbs: `headron commands`. Skill: [`headron`](skills/headron/SKILL.md).
+[`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [`.headron` language](docs/HEADRON-LANGUAGE.md) ·
+All verbs: `headron commands`.
 
 ## Recorded results
 
 Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 <!-- BEGIN generated: measured-benefits (python scripts/atlas.py index --write) -->
+
+<!-- prettier-ignore -->
+| Controlled experiments | Results within the tested scope |
+| :--- | :--- |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **993** declared planted cases |
+| Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
+| Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
+| OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |
+| Free-model screen, 18 lanes (contract 3.63.0, 22 tasks) | both arms answered: Headron 115/138; blind 58/138 |
+
+Task rows: the repository declares the answers, so they measure delivery, not skill.
 
 <!-- prettier-ignore -->
 | Field evidence | Owner-operated history |
@@ -124,25 +125,16 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
 
-| Controlled experiments | Results within the tested scope |
-| :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **993** declared planted cases |
-| Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
-| Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
-| OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |
-| Free-model screen, 18 lanes (contract 3.63.0, 22 tasks) | both arms answered: Headron 115/138; blind 58/138 |
-
 Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
 [Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, per record](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->
 
-## Product surfaces
+## Plans
 
-Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosting is optional:
-
-- **Workspace:** chats, agents and approvals.
-- **Mind API:** hosted planning; one key on paid [plans](https://headron.tech/#plans).
+- **Core**, free and MIT ([boundary](docs/PRODUCT-STRATEGY.md)): CLI, local MCP, gates, receipts, CI.
+- **Trust** and **Pro**: hosted Mind planning with an API key, and Workspace chat with your own model
+  provider. Pro adds connected apps. [Compare plans](https://headron.tech/pricing).
 
 ## Project
 
@@ -153,9 +145,12 @@ Open core ([boundary](docs/PRODUCT-STRATEGY.md)); hosting is optional:
 <!-- END generated: badges -->
 
 <a href="https://headron.tech/coding-agent-quality-gates.html"><img src="https://headron.tech/assets/gated-by-headron.svg" alt="Gated by Headron"></a>
+<a href="https://www.skillsdirectory.com/skills/hlintel-headron-verification"><img src="https://www.skillsdirectory.com/api/skills/hlintel-headron-verification/badge" alt="Security grade"></a>
 <a href="https://glama.ai/mcp/servers/HLIntel/Headron"><img src="https://glama.ai/mcp/servers/HLIntel/Headron/badges/score.svg" alt="Glama"></a>
 
-[Wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [harness](docs/systems/AGENT-HARNESS.md) · [instruments](docs/INSTRUMENTS.md) · [security](SECURITY.md) · [OpenSSF](docs/OPENSSF.md) · [mcp.so](https://mcp.so/servers/headron) · [contributing](CONTRIBUTING.md)
+**Docs:** [index](docs/INDEX.md) · [wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [contributing](CONTRIBUTING.md)
+
+**Help and privacy:** [support](https://headron.tech/support) · [security](SECURITY.md) · [privacy](https://headron.tech/privacy) · [terms](https://headron.tech/terms)
 
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).

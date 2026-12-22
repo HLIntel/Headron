@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from atlascore import ROOT, atlas, git_run, resolved_once, route_targets, text_of, worktree
+from atlascore import ROOT, atlas, git_run, route_targets, text_of, worktree
 from boundedinput import read_stdin
 from knowledge import (
     RECURRING,
@@ -96,17 +96,6 @@ def gate_example_block() -> str:
     return "```console\n$ headron gate " + path + "\n" + "\n".join(body) + "\n```"
 
 
-def port_example_block() -> str:
-    """The socket, drawn live: one file, one place and the tree, each as the glyph line `port` prints (3.46.0)."""
-    import port  # noqa: PLC0415
-
-    rows = [
-        (t, port.line(port.record(t, None, "codebase", None, resolved_once(ROOT)), color=False))
-        for t in ("scripts/doctor.py", "scripts", ".")
-    ]
-    return "```console\n" + "\n".join(f"$ headron port {t} --line\n{ln}" for t, ln in rows) + "\n```"
-
-
 def glance_figures() -> dict:
     """The headline figures as data (3.54.0): docs/INDEX.md renders them and `.agent/facts.json` carries them."""
     from contextcost import footprint  # noqa: PLC0415
@@ -151,7 +140,7 @@ def _edges() -> int:
     return sum(len(rows) for rows in index().values())
 
 
-README_BLOCKS = {"gate-example": gate_example_block, "port-example": port_example_block, "proof-flow": proof_flow_block}
+README_BLOCKS = {"gate-example": gate_example_block, "proof-flow": proof_flow_block}
 
 
 ELSEWHERE_BLOCKS = {"settings": ("models/README.md", settings_block), "glance": ("docs/INDEX.md", glance_block)}

@@ -1368,7 +1368,7 @@ code_shape:
                                    # 13 -> 6 when edited_link_errors moved from atlas to linkcheck,
                                    # TOOL/UNOFFERED moved from headron_mcp to mcp_tools, and doctor
                                    # computed its release_cache path without importing atlas_cli
-  lazy_imports: 263                # sibling imports written inside a function; TARGET under 100;
+  lazy_imports: 262                # sibling imports written inside a function; TARGET under 100;
                                    # 268 -> 265 on the same compaction moves
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record and the
                                    # treeformat wrappers left atlascore; held at 0

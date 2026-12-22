@@ -1,6 +1,6 @@
 """Bring a lane onto its base for a land, then regenerate the atlas's derived blocks and commit them.
 
-WHY. A rebase moves the counts that generated blocks print (README port-example, .agent/facts.json):
+WHY. A rebase moves the counts that generated blocks print (README headline, .agent/facts.json):
 the clean checkout then refused the land as "drifted", and a person ran `atlas.py index --write` and
 landed again — twice in one session. The tree was clean before the rebase, so every path this leaves
 dirty is derived output; the commit's own pre-commit hook still checks the result.
