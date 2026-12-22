@@ -72,6 +72,8 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_flat_task_read_as_a_ranking` (any): one task at 0.0 in every lane, or one round at the same rate in every lane
 - `a_chain_lane_read_as_a_model` (any): small, code, judge, cheap and deep all served codestral after their first choices returned 400, and scored 0.861 to 0.877 in one external run
 - `a_task_one_arm_could_not_see` (any): blind 0 of 8 and headron 7 of 8 on the gate-policy task moved a four-task total from 40.8% to 59.2%, while the three code tasks moved by 2 of 41
+- `a_seed_that_fails_a_check_nobody_named` (any): the failing gate reports a line the agent never edited, or passes when run inside the repository
+- `a_control_arm_that_can_load_the_tool_under_test` (any): the agent was started with the host's plugins and servers loaded, whatever its settings sources say
 - `a_defective_task_carrying_the_difference` (any): a slice ended before the function the answer needs
 - `a_named_mechanism_that_does_not_exist` (any): the policy says a scheduled workflow runs these examples, and the workflows directory holds no such file
 - `a_bad_result_captioned_and_passed` (any): a surprising score is published beside a baseline or caveat, with no miss ever printed

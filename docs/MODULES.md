@@ -3,11 +3,11 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-179 modules and 560 imports between them, read from the source; 104 test modules are left out of the rows. `atlascore` is left out of the imports column, because 121 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 97, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+180 modules and 562 imports between them, read from the source; 104 test modules are left out of the rows. `atlascore` is left out of the imports column, because 122 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 82 rows are the modules at least 2 others use; the other 98, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
-| [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 121 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +18 |
+| [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 122 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +18 |
 | [agentpolicy](../scripts/agentpolicy.py) | The agent execution policy: six verdicts,… | 33 | agenteffects, agentvocab, dirscope, headronlang, packmanifest, processpolicy, shellsplit | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +11 |
 | [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 20 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [fetch_test](../scripts/fetch_test.py) +1 |
 | [dirscope](../scripts/dirscope.py) | Directory scopes: what a PLACE in this… | 16 | knowledge | [atlas_rules_test](../scripts/atlas_rules_test.py), [cli_test](../scripts/cli_test.py) +1 |
@@ -44,7 +44,7 @@
 | [agenteffects](../scripts/agenteffects.py) | Effects: what a task may DO, as a kind… | 3 | agentpolicy | [agent_test](../scripts/agent_test.py) |
 | [agreement](../scripts/agreement.py) | The agreement graph: which file implements… | 3 | atlasinv, commands, mcp_tools | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
 | [atlas](../scripts/atlas.py) | Atlas router + repository contract | 3 | agentpolicy, agreement, atlasgen, atlasindex, atlasinv, branchstate, capability_catalog, cidrift, commands, consumergates, contextcost, dateclaims, decide, decide_cli, declcheck, dirscope, doctor, entryglance, gateplace, headronlang, identity, knowledge, knowledgecli, linkcheck, microprogram, onboard, packmanifest, parsegate, roster, safeedit, toolpins, verify, workflow_runner | [agents_test](../scripts/agents_test.py), [atlas_test](../scripts/atlas_test.py) +5 |
-| [atlasgen](../scripts/atlasgen.py) | Every document section and file GENERATED… | 3 | abtest, atomicfile, chatskill, commands, contextcost, dirscope, entryglance, exrun, i18n, knowledgecli, mergegen, packmanifest, textguard | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
+| [atlasgen](../scripts/atlasgen.py) | Every document section and file GENERATED… | 3 | abtest, atomicfile, chatskill, commands, contextcost, dirscope, entryglance, exrun, hostgen, i18n, knowledgecli, mergegen, packmanifest, textguard | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
 | [atlasindex](../scripts/atlasindex.py) | A retrieval index that obeys the policy this… | 3 | atomicfile, dirscope, graph, sweep | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +2 |
 | [atlasinv](../scripts/atlasinv.py) | The hard invariants: one function per… | 3 | agentpolicy, atlasgen, cacheinv, callshape, cidrift, closureinv, contextcost, declcheck, failureledger, knowledge, langbar, leaks, nativetools, orphans, packmanifest, plantcheck, roster, schemainv, scoreboard, toolchaininv, treeformat, yamlshape | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
 | [boundedinput](../scripts/boundedinput.py) | Bounded UTF-8 stdin for hooks and local… | 3 |  | [readiness_test](../scripts/readiness_test.py) |

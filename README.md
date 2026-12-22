@@ -18,7 +18,7 @@
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-**37,956** recorded checks · **64** verification gates · **40** languages
+**38,256** recorded checks · **64** verification gates · **40** languages
 
 [Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)
 
@@ -99,9 +99,9 @@ Hosted: `https://headron.tech/mcp`. [VS Code, Cursor, Gemini CLI, the Claude Cod
 $ headron port scripts/doctor.py --line
 ◉ scripts/doctor.py │ ⠟backend │ python │ ⌂scripts │ req:5 │ ⚠2 │ → headron gate scripts/doctor.py
 $ headron port scripts --line
-◎ scripts │ ⠟285 │ ⌂scripts │ → headron brainstorm
+◎ scripts │ ⠟286 │ ⌂scripts │ → headron brainstorm
 $ headron port . --line
-○ . │ ⠟327 ⠿3 │ → headron check
+○ . │ ⠟328 ⠿3 │ → headron check
 ```
 
 <!-- END generated: port-example -->
@@ -117,16 +117,16 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 <!-- prettier-ignore -->
 | Field evidence | Owner-operated history |
 | :--- | :--- |
-| Recorded checks | **37,956** · 23,677 PASS, 1,506 REUSED, 1,988 FAIL, 10,785 NOT RUN |
-| Verification runs | **1,940** · 485 clean, 999 failed, 456 incomplete |
-| Coverage | 456 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
-| Operations | **886** recorded landings · **1,256** refusals |
+| Recorded checks | **38,256** · 23,925 PASS, 1,506 REUSED, 1,996 FAIL, 10,829 NOT RUN |
+| Verification runs | **1,952** · 489 clean, 1,006 failed, 457 incomplete |
+| Coverage | 457 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
+| Operations | **894** recorded landings · **1,256** refusals |
 
 These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
 
 | Controlled experiments | Results within the tested scope |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **992** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **993** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
 | Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
 | OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |

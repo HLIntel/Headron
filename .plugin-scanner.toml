@@ -1,0 +1,9 @@
+# Read by the HOL plugin-scanner. The three files below hold fake values that
+# the secret tests need: placeholder keys, a fixture webhook secret, and tokens
+# built by repetition. None is a credential. The secret rule stays on elsewhere.
+[scanner]
+ignore_paths = [
+  "scripts/agent_test.py",
+  "scripts/githubapp_test.py",
+  "scripts/help_intent_test.py",
+]

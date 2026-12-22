@@ -20,6 +20,7 @@ import atlascore
 import atomicfile
 import chatskill
 import dirscope
+import hostgen
 import i18n
 import mergegen
 import textguard
@@ -699,6 +700,7 @@ GENERATED_FILES: dict[str, Callable[[], str]] = {
     "llms.txt": llms_txt,
     "CHAT.md": chatskill.chat_md,
     **chatskill.CHAT_SKILL_FILES,
+    **hostgen.MANIFEST_FILES,
     ".agent/bootstrap.json": agent_bootstrap,
     "CLAUDE.md": claude_md,
     "AGENTS.md": agents_md,
