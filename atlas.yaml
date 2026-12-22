@@ -1368,8 +1368,10 @@ code_shape:
                                    # 13 -> 6 when edited_link_errors moved from atlas to linkcheck,
                                    # TOOL/UNOFFERED moved from headron_mcp to mcp_tools, and doctor
                                    # computed its release_cache path without importing atlas_cli
-  lazy_imports: 262                # sibling imports written inside a function; TARGET under 100;
-                                   # 268 -> 265 on the same compaction moves
+  lazy_imports: 256                # sibling imports written inside a function; TARGET under 100;
+                                   # 268 -> 265 on the same compaction moves; 262 -> 257 when agents.py
+                                   # imported atlascore once, which fieldstats had already loaded;
+                                   # 257 -> 256 when cilocal imported agents once
   core_imports: 0                  # siblings atlascore imports; 0 since proof_record and the
                                    # treeformat wrappers left atlascore; held at 0
   core_names: 33                   # distinct atlascore names other modules borrow; 50 -> 33 when 17
@@ -1501,9 +1503,31 @@ mcp_servers:
   servers:
     headron: {command: uvx, args: [headron-software]}
     headron-hosted: {url: 'https://headron.tech/mcp'}
+  # What a plugin or registry listing says about Headron, once. A description is `about` plus `listing.beside`.
+  listing:
+    author: HLIntel LLC
+    site: https://headron.tech
+    repository: https://github.com/HLIntel/Headron
+    license: MIT
+    keywords: [verification, code-review, quality-gates, mcp]
+    beside: ', as skills and read-only MCP tools on your machine, with the hosted Headron endpoint beside them.'
+    logo: docs/media/headron-logo.png
+    registry_name: io.github.HLIntel/headron
+    registry_title: 'Headron: verification for AI coding agents'
+    registry_about: Select checks by changed file, enforce verification gates, and verify tamper-evident receipts.
+    icon: https://headron.tech/assets/apple-touch-180.png
+  # What `headron init` writes into a project that installed the package. Cursor's launch directory is
+  # undocumented, so its entry names the workspace and needs only uv.
+  init:
+    claude: {command: headron-mcp, args: []}
+    codex: {command: headron-mcp}
+    cursor: {command: uvx, args: [--from, headron-software, headron-mcp], env: {HEADRON_CLIENT_DIR: '${workspaceFolder}'}}
   manifests:
     mcp.json: agent_plugins
     gemini-extension.json: gemini_extension
+    plugin.json: plugin_manifest
+    .cursor-plugin/plugin.json: cursor_plugin
+    server.json: mcp_registry
 
 # THE FILES THIS REPOSITORY WRITES WHOLE, DECLARED ONCE AND READ BY EVERYTHING THAT NEEDS THEM.
 # The generator owned this roster and `agentpolicy` imported the generator to read it — which was
@@ -1514,6 +1538,9 @@ generated_files:
   - agreement.lock
   - mcp.json
   - gemini-extension.json
+  - plugin.json
+  - .cursor-plugin/plugin.json
+  - server.json
   - tools/mcp-tools.json
   - llms.txt
   - translations/llms-zh.txt
@@ -5832,7 +5859,7 @@ agent_policy:
     # and `agents.field` refuses a write with an undeclared kind, an undeclared key or an out-of-set value.
     # A role value is null (open), a list (the closed set) or the name of a set held where it is enforced
     # (`agents.FIELD_SETS`), so no set has a second copy. A declared role may be absent: a role can be
-    # known while its filler is not. The envelope (ts, session, task, agent, runtime) is always allowed.
+    # known while its filler is not. The envelope (ts, session, task, task_source, agent, runtime) is always allowed.
     # The kinds below are audit events too: `agentaudit.append` accepts `events` and these keys, one home each.
     fields:
       field_refused: {shape: null, control: null, command: null}
@@ -6471,7 +6498,8 @@ declared_inputs:
   HEADRON_ENFORCE_STRICT: {why: 'when 1, enforce fails closed on missing toolchains', set_by: 'operator, CI, or --strict', absent: 'missing toolchains report SKIP'}
   GOFLAGS: {why: 'Go reads its flags here; headron slot appends -p=<workers> to what the caller set', set_by: 'the caller', absent: 'only -p=<workers>'}
   CLAUDE_CODE_SESSION_ID: {why: 'the runtime session a field event belongs to, so a re-fire and a recovery join within one session', set_by: 'the agent runtime', absent: 'the event is counted but joins nothing, and the unjoined share is printed'}
-  HEADRON_TASK_ID: {why: 'the task a scheduler ran this session for, so a field event joins its run outcome', set_by: 'the launcher that starts the agent', absent: 'no task is recorded on the event'}
+  HEADRON_TASK_ID: {why: 'the task a scheduler ran this session for, so a field event joins its run outcome', set_by: 'the launcher that starts the agent', absent: 'the topic branch is the task; a default branch or detached HEAD records none'}
+  HEADRON_LANE_TASK: {why: 'the lane id a landing hands its replay, which runs in a detached worktree and could not name its own branch', set_by: 'cilocal.replay_local_ci', absent: 'agents.lane_task derives it from the branch'}
   HEADRON_AGENT: {why: 'the agent name a hook heartbeat and a field event record — every verification carries it for per-agent scoring', set_by: 'the launcher that starts the agent', absent: 'runtime.resolve records agent unknown; never silently credited to one vendor'}
   HEADRON_ROOT: {why: 'the atlas an installed CLI resolves against, when it is not the checkout it was run from', set_by: the operator, absent: 'the installed launcher falls back to its own resolution'}
   HEADRON_MCP_VERBS: {why: 'comma list of headron verbs one MCP agent is offered; it only narrows the route set, never widens it, and an unknown name fails loud', set_by: 'the operator, or the launcher that starts one agent', absent: 'every verb the route offers is offered'}

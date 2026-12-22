@@ -34,12 +34,14 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import TextIO
 
 import atomicfile
+from atlascore import ROOT, atlas, git_run, headron_home, route_targets
 from fieldstats import field_summary, land_reasons
 
 LIVE_SECONDS = 600  # a session unseen this long is idle, not running
@@ -58,8 +60,6 @@ class BeatError(ValueError):
 
 def registry() -> Path:
     """The session directory; HEADRON_HOME moves it, so a test never touches the real one."""
-    from atlascore import headron_home  # noqa: PLC0415
-
     return headron_home() / "sessions"
 
 
@@ -156,12 +156,17 @@ def field_stream(now: float | None = None) -> Path:
     return registry().parent / "field" / f"{month}.jsonl"
 
 
-ENVELOPE = ("ts", "session", "task", "agent", "runtime")  # what `field` stamps on every event; a body may override
+ENVELOPE = (
+    "ts",
+    "session",
+    "task",
+    "task_source",
+    "agent",
+    "runtime",
+)  # what `field` stamps on every event; a body may override
 
 
 def _routes() -> set[object]:
-    from atlascore import route_targets  # noqa: PLC0415
-
     return {*route_targets(), None}  # None: a file no route claims, which a gate refusal still names
 
 
@@ -174,8 +179,6 @@ def field_refusal(kind: str, body: dict) -> None:
 
     Raises ValueError, which `field` reports and drops (it fails open); the AST guard in agents_test turns
     the same mistake at a literal call site into a suite failure, so a dropped kind is never silent twice."""
-    from atlascore import atlas  # noqa: PLC0415
-
     schema = ((atlas().get("agent_policy") or {}).get("audit") or {}).get("fields") or {}
     if kind not in schema:
         raise ValueError(f"'{kind}' is not a declared field kind (atlas.yaml/agent_policy.audit.fields)")
@@ -225,6 +228,54 @@ def record_verify(
     )
 
 
+LANE_SECONDS = 5  # a ledger never holds up the command that reports to it, so a slow git means no lane
+
+
+def _task_salt() -> bytes:
+    """This machine's random salt for lane ids. Without it, a branch name could be guessed back from its hash."""
+    path = registry().parent / "field" / "task.salt"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fresh = path.with_name(f"task.salt.{os.getpid()}.{os.urandom(4).hex()}")
+        if not path.exists():
+            fresh.write_bytes(os.urandom(32))
+            fresh.chmod(0o600)
+            try:
+                os.link(fresh, path)  # whole or absent: a concurrent first writer never reads half a salt
+            except FileExistsError:
+                pass
+            finally:
+                fresh.unlink()
+        return path.read_bytes()
+    except OSError:
+        return b""
+
+
+def lane_task(cwd: Path | None = None) -> str | None:
+    """The caller's lane as a task: its repository and branch, salted. None on a default branch or detached HEAD.
+
+    NOBODY SET THE VARIABLE: with HEADRON_TASK_ID the only source, a month of events named no task at all. One
+    topic is one branch is one landing, so the branch is the task unless the caller declares a finer one. A landing
+    replays its lane in a detached worktree, so it hands the id down in HEADRON_LANE_TASK."""
+    if handed := os.environ.get("HEADRON_LANE_TASK"):
+        return handed
+    asked = ("rev-parse", "--path-format=absolute", "--git-common-dir", "--symbolic-full-name", "HEAD")
+    try:
+        here = git_run(cwd, *asked, timeout=LANE_SECONDS)
+        lines = here.stdout.splitlines()
+        if here.returncode or len(lines) != 2 or not lines[1].startswith("refs/heads/"):
+            return None
+        branch = lines[1].removeprefix("refs/heads/")
+        trunk = git_run(cwd, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", timeout=LANE_SECONDS).stdout.strip()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    if branch in ("main", "master", trunk.removeprefix("refs/remotes/origin/")):
+        return None
+    salt = _task_salt()
+    named = f"{lines[0]}\0{branch}".encode(errors="surrogatepass")
+    return hashlib.sha256(salt + named).hexdigest() if salt else None
+
+
 def field(kind: str, body: dict) -> dict | None:
     """Seal one field event (a refusal, a verify, a lesson shown, a land, an end) onto the field ledger.
 
@@ -236,13 +287,16 @@ def field(kind: str, body: dict) -> dict | None:
     from runtime import resolve  # noqa: PLC0415
 
     agent = resolve()
-    task = body.get("task", os.environ.get("HEADRON_TASK_ID"))
+    task, source = body.get("task", os.environ.get("HEADRON_TASK_ID")), "declared"
+    if not task:
+        task, source = lane_task(), "lane"
     ids = {"session": os.environ.get("CLAUDE_CODE_SESSION_ID"), "agent": agent["agent"], "runtime": agent["runtime"]}
     ids = {key: value for key, value in ids.items() if value}
     try:
         if task:
             body = body | {
-                "task": hashlib.sha256(b"headron-task\0" + str(task).encode(errors="surrogatepass")).hexdigest()
+                "task": hashlib.sha256(b"headron-task\0" + str(task).encode(errors="surrogatepass")).hexdigest(),
+                "task_source": source,
             }
         field_refusal(kind, body)
         stream = field_stream()
@@ -678,8 +732,6 @@ def accept_breaks() -> int:
 
 def _record_snapshot(summary: dict, target: Path | None = None) -> int:
     """Write the README's evidence, refused when a headline number would fall below the committed snapshot."""
-    from atlascore import ROOT
-
     target = target or ROOT / "benchmarks" / "field-latest.json"
     prior = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
     fell = [
@@ -698,8 +750,6 @@ def _record_snapshot(summary: dict, target: Path | None = None) -> int:
 def _field_report(record: bool) -> int:
     """Print the field aggregates and hold the headline to its high-water mark; with record, write them as
     the README's evidence. Exit 2 on no ledger, HEADLINE_DROPPED on a fall, 1 on a break not accepted."""
-    from atlascore import atlas
-
     archived_streams, current = _field_streams()
     streams = [*archived_streams, *current]
     if not streams:

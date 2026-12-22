@@ -613,9 +613,82 @@ def _costs(agents: ModuleType) -> None:
         assert broken["verify_task_costs"]["verified"] == 0
 
 
+def _replayed(repo: Path) -> dict:
+    """The event a landing's detached replay of `repo` records: a planted ci-local.sh seals one, as verify does."""
+    import cilocal  # noqa: PLC0415
+
+    script = repo / ".github" / "ci-local.sh"
+    script.parent.mkdir()
+    seal = "import agents, json; print(json.dumps(agents.field('field_handoff', {'pending_gates': 0})['body']))"
+    out = repo.parent / "replayed.json"
+    script.write_text(
+        f'#!/bin/sh\nPYTHONPATH="{Path(__file__).resolve().parent}" "{sys.executable}" -c "{seal}" > "{out}"\n'
+    )
+    script.chmod(0o755)
+    who = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false")
+    for argv in (("add", "."), (*who, "commit", "-q", "-m", "replay")):
+        subprocess.run(["git", *argv], cwd=repo, check=True, capture_output=True, timeout=60)
+    assert cilocal.replay_local_ci(repo, "HEAD"), "the planted replay did not run"
+    body = json.loads(out.read_text())
+    assert body["task_source"] == "lane"
+    return body
+
+
+def _lanes(agents: ModuleType) -> None:
+    """An undeclared event belongs to its branch; a declared id wins; a default branch and a detached HEAD have none."""
+    clean = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("GIT_") and k not in ("HEADRON_TASK_ID", "HEADRON_LANE_TASK")
+    }
+    before = Path.cwd()
+    with tempfile.TemporaryDirectory() as folder:
+        repo = Path(folder) / "repo"
+        repo.mkdir()
+        who = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false")
+
+        def git(*args: str) -> None:
+            subprocess.run(["git", *who, *args], cwd=repo, env=clean, check=True, capture_output=True, timeout=60)
+
+        def event(**extra: str) -> dict:
+            with patch.dict(os.environ, extra):
+                sealed = agents.field("field_handoff", {"pending_gates": 0})
+            assert sealed is not None
+            return sealed["body"]
+
+        with patch.dict(os.environ, {**clean, "HEADRON_HOME": str(Path(folder) / "home")}, clear=True):
+            try:
+                os.chdir(repo)
+                assert "task" not in event(), "outside a repository there is no lane"
+                git("init", "-q", "-b", "main")
+                git("commit", "-q", "--allow-empty", "-m", "x")
+                assert "task" not in event(), "a default branch is not one task"
+                git("checkout", "-q", "-b", "topic/private-name")
+                first, again, named = event(), event(), event(HEADRON_TASK_ID="mine")
+                assert first["task"] == again["task"] and first["task_source"] == "lane"
+                assert named["task"] != first["task"] and named["task_source"] == "declared"
+                elsewhere = event(HEADRON_HOME=str(Path(folder) / "home2"))
+                assert elsewhere["task"] != first["task"], "without the machine's salt a branch name is guessable"
+                git("checkout", "-q", "-b", "topic/other")
+                assert event()["task"] != first["task"], "two lanes are two tasks"
+                git("update-ref", "refs/remotes/origin/topic/other", "HEAD")
+                git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/topic/other")
+                assert "task" not in event(), "the remote's default branch is not one task"
+                git("checkout", "-q", "--detach")
+                assert "task" not in event(), "a detached HEAD is no lane"
+                git("checkout", "-q", "topic/private-name")
+                assert _replayed(repo)["task"] == first["task"], "the landing replay is not the lane it lands"
+                assert b"private-name" not in agents.field_stream().read_bytes()
+                counts = agents.field_summary([agents.field_stream()])["events_by_task_source"]
+                assert counts == {"lane": 4, "declared": 1}, counts
+            finally:
+                os.chdir(before)
+
+
 def _joins(agents: ModuleType, stream: Path) -> dict:
     """Two sessions: one re-fires a shape and recovers a failed verify, one does neither."""
     _costs(agents)
+    _lanes(agents)
     stream.unlink()
     saved = os.environ.get("CLAUDE_CODE_SESSION_ID")
     try:
