@@ -463,6 +463,14 @@ def toolchain_pin_case() -> None:
             "pins uv",
             by="inv:toolchain_pins_agree",
         )
+    with mutated(".python-versions", lambda t: t.replace("3.13", "3.15", 1)):
+        case(
+            "a venv pin that is not the declared python FAILS",
+            "a fresh worktree whose venv every pinned gate then refuses",
+            True,
+            "gives a new venv python",
+            by="inv:toolchain_pins_agree",
+        )
 
 
 def shared_read_cases() -> None:

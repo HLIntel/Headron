@@ -105,7 +105,7 @@ def intact_cases() -> list[tuple[str, Files, str]]:
     return [
         ("proven by a receipt", bundle(), "proven"),
         ("proven by an evidence file", bundle(payload(contract(row(evidence=LOG)), log=b"ok\n")), "proven"),
-        ("evidence named by its last segment", bundle(payload(contract(row(evidence="/tmp/run.json")))), "proven"),
+        ("evidence named by its last segment", bundle(payload(contract(row(evidence="/out/run.json")))), "proven"),
         ("evidence named by a backslash path", bundle(payload(contract(row(evidence="C:\\out\\run.json")))), "proven"),
         ("evidence that is not text", bundle(payload(log=b"\x00\xff\xfe")), "proven"),
         ("empty evidence file", bundle(payload(log=b"")), "proven"),

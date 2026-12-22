@@ -26,7 +26,7 @@ import ronbundle
 import ronvectors
 from receipt_conformance_test import report, undefended_rules, weakened
 
-_VECTOR_PIN = "4474610edf8dea33"
+_VECTOR_PIN = "5ba5b3f5c435c2bb"
 
 
 VERIFIER = {"path_problem", "standing", "evidence_problems", "_manifest_problems", "_contract_problems", "verify"}

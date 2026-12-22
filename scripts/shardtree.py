@@ -38,30 +38,38 @@ def _clean(env: dict) -> dict:
     }
 
 
-def _git(cwd: Path, deadline: float, *args: str) -> bytes:
+def _git(cwd: Path, deadline: float, *args: str, feed: bytes | None = None) -> bytes:
     """One git command's stdout. Worktree commands take turns, and a refusal carries git's own words."""
     if args[0] == "worktree":
         with WORKTREES:
-            return _run_git(cwd, deadline, *args)
-    return _run_git(cwd, deadline, *args)
+            return _run_git(cwd, deadline, *args, feed=feed)
+    return _run_git(cwd, deadline, *args, feed=feed)
 
 
-def _run_git(cwd: Path, deadline: float, *args: str) -> bytes:
+def _run_git(cwd: Path, deadline: float, *args: str, feed: bytes | None = None) -> bytes:
     left = deadline - time.monotonic()
     if left <= 0:
         raise TimeoutError("shard setup deadline")
     done = subprocess.run(
-        ["git", *args], cwd=cwd, env=_clean(dict(os.environ)), capture_output=True, check=False, timeout=min(600, left)
+        ["git", *args],
+        cwd=cwd,
+        env=_clean(dict(os.environ)),
+        input=feed,
+        capture_output=True,
+        check=False,
+        timeout=min(600, left),
     )
     if done.returncode:
         raise OSError(f"git {' '.join(args[:2])} exited {done.returncode}: {os.fsdecode(done.stderr).strip()[-300:]}")
     return done.stdout
 
 
-def _populate(cwd: Path, tree: Path, names: list[str], deadline: float) -> None:
+def _populate(cwd: Path, tree: Path, names: list[str], index: bytes, deadline: float) -> None:
     # No add, checkout filters or temporary commit. Copy the bytes the input digest reads.
     _git(cwd, deadline, "worktree", "add", "-q", "--no-checkout", "--detach", str(tree), "HEAD")
-    _git(tree, deadline, "read-tree", "HEAD")
+    # The index is the source's, not HEAD's: a check that reads tracked files never saw a new file that was
+    # already added, so planted_suite failed on a healthy tree until the file was committed.
+    _git(tree, deadline, "update-index", "-z", "--index-info", feed=index)
     for name in names:
         if time.monotonic() >= deadline:
             raise TimeoutError("shard copy deadline")
@@ -118,17 +126,17 @@ def sweep_dead(cwd: Path, deadline: float) -> list[Path]:
 def shard_trees(cwd: Path, count: int, deadline: float | None = None) -> list[Path]:
     """Build detached trees with independent working files and no shared .venv link."""
     deadline = deadline if deadline is not None else time.monotonic() + 600
-    names = ls_files(
-        cwd,
-        flags=("--cached", "--others", "--exclude-standard"),
-        env=_clean(dict(os.environ)),
-        timeout=max(0, deadline - time.monotonic()),
-    )
+
+    def listed(*flags: str) -> list[str]:
+        return ls_files(cwd, flags=flags, env=_clean(dict(os.environ)), timeout=max(0, deadline - time.monotonic()))
+
+    names = listed("--cached", "--others", "--exclude-standard")
+    index = b"".join(os.fsencode(row) + b"\0" for row in listed("--stage"))
     trees: list[Path] = []
     try:
         for _ in range(count):
             trees.append(Path(tempfile.mkdtemp(prefix=f"headron-shard-{os.getpid()}-")))
-            _populate(cwd, trees[-1], names, deadline)
+            _populate(cwd, trees[-1], names, index, deadline)
     except BaseException:
         drop_trees(cwd, trees, deadline)
         raise
