@@ -109,7 +109,7 @@ identity:
 # atlas_rules_test — a second home would be the drift this block exists to end.
 toolchain:
   python: "3.13"    # setup-python in every workflow, the replay runner's pin, the pinned-python gate
-  uv: "0.13.14"      # the release's install, the replay's gate, and the lock install the units run
+  uv: "0.14.0"      # the release's install, the replay's gate, and the lock install the units run
 
 default_flow: MODEL.md -> docs/INDEX.md -> atlas.yaml -> runtime_adapter -> language_guide -> operating_card -> tool_manifest -> boundary -> task_route -> scoped_tools -> verify
 
