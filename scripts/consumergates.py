@@ -112,12 +112,17 @@ def consumer_check(fix: bool, as_json: bool) -> int | None:
     SIGHTED (polyglot benchmark): run in eight consumer checkouts, `check` proved Headron's own contract against
     the installed tool's environment and exited 1 in every one on `dependency_count_is_the_closure`, a lock the
     consumer never had. Headron's contract and its locked dependencies are checked in Headron's repository; a
-    consumer's change is proven by `headron verify`. `--fix` rewrites Headron's generated files, so it is refused."""
+    consumer's change is proven by `headron verify`. `--fix` rewrites Headron's generated files, so it is refused.
+    SIGHTED (3.69.0): outside any repository the target falls back to the installed copy, which has no .git, so
+    bare `headron` on a new machine exited 1 on `git ls-files`. A lane's .git is a file, so it still counts."""
     tree = target_tree()
-    if is_atlas_checkout(tree):
+    installed = is_atlas_checkout(tree) and not (tree / ".git").exists()
+    if is_atlas_checkout(tree) and not installed:
         return None
     if fix:
         rc, said = 2, f"REFUSED check --fix: {tree} is not Headron's repository, and --fix rewrites Headron's files"
+    elif installed:
+        rc, said = 0, "NOT RUN here: this folder is not in a git repository. Run `headron` inside your project"
     else:
         rc, said = (
             0,

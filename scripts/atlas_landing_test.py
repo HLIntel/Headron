@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -11,7 +13,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
+from unittest.mock import patch
 
+import consumergates
 import safeedit
 from landregen_test import landing_reason_cases, real_pushes
 
@@ -42,6 +46,7 @@ def run(module: ModuleType):
     consumer_gate_cases()
     consumer_placement_cases()
     consumer_check_cases()
+    installed_copy_check_case()
     compile_output_cases()
     from atlas_gate_adoption_test import gate_adoption_cases, gate_root_cases, own_test_cases
 
@@ -721,6 +726,24 @@ def consumer_check_cases() -> None:
         )
     )
     print("  ok    check in a consumer's checkout answers for that tree, refuses --fix and writes nothing")
+
+
+def installed_copy_check_case() -> None:
+    """Outside any repository, `check` never proves the installed copy as if it were Headron's checkout."""
+    with tempfile.TemporaryDirectory() as copy, patch.object(consumergates, "target_tree", lambda: Path(copy)):
+        (Path(copy) / "scripts").mkdir()
+        for name in ("atlas.yaml", "scripts/verify.py"):
+            (Path(copy) / name).write_text("")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            answers = consumergates.consumer_check(False, False), consumergates.consumer_check(True, False)
+        (Path(copy) / ".git").write_text("gitdir: a lane's .git is a file\n")
+        checkout = consumergates.consumer_check(False, True)
+    if checkout is not None or answers != (0, 2) or "not in a git repository" not in said.getvalue():
+        raise SystemExit(f"FAIL check outside a repository: {checkout!r}, {answers!r}: {said.getvalue()[-300:]}")
+    name = "check outside any repository says so and exits 0; a checkout or a lane is still proven"
+    CASES.append((name, "bare `headron` on a new machine exiting 1 on git ls-files (3.69.0)"))
+    print(f"  ok    {name}")
 
 
 def consumer_gate_cases() -> None:
