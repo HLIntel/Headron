@@ -5,7 +5,9 @@
       "type": "stdio",
       "command": "uvx",
       "args": [
-        "headron-software"
+        "--from",
+        "headron",
+        "headron-mcp"
       ]
     },
     "headron-hosted": {

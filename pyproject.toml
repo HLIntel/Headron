@@ -12,7 +12,7 @@ readme = {content-type = "text/markdown", text = """
 Independent verification for agentic software. Inspect required checks, run them locally and share a receipt.
 
 ```sh
-uv tool install headron-software
+uv tool install headron
 headron doctor
 headron port .
 headron init --dry-run

@@ -10,7 +10,7 @@
   <a href="https://headron.tech">headron.tech</a></p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
-    <a href="https://pypi.org/project/headron-software/"><img src="https://img.shields.io/badge/dynamic/json?url=https://pypi.org/pypi/headron-software/json&query=info.version&prefix=v&label=PyPI" alt="PyPI"></a>
+    <a href="https://pypi.org/project/headron/"><img src="https://img.shields.io/badge/dynamic/json?url=https://pypi.org/pypi/headron/json&query=info.version&prefix=v&label=PyPI" alt="PyPI"></a>
     <a href="https://pepy.tech/projects/headron-software"><img src="https://static.pepy.tech/personalized-badge/headron-software?period=total&left_color=BLACK" alt="PyPI Downloads"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
   </p>
@@ -85,10 +85,10 @@ $ headron gate scripts/doctor.py
 | Access | free, MIT | Design, docs public; Mind on Trust and Pro, 3 free previews a day |
 
 ```bash
-claude mcp add headron -- uvx headron-software
+claude mcp add headron -- uvx --from headron headron-mcp
 ```
 
-Any client: `{"mcpServers": {"headron": {"command": "uvx", "args": ["headron-software"]}}}`.
+Any client: `{"mcpServers": {"headron": {"command": "uvx", "args": ["--from", "headron", "headron-mcp"]}}}`.
 
 ## Agent entry points
 

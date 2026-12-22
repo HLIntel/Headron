@@ -5,7 +5,7 @@ declares which commands prove a change, and Headron reports PASS, FAIL, SKIP or
 NOT RUN for the checks a change owes. A check that did not run is never a pass.
 
 - Repository: https://github.com/HLIntel/Headron
-- Package: headron-software on PyPI (Python; there is no npm package)
+- Package: headron on PyPI (Python; there is no npm package). It installs headron-software, which holds the code
 - Registry: io.github.HLIntel/headron in the official MCP Registry
 - Docs: https://headron.tech/docs.html · Full agent reference: https://headron.tech/llms-full.txt
 
@@ -19,7 +19,7 @@ To use an existing atlas checkout, set the optional `HEADRON_ROOT` to its direct
   "mcpServers": {
     "headron": {
       "command": "uvx",
-      "args": ["--from", "headron-software", "headron-mcp"]
+      "args": ["--from", "headron", "headron-mcp"]
     }
   }
 }
@@ -37,12 +37,12 @@ code 2 until checks run. Run the checks in the CLI to produce verification evide
 
 ## Clients
 
-<a href="https://insiders.vscode.dev/redirect/mcp/install?name=headron&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22headron-software%22%5D%7D"><img src="https://img.shields.io/badge/VS_Code-Install-0098FF" alt="Install in VS Code"></a>
-<a href="https://cursor.com/en/install-mcp?name=headron&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJoZWFkcm9uLXNvZnR3YXJlIl19"><img src="https://img.shields.io/badge/Cursor-Install-000000" alt="Install in Cursor"></a>
+<a href="https://insiders.vscode.dev/redirect/mcp/install?name=headron&config=%7B%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22--from%22%2C%22headron%22%2C%22headron-mcp%22%5D%7D"><img src="https://img.shields.io/badge/VS_Code-Install-0098FF" alt="Install in VS Code"></a>
+<a href="https://cursor.com/en/install-mcp?name=headron&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJoZWFkcm9uIiwiaGVhZHJvbi1tY3AiXX0="><img src="https://img.shields.io/badge/Cursor-Install-000000" alt="Install in Cursor"></a>
 
 ```bash
 # Claude Code
-claude mcp add headron -- uvx headron-software
+claude mcp add headron -- uvx --from headron headron-mcp
 # Gemini CLI: the local server through uvx, and the hosted endpoint
 gemini extensions install https://github.com/HLIntel/Headron
 # Codex: the plugin, with its skills and both servers
@@ -120,7 +120,7 @@ trae://trae.ai-ide/mcp-import?type=http&name=headron-hosted&config=eyJ1cmwiOiJod
 <!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
 ```bash
 # install
-uv tool install headron-software && headron doctor
+uv tool install headron && headron doctor
 # editable, to change Headron itself
 git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```

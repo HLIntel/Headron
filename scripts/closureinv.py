@@ -13,7 +13,37 @@ import importlib.metadata as md
 import re
 import sys
 
-from atlascore import atlas, read
+from atlascore import ROOT, atlas, read
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _requirement(line: str) -> str:
+    return _norm(re.split(r"[\s;<>=!~\[(]", line, maxsplit=1)[0])
+
+
+def _optional_absent(pinned: set[str]) -> set[str]:
+    """Locked names an installed release may lack: its user did not ask for the extra that brings them.
+
+    Empty in a git checkout, where CI installs the whole lock, and empty once any extra's own package is
+    present, so a half-installed extra still fails.
+    """
+    if (ROOT / ".git").exists():
+        return set()
+    try:
+        declared = md.requires("headron-software") or []
+    except md.PackageNotFoundError:
+        return set()
+    extras = {_requirement(r) for r in declared if "extra ==" in r} & pinned
+    for name in extras:
+        try:
+            md.version(name)
+        except md.PackageNotFoundError:
+            continue
+        return set()
+    return pinned - {_requirement(r) for r in declared if "extra ==" not in r}
 
 
 def _inv_dependency_count_is_the_closure() -> str | None:
@@ -25,9 +55,6 @@ def _inv_dependency_count_is_the_closure() -> str | None:
     what is installed, walked transitively. The walk catches a new upstream requirement BEFORE the
     locked install refuses it, and the lock catches a count typed to look small.
     """
-
-    def norm(name: str) -> str:
-        return re.sub(r"[-_.]+", "-", name).lower()
 
     def holds(marker: str) -> bool:
         # A pin or requirement gated on another interpreter is not part of THIS install: uv.lock gates
@@ -53,8 +80,8 @@ def _inv_dependency_count_is_the_closure() -> str | None:
         return any(all(clause(c) for c in alt.split(" and ")) for alt in marker.split(" or "))
 
     lock = re.findall(r"^([A-Za-z0-9_.-]+)==[^\s;\\]*\s*(?:;([^\\\n]*))?", read("scripts/requirements.lock.txt"), re.M)
-    pinned = {norm(p) for p, _ in lock}
-    absent_ok = {norm(p) for p, marker in lock if marker and not holds(marker)}
+    pinned = {_norm(p) for p, _ in lock}
+    absent_ok = {_norm(p) for p, marker in lock if marker and not holds(marker)} | _optional_absent(pinned)
     declared = ((atlas().get("context_policy") or {}).get("install_footprint") or {}).get("resolved_closure")
     if declared is None or len(pinned) != int(declared):
         return (
@@ -74,11 +101,7 @@ def _inv_dependency_count_is_the_closure() -> str | None:
             if name in pinned and name not in absent_ok:
                 return f"{name} is locked but not installed, so its closure cannot be read — install the lock first: `uv sync --all-extras`"
             continue  # required upstream and absent here: still outside the lock, reported below
-        queue += [
-            norm(re.split(r"[\s;<>=!~\[(]", r, maxsplit=1)[0])
-            for r in requires
-            if "extra ==" not in r and holds(r.partition(";")[2] or "")
-        ]
+        queue += [_requirement(r) for r in requires if "extra ==" not in r and holds(r.partition(";")[2] or "")]
     unpinned = sorted(seen - pinned)
     return (
         f"the installed closure pulls in {len(unpinned)} package(s) the lock does not pin: {', '.join(unpinned)}"

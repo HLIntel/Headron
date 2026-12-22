@@ -43,8 +43,12 @@ DROPPED = ("HEADRON_ROOT", "CODE_DEVELOPMENT_ROOT", "VIRTUAL_ENV", "PYTHONPATH")
 # distribution name, the repository, or the editable clone the block itself uses. Only matches
 # actual install commands (pip/uv install), not prose mentioning installation.
 INSTALLS_HEADRON = re.compile(
-    r"(pip|pipx|uv)\s+install\b.*(Headron|headron-software|headron-harness|HLIntel/(Headron|headron-software)|--editable ~/headron)"
+    r"(pip|pipx|uv(\s+tool)?)\s+install\b.*(Headron|\bheadron(-software|-harness)?(?![\w-])|--editable ~/headron)"
 )
+# The package a reader is told to run is `headron`. `headron-software` holds the code and stays on the index, so
+# a stale pointer still works and nothing else would report it.
+OLD_NAME = re.compile(r"(uvx|pipx run|install)\b.*headron-software(?![\w-])")
+POINTERS = {".md", ".txt", ".json"}
 CI = "scripts/cipipeline.py"
 RUNNER = "python scripts/cli_test.py --install"
 
@@ -79,11 +83,15 @@ def documented_install_errors() -> list[str]:
     begin, end = f"<!-- BEGIN generated: {BLOCK} ", f"<!-- END generated: {BLOCK} -->"
     for path in tracked():
         rel = path.relative_to(ROOT).as_posix()
-        if path.suffix not in {".md", ".txt"}:
+        if path.suffix not in POINTERS:
             continue
-        inside = False
+        inside = path.suffix == ".json"  # no generated block there: only the old name is judged
         for number, line in enumerate(text_of(path, errors="replace").splitlines(), 1):
             inside = (inside or line.startswith(begin)) and not line.startswith(end)
+            if OLD_NAME.search(line):
+                errors.append(
+                    f"{rel}:{number}: points at `headron-software`; the package to install or run is `headron`"
+                )
             if not inside and INSTALLS_HEADRON.search(line):
                 errors.append(
                     f"{rel}:{number}: installs Headron outside the generated `{BLOCK}` block, so nothing executes it"
