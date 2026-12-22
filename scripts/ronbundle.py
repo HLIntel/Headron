@@ -33,9 +33,10 @@ does_not_prove: that the checks ran as the receipts say, that a receipt was made
   names a commit, the contract a tree id; binding them needs a receipt schema bump), or that an evidence file checks
   what its obligation states;
   the procedures the contract names are the instruments
-closed_by: receiptsign_test.py (ron_cases), which plants an edited, an unlisted and a missing file, a symlink, a `..`
-  path, a tampered receipt, a manifest re-digested over a wrong hash, a stale tree, a wrong signer, evidence held
-  outside the bundle and a proven obligation whose receipt answers FAIL
+closed_by: ron_conformance_test.py, which holds it to every case of ronvectors.py; receiptsign_test.py (ron_cases),
+  which plants an edited, an unlisted and a missing file, a symlink, a `..` path, a tampered receipt, a manifest
+  re-digested over a wrong hash, a stale tree, a wrong signer, evidence held outside the bundle and a proven
+  obligation whose receipt answers FAIL
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ from collections.abc import Container, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from receipt import _unique_pairs, digest, verify_bytes
+from receipt import _finite_float, _reject_nonfinite, _unique_pairs, digest, verify_bytes
 from receiptsign import sign_detached, verify_detached
 
 SCHEMA = 1
@@ -113,7 +114,8 @@ def evidence_problems(bundle: Path, rows: list[dict[str, Any]]) -> dict[str, str
     for row in rows:
         if row["state"] != "proven":
             continue
-        ref = str(row.get("evidence") or "").strip()
+        held_by = row.get("evidence")
+        ref = held_by.strip() if isinstance(held_by, str) else ""  # only a string can name a file
         name = PurePosixPath(ref.replace("\\", "/")).name
         candidates = [rel for rel in (f"receipts/{name}", f"evidence/{name}") if rel in files]
         hits = [ref] if ref in candidates else candidates if ref != CONTRACT else []
@@ -212,7 +214,13 @@ def _files(bundle: Path) -> tuple[set[str], list[str]]:
 
 def _json(data: bytes, what: str) -> tuple[Any, list[str]]:
     try:
-        return json.loads(data.decode("utf-8"), object_pairs_hook=_unique_pairs), []
+        value = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=_unique_pairs,
+            parse_constant=_reject_nonfinite,
+            parse_float=_finite_float,
+        )
+        return value, []
     except (UnicodeDecodeError, ValueError, RecursionError) as error:
         return None, [f"{what} is not JSON: {error}"]
 
@@ -220,7 +228,8 @@ def _json(data: bytes, what: str) -> tuple[Any, list[str]]:
 def _manifest_problems(manifest: Any) -> list[str]:
     if not isinstance(manifest, dict) or set(manifest) != MANIFEST_KEYS:
         return [f"{MANIFEST} must hold exactly {sorted(MANIFEST_KEYS)}"]
-    if manifest["schema"] != SCHEMA or manifest["kind"] != KIND:
+    # True and 1.0 equal 1 in Python and in few other languages: only the integer is the schema.
+    if type(manifest["schema"]) is not int or manifest["schema"] != SCHEMA or manifest["kind"] != KIND:
         return [f"{MANIFEST} is not a {KIND} schema {SCHEMA} manifest"]
     if not isinstance(manifest["task"], str) or not isinstance(manifest["tree"], str):
         return [f"{MANIFEST} task and tree must be strings"]
@@ -228,11 +237,17 @@ def _manifest_problems(manifest: Any) -> list[str]:
     if not isinstance(files, dict) or CONTRACT not in files:
         return [f"{MANIFEST} files must map paths to digests and name {CONTRACT}"]
     found = [problem for rel in files if (problem := path_problem(rel))]
-    found += [f"{rel}: {value!r} is not a sha256" for rel, value in files.items() if not HEX64.fullmatch(str(value))]
+    found += [
+        f"{rel}: its digest is not a sha256"
+        for rel, value in files.items()
+        if not isinstance(value, str) or not HEX64.fullmatch(value)
+    ]
+    if found:  # past here every value is a string, so the digest below cannot raise on a nested one
+        return found
     body = {k: v for k, v in manifest.items() if k != "bundle_id"}
     if manifest["bundle_id"] != digest(body):
-        found.append(f"bundle_id does not recompute from {MANIFEST}; it was edited after packing")
-    return found
+        return [f"bundle_id does not recompute from {MANIFEST}; it was edited after packing"]
+    return []
 
 
 def _contract_problems(contract: Any, manifest: dict[str, Any]) -> list[str]:

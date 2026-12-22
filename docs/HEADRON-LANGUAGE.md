@@ -126,6 +126,18 @@ failed; 3 means the bundle is intact but an obligation is open or its evidence c
 An agent asks the same question as a microprogram, `headron mind --micro ron.verify <bundle>`: ok,
 refused (a finding or an open obligation) or unknown (proven, but on another tree).
 
+[The case generator](../scripts/ronvectors.py) writes the bundle conformance cases, for another verifier
+to run:
+
+```bash
+python scripts/ronvectors.py > ron.vectors.json
+```
+
+Each has a `name`, the bundle in `files` as `{path: base64 of its bytes}`, and `expect`: `intact`, or the
+rule that refuses it. A conforming verifier accepts every `intact` case and refuses every other; the rule
+name is not required. An intact case also carries `standing`, judged on the bundle's own tree: `proven`
+or `open`. A symlink and a real signature are left out, since the file cannot carry them; test both.
+
 ## The places a program can work in
 
 Every task contract names `allowed_paths`, so every task already works in terms of PLACES — and
