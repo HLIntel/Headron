@@ -104,6 +104,20 @@ def promoted_invariant_cases() -> None:
             "a CI job that hangs until GitHub kills it",
         ),
         (
+            ".github/workflows/release.yml",
+            "uses: ./.github/workflows/oci-image.yml",
+            "uses: elsewhere/images/.github/workflows/oci-image.yml@v1",
+            "explicit_deadlines",
+            "a call to a workflow whose deadlines this repository cannot read",
+        ),
+        (
+            ".github/workflows/oci-image.yml",
+            "    timeout-minutes: 10\n",
+            "",
+            "explicit_deadlines",
+            "a called workflow whose own job has no deadline",
+        ),
+        (
             "scripts/exrun.py",
             "urlopen(url, timeout=FETCH_TIMEOUT)",
             "urlopen(url)",

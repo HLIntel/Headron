@@ -352,6 +352,9 @@ def _inv_explicit_deadlines() -> str | None:
     for wf in workflow_files(ROOT):
         data = strict_yaml(text_of(wf), str(wf)) or {}
         for job, spec in (data.get("jobs") or {}).items():
+            # GitHub refuses timeout-minutes on a call: a file of ours has its own jobs held here, a remote one has not.
+            if ROOT / str((spec or {}).get("uses") or "") in workflow_files(ROOT):
+                continue
             if "timeout-minutes" not in (spec or {}):
                 return f"{rel(wf)} job '{job}' declares no timeout-minutes"
             # A JOB'S DEADLINE IS NOT A CALL'S: one urlopen with no timeout spends the whole job on one socket.

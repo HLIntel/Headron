@@ -314,6 +314,20 @@ jobs:
         with:
           skip-existing: true
 
+  # The container image, a secondary channel. The repository variable GHCR_PUBLISH is its switch, read inside
+  # the called workflow, which refuses a version tag that is already taken. Nothing needs it, so a rejected
+  # image never withdraws a release.
+  image:
+    name: Container image
+    needs: artifact
+    if: vars.GHCR_PUBLISH == 'true' && needs.artifact.outputs.skip != '1'
+    permissions:
+      contents: read
+      packages: write # push and tag the tested image
+      id-token: write # sign the provenance
+      attestations: write # record it
+    uses: ./.github/workflows/oci-image.yml
+
   # The Marketplace listing moves only by a checkbox a signed-in owner ticks: GitHub offers no API for
   # it. So this job says what is listed and where to click, and re-running it alone confirms the click.
   # Nothing needs it and it may not fail the run: a listing that lags is stale, never a broken release.
