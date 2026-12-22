@@ -37,9 +37,75 @@ def gemini_extension(servers: dict[str, dict[str, Any]], declared: dict[str, Any
     }
 
 
+def _description(declared: dict[str, Any]) -> str:
+    return str(declared["about"]).removesuffix(".") + str(declared["listing"]["beside"])
+
+
+def plugin_manifest(servers: dict[str, dict[str, Any]], declared: dict[str, Any]) -> dict[str, Any]:
+    """The agent-plugins.org plugin.json; its servers are in mcp.json beside it."""
+    listing = declared["listing"]
+    return {
+        "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        "name": "headron",
+        "version": str(atlas()["version"]),
+        "description": _description(declared),
+        "author": {"name": listing["author"], "url": listing["site"]},
+        "homepage": listing["repository"],
+        "repository": listing["repository"],
+        "license": listing["license"],
+        "keywords": list(listing["keywords"]),
+    }
+
+
+def cursor_plugin(servers: dict[str, dict[str, Any]], declared: dict[str, Any]) -> dict[str, Any]:
+    """.cursor-plugin/plugin.json: names the skills folder and the rendered mcp.json."""
+    listing = declared["listing"]
+    return {
+        "name": "headron",
+        "version": str(atlas()["version"]),
+        "displayName": "Headron",
+        "description": _description(declared),
+        "author": {"name": listing["author"]},
+        "homepage": listing["repository"],
+        "repository": listing["repository"],
+        "license": listing["license"],
+        "keywords": list(listing["keywords"]),
+        "logo": listing["logo"],
+        "skills": "./skills/",
+        "mcpServers": "./mcp.json",
+    }
+
+
+def mcp_registry(servers: dict[str, dict[str, Any]], declared: dict[str, Any]) -> dict[str, Any]:
+    """server.json for the MCP Registry: the published package and every declared remote."""
+    listing, version = declared["listing"], str(atlas()["version"])
+    return {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": listing["registry_name"],
+        "title": listing["registry_title"],
+        "description": listing["registry_about"],
+        "websiteUrl": listing["site"],
+        "icons": [{"src": listing["icon"], "mimeType": "image/png", "sizes": ["180x180"]}],
+        "repository": {"url": listing["repository"], "source": "github"},
+        "version": version,
+        "packages": [
+            {
+                "registryType": "pypi",
+                "identifier": servers["headron"]["args"][0],
+                "version": version,
+                "transport": {"type": "stdio"},
+            }
+        ],
+        "remotes": [{"type": "streamable-http", "url": spec["url"]} for spec in servers.values() if "url" in spec],
+    }
+
+
 SHAPES: dict[str, Callable[[dict[str, dict[str, Any]], dict[str, Any]], dict[str, Any]]] = {
     "agent_plugins": agent_plugins,
     "gemini_extension": gemini_extension,
+    "plugin_manifest": plugin_manifest,
+    "cursor_plugin": cursor_plugin,
+    "mcp_registry": mcp_registry,
 }
 
 

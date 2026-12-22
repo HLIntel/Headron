@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +23,9 @@ from pathlib import Path
 
 from atlascore import ls_files
 
+# GIT DOES NOT SERIALIZE THESE. MEASURED in a scratch repository: 1 of 450 concurrent adds died with "failed to
+# read .git/worktrees/<name>/commondir". One lost add refuses a whole gate run over a healthy tree.
+WORKTREES = threading.Lock()
 OWNED = re.compile(r"headron-shard-(\d+)-")  # the process that made the tree, in its name
 
 
@@ -35,12 +39,23 @@ def _clean(env: dict) -> dict:
 
 
 def _git(cwd: Path, deadline: float, *args: str) -> bytes:
+    """One git command's stdout. Worktree commands take turns, and a refusal carries git's own words."""
+    if args[0] == "worktree":
+        with WORKTREES:
+            return _run_git(cwd, deadline, *args)
+    return _run_git(cwd, deadline, *args)
+
+
+def _run_git(cwd: Path, deadline: float, *args: str) -> bytes:
     left = deadline - time.monotonic()
     if left <= 0:
         raise TimeoutError("shard setup deadline")
-    return subprocess.run(
-        ["git", *args], cwd=cwd, env=_clean(dict(os.environ)), capture_output=True, check=True, timeout=min(600, left)
-    ).stdout
+    done = subprocess.run(
+        ["git", *args], cwd=cwd, env=_clean(dict(os.environ)), capture_output=True, check=False, timeout=min(600, left)
+    )
+    if done.returncode:
+        raise OSError(f"git {' '.join(args[:2])} exited {done.returncode}: {os.fsdecode(done.stderr).strip()[-300:]}")
+    return done.stdout
 
 
 def _populate(cwd: Path, tree: Path, names: list[str], deadline: float) -> None:

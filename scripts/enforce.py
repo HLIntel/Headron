@@ -60,6 +60,15 @@ from verifyinputs import undecided_exit  # noqa: E402 — one reader of enforcem
 from atlasindex import STORE as INDEX_STORE  # noqa: E402
 
 TIMEOUT = 120
+RERUNS = 2  # each may spend TIMEOUT on its check and again on its test
+
+
+class TimedOut(str):
+    """A refusal because the limit passed, told apart by type: a test's own output may also say "timed out"."""
+
+    __slots__ = ()
+
+
 # A break every check-only command must refuse: an unclosed bracket is invalid in every routed language.
 BREAK = "\n)(]\n"
 # A binary on PATH is not proof its managed runtime is configured. Each entry is intentionally opt-in:
@@ -198,7 +207,7 @@ def check_file(path: Path) -> tuple[str, str]:
             try:
                 done = run_process(cmd, cwd=cwd, timeout=TIMEOUT)
             except subprocess.TimeoutExpired:
-                return "FAIL", f"{' '.join(argv)} timed out"
+                return "FAIL", TimedOut(f"{' '.join(argv)} timed out after {TIMEOUT}s")
         # A CHECK MAY NOT LITTER (3.4.0): ocamlopt wrote .cmi/.cmx/.o beside the source it was only checking.
         litter = sorted(_listing(path.resolve().parent) - before)
     if litter and not home:
@@ -252,7 +261,7 @@ def test_file(path: Path) -> tuple[str, str] | None:
     try:
         done = run_process([tool, *argv[1:], *no_cache, str(path)], timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
-        return "FAIL", f"{argv[0]} {path} timed out"
+        return "FAIL", TimedOut(f"{argv[0]} {path} timed out after {TIMEOUT}s")
     tail = (done.stdout + done.stderr).strip().splitlines()
     if done.returncode == 0:
         return "PASS", f"{argv[0]} {path}"
@@ -310,6 +319,13 @@ def check(paths: list[Path], strict: bool = False) -> int:
     workers = int(os.environ.get("HEADRON_ENFORCE_WORKERS") or min(8, os.cpu_count() or 2))
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         verdicts = list(pool.map(_verdict, paths))
+    # A TIMEOUT IN A FULL POOL MAY MEASURE THE POOL. It decided nothing about the file, so the file runs once more
+    # with the pool drained, under the same limit. A second timeout refuses, and a decided failure never reruns.
+    # More than RERUNS of them refuse as they stand: reruns must not outlast the time verify gives this gate.
+    late = [i for i, (_, detail) in enumerate(verdicts) if isinstance(detail, TimedOut)]
+    for i in late if len(late) <= RERUNS else ():
+        print(f"RETRY {paths[i]}  {verdicts[i][1]}; running it once more alone")
+        verdicts[i] = _verdict(paths[i])
     for path, (state, detail) in zip(paths, verdicts, strict=True):
         counts[state] += 1
         absent += (

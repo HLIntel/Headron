@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -87,6 +89,7 @@ def shard_case(module: ModuleType) -> None:
         raise SystemExit(f"FAIL every failing shard was not run and named: {failed!r}")
     _isolated_shards(verify)
     _ledgers_home()
+    _worktrees_take_turns()
     _dead_owner_swept()
     if verify.gate_key({"id": "t", "argv": pick}) == verify.gate_key({"id": "t", "argv": pick, "shards": {"S": ["a"]}}):
         raise SystemExit("FAIL a sharded gate shared its reuse key with the whole run")
@@ -206,6 +209,30 @@ def _ledgers_home() -> None:
     lost = sorted({"case-0", "case-1", *(f"race-{k}" for k in range(200))} - set(rows))
     if lost:
         raise SystemExit(f"FAIL shards at once lost {len(lost)} edge row(s): {lost[:5]}")
+
+
+def _worktrees_take_turns() -> None:
+    """A shard died at setup when git raced itself: worktree commands never overlap, and a refusal says why."""
+    meet, met = threading.Barrier(2), []
+
+    def held(argv: list[str], **_: object) -> subprocess.CompletedProcess:
+        with contextlib.suppress(threading.BrokenBarrierError):
+            meet.wait(0.5)  # passes only while a second command is inside too
+            met.append(argv)
+        return subprocess.CompletedProcess(argv, 0, b"", b"")
+
+    until = time.monotonic() + 60
+    with patch.object(shardtree.subprocess, "run", side_effect=held), ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda _: shardtree._git(Path.cwd(), until, "worktree", "add"), range(2)))
+    if met:
+        raise SystemExit("FAIL two worktree commands ran at once: git loses one of them now and then")
+    try:
+        shardtree._git(Path.cwd(), until, "worktree", "remove", "no-such-tree-here")
+    except OSError as exc:
+        if "no-such-tree-here" not in str(exc):
+            raise SystemExit(f"FAIL a git refusal lost git's own words: {exc}") from exc
+    else:
+        raise SystemExit("FAIL a refused git command read as done")
 
 
 def _dead_owner_swept() -> None:

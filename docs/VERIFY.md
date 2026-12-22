@@ -158,8 +158,12 @@ Plain verification accepts intact failure reports. For signer authentication add
 Check the expected input, policy and required gates against the [contract](SPEC.md).
 A signature identifies the signer. Execution still requires an independently trusted runner or replay.
 
-Set `HEADRON_TASK_ID` to a fresh random identifier per task. Keep it across retries and landing.
-The local ledger hashes it for correlation. Avoid names and prompts because guesses can be hashed too.
+Local ledger events recorded on a topic branch are linked to a task. By default the task is that branch,
+hashed with a random salt kept on this machine, and the landing replay of the branch shares it. Events
+recorded on a default branch, on a detached checkout or outside a repository get no task.
+To track something finer, set `HEADRON_TASK_ID` to a fresh random identifier and keep it across retries
+and landing. The ledger hashes it too, without the salt, so avoid names and prompts that can be guessed.
+`events_by_task_source` counts `lane` and `declared` events separately.
 Use `--receipt` during verification to link the verification event to the portable record.
 
 Read `python scripts/agents.py --field` as [aggregate observations](../scripts/fieldstats.py).

@@ -21,7 +21,8 @@ config shape nothing else does.
 shape, and `manifests` says which file takes which. `python scripts/atlas.py index --write` writes
 them; `check` fails on a hand edit.
 
-Generated today: `mcp.json`, `gemini-extension.json`.
+Generated today: `mcp.json`, `gemini-extension.json`, `plugin.json`, `.cursor-plugin/plugin.json`,
+`server.json`. `headron init` reads the entries it writes from the same section, under `init`.
 
 To add a manifest of a known shape, add a row under `manifests`, the path to `generated_files`, and
 a `merge=headron-generated` line in `.gitattributes`. A new shape adds one function in `hostgen.py`.
@@ -55,11 +56,8 @@ repository already ships. That is the first thing to test per host.
 ## Open items
 
 1. Install and run each host once; replace "third party" with a tested version and date.
-2. The local server command is written four ways: `uvx headron-software` (manifests),
-   `uvx --from headron-software headron-mcp` (Cursor entry), `headron-mcp` (installed CLI entries),
-   and `python3 scripts/headron_mcp.py` (plugin checkout). Each has a reason; move them under
-   `mcp_servers` so `headron init` renders from the same declaration.
-3. `server.json` repeats the hosted URL and is not yet rendered from the declaration.
+2. Generate the files for the remaining hosts in the table: VS Code, Antigravity, OpenCode, Hermes and Grok Build.
+3. The plugin's own checkout launch and both `marketplace.json` files are still written by hand.
 4. Personal Agent Protocol ("Poppy") is a draft where a web app publishes
    `/.well-known/poppy.json` and agents call its MCP tools after OAuth
    ([overview](https://workos.com/blog/what-is-poppy-personal-agent-protocol)). It would belong to

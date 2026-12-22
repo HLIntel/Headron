@@ -53,17 +53,11 @@ AGENTS_BLOCK = """## Checking a change with Headron
 - NOT RUN means a check could not run here. It is never a pass: say so, do not claim done."""
 CLAUDE_BLOCK = "@AGENTS.md"
 CODEX_TABLE = "[mcp_servers.headron]"
-CODEX_BLOCK = f'# written by `headron init`\n{CODEX_TABLE}\ncommand = "headron-mcp"\n'
-CLAUDE_MCP = {"command": "headron-mcp", "args": []}  # Claude Code starts a project's servers in the project
-# PORTABLE CURSOR ENTRY (3.63.0). Cursor reads only .cursor/mcp.json, never a root .mcp.json, so before this
-# entry Cursor got no Headron at all. Cursor's launch directory is undocumented: HEADRON_CLIENT_DIR, from
-# Cursor's own ${workspaceFolder}, makes relative paths resolve in the project on every machine. HEADRON_ROOT is
-# left unset: it names an atlas, which a consumer project is not. uvx needs only uv, not a prior tool install.
-CURSOR_MCP = {
-    "command": "uvx",
-    "args": ["--from", "headron-software", "headron-mcp"],
-    "env": {"HEADRON_CLIENT_DIR": "${workspaceFolder}"},
-}
+# Each launch command is declared in atlas.yaml/mcp_servers/init, beside the manifests rendered from it.
+_LAUNCH = atlas()["mcp_servers"]["init"]
+CODEX_BLOCK = f'# written by `headron init`\n{CODEX_TABLE}\ncommand = "{_LAUNCH["codex"]["command"]}"\n'
+CLAUDE_MCP = dict(_LAUNCH["claude"])  # Claude Code starts a project's servers in the project
+CURSOR_MCP = dict(_LAUNCH["cursor"])
 SKIP_DIRS = ("node_modules/", "vendor/", "dist/", "build/", "third_party/")
 
 

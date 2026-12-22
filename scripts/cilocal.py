@@ -35,6 +35,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import ModuleType
 
+import agents
 import cipipeline
 import gaterunner
 import micrograph
@@ -294,8 +295,6 @@ def gate_name(refused: str) -> str:
 
 def record_landing(code: int, attempts: int) -> int:
     """Record every completed landing operation, including refused and exhausted attempts."""
-    import agents  # noqa: PLC0415
-
     body: dict[str, object] = {"armed": code == 0, "result_code": code, "attempts": attempts}
     if code == 65:  # the cause of a refusal that needs a hand, so the split by cause is measurable
         body.update(refusal or {"reason": LAND_UNATTRIBUTED})
@@ -350,11 +349,12 @@ def replay_local_ci(tree: Path, sha: str) -> bool:
     """True only when the complete contract passed on one commit, in a clean worktree of it. Posts nothing."""
     import tempfile
 
+    lane = agents.lane_task(tree)  # the clean worktree is detached, so its events could not name this lane
     with tempfile.TemporaryDirectory() as parent:
         clean = Path(parent) / "ci"
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(clean), sha], cwd=tree, check=True, timeout=600)
         try:
-            env = {**os.environ, "CI_LOCAL_JOBS": ""}
+            env = {**os.environ, "CI_LOCAL_JOBS": "", **({"HEADRON_LANE_TASK": lane} if lane else {})}
             REPLAY.clear()
             try:
                 result = subprocess.run(
