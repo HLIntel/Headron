@@ -735,7 +735,11 @@ def resolved_once(root: Path) -> Path:
 
 
 def rel(path: Path, root: Path = ROOT) -> str:
-    return path.resolve().relative_to(resolved_once(root)).as_posix()
+    # String slice, not Path.relative_to: thousands of calls per check, and every planted case runs a check.
+    real, base = os.path.realpath(path), str(resolved_once(root))
+    if os.sep == "/" and real.startswith(base + os.sep):
+        return real[len(base) + 1:]
+    return Path(real).relative_to(base).as_posix()
 
 
 def within_root(path: Path, root: Path = ROOT) -> bool:

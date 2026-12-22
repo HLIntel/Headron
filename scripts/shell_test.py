@@ -147,10 +147,11 @@ def shell_verdict_cases(module: ModuleType) -> None:
     print("  ok    shell_verdict refuses the silent shell shapes and allows correct commands")
 
 
-def _plugin_problems() -> list[str]:
+def _plugin_problems(section: str | None = None) -> list[str]:
     """Run every hook .claude-plugin/plugin.json declares, as Claude Code would, and list what it answers wrong.
 
     The manifest is read, not restated: a hook command that drifts from the CLI fails here, not in a session.
+    `section` (bash, guard, post) runs one hook family's probes, for a planted drift only it can see.
     """
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     env = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT)}
@@ -188,7 +189,11 @@ def _plugin_problems() -> list[str]:
         *[("PreToolUse", "Edit", {"file_path": f}) for f in (port_py, "/nonexistent/atlas.yaml")],
         *[("PostToolUse", "Edit", {"file_path": f}) for f in (str(ROOT / "LICENSE"), "/nonexistent/x")],
     ]
-    keys = [k for k in dict.fromkeys(key(*c) for c in planned) if len(rows(k[0], k[1])) == 1]
+    def family(event: str, matcher: str) -> str:
+        return "bash" if matcher == "Bash" else "post" if event == "PostToolUse" else "guard"
+
+    keys = [k for k in dict.fromkeys(key(*c) for c in planned if section in (None, family(*c[:2])))
+            if len(rows(k[0], k[1])) == 1]
     with ThreadPoolExecutor(int(os.environ.get("HEADRON_SLOT_WORKERS") or 2)) as pool:
         answered = dict(zip(keys, pool.map(call, keys), strict=True))
 
@@ -202,41 +207,45 @@ def _plugin_problems() -> list[str]:
             problems.append(f"{event} {matcher} exited {done.returncode}: {done.stderr.strip()[-200:]}")
         return done.returncode, done.stdout.strip()
 
-    answer = hook("PreToolUse", "Bash", {"command": "pytest | tail -3; echo $?"})[1]
-    decided = (json.loads(answer) if answer.startswith("{") else {}).get("hookSpecificOutput", {})
-    if decided.get("permissionDecision") != "deny" or "headron shell" not in decided.get(
-        "permissionDecisionReason", ""
-    ):
-        problems.append(f"a refused shell string was not denied: {answer!r}")
-    for name, tool_input in (("an allowed command", {"command": "ls -la"}), ("an unreadable record", "not json")):
-        if hook("PreToolUse", "Bash", tool_input)[1]:
-            problems.append(f"{name} drew an answer; it must pass silently")
-    for matcher in ("Edit", "Write"):
-        answer = hook("PostToolUse", matcher, {"file_path": str(ROOT / "scripts" / "port.py")})[1]
-        if "headron gate" not in answer:
-            problems.append(f"PostToolUse {matcher} on a routed file returned no plug: {answer!r}")
-    for matcher in ("Edit", "Write", "MultiEdit"):
-        for target in ("atlas.yaml", "AGENTS.md"):
-            answer = hook("PreToolUse", matcher, {"file_path": str(ROOT / target)})[1]
-            decided = (json.loads(answer) if answer.startswith("{") else {}).get("hookSpecificOutput", {})
-            if decided.get("permissionDecision") != "ask" or "headron edit" not in decided.get(
-                "permissionDecisionReason", ""
-            ):
-                problems.append(f"a direct {matcher} of {target} was not put to the person as 'ask': {answer!r}")
-    for name, tool_input in (
-        ("a hand edit of a source file", {"file_path": str(ROOT / "scripts" / "port.py")}),
-        ("an edit in another repository", {"file_path": "/nonexistent/atlas.yaml"}),
-    ):
-        if hook("PreToolUse", "Edit", tool_input)[1]:
-            problems.append(f"{name} drew an answer from the edit guard; it must pass silently")
-    if hook("PreToolUse", "Bash", {"command": "python scripts/safeedit.py quote 'a: b'"})[1]:
-        problems.append("the safeedit route drew an answer; it is the declared way to change atlas.yaml")
-    for name, path in (
-        ("an unrouted file", str(ROOT / "LICENSE")),
-        ("a file outside any repository", "/nonexistent/x"),
-    ):
-        if hook("PostToolUse", "Edit", {"file_path": path})[1]:
-            problems.append(f"{name} drew a plug; it must pass silently")
+    if section in (None, "bash"):
+        answer = hook("PreToolUse", "Bash", {"command": "pytest | tail -3; echo $?"})[1]
+        decided = (json.loads(answer) if answer.startswith("{") else {}).get("hookSpecificOutput", {})
+        if decided.get("permissionDecision") != "deny" or "headron shell" not in decided.get(
+            "permissionDecisionReason", ""
+        ):
+            problems.append(f"a refused shell string was not denied: {answer!r}")
+        for name, tool_input in (("an allowed command", {"command": "ls -la"}), ("an unreadable record", "not json")):
+            if hook("PreToolUse", "Bash", tool_input)[1]:
+                problems.append(f"{name} drew an answer; it must pass silently")
+    if section in (None, "post"):
+        for matcher in ("Edit", "Write"):
+            answer = hook("PostToolUse", matcher, {"file_path": str(ROOT / "scripts" / "port.py")})[1]
+            if "headron gate" not in answer:
+                problems.append(f"PostToolUse {matcher} on a routed file returned no plug: {answer!r}")
+    if section in (None, "guard"):
+        for matcher in ("Edit", "Write", "MultiEdit"):
+            for target in ("atlas.yaml", "AGENTS.md"):
+                answer = hook("PreToolUse", matcher, {"file_path": str(ROOT / target)})[1]
+                decided = (json.loads(answer) if answer.startswith("{") else {}).get("hookSpecificOutput", {})
+                if decided.get("permissionDecision") != "ask" or "headron edit" not in decided.get(
+                    "permissionDecisionReason", ""
+                ):
+                    problems.append(f"a direct {matcher} of {target} was not put to the person as 'ask': {answer!r}")
+        for name, tool_input in (
+            ("a hand edit of a source file", {"file_path": str(ROOT / "scripts" / "port.py")}),
+            ("an edit in another repository", {"file_path": "/nonexistent/atlas.yaml"}),
+        ):
+            if hook("PreToolUse", "Edit", tool_input)[1]:
+                problems.append(f"{name} drew an answer from the edit guard; it must pass silently")
+        if hook("PreToolUse", "Bash", {"command": "python scripts/safeedit.py quote 'a: b'"})[1]:
+            problems.append("the safeedit route drew an answer; it is the declared way to change atlas.yaml")
+    if section in (None, "post"):
+        for name, path in (
+            ("an unrouted file", str(ROOT / "LICENSE")),
+            ("a file outside any repository", "/nonexistent/x"),
+        ):
+            if hook("PostToolUse", "Edit", {"file_path": path})[1]:
+                problems.append(f"{name} drew a plug; it must pass silently")
     server = manifest["mcpServers"]["headron"]
     script = Path(server["args"][0].replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT)))
     if script != ROOT / "scripts" / "headron_mcp.py" or not script.is_file():
@@ -303,28 +312,28 @@ def plugin_cases() -> None:
         )
     )
     mutants = (
-        ("scripts/knowledgecli.py", 'permissionDecision="deny"', 'permissionDecision="ask"', "not denied", False),
-        ("scripts/knowledgecli.py", 'if rec["route"] is not None:', "if True:", "unrouted", False),
-        ("scripts/knowledgecli.py", "        os.chdir(source.resolve().parent)\n", "", "routed file", False),
-        (".claude-plugin/plugin.json", "shell --hook", "shell", "PreToolUse Bash exited 3", False),
-        ("scripts/port.py", 'if rel == "atlas.yaml":', "if False:", "atlas.yaml was not", False),
-        (".claude-plugin/plugin.json", "port --guard", "port", "PreToolUse Edit exited", False),
-        ("skills/land/SKILL.md", 'branchstate.py" --land', 'branchstate.py" --lnd', "does not answer", True),
-        ("scripts/branchstate.py", '"--rekick" in argv', '"--rekik" in argv', "does not answer", True),
+        ("scripts/knowledgecli.py", 'permissionDecision="deny"', 'permissionDecision="ask"', "not denied", "bash"),
+        ("scripts/knowledgecli.py", 'if rec["route"] is not None:', "if True:", "unrouted", "post"),
+        ("scripts/knowledgecli.py", "        os.chdir(source.resolve().parent)\n", "", "routed file", "post"),
+        (".claude-plugin/plugin.json", "shell --hook", "shell", "PreToolUse Bash exited 3", "bash"),
+        ("scripts/port.py", 'if rel == "atlas.yaml":', "if False:", "atlas.yaml was not", "guard"),
+        (".claude-plugin/plugin.json", "port --guard", "port", "PreToolUse Edit exited", "guard"),
+        ("skills/land/SKILL.md", 'branchstate.py" --land', 'branchstate.py" --lnd', "does not answer", "skill"),
+        ("scripts/branchstate.py", '"--rekick" in argv', '"--rekik" in argv', "does not answer", "skill"),
         # SIGHTED (review): the flag survived in a comment and a substring probe still called it answered.
         (
             "scripts/branchstate.py",
             '"--rekick" in argv:',
             '"--rekik" in argv:  # was "--rekick"',
             "does not answer",
-            True,
+            "skill",
         ),
     )
     if not _loader_collisions({"commands": {}}):
         raise SystemExit("FAIL a directory_scopes entry for commands/ was not refused")
-    for path, old, new, needle, skill_only in mutants:
+    for path, old, new, needle, family in mutants:
         with mutated(path, lambda s, old=old, new=new: s.replace(old, new, 1)):
-            planted = _skill_problems() if skill_only else _plugin_problems()
+            planted = _skill_problems() if family == "skill" else _plugin_problems(family)
         if not any(needle in p for p in planted):
             raise SystemExit(f"FAIL the plugin probe did not notice {old!r} -> {new!r} in {path}: {planted}")
     with mutated(
