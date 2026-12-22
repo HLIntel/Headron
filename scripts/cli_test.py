@@ -25,6 +25,7 @@ def run(module: ModuleType) -> None:
     global ROOT, CASES, case, mutated, atlas
     ROOT, CASES, case, mutated, atlas = module.ROOT, module.CASES, module.case, module.mutated, module.atlas
     install_cases()
+    front_package_case()
     entry_refusal_cases()
     cli_and_mcp_cases()
     compact_context_cases()
@@ -237,6 +238,40 @@ def install_cases() -> None:
         )
     )
     print(f"  ok    simulated install: {len(shipped)} shipped module(s) run {len(runs)} commands, check included")
+
+
+def front_package_case() -> None:
+    """`headron` on the index holds no code, follows the root's version and commands, and is uploaded second."""
+    import tomllib
+
+    import frontpackage
+    import yaml
+
+    root = Path(tempfile.mkdtemp())
+    source = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    (root / "VERSION").write_text("9.8.7\n", encoding="utf-8")
+    (root / "pyproject.toml").write_text(source.replace('"atlas_cli:mcp_main"', '"moved:mcp"'), encoding="utf-8")
+    made = tomllib.loads(frontpackage.front(root))
+    (root / "pyproject.toml").write_text(source.replace("headron-mcp =", "renamed-mcp ="), encoding="utf-8")
+    try:
+        frontpackage.front(root)
+        missing = "accepted"
+    except KeyError as exc:
+        missing = str(exc)
+    shutil.rmtree(root)
+    got = (made["project"]["version"], made["project"]["dependencies"], made["project"]["scripts"], missing)
+    commands = {"headron": "atlas_cli:main", "headron-mcp": "moved:mcp"}
+    assert got == ("9.8.7", ["headron-software==9.8.7"], commands, "'headron-mcp'"), f"front package drifted: {got}"
+    assert made["tool"]["setuptools"] == {"packages": []}, "the front package ships code of its own"
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+    assert "package" in jobs["front-package"]["needs"], "headron would be uploaded before the version it requires"
+    CASES.append(
+        (
+            "the front package holds no code, follows the root's version and commands, and is uploaded second",
+            "a short name that installs another version, no command, or a release the index does not have yet",
+        )
+    )
+    print("  ok    front package: headron requires headron-software at one version and names 2 commands")
 
 
 def _refusal(call: Callable[[], object]) -> str:
