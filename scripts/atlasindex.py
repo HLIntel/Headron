@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import re
+import shutil
 import sys
 import threading
 from collections import Counter
@@ -35,6 +36,7 @@ from atlascore import ROOT, atlas, parsed_python, resolved_once, route_for, text
 from dirscope import tier_of
 
 STORE = ".agent/index"
+RELEASE_MARKER = ".headron-release.sha256"  # atlas_cli.MARKER; fetch_test fails if the two part
 # The suffixes with a declared chunk boundary. build() indexes exactly these and verify() expects exactly
 # these, so the store and its freshness check can never disagree about what belongs in it.
 INDEXED_SUFFIXES = frozenset({".py", ".md", ".yaml", ".yml", ".json", ".txt", ".toml", ".sh"})
@@ -138,6 +140,15 @@ def structural_fingerprint(tree: ast.AST) -> list[str]:
     return tokens
 
 
+def store_dir() -> Path:
+    """Where the index lives: in a checkout, or beside a downloaded release, whose own files are checksummed.
+
+    Written inside the release, it read as a file added after download and refused every later command (3.69.0)."""
+    if (ROOT / RELEASE_MARKER).is_file():
+        return ROOT.with_name(f"{ROOT.name}.index")
+    return ROOT / STORE
+
+
 def build() -> dict:
     """Chunk every tracked text file on a declared boundary and write one sidecar per chunk."""
     global _RECORDS_CACHE, _IDF_CACHE, _VECTORS_CACHE
@@ -188,8 +199,12 @@ def build() -> dict:
                 }
             )
     missing = [f for f in fields if records and f not in records[0]]
-    store = ROOT / STORE
+    store = store_dir()
     store.mkdir(parents=True, exist_ok=True)
+    if store.parent == ROOT.parent:  # beside a release: drop the indexes of releases already pruned
+        for old in store.parent.glob("atlas-*.index"):
+            if not old.with_suffix("").exists():
+                shutil.rmtree(old, ignore_errors=True)
     with _CACHE_LOCK:
         # ATOMIC REPLACE. A stale warm store now rebuilds on read, so concurrent CLI and MCP processes
         # can build at once; _CACHE_LOCK is per process, and an in-place write let a reader in another
@@ -218,7 +233,7 @@ def _indexable() -> list[Path]:
 
 
 def load() -> list[dict]:
-    path = ROOT / STORE / "chunks.jsonl"
+    path = store_dir() / "chunks.jsonl"
     if not path.exists():
         return []
     return [json.loads(line) for line in text_of(path).splitlines() if line.strip()]
@@ -266,7 +281,7 @@ def _get_cached_records() -> tuple[list[dict], dict[str, float], list[tuple[Coun
             _RECORDS_CACHE = _IDF_CACHE = _VECTORS_CACHE = None
         if _RECORDS_CACHE is None or _IDF_CACHE is None or _VECTORS_CACHE is None:
             records = load()
-            missing = not records and not (ROOT / STORE / "chunks.jsonl").exists()
+            missing = not records and not (store_dir() / "chunks.jsonl").exists()
             # A missing store is a fresh checkout, not a repo with no matches: build it rather than
             # answer every query with silence. An empty store that exists is left to verify() to name.
             # A STALE store rebuilds too: measured at 3.63.0, a long-lived checkout at a fresh clone's

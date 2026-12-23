@@ -327,8 +327,25 @@ def _lock_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes],
         (tree / "atlas.yaml").rename(tree.parent / "elsewhere.yaml")
         (tree / "atlas.yaml").symlink_to(tree.parent / "elsewhere.yaml")
 
+    def search(tree: Path) -> None:
+        """The index build `headron find` runs, against the fetched tree."""
+        import atlasindex
+
+        held = {"_RECORDS_CACHE": None, "_IDF_CACHE": None, "_VECTORS_CACHE": None, "ROOT": tree}
+        with (
+            mock.patch.multiple(atlasindex, **held),
+            mock.patch.object(atlasindex, "tracked", lambda: [tree / "atlas.yaml"]),
+        ):
+            (tree.parent / "atlas-0.0.1.index").mkdir()  # its release was pruned
+            atlasindex.build()
+            if not atlasindex.load() or not tree.with_name(f"{tree.name}.index").is_dir():
+                problems.append("a search in a fetched release kept no index beside it")
+            if (tree.parent / "atlas-0.0.1.index").exists():
+                problems.append("a search kept the index of a release that was pruned")
+
     problems = []
     cases = {
+        "a searched tree": (search, "served"),
         "an untouched tree": (lambda tree: None, "served"),
         "an edited file": (edit, "atlas.yaml changed after download"),
         "an added file": (lambda t: (t / "planted.py").write_text("x\n"), "planted.py changed after download"),
