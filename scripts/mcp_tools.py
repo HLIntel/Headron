@@ -151,6 +151,7 @@ TOOL = "headron"
 # `verify` runs declared gates (and may write evidence / field events); keep it on the explicit CLI.
 UNOFFERED = {
     "slot": "it runs the rest of its argv as a command",
+    "run": "it runs the rest of its argv as a command",
     "verify": "it runs declared gates; use the CLI, not read-only MCP",
     "init": "it writes agent wiring files and runs declared checks; use the CLI",
 }

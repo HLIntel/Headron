@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
-ROOT = CASES = mutated = cast(Any, None)  # bound by run() from the running atlas_test module
+ROOT = cast(Any, None)  # bound by run() from the running atlas_test module
 ASCII = {"LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONIOENCODING": "ascii"}
 
 
@@ -237,15 +237,20 @@ PLANTS = (
 )
 
 
-def run(module: ModuleType) -> None:
-    global ROOT, CASES, mutated
-    ROOT, CASES, mutated = module.ROOT, module.CASES, module.mutated
-    for problems_of, name, refuses, plants in PLANTS:
+def prove(cases: tuple, module: ModuleType) -> None:
+    """Each case holds on this tree, and fails under every defect planted for it."""
+    for problems_of, name, refuses, plants in cases:
         if problems := problems_of():
             raise SystemExit(f"FAIL {name}:\n  " + "\n  ".join(problems))
-        CASES.append((name, refuses))
+        module.CASES.append((name, refuses))
         for path, old, new_ in plants:
-            with mutated(path, lambda s, o=old, n=new_: s.replace(o, n, 1)):
+            with module.mutated(path, lambda s, o=old, n=new_: s.replace(o, n, 1)):
                 if not problems_of():
                     raise SystemExit(f"FAIL {name}: missed a planted defect: {old!r} -> {new_!r}")
         print(f"  ok    {name}; {len(plants)} planted defects caught")
+
+
+def run(module: ModuleType) -> None:
+    global ROOT
+    ROOT = module.ROOT
+    prove(PLANTS, module)

@@ -3,13 +3,13 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-185 modules and 580 imports between them, read from the source; 108 test modules are left out of the rows. `atlascore` is left out of the imports column, because 125 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 85 rows are the modules at least 2 others use; the other 100, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+186 modules and 584 imports between them, read from the source; 109 test modules are left out of the rows. `atlascore` is left out of the imports column, because 126 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 85 rows are the modules at least 2 others use; the other 101, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
-| [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 125 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +19 |
+| [atlascore](../scripts/atlascore.py) | Atlas primitives: the declared rosters, the… | 126 |  | [agent_test](../scripts/agent_test.py), [agentbench_test](../scripts/agentbench_test.py) +19 |
 | [agentpolicy](../scripts/agentpolicy.py) | The agent execution policy: six verdicts,… | 33 | agenteffects, agentvocab, dirscope, headronlang, packmanifest, processpolicy, shellsplit | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +11 |
-| [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 20 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [fetch_test](../scripts/fetch_test.py) +1 |
+| [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 21 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [fetch_test](../scripts/fetch_test.py) +1 |
 | [dirscope](../scripts/dirscope.py) | Directory scopes: what a PLACE in this… | 16 | knowledge | [atlas_rules_test](../scripts/atlas_rules_test.py), [cli_test](../scripts/cli_test.py) +1 |
 | [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 |  | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [receipt](../scripts/receipt.py) | Headron receipt v2: one verify run as a… | 14 | receiptsign, safeedit | [computation_receipt_test](../scripts/computation_receipt_test.py), [compute_compose_test](../scripts/compute_compose_test.py) +9 |
@@ -18,10 +18,10 @@
 | [commands](../scripts/commands.py) | What Headron answers, in one place: the… | 10 | presentation | [cli_test](../scripts/cli_test.py), [clihelp_test](../scripts/clihelp_test.py) +2 |
 | [contextcost](../scripts/contextcost.py) | What this repository HANDS OVER before it is… | 9 | importgraph, intake | [deps_test](../scripts/deps_test.py) |
 | [headronlang](../scripts/headronlang.py) | The surface notation: a `.headron` program… | 8 | agenteffects, agentpolicy, dirscope, knowledge | [agent_test](../scripts/agent_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
-| [packmanifest](../scripts/packmanifest.py) | The language tool manifest contract — ONE… | 8 | agentpolicy | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +2 |
+| [packmanifest](../scripts/packmanifest.py) | The language tool manifest contract — ONE… | 8 | agentpolicy | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +3 |
 | [safeedit](../scripts/safeedit.py) | Edits that cannot fail silently: an anchor… | 8 |  | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +3 |
+| [verifyinputs](../scripts/verifyinputs.py) | Content identities for verification evidence | 8 | atomicfile | [verifyrun_test](../scripts/verifyrun_test.py) |
 | [importgraph](../scripts/importgraph.py) | One reading of what a Python module imports,… | 7 |  | [importgraph_test](../scripts/importgraph_test.py) |
-| [verifyinputs](../scripts/verifyinputs.py) | Content identities for verification evidence | 7 | atomicfile | [verifyrun_test](../scripts/verifyrun_test.py) |
 | [capability_catalog](../scripts/capability_catalog.py) | Headron permanent numerical capability… | 6 |  | [help_cap_auth_test](../scripts/help_cap_auth_test.py), [help_intent_test](../scripts/help_intent_test.py) +2 |
 | [runtime](../scripts/runtime.py) | Which agent runtime produced a change —… | 6 |  | [runtime_test](../scripts/runtime_test.py) |
 | [abtest](../scripts/abtest.py) | Does the atlas actually help a model? Three… | 5 | agentbench, agentpolicy, contextcost, providers, resilience, testgroups | [agent_test](../scripts/agent_test.py), [bounds_test](../scripts/bounds_test.py) +1 |
@@ -56,12 +56,13 @@
 | [crosscache](../scripts/crosscache.py) | Cross-session execution cache and task DAG… | 3 | agentpolicy, atomicfile, localtools, safeedit | [crosscache_test](../scripts/crosscache_test.py) |
 | [gitobject](../scripts/gitobject.py) | Git's object identity, computed in this… | 3 |  | [gitobject_test](../scripts/gitobject_test.py) |
 | [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 3 | agents, atlas, commands, gaterunner, mcp_apps, mcp_bridge, mcp_resources, mcp_tools, mind_verifier, resilience | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +8 |
-| [mcp_tools](../scripts/mcp_tools.py) | The typed MCP tool tables: per-file… | 3 |  | [polyglot_test](../scripts/polyglot_test.py) |
+| [mcp_tools](../scripts/mcp_tools.py) | The typed MCP tool tables: per-file… | 3 |  | [observedrun_test](../scripts/observedrun_test.py), [polyglot_test](../scripts/polyglot_test.py) |
 | [mind](../scripts/mind.py) | Headron Mind API — unified orchestration… | 3 | adaptive, agentpolicy, atlasindex, decide, dirscope, graph, knowledge, microprogram, mind_diagnostics, receipt, reflex, safeedit, slot, sweep, verifyinputs | [mcp_test](../scripts/mcp_test.py), [microprogram_test](../scripts/microprogram_test.py) +1 |
 | [polyglot_plan](../scripts/polyglot_plan.py) | Headron polyglot capability negotiation and… | 3 | agentpolicy, capability_catalog, gateplace, polyglot_boundary | [polyglot_plan_test](../scripts/polyglot_plan_test.py) |
 | [providers](../scripts/providers.py) | Where a measurement may send a prompt:… | 3 | atomicfile, resilience | [agent_test](../scripts/agent_test.py), [multimodel_bench_test](../scripts/multimodel_bench_test.py) |
 | [reflex](../scripts/reflex.py) | Command classification primitives —… | 3 | callshape, decide, dirscope, importgraph | [reflex_test](../scripts/reflex_test.py) |
 | [roster](../scripts/roster.py) | instrument_roster: which scripts are… | 3 | cidrift, cipipeline, dirscope, importgraph | [atlas_rules_test](../scripts/atlas_rules_test.py) |
+| [slot](../scripts/slot.py) | A few heavy suites per MACHINE, across every… | 3 | resilience | [microboundary_test](../scripts/microboundary_test.py), [slot_test](../scripts/slot_test.py) |
 | [sweep](../scripts/sweep.py) | Fast semantic sweep: repo-wide… | 3 | dirscope, graph | [sweep_test](../scripts/sweep_test.py) |
 | [testgroups](../scripts/testgroups.py) | Run independent planted groups without… | 3 | cievents, impact | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +13 |
 | [adaptive](../scripts/adaptive.py) | Deterministic second-stage process selection… | 2 | mind, mind_diagnostics | [adaptive_scheduling_test](../scripts/adaptive_scheduling_test.py) |
@@ -88,7 +89,6 @@
 | [mind_diagnostics](../scripts/mind_diagnostics.py) | Headron Mind API Diagnostics & Recovery —… | 2 | adaptive, knowledge, mind |  |
 | [polyglot](../scripts/polyglot.py) | Headron polyglot capability resolver facade… | 2 | capability_catalog, polyglot_boundary, polyglot_plan | [polyglot_test](../scripts/polyglot_test.py) |
 | [ronbundle](../scripts/ronbundle.py) | A `.ron` bundle: one task's contract,… | 2 | atomicfile, obligations, receipt, receiptsign | [goverify_conformance_test](../scripts/goverify_conformance_test.py), [microprogram_test](../scripts/microprogram_test.py) +2 |
-| [slot](../scripts/slot.py) | A few heavy suites per MACHINE, across every… | 2 | resilience | [microboundary_test](../scripts/microboundary_test.py), [slot_test](../scripts/slot_test.py) |
 | [textguard](../scripts/textguard.py) | Characters in tracked text that a reader… | 2 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [treeformat](../scripts/treeformat.py) | Working-tree formatting and blame-history… | 2 | gitobject | [cli_test](../scripts/cli_test.py) |
 | [upstream](../scripts/upstream.py) | THE UPSTREAM COUNT (3.53.0): commits on the… | 2 |  | [githubapp_test](../scripts/githubapp_test.py), [upstream_test](../scripts/upstream_test.py) |

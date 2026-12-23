@@ -336,6 +336,7 @@ COMMANDS = {
     "model": lambda a: __import__("model").main([*(["--to", a.to] if a.to else []), *(["--json"] if a.json else [])]),
     "links": lambda a: __import__("links").main(["--json"] if a.json else []),
     "resume": lambda a: resume(a.json, a.line),
+    "run": lambda a: __import__("observedrun").cli(a.cmd, a.json),
     "completion": lambda a: __import__("terminal").completion(a.shell),
     "shell": lambda a: shell_hook(read_stdin()) if a.hook else shell_check(" ".join(a.cmd), a.json),
     "brainstorm": lambda a: __import__("brainstorm").main(

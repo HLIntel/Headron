@@ -497,6 +497,8 @@ instrument_roster:
     clihelp_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     mcp_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
     cliscope_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
+    observedrun.py: 'runs a command in the caller''s terminal and records what changed; reached through `headron run`, proven by observedrun_test.py'
+    observedrun_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
     terminal.py: 'shell completion generated from the command table; reached through `headron completion`, proven by terminal_test.py'
     terminal_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
     mcp_apps.py: 'connected Harness apps as MCP tools: a paired device''s app-shaped remote tools appended to tools/list and their calls forwarded, the local list kept on any failure; imported by headron_mcp.py, proven by mcp_apps_test.py'
@@ -1653,7 +1655,7 @@ port:
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
     code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice, bridge]
-    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, completion, pipeline, sweep, task, polyglot, capabilities]
+    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, run, completion, pipeline, sweep, task, polyglot, capabilities]
   hooks:
     shell: 'headron shell --json "<cmd>"'
     edit: 'headron port <file> --line'
