@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
+import tracemalloc
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -139,6 +140,25 @@ def test_no_input_raises() -> None:
             raise AssertionError(f"raised {type(error).__name__} on {files[ronbundle.MANIFEST][:200]!r}") from error
 
 
+def test_a_large_file_is_not_held_in_memory() -> None:
+    """A bundle from elsewhere names its own sizes: verifying one must not take as much memory as it lists."""
+    size = 32 << 20
+    with TemporaryDirectory() as tmp:
+        bundle = unpack(ronvectors.bundle(ronvectors.payload(log=bytes(size))), Path(tmp))
+        tracemalloc.start()
+        try:
+            findings, _ = answer(bundle)
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert not findings, findings
+        assert peak < size // 4, f"verifying a {size} byte evidence file held {peak} bytes"
+        with (bundle / ronvectors.LOG).open("r+b") as stream:
+            stream.seek(-1, 2)
+            stream.write(b"x")
+        assert answer(bundle)[0] == [f"{ronvectors.LOG} does not match its digest; it was edited after packing"]
+
+
 def test_every_rule_and_mutant_is_caught() -> None:
     """A rule no case covers is one a second implementation can omit and still conform."""
     import mutants  # noqa: PLC0415 - kept out of a standalone run, which the mutation runner makes
@@ -165,6 +185,7 @@ def main() -> int:
         test_case_bytes_are_pinned,
         test_only_a_real_directory_is_a_bundle,
         test_no_input_raises,
+        test_a_large_file_is_not_held_in_memory,
     )
 
 

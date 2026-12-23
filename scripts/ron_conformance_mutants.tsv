@@ -61,6 +61,6 @@ loose_files_pass	\n    findings += [f"{rel} is not in {MANIFEST}" for rel in sor
 signatures_folder_free	loose = present - listed - {MANIFEST, SIGNATURE}	loose = {rel for rel in present - listed - {MANIFEST} if not rel.startswith("signatures/")}
 signature_refused	{MANIFEST, SIGNATURE}	{MANIFEST}
 missing_files_pass	\n    findings += [f"{rel} is listed but missing" for rel in sorted(listed - present)]\n	\n
-digests_unchecked	if _sha(data) != manifest["files"][rel]:	if False:
-receipts_unchecked	elif rel.startswith("receipts/"):	elif False:
+digests_unchecked	if found != manifest["files"][rel]:	if False:
+receipts_unchecked	elif is_receipt:	elif False:
 contract_unparsed	findings = problems or _contract_problems(contract, manifest)	findings = [] if problems else _contract_problems(contract, manifest)

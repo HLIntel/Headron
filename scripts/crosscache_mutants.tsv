@@ -4,3 +4,4 @@ hit_any_gate	        and entry.get("gate") == gate\n	        and True\n
 utf8_crashes	    except (OSError, ValueError):\n	    except (OSError, json.JSONDecodeError):\n
 negative_cap	    if max_entries < 0:\n	    if False:\n
 stat_vanish	    except FileNotFoundError:\n        # The file may	    except NotADirectoryError:\n        # The file may
+variables_ignored	:{variables_digest()}"\n	"\n

@@ -3,12 +3,12 @@
 proves: a gate whose contract, inputs, code, command binary and interpreter are unchanged between sessions
   or task checkpoints reuses validated results without re-executing; an invalidated input, a modified
   contract, a moved, swapped or rebuilt command binary (argv[0]) or its shebang interpreter, a changed lockfile,
-  or another interpreter or platform re-runs; a version-manager shim caches nothing; the cross-session cache lives in
+  another interpreter or platform, or a changed environment variable re-runs; a version-manager shim caches nothing; the cross-session cache lives in
   the target repository's untracked git metadata — linked worktree and bare clone included — and never
   enters the repository tree; concurrent writers serialize on a sidecar lock rather than lose entries
 does_not_prove: that an external network resource has not changed when a gate does not declare it;
   that the tool behind a wrapper (`uv run`, `npx`, `python -m`) is unchanged — argv[0] and one shebang level
-  are identified, not what they load; that environment variables are unchanged — they are not in the key;
+  are identified, not what they load; that a gate ignores the few shell variables VOLATILE names;
   that writers on separate machines coordinate — the lock is per host
 closed_by: crosscache_test.py
 """
@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import os
 import platform
 import shlex
 import shutil
@@ -33,6 +34,8 @@ from safeedit import _git_path
 
 SCHEMA = 2
 LOCK_WAIT_SECONDS = 10.0
+# Set by the shell or terminal for each command or window, so a key holding them would never repeat.
+VOLATILE = frozenset({"_", "SHLVL", "PWD", "OLDPWD", "TERM_SESSION_ID", "ITERM_SESSION_ID", "COLUMNS", "LINES"})
 
 
 def _git_dir_for(repo: Path) -> Path:
@@ -69,6 +72,12 @@ def environment_digest() -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def variables_digest() -> str:
+    """Digest of the variables a gate inherits. Only the digest is kept: a value may be a secret."""
+    held = sorted((name, value) for name, value in os.environ.items() if name not in VOLATILE)
+    return hashlib.sha256(json.dumps(held).encode("utf-8")).hexdigest()
+
+
 def toolchain_identity(command: Sequence[str] | None) -> str | None:
     """Digest of the toolchain a gate would run: the resolved program's identity, then the exact argv.
 
@@ -103,7 +112,8 @@ def compute_node_key(
     if toolchain is None:
         return None
     scope = inputs_digest or tree
-    raw = f"{contract_hash}:{gate}:{scope}:{toolchain}:{dependency_digest(repo)}:{environment_digest()}"
+    host = f"{environment_digest()}:{variables_digest()}"
+    raw = f"{contract_hash}:{gate}:{scope}:{toolchain}:{dependency_digest(repo)}:{host}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
