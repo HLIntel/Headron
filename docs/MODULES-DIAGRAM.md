@@ -3,13 +3,13 @@
 [Modules](MODULES.md) · [Leaves](MODULES-LEAVES.md).
 
 <!-- BEGIN generated: module-diagram (python scripts/atlas.py index --write) -->
-`atlascore` is left out of the diagram, because 123 modules use it. An arrow is an import and the number is how many modules use that hub. The shared-module rows are in [MODULES.md](MODULES.md).
+`atlascore` is left out of the diagram, because 124 modules use it. An arrow is an import and the number is how many modules use that hub. The shared-module rows are in [MODULES.md](MODULES.md).
 
 ```mermaid
 flowchart LR
   m_agentpolicy["agentpolicy (33)"]
   m_atomicfile["atomicfile (20)"]
-  m_commands["commands (8)"]
+  m_commands["commands (9)"]
   m_contextcost["contextcost (9)"]
   m_dirscope["dirscope (16)"]
   m_gateplace["gateplace (11)"]
