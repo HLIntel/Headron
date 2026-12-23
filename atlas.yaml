@@ -4744,7 +4744,7 @@ native_agent_tools:
     generic_llm: {tool_config: [], headron_via: [], none_because: 'a model given a link has no tools of its own to keep; it reads llms.txt'}
     chat: {tool_config: [], headron_via: [], none_because: 'a chat window runs nothing; it reads CHAT.md'}
     headron-desktop: {tool_config: [], headron_via: [cli, mcp_read_only, host_hook], none_because: 'Headron Desktop configures each engine it hosts in its own app settings, outside any repository; it calls the CLI from its own hooks per processes/hosted_turn'}
-    junie: {tool_config: [], headron_via: [cli, git_hook], none_because: 'Junie configures its tools in its own IDE settings, outside any repository; AGENTS.md and .junie/ are the files of Headron that it reads'}
+    junie: {tool_config: [], headron_via: [cli, git_hook], none_because: 'Junie configures its tools in its own IDE settings, outside any repository; AGENTS.md is the file of Headron that it reads'}
     antigravity: {tool_config: [], headron_via: [cli, git_hook, mcp_read_only], none_because: 'Antigravity configures its tools in its own app settings, outside any repository; .agents/skills and AGENTS.md are the files of Headron that it reads'}
     muse: {tool_config: [], headron_via: [cli, git_hook, mcp_read_only], none_because: 'Muse configures its tools in its own workspace or environment; AGENTS.md is what it reads'}
     gemini: {tool_config: [.gemini/settings.json], headron_via: [cli, git_hook, mcp_read_only]}
@@ -5366,12 +5366,6 @@ directory_scopes:
     proves: [contract, context_cost]
     never: []
     traps: [a_working_directory_snapshotted_on_every_turn, a_count_typed_into_prose]
-  .junie:
-    is: Junie agent session artifacts — plans, state, and temporary working files
-    label: area/agent
-    proves: [contract]
-    never: []
-    traps: [a_count_typed_into_prose]
   .kilo:
     is: Kilo runtime session configuration and dev-side model roles
     label: area/agent

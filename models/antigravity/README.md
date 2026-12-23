@@ -7,7 +7,7 @@ Rules: [CLAUDE.md](../../CLAUDE.md), [AGENTS.md](../../AGENTS.md). Runtimes: [MO
 Antigravity reads `AGENTS.md`, `GEMINI.md`, `.agents/rules/`, and `.agents/skills/`. The Headron
 skill is at [`.agents/skills/headron/SKILL.md`](../../.agents/skills/headron/SKILL.md): one folder
 per skill, with a `SKILL.md` that carries `name` and `description` frontmatter. The Gemini
-configuration directory [`.gemini/`](../../.gemini/HEADRON.md) points to that skill and holds no
+configuration directory [`.gemini/`](../../.gemini/settings.json) points to that skill and holds no
 second copy of it.
 
 Keep every rule file thin and let it point at `AGENTS.md`: a second copy of the rules is the drift

@@ -5,8 +5,7 @@ Rules: [CLAUDE.md](../../CLAUDE.md), [AGENTS.md](../../AGENTS.md). Runtimes: [MO
 ## How it loads
 
 Junie reads `AGENTS.md` at the repository root. Its session artifacts (plans, state, temporary
-working files) live under [`.junie/`](../../.junie/HEADRON.md), which is declared as a directory
-scope in `atlas.yaml/directory_scopes/.junie`. Keep any Junie-specific rule file thin and let it
+working files) live under `.junie/` in the project it works on; Headron ships none. Keep any Junie-specific rule file thin and let it
 point at `AGENTS.md`: a second copy of the rules is the drift this repository refuses.
 
 ## Dynamic connectivity & unbreakable discovery

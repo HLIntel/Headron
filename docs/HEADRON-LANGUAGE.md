@@ -149,17 +149,16 @@ are local, and an agent editing one place should not have to read all of them.
 <!-- BEGIN generated: headron-places (python scripts/atlas.py index --write) -->
 | place | label | proves | traps |
 |---|---|---|---|
-| [`.agent/`](../.agent/HEADRON.md) | `area/agent` | `contract`, `context_cost` | 2 |
-| [`.agents/`](../.agents/HEADRON.md) | `area/agent` | `contract` | 1 |
-| [`.claude/`](../.claude/HEADRON.md) | `area/agent` | `contract` | 1 |
-| [`.claude-plugin/`](../.claude-plugin/HEADRON.md) | `area/model` | `contract`, `agent_controls` | 2 |
-| [`.cursor-plugin/`](../.cursor-plugin/HEADRON.md) | `area/model` | `contract` | 1 |
-| [`.gemini/`](../.gemini/HEADRON.md) | `area/agent` | `contract` | 1 |
-| [`.githooks/`](../.githooks/HEADRON.md) | `area/ci` | `contract` | 2 |
-| [`.github/`](../.github/HEADRON.md) | `area/ci` | `contract` | 3 |
-| [`.junie/`](../.junie/HEADRON.md) | `area/agent` | `contract` | 1 |
-| [`.kilo/`](../.kilo/HEADRON.md) | `area/agent` | `contract` | 1 |
-| [`.vscode/`](../.vscode/HEADRON.md) | `area/ide` | `contract` | 2 |
+| `.agent/` | `area/agent` | `contract`, `context_cost` | 2 |
+| `.agents/` | `area/agent` | `contract` | 1 |
+| `.claude/` | `area/agent` | `contract` | 1 |
+| `.claude-plugin/` | `area/model` | `contract`, `agent_controls` | 2 |
+| `.cursor-plugin/` | `area/model` | `contract` | 1 |
+| `.gemini/` | `area/agent` | `contract` | 1 |
+| `.githooks/` | `area/ci` | `contract` | 2 |
+| `.github/` | `area/ci` | `contract` | 3 |
+| `.kilo/` | `area/agent` | `contract` | 1 |
+| `.vscode/` | `area/ide` | `contract` | 2 |
 | [`benchmarks/`](../benchmarks/HEADRON.md) | `area/atlas` | `contract` | 4 |
 | [`cmd/`](../cmd/HEADRON.md) | `area/polyglot` | `contract` | 2 |
 | [`config/`](../config/HEADRON.md) | `area/ci` | `contract` | 2 |
