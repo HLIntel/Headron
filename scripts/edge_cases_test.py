@@ -23,6 +23,7 @@ from unittest import mock
 import atlasgen
 import atlasinv
 import cacheinv
+import textguard
 
 ROOT = CASES = case = mutated = atlas = _VERSION = cast(Any, None)
 
@@ -737,6 +738,22 @@ def section_cases() -> None:
     )
 
 
+def transcript_command_cases() -> None:
+    """Printed lines of a transcript are not commands; its prompt lines, and every unprompted block, are."""
+    dash = "\u2014"
+    for name, block, judged in (
+        ("a program's own output", f"```console\n$ headron verify\n1 FAIL {dash} NOT done\n```\n", False),
+        ("a prompt line", f"```console\n$ headron verify {dash}receipt r.json\nPASS\n```\n", True),
+        ("a continued prompt line", f"```console\n$ headron verify \\\n  {dash}receipt r.json\n```\n", True),
+        ("a console block with no prompt", f"```console\nheadron verify {dash}receipt r.json\n```\n", True),
+        ("a bash block", f"```bash\nheadron verify {dash}receipt r.json\n```\n", True),
+        ("prose after a block", f"```bash\nheadron verify\n```\nIt ran {dash} once.\n", False),
+        ("a block of another language", f"```text\na {dash} b\n```\n", False),
+    ):
+        seen = any(dash in line for _, line in textguard.command_lines(block))
+        assert seen is judged, f"{name}: judged={seen}, expected {judged}"
+
+
 def run(module: ModuleType) -> None:
     global ROOT, CASES, case, mutated, atlas, _VERSION
     ROOT, CASES, case, mutated, atlas, _VERSION = (
@@ -759,3 +776,4 @@ def run(module: ModuleType) -> None:
     leak_anchor_cases()
     merge_driver_cases()
     section_cases()
+    transcript_command_cases()

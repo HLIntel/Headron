@@ -5,6 +5,14 @@ whether a person or an agent wrote it. House words (receipt, ledger, pack, ratch
 are defined once in the [glossary](docs/VERIFY.md#glossary).
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
+## Set up
+
+<!-- BEGIN generated: install-checkout (python scripts/atlas.py index --write) -->
+```bash
+git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+```
+<!-- END generated: install-checkout -->
+
 ## Three steps
 
 1. **Ask where to go.** `headron port <file>` names the [route](docs/VERIFY.md#glossary), the [gates](docs/VERIFY.md#glossary) and the lessons for that file.

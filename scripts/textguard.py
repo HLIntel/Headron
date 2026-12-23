@@ -71,6 +71,33 @@ CONFUSABLES = {
 }
 
 
+SHELL_FENCES = ("bash", "sh", "shell", "console")
+
+
+def command_lines(text: str) -> list[tuple[int, str]]:
+    """Every (line number, line) a reader copies out of a fenced shell block.
+
+    A `console` block that shows a `$ ` prompt is a transcript: its other lines are what the program
+    PRINTED, so only prompt lines and their `\\` continuations count. One with no prompt is read whole.
+    """
+    found: list[tuple[int, str]] = []
+    block: list[tuple[int, str]] = []
+    kind = ""
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.startswith("```"):
+            block += [(number, line)] if kind in SHELL_FENCES else []
+            continue
+        if kind == "console" and any(shown.startswith("$ ") for _, shown in block):
+            block = [
+                item
+                for at, item in enumerate(block)
+                if item[1].startswith("$ ") or (at and block[at - 1][1].endswith("\\"))
+            ]
+        found += block
+        block, kind = [], "" if kind else line[3:].strip() or "text"
+    return found + block
+
+
 def confusable_command_errors() -> list[str]:
     """A typographic character inside a COMMAND, where it renders like ASCII and is not.
 
@@ -82,20 +109,13 @@ def confusable_command_errors() -> list[str]:
     SCOPED TO COMMANDS, AND THAT SCOPE IS THE WHOLE DESIGN. This repository's prose is full of
     correct em dashes — this docstring included — so a tree-wide sweep would fire on hundreds of
     right answers and be switched off within a day (code-quality §9). Only fenced `bash`, `sh`,
-    `shell` and `console` blocks are read, which is where a reader copies from.
+    `shell` and `console` blocks are read, which is where a reader copies from (`command_lines`).
     """
     errors: list[str] = []
-    fence = re.compile(r"^```(bash|sh|shell|console)\s*$")
     for path in tracked():
         if path.suffix.lower() != ".md" or not path.is_file():
             continue
-        inside = False
-        for number, line in enumerate(text_of(path, errors="replace").splitlines(), 1):
-            if line.startswith("```"):
-                inside = bool(fence.match(line)) if not inside else False
-                continue
-            if not inside:
-                continue
+        for number, line in command_lines(text_of(path, errors="replace")):
             # A SHELL COMMENT IS PROSE THAT HAPPENS TO SIT IN A CODE BLOCK. The first clean sweep
             # fired on `# the latest release, READ — never typed`, which is correct English inside a
             # `#` comment and reaches no argv. A guard that fires on correct content gets switched

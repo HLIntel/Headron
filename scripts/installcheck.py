@@ -37,7 +37,8 @@ from pathlib import Path
 
 from atlascore import ROOT, atlas, read, text_of, tracked
 
-BLOCK = "install"
+# block -> the declared rows it renders: a user gets one line, a contributor the checkout.
+BLOCKS = {"install": ("index",), "install-checkout": ("release_checkout",)}
 DROPPED = ("HEADRON_ROOT", "CODE_DEVELOPMENT_ROOT", "VIRTUAL_ENV", "PYTHONPATH")
 # A line that installs THIS package, in any spelling a reader could paste: the index name, the old
 # distribution name, the repository, or the editable clone the block itself uses. Only matches
@@ -71,16 +72,19 @@ def rendered(template: str, repo: str) -> str:
     return template.format(repo=repo, tag=f"v{_version()}")
 
 
-def install_block() -> str:
-    rows = (atlas().get("install_commands") or {}).values()
-    lines = [f"# {row['label']}\n{rendered(row['command'], published_repo())}" for row in rows]
+def install_block(block: str = "install") -> str:
+    declared = atlas().get("install_commands") or {}
+    lines = [rendered(declared[name]["command"], published_repo()) for name in BLOCKS[block]]
     return "```bash\n" + "\n".join(lines) + "\n```"
 
 
 def documented_install_errors() -> list[str]:
-    """Every line that installs Headron sits in the generated block, and CI executes that block."""
+    """Every line that installs Headron sits in a generated block, and CI executes every declared row."""
     errors = [] if commands() else ["atlas.yaml/install_commands is empty: the documents have no install to give"]
-    begin, end = f"<!-- BEGIN generated: {BLOCK} ", f"<!-- END generated: {BLOCK} -->"
+    shown = {name for names in BLOCKS.values() for name in names}
+    errors += [f"atlas.yaml/install_commands/{name}: no document shows it" for name in commands() if name not in shown]
+    begin = tuple(f"<!-- BEGIN generated: {block} " for block in BLOCKS)
+    end = tuple(f"<!-- END generated: {block} -->" for block in BLOCKS)
     for path in tracked():
         rel = path.relative_to(ROOT).as_posix()
         if path.suffix not in POINTERS:
@@ -94,7 +98,7 @@ def documented_install_errors() -> list[str]:
                 )
             if not inside and INSTALLS_HEADRON.search(line):
                 errors.append(
-                    f"{rel}:{number}: installs Headron outside the generated `{BLOCK}` block, so nothing executes it"
+                    f"{rel}:{number}: installs Headron outside a generated {' or '.join(BLOCKS)} block, so nothing executes it"
                 )
     if RUNNER not in read(CI):
         errors.append(f"{CI} does not run `{RUNNER}`: the documented install has no enforcer")

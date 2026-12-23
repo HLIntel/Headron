@@ -70,3 +70,19 @@ Free-model screen (paired tasks only; tokens are the lane's whole run):
 
 2,300 graded answers across these records (a count, not a score).
 <!-- END generated: model-details -->
+
+## Field history
+
+<!-- BEGIN generated: field-history (python scripts/atlas.py index --write) -->
+<!-- prettier-ignore -->
+| Field evidence | Owner-operated history |
+| :--- | :--- |
+| Recorded checks | **38,256** · 23,925 PASS, 1,506 REUSED, 1,996 FAIL, 10,829 NOT RUN |
+| Verification runs | **1,952** · 489 clean, 1,006 failed, 457 incomplete |
+| Coverage | 457 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
+| Operations | **894** recorded landings · **1,256** refusals |
+
+These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
+
+[Verification ledger totals](../benchmarks/field-latest.json).
+<!-- END generated: field-history -->

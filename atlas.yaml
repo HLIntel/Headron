@@ -1375,7 +1375,7 @@ code_shape:
                                    # 13 -> 6 when edited_link_errors moved from atlas to linkcheck,
                                    # TOOL/UNOFFERED moved from headron_mcp to mcp_tools, and doctor
                                    # computed its release_cache path without importing atlas_cli
-  lazy_imports: 255                # sibling imports written inside a function; TARGET under 100;
+  lazy_imports: 253                # sibling imports written inside a function; TARGET under 100;
                                    # 268 -> 265 on the same compaction moves; 262 -> 257 when agents.py
                                    # imported atlascore once, which fieldstats had already loaded;
                                    # 257 -> 256 when cilocal imported agents once
@@ -6586,7 +6586,8 @@ public_surface:
 # `install` block and executed by scripts/installcheck.py in CI. `{repo}` and `{tag}` are filled per source; a
 # line elsewhere that installs Headron is refused (documented_install_runs). The index row returned once the
 # index carried the release (3.61.0, measured: a clean home installs it and `headron doctor` exits 0); it comes
-# first because a consumer installs the published package, and the checkout row stays for editing Headron itself.
+# first because a consumer installs the published package. The checkout row, for editing Headron itself, renders in
+# CONTRIBUTING.md as `install-checkout`: a landing page that opens with two installs makes a user choose.
 install_commands:
   index:
     label: install

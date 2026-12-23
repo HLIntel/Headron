@@ -79,23 +79,6 @@ def success_wiring_errors() -> list[str]:
     return errors
 
 
-def gate_example_block() -> str:
-    """A real `gate` answer for a real file in this tree, regenerated every build, so the example the
-    landing page shows is the command's output today and never a transcript that aged."""
-    import shlex  # noqa: PLC0415
-
-    from agentpolicy import required_gates  # noqa: PLC0415
-    from gateplace import gate_record  # noqa: PLC0415
-
-    path = "scripts/doctor.py"
-    rows = [gate_record(path, g) for g in required_gates({"change_class": "source_change"})]
-    body = [
-        f"{n}. {r['gate']}: " + (shlex.join(r["argv"]) if r["argv"] else f"{r['state']} — {r['why']}")
-        for n, r in enumerate(rows, 1)
-    ]
-    return "```console\n$ headron gate " + path + "\n" + "\n".join(body) + "\n```"
-
-
 def glance_figures() -> dict:
     """The headline figures as data (3.54.0): docs/INDEX.md renders them and `.agent/facts.json` carries them."""
     from contextcost import footprint  # noqa: PLC0415
@@ -140,7 +123,7 @@ def _edges() -> int:
     return sum(len(rows) for rows in index().values())
 
 
-README_BLOCKS = {"gate-example": gate_example_block, "proof-flow": proof_flow_block}
+README_BLOCKS = {"proof-flow": proof_flow_block}
 
 
 ELSEWHERE_BLOCKS = {"settings": ("models/README.md", settings_block), "glance": ("docs/INDEX.md", glance_block)}
