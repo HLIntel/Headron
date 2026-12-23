@@ -134,11 +134,11 @@ def _signalled(repo: Path, body: str, send: Callable[[int], None]) -> tuple[int,
 def _signal_problems() -> list[str]:
     if not hasattr(os, "killpg"):
         return []
-    # answers Ctrl-C slowly, as an agent cancelling a turn does
+    # answers Ctrl-C slowly, as an agent cancelling a turn does; os.write, as the signal can land inside a print
     cancels = (
-        "import signal, sys, time\n"
-        "def answer(*_):\n    time.sleep(1); print('cancelled', flush=True); sys.exit(5)\n"
-        "signal.signal(signal.SIGINT, answer)\nprint('ready', flush=True)\ntime.sleep(60)"
+        "import os, signal, sys, time\n"
+        "def answer(*_):\n    time.sleep(1); os.write(1, b'cancelled\\n'); sys.exit(5)\n"
+        "signal.signal(signal.SIGINT, answer)\nos.write(1, b'ready\\n')\ntime.sleep(60)"
     )
     waits = "import time\nprint('ready', flush=True)\ntime.sleep(60)"
     with tempfile.TemporaryDirectory(prefix="headron-run-") as scratch:
