@@ -433,7 +433,7 @@ def redundancy_cases() -> None:
     readme = (ROOT / "README.md").read_text()
     start = readme.index("Built by **HLIntel LLC**, public on purpose")
     line = readme[start:].split("\n\n", 1)[0].rstrip()  # the last paragraph has no blank line after it
-    with mutated("MODEL.md", lambda s: s + "\n" + line + "\n"):
+    with mutated("docs/MODEL.md", lambda s: s + "\n" + line + "\n"):
         case("a paragraph repeated across one entry path is refused",
              "the same text paid for twice by every reader of that path", expect_fail=True, needle="paid for twice", by='inv:autonomous_profile_is_enforced')
     with mutated("README.md", lambda s: s.replace("Built by **HLIntel LLC**, public on purpose", "Built by HLIntel LLC, in public", 1)):

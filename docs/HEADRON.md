@@ -22,9 +22,11 @@ the routed documents — read when something names one
 
 ## Read here
 
+- [ABOUT.md](ABOUT.md)
 - [BENCHMARK-POLYGLOT.md](BENCHMARK-POLYGLOT.md)
 - [CERTIFICATION.md](CERTIFICATION.md)
 - [CHANGE-SHAPE.md](CHANGE-SHAPE.md)
+- [CHAT.md](CHAT.md)
 - [CLI-ENGINEERING.md](CLI-ENGINEERING.md)
 - [COMPUTATION.md](COMPUTATION.md)
 - [CONSISTENCY.md](CONSISTENCY.md)

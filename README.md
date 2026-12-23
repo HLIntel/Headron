@@ -98,7 +98,7 @@ Any client: `{"mcpServers": {"headron": {"command": "uvx", "args": ["--from", "h
 ## Agent entry points
 
 Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf, Cline, Zed, Junie and Claude Desktop:
-[setup](llms-install.md#clients) · [host adapters](docs/HOST-ADAPTERS.md). Chat-only: [CHAT.md](CHAT.md).
+[setup](llms-install.md#clients) · [host adapters](docs/HOST-ADAPTERS.md). Chat-only: [CHAT.md](docs/CHAT.md).
 
 [`AGENTS.md`](AGENTS.md) · [`CLAUDE.md`](CLAUDE.md) · [`.headron` language](docs/HEADRON-LANGUAGE.md) ·
 All verbs: `headron commands`.
@@ -120,7 +120,7 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 Task rows: the repository declares the answers, so they measure delivery, not skill.
 
-Entry context: ~1,650 tokens. Each experiment uses its own contract and task set.
+Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
 [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, and our own run history](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->
@@ -151,6 +151,6 @@ Entry context: ~1,650 tokens. Each experiment uses its own contract and task set
 **Site and terms:** [headron.tech](https://headron.tech) · [privacy](https://headron.tech/privacy) · [terms](https://headron.tech/terms)
 
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
-Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).
+Built by **HLIntel LLC**, public on purpose ([about](docs/ABOUT.md)). [MIT License](LICENSE).
 
 Updated: contract v3.69.0

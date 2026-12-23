@@ -44,7 +44,7 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 | Need | Start |
 |---|---|
 | machine-readable entry point | [llms.txt](../llms.txt) · [CLAUDE.md](../CLAUDE.md) · [AGENTS.md](../AGENTS.md) — one body, three conventions, all generated |
-| model control/routing | [MODEL.md](../MODEL.md) |
+| model control/routing | [MODEL.md](MODEL.md) |
 | execution vs verification boundary | [EPU-VPU.md](EPU-VPU.md) |
 | agent engineering | [models/agents](../models/agents/README.md) |
 | integrations | [integrations](../integrations/HEADRON.md) |

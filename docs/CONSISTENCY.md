@@ -8,7 +8,7 @@ Canonical layers:
 Derived from `atlas.yaml/default_flow` — the order a reader, an agent or an instrument
 should consult these in.
 
-1. `MODEL.md`
+1. `docs/MODEL.md`
 2. `docs/INDEX.md`
 3. `atlas.yaml`
 4. `runtime_adapter`

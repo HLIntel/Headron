@@ -249,7 +249,7 @@ def adapter_conformance_errors() -> list[str]:
 ENTRY_SURFACES = (
     "README.md",
     "llms.txt",
-    "CHAT.md",
+    "docs/CHAT.md",
     "AGENTS.md",
     "docs/CONSUMING.md",
     "skills/headron/SKILL.md",

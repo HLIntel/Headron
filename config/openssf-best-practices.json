@@ -42,7 +42,7 @@
     {
       "id": "documentation_interface",
       "answer": "Met",
-      "evidence": "MODEL.md",
+      "evidence": "docs/MODEL.md",
       "note": "the operating model, plus per-route guides and cards"
     },
     {

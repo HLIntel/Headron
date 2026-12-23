@@ -110,17 +110,17 @@ Match the extension or filename, then fetch `languages/<pack>/tools.yaml` and no
 
 | they say | it means | a chat does |
 |---|---|---|
-| **use** | work under Headron's rules on your own code | apply the guidance in CHAT.md to the task, route each file, and fetch only that pack's tools.yaml; offer installation only if requested |
-| **install** | put the harness on a machine | install the chat skill as CHAT.md's first section says (build the zip, or link the release asset), and give the user the `install` block of README.md for a machine |
-| **open** | start reading it | fetch llms.txt or CHAT.md from the raw base and nothing else until a route names it |
+| **use** | work under Headron's rules on your own code | apply the guidance in docs/CHAT.md to the task, route each file, and fetch only that pack's tools.yaml; offer installation only if requested |
+| **install** | put the harness on a machine | install the chat skill as docs/CHAT.md's first section says (build the zip, or link the release asset), and give the user the `install` block of README.md for a machine |
+| **open** | start reading it | fetch llms.txt or docs/CHAT.md from the raw base and nothing else until a route names it |
 | **run** | execute its checks | run the check if the necessary tools and authorization are available; otherwise name the check and mark it not run |
 | **pull** | fetch or update a copy | fetch raw files at a release tag, never main |
 | **report** | record a break, mistake or bad result so Headron learns to prevent it | answer with a ready-to-paste ledger entry (id, shape, looks_like, tell, prevented_by) |
 
 ## Who hands what to whom
 
-- **person and chat:** the Install block in CHAT.md, pasted once — hands over an answer with labelled claims and the gate that proves it.
-- **chat to agent:** the handoff process in CHAT.md — hands over a task contract valid against tools/agent-task.schema.json.
+- **person and chat:** the Install block in docs/CHAT.md, pasted once — hands over an answer with labelled claims and the gate that proves it.
+- **chat to agent:** the handoff process in docs/CHAT.md — hands over a task contract valid against tools/agent-task.schema.json.
 - **agent to model:** the one line `atlas.py gate` returns, as the whole context — hands over one command, the context measured cheapest and most accurate.
 - **agent to agent:** a branch and worktree each, landed with `branchstate.py --land` — hands over a pull request and the ledger entries it added.
 - **agent to person or chat:** `atlas.py gate <file> --json` and the outcome agentrun.py writes into the contract — hands over machine-checkable records, never a summary.

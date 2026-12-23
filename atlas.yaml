@@ -111,7 +111,7 @@ toolchain:
   python: "3.13"    # setup-python in every workflow, .python-versions (what uv builds a venv on), the replay runner's pin, the pinned-python gate
   uv: "0.14.0"      # the release's install, the replay's gate, and the lock install the units run
 
-default_flow: MODEL.md -> docs/INDEX.md -> atlas.yaml -> runtime_adapter -> language_guide -> operating_card -> tool_manifest -> boundary -> task_route -> scoped_tools -> verify
+default_flow: docs/MODEL.md -> docs/INDEX.md -> atlas.yaml -> runtime_adapter -> language_guide -> operating_card -> tool_manifest -> boundary -> task_route -> scoped_tools -> verify
 
 hard_invariants:
   - no_repo_caches
@@ -1488,9 +1488,9 @@ external_versions:
 # on its generated A/B stamp while its navigation line said 2.26.0 — a rendering satisfied the check.
 # atlas.yaml's own `version:` is checked apart; an empty roster here fails rather than passing.
 version_sites:
-  MODEL.md: '^\*\*Control plane version: (\S+)\*\*'
+  docs/MODEL.md: '^\*\*Control plane version: (\S+)\*\*'
   README.md: '^Updated: contract v(\S+)$'
-  ABOUT.md: '^\*\*Repository contract: v(\S+)\*\*'
+  docs/ABOUT.md: '^\*\*Repository contract: v(\S+)\*\*'
   SECURITY.md: '^\*\*Repository contract: v(\S+)\*\*'
   docs/VERSIONING.md: '^Current version: (\S+)$'
   .atlas.yaml: '^\s*ref: v(\S+)$'
@@ -1559,7 +1559,7 @@ generated_files:
   - translations/llms-ja.txt
   - translations/llms-ko.txt
   - Brewfile
-  - CHAT.md
+  - docs/CHAT.md
   - models/chat/headron/SKILL.md
   - models/chat/headron/references/routes.md
   - models/chat/headron/references/failures.md
@@ -1591,7 +1591,7 @@ markdown_policy:
     - '(^|/)[^/]*\d{4}-\d{2}[^/]*\.md$'
     - '(^|/)(DECISIONS|PROBLEMS|CHANGELOG|VERSIONING)\.md$'
   generated: ['^docs/INSTRUMENTS\.md$', '^docs/MODULES\.md$', '^docs/MODULES-LEAVES\.md$']
-  entries: [README.md, AGENTS.md, MODEL.md, docs/INDEX.md]
+  entries: [README.md, AGENTS.md, docs/MODEL.md, docs/INDEX.md]
   loaded_by_harness: [.github/, .gemini/]
   oversize: {}
   # ONE OWNER-APPROVED REWRITE per record, keyed to the blob of the result (mdshape.preservation_errors):
@@ -2006,7 +2006,7 @@ context_policy:
     human:
       why: the landing page and the two indexes a person opens before anything else
       measure: sum
-      files: [README.md, MODEL.md, docs/INDEX.md]
+      files: [README.md, docs/MODEL.md, docs/INDEX.md]
       raised_for: 'the measured-benefits table. It had only ever FALLEN before this — 38435 ->
         36679 -> 32106 — and ~1,370 bytes were paid structurally FIRST: the language roster moved
         to languages/ATLAS.md and the topics roster to ABOUT.md, both being rosters that grow by a
@@ -4690,7 +4690,7 @@ runtime_entry:
 - {runtime: opencode, id: opencode, loads: AGENTS.md, adapter: models/opencode/README.md}
 - {runtime: Hermes, id: hermes, loads: .agent/bootstrap.json, adapter: models/hermes/README.md}
 - {runtime: 'any model given a link', id: generic_llm, loads: llms.txt, adapter: models/llm/README.md}
-- {runtime: 'any chat assistant', id: chat, loads: CHAT.md, adapter: models/chat/README.md}
+- {runtime: 'any chat assistant', id: chat, loads: docs/CHAT.md, adapter: models/chat/README.md}
 - {runtime: Headron Desktop, id: headron-desktop, loads: llms.txt, adapter: models/headron-desktop/README.md}
 - {runtime: Junie, id: junie, loads: AGENTS.md, adapter: models/junie/README.md}
 - {runtime: Google Antigravity, id: antigravity, loads: AGENTS.md, adapter: models/antigravity/README.md}
@@ -4802,10 +4802,10 @@ first_sweep:
 # machine can check, never a paraphrase that drifts on the way across.
 topologies:
   person and chat:
-    how: 'the Install block in CHAT.md, pasted once'
+    how: 'the Install block in docs/CHAT.md, pasted once'
     hands: 'an answer with labelled claims and the gate that proves it'
   chat to agent:
-    how: 'the handoff process in CHAT.md'
+    how: 'the handoff process in docs/CHAT.md'
     hands: 'a task contract valid against tools/agent-task.schema.json'
   agent to model:
     how: 'the one line `atlas.py gate` returns, as the whole context'
@@ -4830,7 +4830,7 @@ topologies:
 # The tier shares are declared defaults (a locality heuristic), not a measurement of this tree.
 drift_review:
   horizon_hours: 24
-  structural: [atlas.yaml, scripts/, tools/, languages/, .github/, CLAUDE.md, AGENTS.md, llms.txt, CHAT.md, skills/]
+  structural: [atlas.yaml, scripts/, tools/, languages/, .github/, CLAUDE.md, AGENTS.md, llms.txt, skills/]
   tiers: {hot: 0.15, cold: 0.15}
 
 # WHAT A REQUEST MEANS, PER VERB. Added at 2.29.0: no entry file mapped "use", "install", "open",
@@ -4850,16 +4850,16 @@ glance:
 intents:
   use:
     means: work under Headron's rules on your own code
-    agent: run `headron gate <file>`; without a shell, follow CHAT.md and mark checks NOT RUN. Hooks are optional
-    chat: apply the guidance in CHAT.md to the task, route each file, and fetch only that pack's tools.yaml; offer installation only if requested
+    agent: run `headron gate <file>`. Hooks are optional
+    chat: apply the guidance in docs/CHAT.md to the task, route each file, and fetch only that pack's tools.yaml; offer installation only if requested
   install:
     means: put the harness on a machine
     agent: 'README''s quickstart; in a clone, `python -m pip install --require-hashes -r scripts/requirements.lock.txt`'
-    chat: install the chat skill as CHAT.md's first section says (build the zip, or link the release asset), and give the user the `install` block of README.md for a machine
+    chat: install the chat skill as docs/CHAT.md's first section says (build the zip, or link the release asset), and give the user the `install` block of README.md for a machine
   open:
     means: start reading it
     agent: load only your runtime's entry file, then `headron port <path>`; if the route misses, search by keyword
-    chat: fetch llms.txt or CHAT.md from the raw base and nothing else until a route names it
+    chat: fetch llms.txt or docs/CHAT.md from the raw base and nothing else until a route names it
   run:
     means: execute its checks
     agent: '`headron verify` for your change; `headron check` for the whole contract'

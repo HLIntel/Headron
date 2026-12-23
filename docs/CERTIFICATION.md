@@ -53,7 +53,7 @@ Derived from `config/openssf-best-practices.json` — 30 criteria at the **passi
 | `license_location` | Met | [LICENSE](../LICENSE) — MIT, at the standard path |
 | `floss_license_osi` | Met | [LICENSE](../LICENSE) — OSI-approved |
 | `documentation_basics` | Met | [docs/INDEX.md](INDEX.md) — generated index |
-| `documentation_interface` | Met | [MODEL.md](../MODEL.md) — the operating model, plus per-route guides and cards |
+| `documentation_interface` | Met | [docs/MODEL.md](MODEL.md) — the operating model, plus per-route guides and cards |
 | `repo_public` | Met | [SECURITY.md](../SECURITY.md) — public deliberately; the policy states why and what that costs |
 | `repo_track` | Met | [docs/GIT-WORKTREES.md](GIT-WORKTREES.md) — git, with lane rules |
 | `repo_interim` | Met | [docs/wiki/BRANCH-WORKTREES.md](wiki/BRANCH-WORKTREES.md) — every change lands through a lane and a pull request |
