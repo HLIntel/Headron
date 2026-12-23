@@ -22,7 +22,7 @@ import json
 import re
 
 from atlascore import ROOT, atlas, parsed_python, text_of, tracked
-from presentation import MODES
+from presentation import MODES, closest
 
 
 def instruments_on_path() -> dict[str, str]:
@@ -639,7 +639,18 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         "emit the role as JSON",
         (_arg("name", nargs="?", default=None, help="a key of atlas.yaml/agent_roles"),),
     ),
-    ("resume", "where interrupted work stands, and the one next action", "emit the state as JSON", ()),
+    (
+        "resume",
+        "where interrupted work stands, and the one next action",
+        "emit the state as JSON",
+        (_arg("--line", **_ON, help="one line: branch, uncommitted files, proof and next action"),),
+    ),
+    (
+        "completion",
+        "shell completion for every command, instrument and flag",
+        "it always prints a shell script",
+        (_arg("shell", choices=["bash", "zsh", "fish"], help="the shell to complete in"),),
+    ),
     (
         "steps",
         "ordered plan for one runtime, entry to return",
@@ -876,6 +887,27 @@ def build_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]
     return _PARSERS[key]
 
 
+def as_typed(argv: list[str]) -> list[str]:
+    """`help` and `help X`, the spellings people try first, as the flag every command already answers."""
+    if argv[:1] != ["help"]:
+        return argv
+    return [*argv[1:2], "--help"]
+
+
+def parsed(parser: argparse.ArgumentParser, argv: list[str]) -> argparse.Namespace:
+    """Parse, and refuse an unknown command or flag by naming the nearest one instead of all of them."""
+    table = command_table(parser)
+    if argv and not argv[0].startswith("-") and argv[0] not in table:
+        near = closest(argv[0], [*table, *instruments_on_path()])
+        parser.error(f"invalid choice: {argv[0]!r}{near}; `headron commands` lists every one")
+    args, extra = parser.parse_known_args(argv)
+    if extra:
+        flags = [flag for action in table[args.command]["arguments"] for flag in action.option_strings]
+        near = closest(next((word for word in extra if word.startswith("-")), ""), flags)
+        table[args.command]["parser"].error(f"unrecognized arguments: {' '.join(extra)}{near}")
+    return args
+
+
 def _built_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:
     parser = argparse.ArgumentParser(
         prog="headron",
@@ -890,7 +922,7 @@ def _built_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction
 
 Run headron commands for the full inventory or headron COMMAND --help.""",
     )
-    parser.add_argument("--version", action="version", version=f"headron {atlas().get('version')}")
+    parser.add_argument("-V", "--version", action="version", version=f"headron {atlas().get('version')}")
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     for name, help_line, json_cell, args in COMMAND_ROWS:
         command = sub.add_parser(name, help=help_line)

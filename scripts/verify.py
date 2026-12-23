@@ -41,7 +41,7 @@ from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
 from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import appended_gates, finish_verify_receipt, policy_of
-from presentation import colors, heading, print_row
+from presentation import clear_progress, colors, heading, print_row, row_sink
 from shardtree import aggregate, fan_out, pinned
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
 from verifyinputs import gate_dependencies as gate_dependencies
@@ -573,7 +573,9 @@ def consumer_files(tree: Path, base: str | None = None) -> tuple[list[str], str]
     )
 
 
-def consumer_rows(tree: Path, base: str | None = None, change_class: str = "source_change") -> list[dict]:
+def consumer_rows(
+    tree: Path, base: str | None = None, change_class: str = "source_change", on_row: Callable | None = None
+) -> list[dict]:
     """Run each gate the atlas routes for the consumer's changed files, IN the consumer's tree.
     A declared `none` (absent) is no row; an undeclared, unplaced or unroutable gate is NOT RUN, never skipped."""
     from consumergates import consumer_records  # noqa: PLC0415
@@ -595,6 +597,8 @@ def consumer_rows(tree: Path, base: str | None = None, change_class: str = "sour
                 continue
             ran[key] = run_gate({"id": name, "argv": argv}, cwd=tree / home)
             rows.append(ran[key])
+            if on_row:
+                on_row(ran[key])
         elif rec.get("state") not in ("runnable", "absent"):
             rows.append(
                 {"id": name, "argv": argv, "verdict": "NOT RUN", "why": str(rec.get("why") or rec.get("state"))}
@@ -774,27 +778,26 @@ def main(argv: list[str]) -> int:
     if any(arg == "--push" or arg.startswith("--push=") for arg in argv):
         raise SystemExit("verify: hosted uploads retired. Use --receipt verify.json and open it in Evidence.")
     need_receipt = receipt_to is not None
-    show = not {"--json", "--line", "--quiet"}.intersection(argv)
-    live_stream = show and "--verbose" in argv
-    first_seen: dict[str, str] = {}
-    on_row = (lambda r: print_row(r, first_seen, "--plain" in argv)) if live_stream else None
+    on_row, live_stream = row_sink(argv, tree_root.name)
     change_class = _parse_change(argv) or "source_change"
     if not is_atlas_checkout(tree_root):
         tree = input_digest(tree_root)
-        rows = consumer_rows(tree_root, _parse_base(argv), change_class)
+        rows = consumer_rows(tree_root, _parse_base(argv), change_class, on_row)
         pin = consumer_pin(tree_root, argv) if need_receipt else None
-        if pin:
-            rows.append(pin["row"])
+        rows += [pin["row"]] if pin else []
         if input_digest(tree_root) != tree:
             rows.append(
                 {"id": "input_stability", "verdict": "FAIL", "why": "repository inputs changed during verification"}
             )
+        for row in rows:  # the rows no gate ran for: the sink skips those it already showed
+            on_row(row)
         binding = finish_verify_receipt(receipt_to, rows, pin, tree, tree_root, changed_paths(tree_root))
         return report(
             rows,
             argv,
             _store(tree_root, "headron-last-verify.json"),
             measured=True,
+            streamed=live_stream,
             overall_start=overall_start,
             cpu_start=cpu_start,
             binding=binding,
@@ -835,28 +838,24 @@ def main(argv: list[str]) -> int:
 
         files = [f for f in changed_paths(ROOT) if (ROOT / f).is_file()]
         extra_fast = [edges.changed_row(files), impact.changed_row(run_gate)]
-        if on_row:
-            for extra in extra_fast:
-                on_row(extra)
+        for extra in extra_fast:
+            on_row(extra)
         rows += extra_fast
     extra_lane = [] if changed else [unpushed_row(), upstream_row(), hooks_row()]
-    if on_row:
-        for extra in extra_lane:
-            on_row(extra)
+    for extra in extra_lane:
+        on_row(extra)
     rows += extra_lane
     from safeedit import _git_path  # noqa: PLC0415
 
     pin = policy_pin(tree_root, argv) if need_receipt else None
     if pin:
-        if on_row:
-            on_row(pin["row"])
+        on_row(pin["row"])
         rows.append(pin["row"])
     stable = input_digest(tree_root) == tree
     if not stable:
         row = {"id": "input_stability", "verdict": "FAIL", "why": "repository inputs changed during verification"}
         rows.append(row)
-        if on_row:
-            on_row(row)
+        on_row(row)
     elif attempted:
         write_evidence(proven, attempted)
     binding = finish_verify_receipt(receipt_to, rows, pin, tree, tree_root, changed_paths(tree_root))
@@ -928,6 +927,7 @@ def report(
     tally["NOT RUN"] += sum(r.get("verdict") == "SKIP" for r in rows)
     local_only = sum(1 for r in rows if r.get("machine_dependent") and r["verdict"] == "PASS")
     code = verdict_code(rows)
+    clear_progress()
     wall_seconds = round(time.monotonic() - overall_start, 2) if overall_start is not None else None
     cpu_seconds = round(_cpu_time() - cpu_start, 3) if cpu_start is not None and os.name == "posix" else None
     # THE DENOMINATOR FOR spared_seconds: gate-seconds this run actually spent (PASS and FAIL), so the field

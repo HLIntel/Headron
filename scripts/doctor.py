@@ -40,7 +40,9 @@ PROBE_TIMEOUT = 10
 
 def _run(argv: list[str]) -> tuple[bool, str]:
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=PROBE_TIMEOUT, check=False)
+        done = subprocess.run(
+            argv, capture_output=True, encoding="utf-8", errors="replace", timeout=PROBE_TIMEOUT, check=False
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, exc.__class__.__name__
     said = (done.stdout or done.stderr).strip().splitlines()
@@ -124,7 +126,8 @@ def refresh_install(trees: list[str], version: str) -> None:
     done = subprocess.run(
         [shutil.which("uv") or "uv", "tool", "install", "--force", "--editable", trees[0]],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=600,
     )
@@ -152,7 +155,8 @@ def _hooks_row(cwd: str) -> dict | None:
     top = subprocess.run(
         ["git", "-C", cwd, "rev-parse", "--show-toplevel"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=PROBE_TIMEOUT,
     )
@@ -161,7 +165,8 @@ def _hooks_row(cwd: str) -> dict | None:
     got = subprocess.run(
         ["git", "-C", cwd, "config", "core.hooksPath"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=PROBE_TIMEOUT,
     )

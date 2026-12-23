@@ -116,6 +116,19 @@ def target_tree() -> Path:
     return Path(done.stdout.strip()).resolve() if done.returncode == 0 else resolved_once(ROOT)
 
 
+def caller_tree() -> Path:
+    """`target_tree` for a person's command: outside any repository it refuses, unless the caller stands in ROOT.
+
+    SIGHTED: run from a plain directory, `headron verify` proved the installed policy tree without saying so, and
+    `headron resume` reported that tree's branch as the caller's own."""
+    tree, here = target_tree(), Path.cwd().resolve()
+    if tree == resolved_once(ROOT) and not here.is_relative_to(tree):
+        raise ValueError(
+            f"REFUSED: {here} is not inside a git repository, so there is no work here to report on or verify"
+        )
+    return tree
+
+
 def is_atlas_checkout(tree: Path) -> bool:
     return (tree / "atlas.yaml").is_file() and (tree / "scripts" / "verify.py").is_file()
 

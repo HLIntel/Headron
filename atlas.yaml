@@ -497,6 +497,8 @@ instrument_roster:
     clihelp_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
     mcp_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
     cliscope_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
+    terminal.py: 'shell completion generated from the command table; reached through `headron completion`, proven by terminal_test.py'
+    terminal_test.py: 'a case module that cli_test.py imports; its proof and limits are that instrument''s'
     mcp_apps.py: 'connected Harness apps as MCP tools: a paired device''s app-shaped remote tools appended to tools/list and their calls forwarded, the local list kept on any failure; imported by headron_mcp.py, proven by mcp_apps_test.py'
     mcp_apps_test.py: 'a case module that mcp_test.py imports; its proof and limits are that instrument''s'
     mcp_resources.py: 'the MCP resource handlers: atlas sections and the installed Core inventory, read through the server call so the verb grant holds; imported by headron_mcp.py, proven by mcp_resources_test.py'
@@ -1651,7 +1653,7 @@ port:
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
     code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice, bridge]
-    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, pipeline, sweep, task, polyglot, capabilities]
+    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, completion, pipeline, sweep, task, polyglot, capabilities]
   hooks:
     shell: 'headron shell --json "<cmd>"'
     edit: 'headron port <file> --line'
@@ -6546,6 +6548,7 @@ declared_inputs:
   HEADRON_SUITE_PID: {why: 'the process id of the planting suite that holds the worktree, so its own writes are not refused as a concurrent editor', set_by: 'atlas_test.py, on itself', absent: 'any writer is treated as concurrent while the lock is held'}
   HEADRON_WORKER: {why: 'the worker id a journaled step is recorded under, so two writers in one checkout resume their own steps', set_by: 'the worker or its launcher', absent: 'the parent process id stands in, which is unique per launch and unstable across a resume'}
   ATLAS_LOCK_WAIT: {why: 'seconds the planting suite waits for the worktree lock before refusing to interleave', set_by: the caller, absent: 'the declared default wait applies'}
+  TERM: {why: 'the terminal type; `dumb` means it cannot colour or redraw a line', set_by: 'the terminal', absent: 'a terminal is assumed able, and a pipe still gets no control byte'}
   NO_COLOR: {why: 'the cross-tool convention (no-color.org) that verdicts are printed without colour', set_by: 'the operator or the terminal', absent: 'colour is used only when stdout is a terminal'}
   ATLAS_TASK: {why: 'the task profile a continuous-integration run resolves gates for', set_by: the workflow, absent: 'the default task profile'}
   ATLAS_SHARD: {why: 'which planted suite partition one process runs; the mutation job runs isolated partitions', set_by: the workflow, absent: 'all (both halves in one process)'}

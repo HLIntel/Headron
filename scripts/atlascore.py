@@ -564,8 +564,6 @@ def route_with_evidence(path_value: str) -> tuple[str | None, str, str]:
         return pack, named("language_directory"), f"languages/{pack}/README.md exists"
     if language:
         return language, named("artifact_extension"), f"{suffix} in atlas.yaml/artifact_routes"
-    if not _inside(path):
-        return None, "none", "the path is outside this repository, so no segment of it routes"
     return None, "none", f"no routed extension ({suffix or 'none'}) and no language pack in the path"
 
 

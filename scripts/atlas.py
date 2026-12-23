@@ -57,6 +57,7 @@ from cidrift import workflow_files
 from commands import (
     RUN_BY_NAME,
     argparse_reader_errors,
+    as_typed,
     build_parser,
     cli_errors,
     command_roster,
@@ -64,6 +65,7 @@ from commands import (
     forwarded_argv,
     instruments_on_path,
     output_schema_errors,
+    parsed,
     run_instrument,
 )
 from consumergates import check_record, consumer_check
@@ -84,7 +86,9 @@ from knowledge import decide, knowledge_errors, pick, why
 from linkcheck import LINK_RE, link_errors
 from packmanifest import manifest_errors
 from parsegate import LOAD_FAILURES, load_errors, parse_errors
+from presentation import clear_progress, safe_streams
 from toolpins import pin_errors
+from verifyinputs import caller_tree
 
 EXEMPT = {"README.md", "ABOUT.md", "MODEL.md", "VERSION", "atlas.yaml"}
 
@@ -852,6 +856,7 @@ def process(name: str | None, as_json: bool) -> int:
 
 
 def main(argv: list[str] | None=None) -> int:
+    safe_streams()
     try:
         return _run(argv)
     except ValueError as refused:  # a declared refusal is an answer; any other ValueError is a crash and stays one
@@ -859,14 +864,17 @@ def main(argv: list[str] | None=None) -> int:
             raise
         print(refused, file=sys.stderr)
         return 2
+    finally:
+        clear_progress()
 
 
 def _run(argv: list[str] | None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser, sub = build_parser()
+    argv = as_typed(argv)
     if argv and (argv[0] in RUN_BY_NAME or argv[0] not in sub.choices and argv[0] in instruments_on_path()):
         return run_instrument(argv[0], argv[1:])
-    args = parser.parse_args(argv)
+    args = parsed(parser, argv)
     if args.command == "capabilities":
         return answer(args.json)
     if args.command == "commands":
@@ -875,15 +883,18 @@ def _run(argv: list[str] | None) -> int:
             print(json.dumps(core_inventory(command_roster(), registry_rows()), indent=2))
             return 0
         return commands(args.json)
-    if args.command == "verify":
+    if args.command in ("verify", "resume"):
         from branchstate import _own_checkout  # noqa: PLC0415
         from consumergates import enter_lane  # noqa: PLC0415
-        from verify import main as verify_main  # noqa: PLC0415
-        vargv = forwarded_argv(args, "verify")
+        verifies = args.command == "verify"
+        vargv = forwarded_argv(args, "verify") if verifies else argv
+        caller_tree()
         lane = _own_checkout()
         if lane is not None:  # a lane proves itself with its own gates and policy, never the installed tree's
-            enter_lane(lane, "verify.py", vargv)
-        return verify_main(vargv)
+            enter_lane(lane, "verify.py" if verifies else "atlas.py", vargv)
+        if verifies:
+            from verify import main as verify_main  # noqa: PLC0415
+            return verify_main(vargv)
     if args.command == "proof":
         return proof(args.path, args.task, args.change, args.modifiers, args.verify, args.json)
     if args.command == "init":

@@ -307,17 +307,14 @@ def resume_binding_case(module: ModuleType | SimpleNamespace) -> None:
             record = json.dumps({"exit": code, "rows": rows, "input_digest": digest})
             marker.write_text(code if isinstance(code, str) else record)
 
-            def git(root: Path, *args: str):
-                return SimpleNamespace(
-                    stdout=" M file\n" if args[0] == "status" else "0 0" if args[0] == "rev-list" else "branch"
-                )
+            def git(root: Path, *args: str, errors: str = "strict"):
+                said = {"status": " M file\n", "rev-list": "0 0", "rev-parse": args[-1]}
+                return SimpleNamespace(stdout=said.get(args[0], "branch"))
 
             output = io.StringIO()
             with (
-                patch.object(knowledgecli, "ROOT", root),
+                patch("verifyinputs.caller_tree", return_value=root),
                 patch.object(knowledgecli, "git_run", git),
-                patch("safeedit._git_path", side_effect=lambda name: root / name),
-                patch("safeedit.plant_leftovers", return_value=[]),
                 patch("hostshape.read_journal", return_value=([], [])),
                 patch("hostshape.unverified_steps", return_value=[]),
                 patch("verifyinputs.input_digest", return_value="current"),

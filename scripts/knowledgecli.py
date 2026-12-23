@@ -30,6 +30,7 @@ from receipt import read_marker
 
 if TYPE_CHECKING:
     import argparse
+    from pathlib import Path
 
     from agentpolicy import Verdict
 
@@ -205,35 +206,40 @@ def steps(path_value: str, runtime: str, change: str, as_json: bool, tier: str =
     return 0 if route else 2
 
 
-def resume(as_json: bool) -> int:
+def resume(as_json: bool, line: bool = False) -> int:
     """`headron resume` — where interrupted work stands and the one next action, rebuilt from state, never memory.
 
     A role switch, a killed session or a new agent picking up a lane all start here: the lane (ahead,
-    behind, uncommitted), a plant a killed run left, the last audit event, and the last verify record."""
+    behind, uncommitted), a plant a killed run left, the last audit event, and the last verify record. THE
+    CALLER'S REPOSITORY is what it reports: read from ROOT, a consumer was told this atlas's own branch."""
     import json as _json
 
-    from safeedit import _git_path, plant_leftovers  # noqa: PLC0415
+    from hostshape import JOURNAL, read_journal, unverified_steps  # noqa: PLC0415
+    from verifyinputs import caller_tree, input_digest, is_atlas_checkout  # noqa: PLC0415
+
+    tree = caller_tree()
 
     def git(*args: str) -> str:
-        return git_run(ROOT, *args).stdout.strip()
+        return git_run(tree, *args, errors="replace").stdout.strip()
+
+    def kept(name: str) -> Path:
+        return tree / git("rev-parse", "--git-path", name)
 
     branch = git("branch", "--show-current")
     counts = git("rev-list", "--left-right", "--count", "@{upstream}...HEAD").split() or ["?", "?"]
     dirty = len([ln for ln in git("status", "--porcelain").splitlines() if ln])
-    last_verify = _git_path("headron-last-verify.json")
-    from verifyinputs import input_digest  # noqa: PLC0415
-
-    verdict = read_marker(last_verify)  # absent or malformed: nothing has proven this tree
-
-    current_verdict = bool(verdict and verdict.get("input_digest") == input_digest())
-    audits = sorted((ROOT / ".agent" / "audit").glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+    verdict = read_marker(kept("headron-last-verify.json"))  # absent or malformed: nothing has proven this tree
+    current_verdict = bool(verdict and verdict.get("input_digest") == input_digest(tree))
+    audits = sorted((tree / ".agent" / "audit").glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
     last_event = (text_of(audits[-1]).splitlines() or [""])[-1] if audits else ""
-    leftovers = plant_leftovers()
-    from hostshape import JOURNAL, read_journal, unverified_steps  # noqa: PLC0415
+    leftovers: list = []
+    if is_atlas_checkout(tree):  # only an atlas checkout runs the suite that plants
+        from safeedit import plant_leftovers  # noqa: PLC0415
 
-    journal_entries, journal_findings = read_journal(_git_path(JOURNAL).parent)
+        leftovers = plant_leftovers()
+    journal_entries, journal_findings = read_journal(kept(JOURNAL).parent)
     partial = unverified_steps(journal_entries)
-    lessons_file = _git_path("headron-lessons.json")
+    lessons_file = kept("headron-lessons.json")
     recurring = [k for k, n in (_json.loads(text_of(lessons_file)) if lessons_file.is_file() else {}).items() if n >= 2]
     failed = (
         [r["id"] for r in (verdict or {}).get("rows", []) if r["verdict"] not in ("PASS", "REUSED")]
@@ -253,7 +259,7 @@ def resume(as_json: bool) -> int:
         if current_verdict and (verdict or {}).get("exit") != 0
         else "`headron verify` — nothing has proven this tree yet"
         if (dirty or counts[1] not in ("0", "?")) and not current_verdict
-        else "commit, then `python scripts/branchstate.py --land`"
+        else "commit, then `headron branchstate --land`"
         if dirty or counts[1] not in ("0", "?")
         else "start a task: `headron steps <file> --runtime <id>` under the role the user named"
     )
@@ -272,6 +278,11 @@ def resume(as_json: bool) -> int:
         "last_audit_event": _json.loads(last_event).get("event") if last_event else None,
         "next": nxt,
     }
+    if line and not as_json:
+        said = {0: "verified", 2: "verify incomplete"}
+        proof = said.get(verdict.get("exit", 1), "verify failed") if verdict and current_verdict else "unproven"
+        print(f"{branch or 'detached'}  {dirty} uncommitted  {proof}  next: {nxt}")
+        return 1 if journal_findings else 0
     print(
         _json.dumps(state, indent=2)
         if as_json
@@ -324,7 +335,8 @@ COMMANDS = {
     ),
     "model": lambda a: __import__("model").main([*(["--to", a.to] if a.to else []), *(["--json"] if a.json else [])]),
     "links": lambda a: __import__("links").main(["--json"] if a.json else []),
-    "resume": lambda a: resume(a.json),
+    "resume": lambda a: resume(a.json, a.line),
+    "completion": lambda a: __import__("terminal").completion(a.shell),
     "shell": lambda a: shell_hook(read_stdin()) if a.hook else shell_check(" ".join(a.cmd), a.json),
     "brainstorm": lambda a: __import__("brainstorm").main(
         [*(["--new"] if a.new else []), *a.record, *(["--json"] if a.json else [])]
