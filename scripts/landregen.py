@@ -93,8 +93,11 @@ def policy_refused(base: str, tree: Path, git: Callable[..., str]) -> str | None
 
     WHY. MEASURED at 3.69.0: a lane edited a row of `verification_policy`. The whole local replay passed, the push
     went out, and only then did GitHub refuse it: that row reads the base, which no local step did."""
-    old = policy_of(git("show", f"origin/{base}:atlas.yaml"))
-    new = policy_of(text_of(tree / "atlas.yaml"))
+    try:
+        old = policy_of(git("show", f"origin/{base}:atlas.yaml"))
+        new = policy_of(text_of(tree / "atlas.yaml"))
+    except ValueError as error:
+        return f"verification_policy unreadable at origin/{base} or in this lane: {error}"
     if old == new or appended_gates(old, new):
         return None
     return f"verification_policy edited: GitHub reads it from origin/{base}, and a lane may only append a gate"
