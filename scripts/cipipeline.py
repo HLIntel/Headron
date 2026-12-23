@@ -357,7 +357,7 @@ JOBS: tuple[Job, ...] = (
             Step(
                 "Run `headron init` from a clean room",
                 "python scripts/onboard_test.py",
-                timeout_s=900,
+                timeout_s=600,
                 why="Three fresh repositories, each held to the test's own five-minute first run; the Go one needs GO above.",
             ),
             Step(
