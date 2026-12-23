@@ -77,16 +77,19 @@ def changed_since(tree: Path, before: tuple[str, dict[str, str]]) -> tuple[str, 
 
 def _execute(command: list[str]) -> int:
     """The command's own exit code, as a shell reports it. Ctrl-C is the command's to answer: it shares this
-    terminal and an agent uses it to cancel a turn, so this process only waits. A stop sent here is passed on."""
+    terminal and an agent uses it to cancel a turn, so this process only waits. A stop sent here is passed on,
+    and so is the Ctrl-C signal when it can only have come here: process 1 of a container with no terminal."""
     cli = sys.modules.get("atlas_cli")  # the variables the person set, not the ones atlas_cli set for itself
     env = dict(getattr(cli, "CALLER_ENV", None) or os.environ)
     old = {}
     try:
         old[signal.SIGINT] = signal.signal(signal.SIGINT, lambda *_: None)
         child = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], env=env)  # noqa: S603
-        for name in ("SIGTERM", "SIGHUP"):
+        alone = os.getpid() == 1 and not os.isatty(0)
+        for name in ("SIGTERM", "SIGHUP", *(["SIGINT"] if alone else [])):
             if number := getattr(signal, name, None):
-                old[number] = signal.signal(number, lambda got, _: child.send_signal(got))
+                before = signal.signal(number, lambda got, _: child.send_signal(got))
+                old.setdefault(number, before)
         code = child.wait()
     finally:
         for number, handler in old.items():

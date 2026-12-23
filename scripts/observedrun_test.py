@@ -104,13 +104,19 @@ def _refusal_problems() -> list[str]:
     return problems
 
 
-def _signalled(repo: Path, body: str, send: Callable[[int], None]) -> tuple[int, str]:
+def _signalled(repo: Path, body: str, send: Callable[[int], None], pid: str = "") -> tuple[int, str]:
     # a background shell starts its children with Ctrl-C ignored, and that would hide a missing handler
     fresh = "import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])"
+    argv = _argv("--", PY, "-c", body)
+    if pid:  # stands in for the process number a container gives its entry point
+        posed = f"import os, runpy, sys; os.getpid = lambda: {pid}; sys.argv = sys.argv[1:]; "
+        posed += "sys.path.insert(0, os.path.dirname(sys.argv[0])); runpy.run_path(sys.argv[0], run_name='__main__')"
+        argv = [PY, "-c", posed, *argv[1:]]
     child = subprocess.Popen(
-        [PY, "-c", fresh, *_argv("--", PY, "-c", body)],
+        [PY, "-c", fresh, *argv],
         cwd=repo,
         env=_env(),
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -143,15 +149,18 @@ def _signal_problems() -> list[str]:
     waits = "import time\nprint('ready', flush=True)\ntime.sleep(60)"
     with tempfile.TemporaryDirectory(prefix="headron-run-") as scratch:
         repo = _repository(Path(scratch).resolve())
-        with ThreadPoolExecutor(2) as pool:
+        with ThreadPoolExecutor(3) as pool:
             asked = pool.submit(_signalled, repo, cancels, lambda pid: os.killpg(pid, signal.SIGINT))
             told = pool.submit(_signalled, repo, waits, lambda pid: os.kill(pid, signal.SIGTERM))
-        interrupted, stopped = asked.result(), told.result()
+            held = pool.submit(_signalled, repo, waits, lambda pid: os.kill(pid, signal.SIGINT), "1")
+        interrupted, stopped, contained = asked.result(), told.result(), held.result()
     problems = []
     if interrupted != (5, "cancelled\n"):
         problems.append(f"Ctrl-C did not leave the command to answer: {interrupted}")
     if stopped[0] != 128 + signal.SIGTERM:
         problems.append(f"a stop was not passed on to the command: {stopped}")
+    if contained[0] != 128 + signal.SIGINT:
+        problems.append(f"a container's stop did not reach the command: {contained}")
     return problems
 
 
@@ -201,6 +210,7 @@ PLANTS = (
         (
             (SCRIPT, "signal.signal(signal.SIGINT, lambda *_: None)", "signal.getsignal(signal.SIGINT)"),
             (SCRIPT, "child.send_signal(got)", "None"),
+            (SCRIPT, "os.getpid() == 1 and", "False and"),
         ),
     ),
     (
