@@ -473,7 +473,7 @@ def test_go_verifier_conforms() -> None:
 
 
 def run_cases() -> None:
-    """The planted suite's entry: receipt_test.py would call it, with no case row."""
+    """The planted suite's entry, called by receipt_test.py; it adds no case row."""
     from testgroups import host_skipped  # noqa: PLC0415
 
     try:
