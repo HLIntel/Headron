@@ -89,7 +89,7 @@
 | [polyglot](../scripts/polyglot.py) | Headron polyglot capability resolver facade… | 2 | capability_catalog, polyglot_boundary, polyglot_plan | [polyglot_test](../scripts/polyglot_test.py) |
 | [ronbundle](../scripts/ronbundle.py) | A `.ron` bundle: one task's contract,… | 2 | atomicfile, obligations, receipt, receiptsign | [goverify_conformance_test](../scripts/goverify_conformance_test.py), [microprogram_test](../scripts/microprogram_test.py) +2 |
 | [slot](../scripts/slot.py) | A few heavy suites per MACHINE, across every… | 2 | resilience | [microboundary_test](../scripts/microboundary_test.py), [slot_test](../scripts/slot_test.py) |
-| [textguard](../scripts/textguard.py) | Characters in tracked text that a reader… | 2 |  |  |
+| [textguard](../scripts/textguard.py) | Characters in tracked text that a reader… | 2 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [treeformat](../scripts/treeformat.py) | Working-tree formatting and blame-history… | 2 | gitobject | [cli_test](../scripts/cli_test.py) |
 | [upstream](../scripts/upstream.py) | THE UPSTREAM COUNT (3.53.0): commits on the… | 2 |  | [githubapp_test](../scripts/githubapp_test.py), [upstream_test](../scripts/upstream_test.py) |
 <!-- END generated: module-map -->
