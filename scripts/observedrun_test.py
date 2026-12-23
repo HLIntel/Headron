@@ -105,8 +105,10 @@ def _refusal_problems() -> list[str]:
 
 
 def _signalled(repo: Path, body: str, send: Callable[[int], None]) -> tuple[int, str]:
+    # a background shell starts its children with Ctrl-C ignored, and that would hide a missing handler
+    fresh = "import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])"
     child = subprocess.Popen(
-        _argv("--", PY, "-c", body),
+        [PY, "-c", fresh, *_argv("--", PY, "-c", body)],
         cwd=repo,
         env=_env(),
         stdout=subprocess.PIPE,
