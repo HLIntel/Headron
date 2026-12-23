@@ -154,6 +154,7 @@ def check_policy_refused() -> None:
         "a gate appended": (base + row.replace("typecheck", "added"), None),
         "a row edited": (base.replace("a.py", "b.py"), "may only append"),
         "an exemption added": (base + "  ci_only: {extra.py: reason}\n", "may only append"),
+        "no policy at all": ("routes: []\n", "unreadable"),
     }
     for name, (text, want) in heads.items():
         with tempfile.TemporaryDirectory() as folder:
@@ -193,6 +194,7 @@ def landing_reason_cases(cases: list) -> None:
                 "_tree": lambda: Path(tree),
                 "_pass_ledger": lambda: Path(tree) / "atlas-clean-pass",
                 "_is_atlas": lambda: False,
+                "policy_refused": lambda *a: None,
                 "clean_checkout_errors": lambda *a: None,
                 "_pull_request": lambda b: (None, True),
                 "replay_local_ci": lambda *a: True,
