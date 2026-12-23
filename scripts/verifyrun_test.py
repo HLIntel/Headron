@@ -486,9 +486,9 @@ def landing_ledger_case() -> None:
             patch.object(verify, "proof_scope", side_effect=lambda g, t, *_a: real_scope(g, t, root, *_a[1:])),
             patch.object(verify, "input_digest", side_effect=lambda *_: verify._digest(root, names)),
             patch.object(verify, "atlas", return_value={"verification_policy": {"done_set": gates}}),
-            patch.object(verify, "unpushed_row", return_value={}),
-            patch.object(verify, "upstream_row", return_value={}),
-            patch.object(verify, "hooks_row", return_value={}),
+            patch.object(verify, "unpushed_row", return_value={"id": "unpushed", "verdict": "PASS"}),
+            patch.object(verify, "upstream_row", return_value={"id": "upstream", "verdict": "PASS"}),
+            patch.object(verify, "hooks_row", return_value={"id": "hooks", "verdict": "PASS"}),
             patch.object(verify, "changed_paths", return_value=[]),  # the scratch root is no git checkout
             patch.object(verify, "learn", return_value=[]),
             patch.object(verify, "report", return_value=0),
