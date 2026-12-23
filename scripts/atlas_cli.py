@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Resolve WHICH atlas, then run the contract's CLI against it.
 
-A SEPARATE MODULE (2.11.0) because `atlascore` fixes the root at IMPORT time: this resolves it first,
-exports it, then imports the harness. IT PRINTS THE RULE THAT DECIDED THE ROOT: a flag and a lucky
-fall-through give one answer, trusted unequally. A CONSUMER PINS A REF, NEVER
-`main`, in `.atlas.yaml`: its own diff reviews the pin.
+A SEPARATE MODULE (2.11.0): `atlascore` fixes the root at IMPORT; this exports it.
+IT PRINTS THE RULE THAT DECIDED THE ROOT. A CONSUMER PINS A REF, NEVER `main`, in `.atlas.yaml`.
 WITH NO ROOT AND NO CHECKOUT (3.53.0) it fetches its own version's release, sha256-checked; else refuses.
 THAT TREE IS LOCKED (3.54.0): read-only, re-hashed on every run; an edit refuses.
 """
@@ -19,6 +17,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -356,6 +355,8 @@ def _resolved(argv: list[str]) -> tuple:
 
 def _enter(argv: list[str], script: str) -> tuple:
     """Resolve, export, put scripts/ first on the path; (None, None) if refused."""
+    if os.getpid() == 1:  # a container's: with no handler a stop is lost
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     root, rule = _resolved(argv)
     if root is None:
         return None, None

@@ -142,7 +142,7 @@ def checks(image: str, platform: str, repo: Path, head: str) -> dict[str, tuple[
         served = False
     check("mcp_initialize", done, done.returncode == 0 and served)
     took, done = stopped(platform, "--entrypoint", "headron-mcp", image)
-    check("stop", done, done.returncode == 0 and took < 10)
+    check("stop", done, "exit 143" in done.stdout and took < 10)
     return out
 
 
@@ -166,7 +166,12 @@ MUTANTS = {
         "",
         f"USER 0\nRUN git config --system --add safe.directory '*'\nUSER {UID}",
     ),
-    "ignored_stop": ("stop", "exit 137", "STOPSIGNAL SIGTERM"),
+    "ignored_stop": (
+        "stop",
+        "exit 137",
+        "USER 0\nRUN sed -i 's/os.getpid() == 1/False/' /opt/headron/lib/python3*/site-packages/atlas_cli.py\n"
+        f"USER {UID}",
+    ),
 }
 
 
@@ -217,8 +222,10 @@ def tree_checks(image: str, platform: str, repo: Path, tree: Path) -> dict[str, 
         check("lone_worktree_refused", lone, ["verify", "--plain"], 2, "fatal: not a git repository")
         subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(lone)], check=True, timeout=30)
     work = ["--mount", f"type=bind,source={repo},target=/work,readonly", image, "run", "--", "sleep", "60"]
-    took, done = stopped(platform, *mounts, *work)
-    out["run_stops"] = (done.returncode == 0 and took < 10, done.returncode, (done.stdout + done.stderr).strip())
+    # alone it is process 1; an agent's container has a terminal; under --init another process is first
+    for name, flag in (("run_stops", []), ("run_stops_at_a_terminal", ["--tty"]), ("run_stops_under_init", ["--init"])):
+        took, done = stopped(platform, *flag, *mounts, *work)
+        out[name] = ("exit 143" in done.stdout and took < 10, done.returncode, (done.stdout + done.stderr).strip())
     return out
 
 
