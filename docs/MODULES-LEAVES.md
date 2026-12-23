@@ -48,7 +48,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [modelpack](../scripts/modelpack.py) | modelpack — the student rung's loader: read a verified micro-pack bundle and answer from it | 1 |  | [model_test](../scripts/model_test.py) |
 | [nativetools](../scripts/nativetools.py) | native_agent_tools_are_kept: Headron is ADDED to an agent runtime's layer and never removes a… | 1 |  | [atlas_guards_test](../scripts/atlas_guards_test.py) |
 | [onboard](../scripts/onboard.py) | `headron init`: the first five minutes in a repository, in one command | 1 | atomicfile, consumergates, dirscope, enforce, entryglance, localtools, textguard, verify, verifyinputs | [onboard_test](../scripts/onboard_test.py) |
-| [orphans](../scripts/orphans.py) | Dead harness code: a top-level function or class that nothing in the tree names but its own… | 1 | importgraph | [atlas_guards_test](../scripts/atlas_guards_test.py) |
+| [orphans](../scripts/orphans.py) | Dead harness code: a top-level function or class that nothing in the tree names but its own… | 1 | importgraph | [atlas_guards_test](../scripts/atlas_guards_test.py), [importgraph_test](../scripts/importgraph_test.py) |
 | [parsegate](../scripts/parsegate.py) | Every tracked artifact parses: the first thing the contract asks, since nothing after it means… | 1 | headronlang, treeformat |  |
 | [pinguard](../scripts/pinguard.py) | A diff that adds or removes a counted case must move a shard pin in the same lane | 1 |  | [pinguard_test](../scripts/pinguard_test.py) |
 | [pipeline](../scripts/pipeline.py) | State-to-action pipeline — finite state machine: INGEST → CLASSIFY → VERIFY → EXIT | 1 | decide, reflex | [pipeline_test](../scripts/pipeline_test.py) |
