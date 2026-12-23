@@ -149,6 +149,13 @@ jobs:
           sha256sum "$skill" | tee "$skill.sha256"
           echo "SKILL=$skill" >> "$GITHUB_ENV"
 
+      - name: Build the receipt verifier for every platform and test the one that runs here
+        if: env.SKIP != '1'
+        run: |
+          set -euo pipefail
+          bash cmd/headron-verify/build.sh "$TAG" "$RUNNER_TEMP/verifier"
+          echo "VERIFIER=$RUNNER_TEMP/verifier" >> "$GITHUB_ENV"
+
       - name: Generate SBOM
         if: env.SKIP != '1'
         # Software Bill of Materials — Scorecard check. SPDX format, attached to the release.
@@ -172,6 +179,7 @@ jobs:
             ${{ env.TREE }}
             ${{ env.SKILL }}
             ${{ env.ARTIFACT }}.spdx.json
+            ${{ env.VERIFIER }}/headron-verify-*
 
       - name: Attach the artifact, its digest and its provenance to the release
         if: env.SKIP != '1'
@@ -189,7 +197,7 @@ jobs:
           # finished: a rerun that finds every asset is a no-op, and one missing an asset fails here,
           # because the fix is a patch release, never an edit of a shipped one.
           assets=("${ARTIFACT}" "${ARTIFACT}.sha256" "${ARTIFACT}.intoto.jsonl" "${ARTIFACT}.spdx.json"
-                  "${TREE}" "${TREE}.sha256" "${SKILL}" "${SKILL}.sha256")
+                  "${TREE}" "${TREE}.sha256" "${SKILL}" "${SKILL}.sha256" "${VERIFIER}"/headron-verify-*)
           draft="$(gh release view "${TAG}" --json isDraft -q .isDraft 2>/dev/null || echo absent)"
           if [ "${draft}" = absent ]; then
             gh release create "${TAG}" --verify-tag --generate-notes --title "${TAG}" --draft
