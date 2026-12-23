@@ -201,7 +201,7 @@ def mutants(image: str, platform: str, repo: Path, head: str) -> int:
 def tree_checks(image: str, platform: str, repo: Path, tree: Path) -> dict[str, tuple[bool, int, str]]:
     """What the checkout at `tree` does inside the image, over repositories the container may only read."""
     mounts = ["--mount", f"type=bind,source={tree},target=/headron,readonly", "--env", "HEADRON_ROOT=/headron"]
-    flags = ["--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--tmpfs", "/tmp"]
+    flags = ["--rm", "--network", "none", "--read-only", "--cap-drop", "ALL", "--tmpfs=/tmp"]
     flags += ["--platform", platform] if platform else []
     out: dict[str, tuple[bool, int, str]] = {}
 
