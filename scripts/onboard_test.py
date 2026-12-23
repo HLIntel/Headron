@@ -261,7 +261,10 @@ def proof_case(repo: Path, env: dict, headron: list[str]) -> None:
 
 def _clean_env(home: Path) -> dict:
     keep = ("PATH", "LANG", "TMPDIR", "SYSTEMROOT")
-    return {k: os.environ[k] for k in keep if k in os.environ} | {"HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1"}
+    # MEASURED at 3.69.0: without the bytecode setting, init wrote scripts/__pycache__ in a fresh checkout while
+    # own_enforcement checked bridge_test.py beside it, and that check was blamed for the files.
+    fixed = {"HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    return {k: os.environ[k] for k in keep if k in os.environ} | fixed
 
 
 def codex_config_cases() -> None:
@@ -332,6 +335,10 @@ def fixture_cases() -> None:
         env = _clean_env(top / "home") | {"HEADRON_ROOT": str(ROOT), "PYTHONPATH": str(ROOT / "scripts")}
         (top / "home").mkdir()
         headron = [sys.executable, str(ROOT / "scripts" / "atlas.py")]
+        writes = [sys.executable, "-c", "import sys; sys.exit(not sys.dont_write_bytecode)"]
+        assert subprocess.run(writes, env=env, check=False, timeout=BUDGET).returncode == 0, (
+            "init would write bytecode into the checkout other gates are reading"
+        )
         for name, files in FIXTURES.items():
             repo = top / name
             for rel, body in files.items():
