@@ -9,7 +9,8 @@ does_not_prove: agreement on input the seeded mutations do not reach, or on deep
   only 3.12 and 3.13 are asked past 500; anything about signatures, which the binary does not check.
 closed_by: nothing here; a new rule in the reference needs its vector, which then fails the binary until ported.
 
-Without Go nothing here runs and the outcome is NOT RUN, never a pass.
+Without Go nothing here runs and the outcome is NOT RUN, never a pass. Given a path, that binary is held to the
+same answers in place of a fresh build: a release tests the file it ships.
 """
 
 from __future__ import annotations
@@ -484,7 +485,8 @@ def run_cases() -> None:
 
 def main() -> int:
     try:
-        lines = run_all()
+        shipped = Path(sys.argv[1]).resolve(strict=True) if sys.argv[1:] else None
+        lines = [check_vectors(shipped), differential(shipped)] if shipped else run_all()
     except NoGo as missing:
         print(f"NOT RUN goverify_conformance: {missing}")
         return 3

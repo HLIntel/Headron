@@ -70,5 +70,8 @@ ENV PATH="/opt/headron/bin:$PATH" \
 
 WORKDIR /work
 USER 10001:10001
+# Process 1 ignores a SIGTERM it has no handler for, so `docker stop` waited out its grace period and killed it.
+# Python and `headron run` both handle SIGINT.
+STOPSIGNAL SIGINT
 ENTRYPOINT ["headron"]
 CMD ["--help"]

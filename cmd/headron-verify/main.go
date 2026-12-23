@@ -33,7 +33,13 @@ It proves integrity, not who signed: signatures are not checked.
 
 func main() { os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
 
+// release is the tag a release build stamps in; empty in any other build, which then names what Go recorded.
+var release string
+
 func version() string {
+	if release != "" {
+		return release
+	}
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
 		return info.Main.Version
 	}

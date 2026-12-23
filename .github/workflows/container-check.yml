@@ -1,0 +1,85 @@
+name: Container check
+
+# Builds the image and the receipt verifier a pull request would ship, on both architectures, and publishes
+# neither: no registry login, no write permission. The image holds the RELEASED tree of VERSION, so --tree also
+# runs this checkout's code inside it. Not a required check: a path filter leaves it absent on other changes.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/container-check.yml
+      - integrations/oci/**
+      - cmd/headron-verify/**
+      - internal/**
+      - go.mod
+      - scripts/atlas_cli.py
+      - scripts/atomicfile.py
+      - scripts/observedrun.py
+      - scripts/requirements.lock.txt
+      - scripts/verify.py
+      - scripts/verifyinputs.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build and test ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the proposed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ env.REVISION }}
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+          check-latest: false
+
+      - name: Build the receipt verifier and hold it to the reference
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --require-hashes -r scripts/requirements.lock.txt
+          bash cmd/headron-verify/build.sh "v$(tr -d '[:space:]' < VERSION)" "$RUNNER_TEMP/verifier"
+
+      - name: Ask whether this VERSION has a release to put in an image
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/v${version}")"
+          case "$code" in
+            200) echo "ready=1" >> "$GITHUB_OUTPUT" ;;
+            404) echo "::notice::NOT RUN: v${version} is not released yet, so no image of it can be built" ;;
+            *) echo "::error::asking for release v${version} answered ${code}"; exit 1 ;;
+          esac
+
+      - name: Build the image, run it offline, then break it
+        if: steps.release.outputs.ready == '1'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker buildx build --load --file integrations/oci/Dockerfile --tag headron:candidate \
+            --build-arg VERSION --build-arg REVISION .
+          python3 integrations/oci/test.py --image headron:candidate --mutants --tree .
