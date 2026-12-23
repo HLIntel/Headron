@@ -646,6 +646,12 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         (_arg("--line", **_ON, help="one line: branch, uncommitted files, proof and next action"),),
     ),
     (
+        "run",
+        "run a command or agent here and record what changed while it ran",
+        "emit the record as JSON, on stderr after a command because stdout is the command's own",
+        (_arg("cmd", nargs=argparse.REMAINDER, help="-- the command; without one, the last recorded run"),),
+    ),
+    (
         "completion",
         "shell completion for every command, instrument and flag",
         "it always prints a shell script",

@@ -192,7 +192,7 @@ claude mcp add headron -e HEADRON_ROOT=/path/to/atlas -- headron-mcp   # read-on
 ```
 
 `headron completion bash|zsh|fish` prints a completion script: `eval "$(headron completion bash)"`.
-`headron resume --line` is one line for a prompt.
+`headron resume --line` fits a prompt. `headron run -- <command>` records what changed while it ran.
 
 The server offers `headron {argv}` and seven typed pre-edit tools: `brief_file`, `route_context`,
 `get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`. Each returns

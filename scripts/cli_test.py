@@ -37,9 +37,11 @@ def run(module: ModuleType) -> None:
     import cliscope_test
 
     cliscope_test.run(module)
+    import observedrun_test
     import terminal_test
 
     terminal_test.run(module)
+    observedrun_test.run(module)
     network_import_cases()
     land_reuse_cases()
 
@@ -728,6 +730,7 @@ def cli_record_cases() -> None:
         "role": [["role", r, "--json"] for r in atlas.atlas().get("agent_roles") or {}],
         "links": [["links", "--json"]],
         "resume": [["resume", "--json"]],
+        "run": [["run", "--json"]],
         "steps": [["steps", here, "--runtime", "cursor", "--json"]],
         "failures": [
             ["failures", "--json"],

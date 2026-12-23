@@ -62,6 +62,9 @@
       "$ref": "#/$defs/resume"
     },
     {
+      "$ref": "#/$defs/run"
+    },
+    {
       "$ref": "#/$defs/steps"
     },
     {
@@ -2146,6 +2149,78 @@
         },
         "next": {
           "type": "string"
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "description": "`headron run --json`: the last recorded run, or null. After `headron run --json -- <command>` the same record is on stderr. `run` says what changed while the command ran, not that it is proven.",
+      "required": [
+        "schema",
+        "command",
+        "run"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "command": {
+          "const": "run"
+        },
+        "run": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "program",
+                "branch",
+                "started",
+                "seconds",
+                "exit",
+                "head_before",
+                "head_after",
+                "changed",
+                "paths"
+              ],
+              "properties": {
+                "program": {
+                  "type": "string",
+                  "description": "The program's file name. Its arguments are never recorded."
+                },
+                "branch": {
+                  "type": "string"
+                },
+                "started": {
+                  "type": "string"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "exit": {
+                  "type": "integer"
+                },
+                "head_before": {
+                  "type": "string"
+                },
+                "head_after": {
+                  "$ref": "#/$defs/nullable_string"
+                },
+                "changed": {
+                  "$ref": "#/$defs/nullable_integer",
+                  "description": "Every path that changed, or null when that could not be read."
+                },
+                "paths": {
+                  "$ref": "#/$defs/string_list",
+                  "description": "The first 200 of them."
+                }
+              }
+            }
+          ]
         }
       }
     },

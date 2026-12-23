@@ -2075,6 +2075,48 @@
       "mcp": null
     },
     {
+      "id": "run",
+      "version": "b374768ae303",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string",
+            "description": "-- the command; without one, the last recorded run"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the record as JSON, on stderr after a command because stdout is the command's own"
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/run",
+      "cli": {
+        "argv": [
+          "run"
+        ],
+        "inputs": [
+          {
+            "name": "cmd",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null,
+      "mcp_withheld": "it runs the rest of its argv as a command"
+    },
+    {
       "id": "completion",
       "version": "7311a0f2398b",
       "effect": "undeclared",
