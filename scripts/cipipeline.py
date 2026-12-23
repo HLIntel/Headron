@@ -331,25 +331,9 @@ JOBS: tuple[Job, ...] = (
             Step("Refuse duplicate structures and code blobs", "python scripts/astshape.py", timeout_s=600),
             Step(
                 "Run the case modules no planted group imports",
-                "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt pytest -q -p no:cacheprovider "
-                "scripts/adaptive_scheduling_test.py "
-                "scripts/bridge_test.py "
-                "scripts/crosscache_test.py "
-                "scripts/economic_benchmark_test.py "
-                "scripts/gaterunner_test.py "
-                "scripts/help_cap_auth_test.py "
-                "scripts/help_dispatch_test.py "
-                "scripts/help_intent_test.py "
-                "scripts/help_provenance_test.py "
-                "scripts/isolation_test.py "
-                "scripts/mind_test.py "
-                "scripts/multimodel_bench_test.py "
-                "scripts/polyglot_plan_test.py "
-                "scripts/sweep_test.py "
-                "scripts/taskimage_portable_test.py "
-                "scripts/workflow_runner_test.py",
+                "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt pytest -q -p no:cacheprovider scripts/adaptive_scheduling_test.py scripts/bridge_test.py scripts/crosscache_test.py scripts/economic_benchmark_test.py scripts/gaterunner_test.py scripts/help_cap_auth_test.py scripts/help_dispatch_test.py scripts/help_intent_test.py scripts/help_provenance_test.py scripts/isolation_test.py scripts/mind_test.py scripts/multimodel_bench_test.py scripts/polyglot_plan_test.py scripts/sweep_test.py scripts/taskimage_portable_test.py scripts/workflow_runner_test.py",
                 timeout_s=300,
-                why="Each was written and then run by nothing; orphans.unrun_tests refuses the next one.",
+                why="Each was written and then run by nothing; orphans.unrun_tests refuses the next one (done_set: case_modules).",
             ),
             Step("Exercise every example the runner can build", "python scripts/exrun.py --jobs 4", timeout_s=600),
             GO,

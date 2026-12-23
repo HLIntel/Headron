@@ -37,7 +37,7 @@ flowchart LR
 | `public_surface/network_modules/*` | file | 10 |
 | `instruments/*/script` | tree | 96 |
 | `instrument_roster/not_a_script/@` | script | 216 |
-| `instrument_roster/unreached/@` | script | 9 |
+| `instrument_roster/unreached/@` | script | 8 |
 | `language_selection/*/packs/*` | route | 60 |
 | `linguist_names/@` | route | 40 |
 | `decision_evidence_backlog/*` | decision | 0 |

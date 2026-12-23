@@ -39,7 +39,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [i18n](../scripts/i18n.py) | Localized entry points with canonical, generated command references | 1 |  |  |
 | [identity](../scripts/identity.py) | Who owns this tree, compared against the declaration — and the rename, as one operation | 1 |  | [identity_test](../scripts/identity_test.py) |
 | [intake](../scripts/intake.py) | A user's prompt, digested into a task — or into the questions that make it one | 1 | agentpolicy, codexbrief, commands, knowledge | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
-| [landregen](../scripts/landregen.py) | Bring a lane onto its base for a land, then regenerate the atlas's derived blocks and commit… | 1 | mergegen | [landregen_test](../scripts/landregen_test.py) |
+| [landregen](../scripts/landregen.py) | Bring a lane onto its base for a land, then regenerate the atlas's derived blocks and commit… | 1 | mergegen, mind_verifier | [landregen_test](../scripts/landregen_test.py) |
 | [langbar](../scripts/langbar.py) | What the language bar will say, computed from the tree rather than predicted | 1 | contextcost |  |
 | [leaks](../scripts/leaks.py) | The public-repository rule, ENFORCED: no private path, address, internal host or runtime store… | 1 | importgraph | [agents_test](../scripts/agents_test.py), [cli_test](../scripts/cli_test.py) +2 |
 | [mcp_apps](../scripts/mcp_apps.py) | Connected Harness apps offered as MCP tools, read through this machine's paired Connect device | 1 | mind_verifier | [mcp_apps_test](../scripts/mcp_apps_test.py) |

@@ -20,6 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import mergegen
+from atlascore import text_of
+from mind_verifier import appended_gates, policy_of
 
 
 def update_onto(
@@ -84,3 +86,15 @@ def regenerate_derived(
             )
     print(f"  ok  regenerated derived blocks onto origin/{base} and committed them")
     return None
+
+
+def policy_refused(base: str, tree: Path, git: Callable[..., str]) -> str | None:
+    """None when GitHub's policy_pinned row will pass; else why it will not.
+
+    WHY. MEASURED at 3.69.0: a lane edited a row of `verification_policy`. The whole local replay passed, the push
+    went out, and only then did GitHub refuse it: that row reads the base, which no local step did."""
+    old = policy_of(git("show", f"origin/{base}:atlas.yaml"))
+    new = policy_of(text_of(tree / "atlas.yaml"))
+    if old == new or appended_gates(old, new):
+        return None
+    return f"verification_policy edited: GitHub reads it from origin/{base}, and a lane may only append a gate"
