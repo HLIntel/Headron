@@ -52,7 +52,7 @@ from cilocal import close_landing, merged_head, post_local_ci, record_landing, r
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
 from dirscope import consumer_pin
-from landregen import push_refused, regenerate_derived, update_onto
+from landregen import policy_refused, push_refused, regenerate_derived, update_onto
 
 
 def merged_by_patch(branch: str, base_ref: str) -> bool:
@@ -599,7 +599,11 @@ def _land_once(branch: str) -> int:
     failed = update_onto(base, published, _tree(), subprocess.run, _git)
     if failed:  # HAND (65): a conflict is the same on every retry, so land never retries it
         return refuse(failed)  # "merge" on a published lane, "rebase" on an unpublished one
-    regen = regenerate_derived(base, _tree(), subprocess.run, _git) if _is_atlas() else None
+    regen = (
+        (regenerate_derived(base, _tree(), subprocess.run, _git) or policy_refused(base, _tree(), _git))
+        if _is_atlas()
+        else None
+    )
     if regen:
         return refuse("gate", regen)
     if _git("rev-list", "--count", f"origin/{base}..{branch}") == "0":

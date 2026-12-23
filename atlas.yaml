@@ -318,7 +318,6 @@ instrument_roster:
     'pipeline.py': 'finite state machine pipeline; reached through decide_cli.py and mind.py, never as a gate of its own'
     'agentbench.py': 'it spends money on a real model per run, so it is run deliberately and its
       record is what the benchmark floors read'
-    'taskbench.py': 'the same — a measured run against real models, read afterwards through its record'
     'packprobe.py': 'it runs each pack''s real toolchain, and a machine without one would report an
       absent compiler as a finding — so it is run deliberately per machine. It is also the declared
       closer for two other instruments, which is exactly why it must be named here rather than
@@ -2023,23 +2022,6 @@ verification_policy:
     scripts/bench.py: 'CI benchmark job on the runner; its timing is machine-dependent, so no local pass means anything'
     scripts/edges.py: 'CI merges the per-job edge files it wrote; needs the other jobs'' artefacts'
     scripts/freshness.py: 'CI checks generated-artefact age after the build job on a fresh checkout'
-    scripts/adaptive_scheduling_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/bridge_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/crosscache_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/economic_benchmark_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/gaterunner_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/help_cap_auth_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/help_dispatch_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/help_intent_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/help_provenance_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/isolation_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/mind_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/multimodel_bench_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/onboard_test.py: 'three clean-room repositories set up from nothing, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/polyglot_plan_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/sweep_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/taskimage_portable_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
-    scripts/workflow_runner_test.py: 'case module, run by every land in the exercises unit; kept off the edit loop''s done set for time'
     scripts/verify.py: 'CI harness runner that executes the done_set gates on hosted CI runners for the checked-out head'
   # THE DONE SET, DECLARED ONCE (3.9.0). It was typed into the generator as a bash block, so "done" was a
   # habit nobody could count. `verify.py` runs it and prints each gate's verdict from its EXIT CODE, its
@@ -2139,6 +2121,9 @@ verification_policy:
   - {id: front_package, argv: [python, scripts/frontpackage.py, --check], mutates: false, machine_dependent: false, depends_on: [contract]}
   - {id: polyglot_tests, argv: [uvx, --from, 'pytest==8.3.5', --with-requirements, scripts/requirements.lock.txt, pytest, -q, -p, no:cacheprovider, scripts/polyglot_test.py], mutates: false, machine_dependent: true, depends_on: [contract],
      why_machine_dependent: 'the runner is fetched by pinned version on first run, so a machine with no uv or no network reports NOT RUN where another one runs it'}
+  - {id: case_modules, argv: [uvx, --from, 'pytest==8.3.5', --with-requirements, scripts/requirements.lock.txt, pytest, -q, -p, no:cacheprovider, scripts/adaptive_scheduling_test.py, scripts/bridge_test.py, scripts/crosscache_test.py, scripts/economic_benchmark_test.py, scripts/gaterunner_test.py, scripts/help_cap_auth_test.py, scripts/help_dispatch_test.py, scripts/help_intent_test.py, scripts/help_provenance_test.py, scripts/isolation_test.py, scripts/mind_test.py, scripts/multimodel_bench_test.py, scripts/polyglot_plan_test.py, scripts/sweep_test.py, scripts/taskimage_portable_test.py, scripts/workflow_runner_test.py], mutates: false, machine_dependent: true, depends_on: [contract],
+     why_machine_dependent: 'the runner is fetched by pinned version on first run, so a machine with no uv or no network reports NOT RUN where another one runs it'}
+  - {id: onboard, argv: [python, scripts/onboard_test.py], mutates: false, machine_dependent: false, depends_on: [contract]}
   severity:
     blocker: merge_blocking
     error: merge_blocking

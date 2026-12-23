@@ -291,7 +291,7 @@ def roster_cases() -> None:
              "a data file quietly counted as an instrument, or an instrument quietly counted as data",
              True, "named by no atlas.yaml/instruments entry", by='roster.instrument_roster_errors')
     # AN UNREACHED INSTRUMENT MUST NAME ITS REASON: an arm built, measured and wired to nothing reads as covered.
-    with mutated("atlas.yaml", lambda s: s.replace("    'taskbench.py': '", "    'taskbench_moved.py': '", 1)):
+    with mutated("atlas.yaml", lambda s: s.replace("    'packprobe.py': '", "    'packprobe_moved.py': '", 1)):
         case("an instrument reached by no gate and declared nowhere FAILS",
              "an unshipped arm, which reads as covered precisely because it exists",
              True, "reached by no gate and no invariant", by='inv:instruments_are_reached_or_declared')

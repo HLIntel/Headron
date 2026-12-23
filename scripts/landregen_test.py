@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import subprocess
 import tempfile
@@ -21,15 +22,19 @@ def real_pushes(calls: Sequence[Sequence[str]]) -> list:
     return [c for c in calls if list(c[:2]) == ["git", "push"] and "--dry-run" not in c]
 
 
+def _git(*args: str, cwd: Path) -> str:
+    """Run git in a planted repository under a fixed identity; a conflict's exit code is the caller's case."""
+    name = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+    return subprocess.run(["git", *name, *args], cwd=cwd, capture_output=True, text=True, timeout=60).stdout.strip()
+
+
 def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base: bool = False) -> tuple:
     """Run update_onto in a real repository whose base moved; (result, base held, merge left open)."""
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
 
         def git(*args: str) -> str:
-            name = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
-            done = subprocess.run(["git", *name, *args], cwd=tree, capture_output=True, text=True, timeout=60)
-            return done.stdout.strip()
+            return _git(*args, cwd=tree)
 
         def commit(path: str, text: str) -> None:
             (tree / path).write_text(text, encoding="utf-8")
@@ -94,6 +99,7 @@ def regen_before_push_case() -> list[str]:
         "subprocess": types.SimpleNamespace(run=fake, TimeoutExpired=subprocess.TimeoutExpired),
         "_git": git,
         "_is_atlas": lambda: True,
+        "policy_refused": lambda *a: calls.append(["policy", "refused"]),
         "clean_checkout_errors": lambda *a: None,
         "_pull_request": lambda b: (None, True),
         "replay_local_ci": lambda _tree, sha: True,
@@ -109,7 +115,7 @@ def regen_before_push_case() -> list[str]:
             setattr(branchstate, name, value)
     sent = [c for c in calls if "--dry-run" not in c]
     order = [" ".join(c[:2]) if c[0] == "git" else " ".join(c[-2:]) for c in sent]
-    want = ["git rebase", "index --write", "git commit", "git push"]
+    want = ["git rebase", "index --write", "git commit", "policy refused", "git push"]
     if [step for step in order if step in want] != want or code == 65:
         raise SystemExit(f"FAIL a rebase's generated drift must be regenerated and committed before the push: {order}")
     print("  ok    generated blocks a rebase moved are regenerated and committed before the push")
@@ -137,6 +143,33 @@ def check_push_refused() -> None:
         raise SystemExit(f"FAIL a refused push lost its cause or printed the URL's credential: {said}")
     if answer(0) is not None or not answer(1) or not answer(0, slow=True):
         raise SystemExit("FAIL the push preflight misread a yes, a silent no or no answer")
+
+
+def check_policy_refused() -> None:
+    """A lane that edits a policy row is refused before any replay; one that appends a gate is not."""
+    row = "    - {id: typecheck, argv: [python, a.py]}\n"
+    base = "verification_policy:\n  done_set:\n" + row
+    heads = {
+        "unchanged": (base, None),
+        "a gate appended": (base + row.replace("typecheck", "added"), None),
+        "a row edited": (base.replace("a.py", "b.py"), "may only append"),
+        "an exemption added": (base + "  ci_only: {extra.py: reason}\n", "may only append"),
+    }
+    for name, (text, want) in heads.items():
+        with tempfile.TemporaryDirectory() as folder:
+            tree = Path(folder).resolve()
+
+            git = functools.partial(_git, cwd=tree)
+
+            git("init", "-q", "-b", "main")
+            (tree / "atlas.yaml").write_text(base, encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-q", "--no-verify", "-m", "base")
+            git("update-ref", "refs/remotes/origin/main", "main")
+            (tree / "atlas.yaml").write_text(text, encoding="utf-8")
+            got = landregen.policy_refused("main", tree, git)
+        if (got is None) != (want is None) or (want and want not in str(got)):
+            raise SystemExit(f"FAIL a land judging the policy pin, {name}: {got}")
 
 
 def landing_reason_cases(cases: list) -> None:
@@ -243,6 +276,7 @@ def landing_reason_cases(cases: list) -> None:
 def run(module: ModuleType | None) -> None:
     check_update_onto()
     check_push_refused()
+    check_policy_refused()
     case = regen_before_push_case()
     if module is not None:
         module.CASES.append(tuple(case))
