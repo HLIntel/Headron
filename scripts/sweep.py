@@ -2,7 +2,7 @@
 """Fast semantic sweep: repo-wide understanding, sharding, joint embeddings, edges, pointers, tunnels.
 
 WHY (3.60.0). When an agent or chat assistant plugs into Headron, reading files breadth-first violates
-the core rule ('Never read this repository breadth-first. Ask where to go...'). A fast semantic
+the entry rule ('Load what the route names first'). A fast semantic
 sweep generates an instantaneous, low-token mental map of the entire repository:
 1. Repository topology and stack tiers (frontend -> middle -> backend -> database)
 2. Architectural shards (core, mind, graph, retrieval, verification, adapters, languages, docs)

@@ -38,7 +38,7 @@ from pathlib import Path
 from atlascore import ROOT, atlas, read, text_of, tracked
 
 # block -> the declared rows it renders: a user gets one line, a contributor the checkout.
-BLOCKS = {"install": ("index",), "install-checkout": ("release_checkout",)}
+BLOCKS = {"install": ("index",), "install-pip": ("pip",), "install-checkout": ("release_checkout",)}
 DROPPED = ("HEADRON_ROOT", "CODE_DEVELOPMENT_ROOT", "VIRTUAL_ENV", "PYTHONPATH")
 # A line that installs THIS package, in any spelling a reader could paste: the index name, the old
 # distribution name, the repository, or the editable clone the block itself uses. Only matches
@@ -147,8 +147,12 @@ def main(argv: list[str]) -> int:
             work = Path(tmp)
             repo, what = _local_source(work) if source == "local" else (published_repo(), f"published v{_version()}")
             command = rendered(template, repo)
+            env = _clean_env(work)
+            if command.startswith("pip "):  # a system Python may refuse pip (PEP 668): run it where a reader would
+                subprocess.run(["uv", "venv", "--quiet", "--seed", str(work / "venv")], check=True, env=env, timeout=300)
+                env["PATH"] = f"{work / 'venv' / 'bin'}{os.pathsep}{env['PATH']}"
             done = subprocess.run(
-                ["bash", "-c", command], cwd=work, env=_clean_env(work), capture_output=True, text=True, timeout=900
+                ["bash", "-c", command], cwd=work, env=env, capture_output=True, text=True, timeout=900
             )
             verdict = "PASS" if done.returncode == 0 else "FAIL"
             print(f"{verdict} {name} (exit {done.returncode}, source {what}): {command}")

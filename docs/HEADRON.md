@@ -1,6 +1,6 @@
 # `docs/` — what this place is
 
-the routed documents — read when something names one, never breadth-first
+the routed documents — read when something names one
 
 ## A change here proves
 

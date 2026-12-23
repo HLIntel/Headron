@@ -4858,7 +4858,7 @@ intents:
     chat: install the chat skill as CHAT.md's first section says (build the zip, or link the release asset), and give the user the `install` block of README.md for a machine
   open:
     means: start reading it
-    agent: load only your runtime's entry file, then `headron port <path>`; never read the tree breadth-first
+    agent: load only your runtime's entry file, then `headron port <path>`; if the route misses, search by keyword
     chat: fetch llms.txt or CHAT.md from the raw base and nothing else until a route names it
   run:
     means: execute its checks
@@ -5454,7 +5454,7 @@ directory_scopes:
     traps: [a_mutation_harness_scored_over_zero_runs, a_tie_that_was_an_artifact_of_the_question_set,
             a_non_answer_scored_as_wrong, a_bad_result_captioned_and_passed]
   docs:
-    is: the routed documents — read when something names one, never breadth-first
+    is: the routed documents — read when something names one
     label: area/docs
     proves: [contract, context_cost]
     never: []
@@ -6598,6 +6598,10 @@ install_commands:
     label: install
     command: uv tool install headron && headron doctor
     proves: the latest published release installs from the package index and `headron doctor` exits 0; never HEAD
+  pip:
+    label: into an active virtual environment
+    command: pip install headron && headron doctor
+    proves: the latest published release installs with pip into a fresh virtual environment and `headron doctor` exits 0
   release_checkout:
     label: editable, to change Headron itself
     command: git clone --depth 1 --branch {tag} {repo} ~/headron && uv tool install --editable ~/headron && headron doctor
