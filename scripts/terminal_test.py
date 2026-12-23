@@ -91,7 +91,23 @@ def _encoding_problems() -> list[str]:
     with ThreadPoolExecutor(3) as pool:
         ran = [pool.submit(_headron, ROOT, *argv, **ASCII) for argv in asked]
     found = [(argv, done.result()) for argv, done in zip(asked, ran, strict=True)]
-    return [f"{' '.join(argv)}: {err[-160:]!r}" for argv, (_, out, err) in found if "Traceback" in err or not out]
+    problems = [f"{' '.join(argv)}: {err[-160:]!r}" for argv, (_, out, err) in found if "Traceback" in err or not out]
+    # a tool of our own: whether an installed one prints past ASCII depends on the machine
+    tool = [sys.executable, "-c", "import os; os.write(1, bytes([0xE2, 0x9C, 0x93, 0xFF]))"]
+    asks = f"import doctor; print(ascii(doctor._run({tool!r})))"
+    env = os.environ | ASCII
+    done = subprocess.run(
+        [sys.executable, "-c", asks],
+        cwd=ROOT / "scripts",
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+    if done.stdout.strip() != ascii((True, "\u2713\ufffd")):
+        problems.append(f"doctor misread a tool's output: {done.stdout[-80:]!r} {done.stderr[-160:]!r}")
+    return problems
 
 
 def _completion_problems() -> list[str]:
