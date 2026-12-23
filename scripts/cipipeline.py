@@ -209,12 +209,18 @@ JOBS: tuple[Job, ...] = (
             Step("Type-check the harness against its baseline", "uvx basedpyright@1.40.2", timeout_s=480),
             Step(
                 "Run the artifacts pytest cases",
-                "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt pytest -q -p no:cacheprovider scripts/artifacts_test.py scripts/datakit_test.py scripts/formula_test.py scripts/polyglot_test.py",
+                "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt pytest -q -p no:cacheprovider scripts/artifacts_test.py scripts/datakit_test.py scripts/formula_test.py",
                 timeout_s=480,
                 why=(
                     "THE ARTIFACTS PYTEST CASES, RUN BY THE PINNED RUNNER (done_set: artifacts_tests). Bare python cannot "
                     "call the tmp_path cases, so this is the one place they run on a pull request."
                 ),
+            ),
+            Step(
+                "Run the polyglot and operations cases",
+                "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt pytest -q -p no:cacheprovider scripts/polyglot_test.py",
+                timeout_s=480,
+                why="A gate of its own (done_set: polyglot_tests): a pull request may add a gate, never edit one.",
             ),
             Step(
                 "Lint the workflows",
