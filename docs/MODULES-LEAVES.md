@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-99 modules that at most one other module imports: 37 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+100 modules that at most one other module imports: 38 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -103,6 +103,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [staleness](../scripts/staleness.py) | What was edited longest ago, and which worktrees are hung — computed from git, never typed | 0 |  | [atlas_test](../scripts/atlas_test.py), [vanish_test](../scripts/vanish_test.py) |
 | [symslice](../scripts/symslice.py) | Cut the smallest whole-statement slice of a Python file that answers for the named symbols | 0 |  | [symslice_test](../scripts/symslice_test.py) |
 | [taskimage](../scripts/taskimage.py) | Task image: one task's contract, gate graph, results, obligations and receipt, kept as a git… | 0 | agentpolicy, agentrun, crosscache, gitobject, headronlang, obligations, privacy_guard | [taskimage_portable_test](../scripts/taskimage_portable_test.py), [taskimage_test](../scripts/taskimage_test.py) |
+| [terminal](../scripts/terminal.py) | Shell completion, generated from the command table so a new command completes without an edit… | 0 | commands |  |
 | [trustbundle](../scripts/trustbundle.py) | An Agent Trust Bundle: distribution and verification of authorized agent keys and pinned policy | 0 | receiptsign | [receiptsign_test](../scripts/receiptsign_test.py) |
 | [weakening](../scripts/weakening.py) | What a diff takes away from enforcement, read as DATA from both commits, judged by the base's… | 0 |  | [weakening_test](../scripts/weakening_test.py) |
 | [worktree](../scripts/worktree.py) | Worktree-based agent isolation — each session gets its own git worktree | 0 |  |  |

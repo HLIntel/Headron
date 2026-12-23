@@ -191,6 +191,9 @@ headron --where
 claude mcp add headron -e HEADRON_ROOT=/path/to/atlas -- headron-mcp   # read-only: every write flag is refused
 ```
 
+`headron completion bash|zsh|fish` prints a completion script: `eval "$(headron completion bash)"`.
+`headron resume --line` is one line for a prompt.
+
 The server offers `headron {argv}` and seven typed pre-edit tools: `brief_file`, `route_context`,
 `get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`. Each returns
 `structuredContent` with `exit`, the `record` or `text`, and the `resolved` path. The two search tools

@@ -37,6 +37,9 @@ def run(module: ModuleType) -> None:
     import cliscope_test
 
     cliscope_test.run(module)
+    import terminal_test
+
+    terminal_test.run(module)
     network_import_cases()
     land_reuse_cases()
 

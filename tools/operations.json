@@ -2037,11 +2037,15 @@
     },
     {
       "id": "resume",
-      "version": "765228d2094f",
+      "version": "6ce790c8af8a",
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
         "properties": {
+          "line": {
+            "type": "boolean",
+            "description": "one line: branch, uncommitted files, proof and next action"
+          },
           "json": {
             "type": "boolean",
             "description": "emit the state as JSON"
@@ -2057,9 +2061,51 @@
         ],
         "inputs": [
           {
+            "name": "line",
+            "flag": "--line",
+            "style": "switch"
+          },
+          {
             "name": "json",
             "flag": "--json",
             "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "completion",
+      "version": "7311a0f2398b",
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "shell": {
+            "type": "string",
+            "enum": [
+              "bash",
+              "zsh",
+              "fish"
+            ],
+            "description": "the shell to complete in"
+          }
+        },
+        "required": [
+          "shell"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "undeclared",
+      "cli": {
+        "argv": [
+          "completion"
+        ],
+        "inputs": [
+          {
+            "name": "shell",
+            "flag": null,
+            "style": "positional"
           }
         ]
       },
