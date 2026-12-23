@@ -92,6 +92,11 @@ def scope_for(path_value: str) -> tuple[str, dict]:
     return candidate, row
 
 
+def page_of(name: str) -> str | None:
+    """The page a place gets. A dot folder belongs to the tool that reads it, so it keeps its scope record and gets no page."""
+    return None if name.startswith(".") else f"{name}/HEADRON.md"
+
+
 def scope_record(path_value: str) -> dict | None:
     """The place a path works in, as the record `headron route` embeds. None when nothing covers it —
     an absent scope and an empty one are not the same answer, and only one of them is a finding."""
@@ -105,7 +110,7 @@ def scope_record(path_value: str) -> dict | None:
         "proves": [str(g) for g in row.get("proves") or []],
         "never": [str(p) for p in row.get("never") or []],
         "traps": [str(t) for t in row.get("traps") or []],
-        "reference": f"{name}/HEADRON.md",
+        "reference": page_of(name) or f"atlas.yaml/directory_scopes/{name}",
     }
 
 
@@ -166,7 +171,7 @@ def generated_references() -> set[str]:
     disagree with it. It is computed in one place and read by the generator, by the equality check
     and by `never_writable`, so no contract can hand-edit a page the build rewrites.
     """
-    return {f"{name}/HEADRON.md" for name in scopes()}
+    return {page for name in scopes() if (page := page_of(name))}
 
 
 def labels_for(contract: dict) -> list[str]:
@@ -278,8 +283,9 @@ def places_block() -> str:
     rows = ["| place | label | proves | traps |", "|---|---|---|---|"]
     for name, row in sorted(scopes().items()):
         row = row or {}
+        place = f"[`{name}/`](../{page})" if (page := page_of(name)) else f"`{name}/`"
         rows.append(
-            f"| [`{name}/`](../{name}/HEADRON.md) | `{row.get('label')}` | "
+            f"| {place} | `{row.get('label')}` | "
             f"{', '.join(f'`{g}`' for g in row.get('proves') or [])} | "
             f"{len(row.get('traps') or [])} |"
         )

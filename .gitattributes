@@ -80,21 +80,10 @@ examples/swift/** linguist-detectable=false
 # lane merges were in text a generator writes. These paths must equal the generator's registries:
 # `atlas.py check` refuses a path missing here or listed here and generated nowhere.
 # Drivers are defined per clone by `python scripts/mergegen.py install` (the hooks run it).
-/.agent/HEADRON.md merge=headron-generated
 /.agent/bootstrap.json merge=headron-generated
 /.agent/facts.json merge=headron-generated
 /tools/mcp-tools.json merge=headron-generated
 /tools/operations.json merge=headron-generated
-/.agents/HEADRON.md merge=headron-generated
-/.claude-plugin/HEADRON.md merge=headron-generated
-/.claude/HEADRON.md merge=headron-generated
-/.cursor-plugin/HEADRON.md merge=headron-generated
-/.gemini/HEADRON.md merge=headron-generated
-/.githooks/HEADRON.md merge=headron-generated
-/.github/HEADRON.md merge=headron-generated
-/.junie/HEADRON.md merge=headron-generated
-/.kilo/HEADRON.md merge=headron-generated
-/.vscode/HEADRON.md merge=headron-generated
 /AGENTS.md merge=headron-generated
 /Brewfile merge=headron-generated
 /CHAT.md merge=headron-generated
