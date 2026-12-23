@@ -12,7 +12,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | [cacheinv](../scripts/cacheinv.py) | Refuse cache artifacts in the repository index or unignored source tree | 1 |  | [edge_cases_test](../scripts/edge_cases_test.py) |
 | [chatskill](../scripts/chatskill.py) | The claude.ai skill: Headron for a chat, with or without a sandbox, generated whole from… | 1 | agentpolicy, entryglance | [agent_test](../scripts/agent_test.py) |
 | [cilocal](../scripts/cilocal.py) | `headron ci`: run the jobs scripts/cipipeline.py declares, on this machine, as one graph of… | 1 | agents, cievents, cipipeline, fieldstats, gaterunner, micrograph, microresult, slot | [agents_test](../scripts/agents_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +3 |
-| [closureinv](../scripts/closureinv.py) | The dependency-closure invariant: a dependency count is the CLOSURE an install pulls in | 1 |  |  |
+| [closureinv](../scripts/closureinv.py) | The dependency-closure invariant: a dependency count is the CLOSURE an install pulls in | 1 |  | [consumer_test](../scripts/consumer_test.py) |
 | [codexbrief](../scripts/codexbrief.py) | Compact machine context for Codex and other runtimes | 1 | agentpolicy, dirscope |  |
 | [consumerimpact](../scripts/consumerimpact.py) | Conservative Python and JavaScript/TypeScript import impact from a consumer's base commit | 1 |  | [consumer_test](../scripts/consumer_test.py) |
 | [dateclaims](../scripts/dateclaims.py) | Calendar-claim validation, separate from CLI routing and contract orchestration | 1 |  |  |

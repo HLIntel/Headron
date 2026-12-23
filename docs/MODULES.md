@@ -32,7 +32,7 @@
 | [receiptsign](../scripts/receiptsign.py) | Who wrote a receipt: a detached SSH… | 5 | atomicfile, receipt | [githubapp_test](../scripts/githubapp_test.py), [receiptsign_test](../scripts/receiptsign_test.py) |
 | [agents](../scripts/agents.py) | Which agent sessions are live on this… | 4 | agentaudit, atomicfile, fieldstats, runtime | [agents_test](../scripts/agents_test.py), [bounds_test](../scripts/bounds_test.py) +2 |
 | [calculation](../scripts/calculation.py) | Shared result and refusal contract for… | 4 | computation_contract, effects, microresult, receipt | [computation_receipt_test](../scripts/computation_receipt_test.py) |
-| [consumergates](../scripts/consumergates.py) | Consumer gate discovery, shared by landing… | 4 | consumerimpact, verifyinputs | [consumer_test](../scripts/consumer_test.py) |
+| [consumergates](../scripts/consumergates.py) | Consumer gate discovery, shared by landing… | 4 | consumerimpact, verifyinputs | [atlas_landing_test](../scripts/atlas_landing_test.py), [consumer_test](../scripts/consumer_test.py) |
 | [entryglance](../scripts/entryglance.py) | Shared first-glance facts for entry pages… | 4 |  |  |
 | [gaterunner](../scripts/gaterunner.py) | Bounded process capture shared by… | 4 |  | [gaterunner_test](../scripts/gaterunner_test.py), [readiness_test](../scripts/readiness_test.py) |
 | [graph](../scripts/graph.py) | Knowledge graph module — pointers, links,… | 4 | claims, exrun | [decide_test](../scripts/decide_test.py), [microprogram_test](../scripts/microprogram_test.py) |
