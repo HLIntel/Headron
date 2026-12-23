@@ -9,9 +9,9 @@ headron_mcp imports, so it closes no import cycle.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
-import sys
 from pathlib import Path
 
 import headron_mcp
@@ -124,8 +124,9 @@ def operations_errors(path: Path | None = None) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    write = "--write" in (sys.argv[1:] if argv is None else argv)
-    if write:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="regenerate the file instead of only checking it")
+    if parser.parse_args(argv).write:
         (ROOT / "tools" / "operations.json").write_text(operations_text(), encoding="utf-8")
     errors = operations_errors()
     print("\n".join(errors) or "tools/operations.json matches its sources")
