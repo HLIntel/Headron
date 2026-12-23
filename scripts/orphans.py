@@ -55,6 +55,7 @@ RUNS_CODE = (
     "models/",
 )
 TEST_SIDE = {"edges", "conftest"}
+CI_JOBS = "cipipeline"  # the module that lists every CI step
 EXEMPTIONS = re.compile(r"^orphan_exemptions:.*?(?=^\S)", re.M | re.S)
 DOC_OWNERS = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 SPAN = re.compile(r"`([^`\n]+)`")
@@ -200,11 +201,14 @@ def tested_only(sources: dict[str, str]) -> list[str]:
 
 
 @lru_cache(maxsize=4096)
-def _reaches(tree: ast.Module) -> frozenset[str]:
-    """The modules one module imports, or names as a path in a string it could run. Once per shared tree."""
+def _reaches(tree: ast.Module, prose: bool = True) -> frozenset[str]:
+    """The modules one module imports, or names as a path in a string it could run. Once per shared tree.
+
+    `prose=False` leaves docstrings out: a sentence that names a test runs nothing."""
     found = {name.split(".")[0] for name in imported_names(tree, relative=True)}
+    docs = set() if prose else {id(node.value) for node in nodes_of(tree, ast.Expr)}
     for sub in nodes_of(tree, ast.Constant):
-        if isinstance(sub.value, str):
+        if isinstance(sub.value, str) and id(sub) not in docs:
             found.update(SCRIPT_PATH.findall(sub.value))
             if IMPORTED_NAME.fullmatch(sub.value):
                 found.add(sub.value)
@@ -225,6 +229,32 @@ def unreached(sources: dict[str, str], declared: Iterable[str] = ()) -> list[str
             seen.add(stem)
             stack += graph.get(stem, ())
     return sorted(set(graph) - seen)
+
+
+def unrun_tests(sources: dict[str, str]) -> list[str]:
+    """Each `scripts/*_test.py` that nothing CI starts reaches: a test nobody runs reads as a proof.
+
+    A path starts at the job list or a file that runs code. Only the job list or another test starts a test: a
+    shipped module that names one (a table, a message) does not run it. A gate row in atlas.yaml is not CI."""
+    graph: dict[str, frozenset[str]] = {}
+    for rel, text in sources.items():
+        if rel.startswith("scripts/") and rel.endswith(".py"):
+            tree = parsed_python(text, rel)
+            if tree:
+                graph[Path(rel).stem] = _reaches(tree, prose=False)
+    tests = {stem for stem in graph if stem.endswith("_test")}
+    stack = [CI_JOBS]
+    for rel, text in sources.items():
+        if _runs_code(rel) and rel != "atlas.yaml":
+            stack += SCRIPT_PATH.findall(text)
+    seen: set[str] = set()
+    while stack:
+        stem = stack.pop()
+        if stem not in seen:
+            seen.add(stem)
+            starts = stem == CI_JOBS or stem in tests
+            stack += [name for name in graph.get(stem, ()) if starts or name not in tests]
+    return sorted(tests - seen)
 
 
 def _tree_sources() -> dict[str, str]:
@@ -316,6 +346,10 @@ def orphan_errors() -> list[str]:
         f"{o} is reached by nothing that ships — delete it, or declare why in orphan_exemptions"
         for o in modules
         if o not in exempt
+    ]
+    errors += [
+        f"scripts/{o}.py is run by no CI step — add it to a step in scripts/cipipeline.py or to a module one runs"
+        for o in unrun_tests(sources)
     ]
     errors += [
         f"{o}: no code defines this name; correct it, or tell the history in plain words" for o in stale_names(sources)

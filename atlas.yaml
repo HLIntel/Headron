@@ -395,7 +395,7 @@ instrument_roster:
     gateplace.py: 'where one gate runs for one file, shared by gate, verify and the commit hook'
     linkcheck.py: 'local Markdown link checks shared by the atlas and edit hook'
     onboard.py: '`headron init`, dispatched from atlas.py; its proof is onboard_test.py'
-    onboard_test.py: 'a case module that atlas_guards_test.py imports; its proof and limits are that instrument''s'
+    onboard_test.py: '`headron init` in three fresh repositories, run by its own step of the `exercises` job'
     atlas_landing_test.py: 'landing and lifecycle cases loaded by atlas_guards_test'
     atlas_gate_adoption_test.py: 'gate adoption cases loaded by atlas_landing_test'
     landregen.py: 'the base update and derived-block regeneration `branchstate.py --land` runs, concluding a merge mergegen held committing what `atlas.py index --write` moved, and asking the remote by dry run before any gate; landregen_test.py plants a rebase that drifts a README count and proves regenerate, commit, push in that order'

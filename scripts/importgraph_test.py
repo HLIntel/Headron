@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import atlas
 import atlasgen
 import importgraph
+import orphans
 
 
 def _tree(root: Path, **modules: str) -> Path:
@@ -142,6 +143,22 @@ def shape_case(directory: Path) -> None:
     print("  ok    the import cycle, lazy imports, atlascore's imports and borrowed names are pinned exactly")
 
 
+def unrun_case() -> None:
+    """A test runs when a CI step names it or a test that runs imports it; prose, a shipped table and a gate row run nothing."""
+    suite = {
+        "scripts/cipipeline.py": "STEP = 'python scripts/top_test.py'\nimport table\n",
+        "scripts/top_test.py": "import sub_test\n",
+        "scripts/sub_test.py": '"""Beside prose_test.py."""\n',
+        "scripts/prose_test.py": "",
+        "scripts/table.py": "ROW = 'row_test'\n",
+        "scripts/row_test.py": "",
+        "scripts/gate_test.py": "",
+        "atlas.yaml": "argv: [python, scripts/gate_test.py]\n",
+    }
+    if orphans.unrun_tests(suite) != ["gate_test", "prose_test", "row_test"]:
+        raise SystemExit(f"FAIL a test no CI step runs passes: {orphans.unrun_tests(suite)}")
+
+
 def run(module: ModuleType | None) -> None:
     statement_case()
     lazy_case()
@@ -150,6 +167,7 @@ def run(module: ModuleType | None) -> None:
         with tempfile.TemporaryDirectory(prefix="importgraph-") as directory:
             scratch_case(Path(directory))
     drift_case()
+    unrun_case()
 
 
 if __name__ == "__main__":
