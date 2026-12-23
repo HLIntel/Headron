@@ -1,6 +1,6 @@
 # Subagent pattern
 
-Rules: [CLAUDE.md](../../CLAUDE.md), [AGENTS.md](../../AGENTS.md). Runtimes: [MODEL.md](../../MODEL.md).
+Rules: [CLAUDE.md](../../CLAUDE.md), [AGENTS.md](../../AGENTS.md). Runtimes: [MODEL.md](../../docs/MODEL.md).
 
 ## When a subagent earns its cost
 

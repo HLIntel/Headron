@@ -1,12 +1,12 @@
 # Chat adapter
 
-Everything a chat needs: [CHAT.md](../../CHAT.md).
+Everything a chat needs: [CHAT.md](../../docs/CHAT.md).
 
 ## How it loads
 
-Nothing loads by itself, and nothing runs. Paste the install block from `CHAT.md` once into custom
+Nothing loads by itself, and nothing runs. Paste the install block from `docs/CHAT.md` once into custom
 instructions, a project's instructions or a system prompt. From then on the chat routes a file by the
-table in `CHAT.md` and fetches one pack's `tools.yaml` by its raw URL.
+table in `docs/CHAT.md` and fetches one pack's `tools.yaml` by its raw URL.
 
 ## What it is routed for
 

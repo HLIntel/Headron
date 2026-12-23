@@ -211,7 +211,7 @@ def agents_md() -> str:
         "",
         "## Runtime notes",
         "",
-        "- CLAUDE.md routes here; Hermes reads `.agent/bootstrap.json`; no shell, `llms.txt`. Adapter: `models/<runtime>/README.md`; [MODEL.md](MODEL.md).",
+        "- CLAUDE.md routes here; Hermes reads `.agent/bootstrap.json`; no shell, `llms.txt`. Adapter: `models/<runtime>/README.md`; [MODEL.md](docs/MODEL.md).",
     ]
     return "\n".join(lines) + "\n"
 
@@ -255,8 +255,11 @@ def llms_txt() -> str:
         "",
         *_start_block(),
         "",
-        'Read-only MCP: use `["port", "<file>"]` and `["proof", "<file>"]`. '
-        "Without a shell, see [CHAT.md](CHAT.md).",
+        'Read-only MCP: use `["port", "<file>"]` and `["proof", "<file>"]`.',
+        "",
+        "## No shell",
+        "",
+        "Follow [CHAT.md](docs/CHAT.md); mark checks NOT RUN.",
         "",
         "## Commands",
         "",
@@ -285,7 +288,7 @@ def llms_txt() -> str:
     lines += [ln for ln in (
         link("docs/MODULES.md", "find a module and its dependencies"),
         link("tools/receipt.schema.json", "validate a receipt"),
-        link("MODEL.md", "operating model"),
+        link("docs/MODEL.md", "operating model"),
         link("llms-install.md", "install as an MCP server"),
         link("atlas.yaml", "single source of truth"),
         link("docs/INDEX.md", "every document"),
@@ -441,10 +444,10 @@ def runtime_block() -> str:
         # too. Guessing it from the folder name was a second, silent mapping, and it left Codex
         # (`openai_codex`, folder `openai`) with no adapter link at all.
         path = declared_adapter.get(runtime) or f"models/{runtime}/README.md"
-        adapter = f"[{Path(path).parent.name}]({path})" if (ROOT / path).exists() else "—"
+        adapter = f"[{Path(path).parent.name}](../{path})" if (ROOT / path).exists() else "—"
         # A runtime with no route or role is only a link: one line, so another agent costs this ratcheted page no row.
         if adapter != "—" and tasks == role == "—":
-            entry_only.append(f"[{runtime}]({path})")
+            entry_only.append(f"[{runtime}](../{path})")
         else:
             rows.append(f"| `{runtime}` | {tasks} | {role} | {adapter} |")
     # A hand-written roster here once named seven runtimes and omitted the two verification ones.
@@ -689,7 +692,7 @@ GENERATED_FILES: dict[str, Callable[[], str]] = {
     ".agent/facts.json": public_facts,
     "Brewfile": brewfile,
     "llms.txt": llms_txt,
-    "CHAT.md": chatskill.chat_md,
+    "docs/CHAT.md": chatskill.chat_md,
     **chatskill.CHAT_SKILL_FILES,
     **hostgen.MANIFEST_FILES,
     ".agent/bootstrap.json": agent_bootstrap,
@@ -745,11 +748,11 @@ BLOCKS: dict[str, tuple[tuple[str, ...], Callable[[], str]]] = {
     "route-table": (("docs/wiki/CODE-ROUTING.md",), route_table_block),
     "task-profiles": (("docs/wiki/CODE-ROUTING.md",), task_profile_block),
     "tool-profiles": (("docs/wiki/CODE-ROUTING.md",), tool_profile_block),
-    "severity": (("MODEL.md",), severity_block),
-    "runtimes": (("MODEL.md",), runtime_block),
+    "severity": (("docs/MODEL.md",), severity_block),
+    "runtimes": (("docs/MODEL.md",), runtime_block),
     "canonical-flow": (("docs/CONSISTENCY.md",), canonical_flow_block),
     "landed-states": (("docs/wiki/BRANCH-WORKTREES.md",), landed_states_block),
-    "topics": (("ABOUT.md",), topics_block),
+    "topics": (("docs/ABOUT.md",), topics_block),
     # EVERY INSTALL DOCUMENT, ONE DECLARATION (llms-install.md is the MCP-marketplace entry): the command CI executes is the command a reader pastes.
     "install": (("README.md", "docs/CONSUMING.md", "llms-install.md"), lambda: __import__("installcheck").install_block()),
     "install-checkout": (("CONTRIBUTING.md",), lambda: __import__("installcheck").install_block("install-checkout")),
@@ -802,7 +805,7 @@ def typed_size_errors() -> list[str]:
     """
     pattern = re.compile(r"\b\d[\d,.]*\s?(KiB|MiB|GiB|KB|MB|GB|tokens?)\b")
     errors: list[str] = []
-    for path in ("README.md", "MODEL.md", "ABOUT.md", "docs/INDEX.md"):
+    for path in ("README.md", "docs/MODEL.md", "docs/ABOUT.md", "docs/INDEX.md"):
         text = re.sub(r"<!-- BEGIN generated.*?<!-- END generated[^>]*-->", "", read(path), flags=re.S)
         errors += [f"{path}: a size typed into prose ({m.group(0)!r}) — generate it or name the instrument"
                    for m in pattern.finditer(text)]

@@ -1,6 +1,6 @@
 # Gemini CLI adapter
 
-Rules: [AGENTS.md](../../AGENTS.md). Runtimes: [MODEL.md](../../MODEL.md).
+Rules: [AGENTS.md](../../AGENTS.md). Runtimes: [MODEL.md](../../docs/MODEL.md).
 
 > [!note] Migration to Antigravity
 > Standalone Gemini CLI is deprecated in favor of Google Antigravity ([antigravity](../antigravity/README.md)). Repositories maintaining `.gemini/settings.json` retain the pointer to `AGENTS.md`.

@@ -75,7 +75,7 @@ def sandbox_cases(contract: dict) -> None:
             agentpolicy.path_verdict(contract, "scripts/../../etc/hosts"), "sandbox")
     refuses("sandbox refuses a symlink that lands elsewhere",
             "a policy that decides on the path it was HANDED rather than where that path lands",
-            agentpolicy.path_verdict({**contract, "allowed_paths": ["docs"]}, "docs/MODEL.md"), "sandbox")
+            agentpolicy.path_verdict({**contract, "allowed_paths": ["docs"]}, "docs/PYTHON.md"), "sandbox")
     check("sandbox allows a planned path", "a control so strict it refuses the task it was written for",
           agentpolicy.path_verdict(contract, "scripts/doctor.py").allowed)
     refuses("sandbox refuses a write by a role that writes nothing",

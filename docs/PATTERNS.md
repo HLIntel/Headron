@@ -40,7 +40,7 @@ Drift is a gap between the declared rule, its indexed copy, the code and the env
 
 | Drift | Example | Caught by |
 |---|---|---|
-| contract | MODEL.md and VERSION disagree | contract check |
+| contract | docs/MODEL.md and VERSION disagree | contract check |
 | route | an extension points at a missing guide | `atlas.py check` |
 | reference | a local Markdown link is stale | link check |
 | orphan | a guide loses every inbound link | orphan check |

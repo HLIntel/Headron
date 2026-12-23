@@ -884,7 +884,7 @@ def file_mech_cases() -> None:
         raise SystemExit("FAIL a duplicate JSON key parsed: the earlier value is silently dropped")
     with mutated("integrations/API-CONTRACTS.md", lambda s: s.replace("\n## Endpoints\n", "\n## Routes\n", 1)):
         broken = atlas.link_errors()[0]
-    if not any("broken anchor: ABOUT.md -> integrations/API-CONTRACTS.md#endpoints" in e for e in broken):
+    if not any("broken anchor: docs/ABOUT.md -> ../integrations/API-CONTRACTS.md#endpoints" in e for e in broken):
         raise SystemExit(f"FAIL a renamed heading left its #anchor link passing: {broken}")
     import mdshape
 

@@ -1,6 +1,6 @@
 # Aider adapter
 
-Rules: [AGENTS.md](../../AGENTS.md). Runtimes: [MODEL.md](../../MODEL.md).
+Rules: [AGENTS.md](../../AGENTS.md). Runtimes: [MODEL.md](../../docs/MODEL.md).
 
 ## How it loads
 

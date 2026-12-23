@@ -21,7 +21,7 @@ Parallel writers each take their own git worktree.
 
 Every runtime calls the same harness commands; an adapter only says where it enters.
 
-- **Chats** (no shell): [CHAT.md](../CHAT.md) or the [chat skill](chat/headron/SKILL.md).
+- **Chats** (no shell): [CHAT.md](../docs/CHAT.md) or the [chat skill](chat/headron/SKILL.md).
 - **Agents** (shell): Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Hermes and the rest of the
   [runtime table](README.md#what-each-runtime-reads-before-it-starts). Each keeps its native tools.
 - **Models** (a link): [llms.txt](../llms.txt) or [.agent/bootstrap.json](../.agent/bootstrap.json).

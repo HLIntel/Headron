@@ -463,9 +463,9 @@ def edited_links_cases() -> None:
 def symlinked_markdown_cases() -> None:
     """A symlinked Markdown file is not read as if its links were written beside the link.
 
-    MEASURED at 3.65.0: docs/MODEL.md links to ../MODEL.md, and resolving the root file's 22 relative
+    MEASURED at 3.65.0: docs/MODEL.md was a link to ../MODEL.md, and resolving the root file's 22 relative
     links against docs/ reported 22 broken links that are not broken. Only the whole-tree check noticed
-    a dropped skip, and only because this repo happens to hold that symlink; this fixture owns the rule.
+    a dropped skip, and only because this repo happened to hold that symlink; this fixture owns the rule.
     """
     import tempfile  # noqa: PLC0415
     from unittest.mock import patch  # noqa: PLC0415

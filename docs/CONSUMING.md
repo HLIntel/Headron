@@ -23,7 +23,7 @@ are optional examples of products consuming the same public interfaces.
 | the machine-readable entry point | `llms.txt` — generated, so it cannot name a document that does not exist |
 | the routing table itself | `atlas.yaml` — routes, gates, task profiles, instruments, code-shape caps |
 | one language's authority | `languages/<route>/tools.yaml`, validated against `tools/tools.schema.json` |
-| the instructions an agent runtime loads | `AGENTS.md` is the contract; `CLAUDE.md` points to it. Other runtimes can start with `llms.txt` or their adapter in [MODEL.md](../MODEL.md) |
+| the instructions an agent runtime loads | `AGENTS.md` is the contract; `CLAUDE.md` points to it. Other runtimes can start with `llms.txt` or their adapter in [MODEL.md](MODEL.md) |
 
 ```bash
 REPO=HLIntel/Headron

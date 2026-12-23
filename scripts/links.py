@@ -28,7 +28,7 @@ from atlascore import atlas
 RAW = "https://raw.githubusercontent.com"
 DOCUMENTS = (
     "README.md",
-    "CHAT.md",
+    "docs/CHAT.md",
     "SECURITY.md",
     "LICENSE",
     "llms.txt",

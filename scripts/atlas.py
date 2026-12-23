@@ -90,7 +90,7 @@ from presentation import clear_progress, safe_streams
 from toolpins import pin_errors
 from verifyinputs import caller_tree
 
-EXEMPT = {"README.md", "ABOUT.md", "MODEL.md", "VERSION", "atlas.yaml"}
+EXEMPT = {"README.md", "VERSION", "atlas.yaml"}
 
 REQUIRED_WIKI = (
     "docs/wiki/README.md",
@@ -291,7 +291,7 @@ def required_path_errors() -> list[str]:
     """
     errors: list[str] = []
     required = [
-        "MODEL.md", "README.md", "VERSION", "atlas.yaml", "docs/INDEX.md", "docs/LANGUAGE-SPEC.md",
+        "docs/MODEL.md", "README.md", "VERSION", "atlas.yaml", "docs/INDEX.md", "docs/LANGUAGE-SPEC.md",
         "docs/GITHUB-FINALIZATION.md", "languages/ATLAS.md", "models/README.md", "models/vscode/README.md",
         "integrations/VS-CODE.md", "integrations/MCP-LANGUAGE-MATRIX.md", "integrations/MCP-PROFILES.md",
         "docs/systems/POLYGLOT-ENGINEERING.md", "docs/systems/AGENT-HARNESS.md", "docs/PATTERNS.md",
@@ -311,8 +311,8 @@ def required_path_errors() -> list[str]:
             errors.append(f"missing required path: {path}")
 
 
-    # Kept as test fixtures (symlink routing, sandbox landing, enforce skip); other aliases were copies.
-    aliases = ["docs/MODEL.md", "docs/PYTHON.md"]
+    # Kept as a test fixture (symlink routing, sandbox landing, enforce skip); other aliases were copies.
+    aliases = ["docs/PYTHON.md"]
     for alias in aliases:
         path = ROOT / alias
         if not path.is_symlink():
@@ -472,7 +472,7 @@ def _after_the_parse_gate(version: str, errors: list[str], warnings: list[str]) 
             warnings.append(f"tool manifest missing (generic policy applies): languages/{target}/tools.yaml")
         labelled += label_for(target) in labels  # the refusal is route_label_errors, one stage
 
-    model = read("MODEL.md")
+    model = read("docs/MODEL.md")
     for adapter in re.findall(r"models/[A-Za-z0-9_-]+/README\.md", model):
         if not (ROOT / adapter).exists():
             errors.append(f"model adapter missing: {adapter}")

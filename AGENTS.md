@@ -70,4 +70,4 @@ rule: its own `*_errors()` and seeded defect. Example: `examples/`, and it must 
 
 ## Runtime notes
 
-- CLAUDE.md routes here; Hermes reads `.agent/bootstrap.json`; no shell, `llms.txt`. Adapter: `models/<runtime>/README.md`; [MODEL.md](MODEL.md).
+- CLAUDE.md routes here; Hermes reads `.agent/bootstrap.json`; no shell, `llms.txt`. Adapter: `models/<runtime>/README.md`; [MODEL.md](docs/MODEL.md).

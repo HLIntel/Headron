@@ -404,10 +404,10 @@ def route_ambiguity_cases() -> None:
         f"a .py inside the rust pack resolved {route!r} by {rule!r}; precedence is declared, not guessed"
     assert ".py" in evidence, "the evidence must name what decided it"
 
-    # A SYMLINK ROUTES BY ITS OWN NAME: docs/MODEL.md points at MODEL.md, and since 3.54.0 .md is the
+    # A SYMLINK ROUTES BY ITS OWN NAME: docs/PYTHON.md points into languages/python, and since 3.54.0 .md is the
     # markdown route — a link into a pack directory must not borrow the target's pack.
-    assert (ROOT / "docs/MODEL.md").is_symlink(), "fixture moved: docs/MODEL.md is no longer a symlink"
-    assert atlas.route_for("docs/MODEL.md") == "markdown", "a symlinked document routed as something else"
+    assert (ROOT / "docs/PYTHON.md").is_symlink(), "fixture moved: docs/PYTHON.md is no longer a symlink"
+    assert atlas.route_for("docs/PYTHON.md") == "markdown", "a symlinked document routed as something else"
 
     CASES.append((f"route ambiguity matrix: {len(cases)} paths + precedence, symlink and "
                   "extension-over-directory",
@@ -595,10 +595,10 @@ def _version_and_closure_cases() -> None:
     # THE SHAPE THAT SLIPPED THROUGH AT 2.28.0: the declared line is stale while the current version
     # still appears ELSEWHERE in the same file. The old "anywhere in the file" rule passed this.
     _old = ".".join(("0", "0", "1"))
-    with mutated("MODEL.md", lambda t, o=_old: t.replace(f"version: {_VERSION}**", f"version: {o}** (was {_VERSION})", 1)):
+    with mutated("docs/MODEL.md", lambda t, o=_old: t.replace(f"version: {_VERSION}**", f"version: {o}** (was {_VERSION})", 1)):
         case("a stale declared version line FAILS though the file still names VERSION elsewhere",
              "a skew check satisfied by any rendering of the version, such as a generated stamp", True,
-             "MODEL.md states '0.0.1'", by='version_errors')
+             "docs/MODEL.md states '0.0.1'", by='version_errors')
     with mutated("atlas.yaml", lambda t: t.replace("version_sites:", "version_sites_retired:", 1)):
         case("an empty version-site roster FAILS", "a skew check over zero files, which passes forever", True,
              "version mismatch: version_sites", by='version_errors')
@@ -607,7 +607,7 @@ def _version_and_closure_cases() -> None:
     with mutated("atlas.yaml", lambda t: t.replace("    resolved_closure: 8", "    resolved_closure: 0", 1)):
         case("a dependency count below the locked closure FAILS", "\"1 dependency\" printed while the lock "
              "installs more", True, "the count an install pays is the closure", by='inv:dependency_count_is_the_closure')
-    with mutated("ABOUT.md", lambda t: t.replace("\n", "\nInstalls in 184 KiB.\n", 1)):
+    with mutated("docs/ABOUT.md", lambda t: t.replace("\n", "\nInstalls in 184 KiB.\n", 1)):
         case("a size typed into an entry document FAILS", "a footprint figure true on the day it was typed",
              True, "a size typed into prose", by='generated_errors')
     with mutated("docs/VERIFY.md", lambda t: t.replace("# ", "# \u200b", 1)):
@@ -758,13 +758,13 @@ def _core_cases() -> bool:
     # README only at 2.28.0, and a fixture that typed `source_change` would have planted nothing here.
     _role = (atlas.atlas().get("runtime_roles") or {}).get("vscode") or "interactive_ide_agent_host"
     _role = str(_role.get("role") if isinstance(_role, dict) else _role)
-    with mutated("MODEL.md", lambda t: t.replace(f"`{_role}`", f"`{_role}_edited`", 1)):
+    with mutated("docs/MODEL.md", lambda t: t.replace(f"`{_role}`", f"`{_role}_edited`", 1)):
         case("a hand-edited generated block FAILS", "a generator nobody checks the output of", True, "generated block", by='generated_errors')
     with mutated("llms.txt", lambda t: t.replace(atlas.atlas()["glance"]["is"], "stale instructions", 1)):
         case("a hand-edited first-glance line FAILS", "an entry that promises what the others do not", True, "llms.txt", by='generated_errors')
 
     # 2. The generator must be the thing that repairs it, and be idempotent.
-    with mutated("MODEL.md", lambda t: t.replace(f"`{_role}`", f"`{_role}_edited`", 1)):
+    with mutated("docs/MODEL.md", lambda t: t.replace(f"`{_role}`", f"`{_role}_edited`", 1)):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             atlasgen.index(write=True)

@@ -38,7 +38,7 @@ Use `lang/<language>/<topic>` when:
 - an AI agent benefits from a narrow context surface
 
 Use a repository-wide topic branch instead when the change touches:
-- `MODEL.md`, `atlas.yaml`, versioning, or CI
+- `docs/MODEL.md`, `atlas.yaml`, versioning, or CI
 - multiple language boundaries
 - MCP profiles/shared integrations
 - repository-wide security/reliability rules

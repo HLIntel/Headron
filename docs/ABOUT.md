@@ -4,7 +4,7 @@
 
 **Headron Software**, by HLIntel LLC, tells an AI coding agent which commands prove a change to a file, and fails the build when a change skipped them. It spans many languages, Git and GitHub workflows, MCP, and agent controls. HLIntel stands for Headron Layer Intelligence.
 
-The map of everything else is the **Find your way** table in [README.md](README.md); it is kept in one place only.
+The map of everything else is the **Find your way** table in [README.md](../README.md); it is kept in one place only.
 
 ## HLIntel LLC, and this repository
 
@@ -54,7 +54,7 @@ The repository treats compilers, LSPs, debuggers, test runners, profilers, datab
 
 Language cards pair language knowledge with production concerns: uptime/deadlines, cloud deployment shape, cache and queue state, database state, endpoint testing, mutation testing, observability, boundary compatibility, rollback, and failure isolation.
 
-See [docs/wiki/LANGUAGE-OPERATIONS.md](docs/wiki/LANGUAGE-OPERATIONS.md), [docs/systems/OPERATIONS-UPTIME.md](docs/systems/OPERATIONS-UPTIME.md), [docs/systems/STORAGE-STATE.md](docs/systems/STORAGE-STATE.md), and [integrations/API-CONTRACTS.md](integrations/API-CONTRACTS.md#endpoints).
+See [docs/wiki/LANGUAGE-OPERATIONS.md](wiki/LANGUAGE-OPERATIONS.md), [docs/systems/OPERATIONS-UPTIME.md](systems/OPERATIONS-UPTIME.md), [docs/systems/STORAGE-STATE.md](systems/STORAGE-STATE.md), and [integrations/API-CONTRACTS.md](../integrations/API-CONTRACTS.md#endpoints).
 
 ## Dynamic verification
 
@@ -62,9 +62,9 @@ Each change class selects its required gates in `atlas.yaml`; what blocks and wh
 
 ## GitHub and AI assurance
 
-The repository-host security controls this project relies on are declared in [config/github-controls.json](config/github-controls.json); languages the host's scanner does not cover keep their own pack's gates.
+The repository-host security controls this project relies on are declared in [config/github-controls.json](../config/github-controls.json); languages the host's scanner does not cover keep their own pack's gates.
 
-See [docs/GITHUB-BACKEND.md](docs/GITHUB-BACKEND.md) and [docs/GITHUB-FINALIZATION.md](docs/GITHUB-FINALIZATION.md).
+See [docs/GITHUB-BACKEND.md](GITHUB-BACKEND.md) and [docs/GITHUB-FINALIZATION.md](GITHUB-FINALIZATION.md).
 
 ## Topics
 

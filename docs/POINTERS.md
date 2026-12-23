@@ -30,7 +30,7 @@ flowchart LR
 | `pack_actions/*/role` | role | 11 |
 | `gate_tools/*/role` | gate_role | 64 |
 | `decision_tables/gate_categories/*/*` | done_gate | 9 |
-| `drift_review/structural/*` | tree | 10 |
+| `drift_review/structural/*` | tree | 9 |
 | `directory_scopes/@` | directory | 24 |
 | `directory_scopes/*/never/*` | tree | 6 |
 | `identity/banner` | tree | 1 |
