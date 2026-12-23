@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import time
@@ -680,6 +681,41 @@ def input_identity_case(module: ModuleType | SimpleNamespace) -> None:
     print("  ok    input identity distinguishes boundaries, modes and symlinks")
 
 
+def unwritable_store_case(module: ModuleType | SimpleNamespace) -> None:
+    """A repository mounted read-only keeps its verdict and exit code; only the records are lost, and that is said."""
+    import errno  # noqa: PLC0415
+    from unittest import mock  # noqa: PLC0415
+
+    import atomicfile  # noqa: PLC0415
+    import verify  # noqa: PLC0415
+
+    def denied(*_: object, **__: object) -> None:
+        raise OSError(errno.EROFS, "Read-only file system")
+
+    rows = [{"id": "a", "verdict": "PASS", "seconds": 1.0}, {"id": "b", "verdict": "FAIL", "seconds": 1.0, "why": "w"}]
+    told = io.StringIO()
+    with (
+        tempfile.TemporaryDirectory(prefix="verify-readonly-") as scratch,
+        mock.patch.object(atomicfile, "locked", denied),
+        mock.patch.object(atomicfile, "write_text", denied),
+        mock.patch.object(atomicfile, "UNKEPT", set()),
+        mock.patch.dict("os.environ"),
+        contextlib.redirect_stderr(told),
+        contextlib.redirect_stdout(io.StringIO()),
+    ):
+        os.environ.pop("HEADRON_READ_ONLY", None)
+        try:
+            verify.learn(rows)
+            verify.write_evidence({"k": rows[0]})
+            code = verify.report(rows, ["--plain"], Path(scratch) / "last.json", False)
+        except OSError as exc:
+            raise SystemExit(f"FAIL a store that cannot be written ended the run: {exc}") from exc
+    if code != 1 or "not recorded: " not in told.getvalue():
+        raise SystemExit(f"FAIL a read-only repository changed the verdict or went unsaid: {code} {told.getvalue()!r}")
+    module.CASES.append(("a read-only repository keeps its verdict", "a store that cannot be written ends verify"))
+    print("  ok    a repository that cannot be written keeps its verdict and says nothing was recorded")
+
+
 def run(module: ModuleType | SimpleNamespace) -> None:
     for case in [
         input_identity_case,
@@ -692,6 +728,7 @@ def run(module: ModuleType | SimpleNamespace) -> None:
         proof_scope_case,
         resume_binding_case,
         history_never_decides_case,
+        unwritable_store_case,
         landing_scoped_proof_case,
         key_sees_declared_env_case,
         key_names_running_interpreter_case,

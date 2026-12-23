@@ -642,12 +642,11 @@ def learn(rows: list[dict]) -> list[str]:
             data[key] = data.get(key, 0) + 1
         return dict(sorted(data.items(), key=lambda kv: -kv[1])[:LESSONS_CAP])
 
+    lessons = _update_lessons()
     if not os.environ.get("HEADRON_READ_ONLY"):  # the MCP route reads; a NOT RUN suite must not count as a lesson
-        with atomicfile.locked(store.with_name(store.name + ".lock")):
+        with atomicfile.optional(store), atomicfile.locked(store.with_name(store.name + ".lock")):
             lessons = _update_lessons()
             atomicfile.write_text(store, json.dumps(lessons, indent=1))
-    else:
-        lessons = _update_lessons()
     return [k for k in seen if lessons[k] >= 2]
 
 
@@ -952,14 +951,13 @@ def report(
     # THE LAST VERDICT OUTLIVES THE PROCESS (3.19.0): `headron resume` reads it, so an agent picking up a lane
     # knows which gate failed without re-running everything. A runtime store inside .git, never tracked.
     if not os.environ.get("HEADRON_READ_ONLY"):  # an MCP verify's exit 2 overwrote the lane's real PASS
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        atomicfile.write_text(
-            marker,
-            json.dumps({"exit": code, "rows": rows, "measured": measured, "telemetry": telemetry} | (binding or {})),
-        )
-        import agents  # noqa: PLC0415
+        with atomicfile.optional(marker):
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            verdict = {"exit": code, "rows": rows, "measured": measured, "telemetry": telemetry} | (binding or {})
+            atomicfile.write_text(marker, json.dumps(verdict))
+            import agents  # noqa: PLC0415
 
-        agents.record_verify(rows, code, tally, binding or {}, telemetry, failed, "--changed" not in argv)
+            agents.record_verify(rows, code, tally, binding or {}, telemetry, failed, "--changed" not in argv)
     if "--json" in argv:
         print(json.dumps(record(rows, tally, code), indent=2))
         return code
