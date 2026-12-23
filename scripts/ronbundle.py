@@ -53,7 +53,7 @@ from collections.abc import Container, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from receipt import _finite_float, _reject_nonfinite, _unique_pairs, digest, verify_bytes
+from receipt import MAX_RECEIPT_BYTES, _finite_float, _reject_nonfinite, _unique_pairs, digest, verify_bytes
 from receiptsign import sign_detached, verify_detached
 
 SCHEMA = 1
@@ -268,6 +268,17 @@ def _contract_problems(contract: Any, manifest: dict[str, Any]) -> list[str]:
     return found
 
 
+def _read_listed(path: Path, keep: int) -> tuple[str, bytes]:
+    """A whole file's digest and its first `keep` bytes, so a large evidence file is never held in memory."""
+    hasher = hashlib.sha256()
+    with path.open("rb") as stream:
+        head = stream.read(keep)
+        hasher.update(head)
+        while chunk := stream.read(1 << 20):
+            hasher.update(chunk)
+    return hasher.hexdigest(), head
+
+
 def verify(bundle: Path) -> tuple[list[str], dict[str, Any] | None]:
     """Each integrity finding, and the contract when there are none. Reads only the bundle's bytes."""
     if bundle.is_symlink() or not bundle.is_dir():
@@ -284,11 +295,12 @@ def verify(bundle: Path) -> tuple[list[str], dict[str, Any] | None]:
     findings += [f"{rel} is not in {MANIFEST}" for rel in sorted(loose)]
     findings += [f"{rel} is listed but missing" for rel in sorted(listed - present)]
     for rel in sorted(listed & present):
-        data = (bundle / rel).read_bytes()
-        if _sha(data) != manifest["files"][rel]:
+        is_receipt = rel.startswith("receipts/")
+        found, head = _read_listed(bundle / rel, MAX_RECEIPT_BYTES + 1 if is_receipt else 0)
+        if found != manifest["files"][rel]:
             findings.append(f"{rel} does not match its digest; it was edited after packing")
-        elif rel.startswith("receipts/"):
-            findings += [f"{rel}: {finding}" for finding in verify_bytes(data)]
+        elif is_receipt:
+            findings += [f"{rel}: {finding}" for finding in verify_bytes(head)]
     if findings:
         return findings, None
     contract, problems = _json((bundle / CONTRACT).read_bytes(), CONTRACT)

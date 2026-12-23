@@ -33,6 +33,13 @@ uv tool install headron
 headron doctor
 ```
 
+`pip uninstall headron` also removes the two commands from a `headron-software` you installed yourself, because both
+packages declare them. To put them back:
+
+```sh
+pip install --force-reinstall --no-deps headron-software
+```
+
 [Documentation](https://headron.tech/docs.html)
 """
 

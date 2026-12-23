@@ -263,6 +263,8 @@ def front_package_case() -> None:
     commands = {"headron": "atlas_cli:main", "headron-mcp": "moved:mcp"}
     assert got == ("9.8.7", ["headron-software==9.8.7"], commands, "'headron-mcp'"), f"front package drifted: {got}"
     assert made["tool"]["setuptools"] == {"packages": []}, "the front package ships code of its own"
+    restore = f"pip install --force-reinstall --no-deps {made['project']['dependencies'][0].partition('==')[0]}"
+    assert restore in frontpackage.README, "the page omits how to restore the commands an uninstall removes"
     jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
     assert "package" in jobs["front-package"]["needs"], "headron would be uploaded before the version it requires"
     CASES.append(

@@ -15,10 +15,12 @@ closed_by: crosscache_test.py
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import threading
 from pathlib import Path
+from unittest import mock
 
 import crosscache
 from localtools_test import _git
@@ -202,6 +204,11 @@ def test_cache_identity_provenance() -> None:
             assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
         finally:
             crosscache.environment_digest = minted_under
+        # A gate may read any variable, so a changed one is another fact; the shell's own counters are not
+        with mock.patch.dict(os.environ, {"HEADRON_PLANTED_MODE": "bad"}):
+            assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
+        with mock.patch.dict(os.environ, {"SHLVL": "97", "OLDPWD": "/elsewhere"}):
+            assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is not None
         # A lockfile change is another dependency set: the PASS minted before it is not reused
         (repo / "uv.lock").write_text("locked-2\n")
         assert crosscache.get_cached_node("h", "g", "t", repo=repo, command=one) is None
