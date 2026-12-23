@@ -1,4 +1,4 @@
-<!-- AGENTS: do not read this page breadth-first. Run `headron port <file>` (in a clone,
+<!-- AGENTS: run `headron port <file>` (in a clone,
      `python scripts/atlas.py port <file>`), or parse .agent/bootstrap.json. -->
 <!-- mcp-name: io.github.HLIntel/headron -->
 <div align="center">
@@ -120,7 +120,7 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 Task rows: the repository declares the answers, so they measure delivery, not skill.
 
-Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
+Entry context: ~1,650 tokens. Each experiment uses its own contract and task set.
 [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, and our own run history](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->

@@ -31,7 +31,7 @@ needs. Otherwise: the commit hook (`headron enforce install`) and read-only MCP.
 
 ## Entry
 
-Never read the tree breadth-first.
+Load what the route names first; if it misses, search the tree by keyword.
 
 1. `headron find <query>`: paths, symbols, rules; `--tier`, `--shard`, `--path`, `--snippet`.
 2. `headron sweep [target]`: tiers, shards, invariants, pointers; `--line` or `--json`.

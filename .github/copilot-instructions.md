@@ -8,8 +8,8 @@ there is no fourth copy of the same body.
 ## The three things worth repeating here
 
 1. **Route before you read.** `python scripts/atlas.py port <path> --frame agent --json` (or `atlas.py route`) gives the language
-   pack, its operating card, its tool manifest, the label, the topic branch and the gates. Reading
-   this repository breadth-first is the failure it exists to prevent.
+   pack, its operating card, its tool manifest, the label, the topic branch and the gates. If the
+   route misses, search the tree by keyword.
 2. **Never type a count, a date or a tool name into prose.** Counts are generated, claims are
    stamped with a contract version, and a tool's name lives in `languages/<route>/tools.yaml`
    where an instrument can check it. Each of those is enforced, and each has a seeded defect in

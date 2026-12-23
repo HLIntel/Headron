@@ -9,11 +9,19 @@
 - Preview files and hooks with `headron init --dry-run`. Use `--no-wiring` to leave project settings alone.
 - Run checks locally without an account. Hosted verification is optional at https://headron.tech.
 
-Start with `headron port <file>` to see what applies. Run `headron verify` after editing. Read-only MCP: use `["port", "<file>"]` and `["proof", "<file>"]`. Without a shell, see [CHAT.md](CHAT.md).
+<!-- BEGIN generated: install-pip -->
+```bash
+pip install headron && headron doctor
+headron port <file>                # before: route, gates, lessons
+headron verify --receipt out.json  # after: PASS / FAIL / NOT RUN per gate
+```
+<!-- END generated: install-pip -->
+
+Read-only MCP: use `["port", "<file>"]` and `["proof", "<file>"]`. Without a shell, see [CHAT.md](CHAT.md).
 
 ## Commands
 
-Run `headron <command>`. From source, start with `python scripts/atlas.py port <file>`. JSON format: `tools/atlas-output.schema.json`.
+Run `headron <command>`; from source, `python scripts/atlas.py port <file>`. JSON format: `tools/atlas-output.schema.json`.
 
 - `intake [<prompt>]`: a prompt as a task: file, role, change class, gates, next; or the questions it lacks
 - `resume`: where interrupted work stands, and the one next action
@@ -35,7 +43,7 @@ Run `headron <command>`. From source, start with `python scripts/atlas.py port <
 ## Records
 
 - `.agent/bootstrap.json`: this entry as JSON · `.agent/facts.json`: every published figure
-- `AGENTS.md`/`CLAUDE.md`: agent runtimes; rules for changing Headron itself
+- `AGENTS.md`: rules for changing Headron itself
 - `route <file>`: which of the 40 packs governs it; then read its `tools.yaml`
 - `<dir>/HEADRON.md`: what each top-level directory is and proves
 
@@ -43,7 +51,7 @@ Run `headron <command>`. From source, start with `python scripts/atlas.py port <
 
 - **use**: run `headron gate <file>`; without a shell, follow CHAT.md and mark checks NOT RUN. Hooks are optional.
 - **install**: README's quickstart; in a clone, `python -m pip install --require-hashes -r scripts/requirements.lock.txt`.
-- **open**: load only your runtime's entry file, then `headron port <path>`; never read the tree breadth-first.
+- **open**: load only your runtime's entry file, then `headron port <path>`; if the route misses, search by keyword.
 - **run**: `headron verify` for your change; `headron check` for the whole contract.
 - **pull**: pin a release tag, never main; to update a clone, `git pull --ff-only` then `headron check`.
 - **report**: run `failures <id> --draft '<text>'`, then `skills/headron/SKILL.md`.

@@ -5,7 +5,7 @@ description: Route, gate, verify and search the Headron engineering atlas. Use b
 
 # Headron — Engineering Atlas skill
 
-Route first. Load only what the route names. Never read breadth-first.
+Route first. Load what the route names. If it misses, search the tree by keyword.
 
 ## Entry
 

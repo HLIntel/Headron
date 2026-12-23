@@ -50,9 +50,9 @@ Claude Code keeps every tool it ships with — file, shell, search, edit, subage
 
 ## The mistake it makes
 
-**Reading breadth-first because the context window allows it.** A large window makes a
+**Dumping the whole repository because the context window allows it.** A large window makes a
 whole-repository read possible, not correct: `atlas.yaml/context_policy/forbidden_default` names
-`whole_repo_dump` for that reason. Route, load the one pack, then act.
+`whole_repo_dump` for that reason. Route, load the one pack, search by keyword if it misses, then act.
 
 **And: model instructions are not a sandbox.** Anything that must not happen belongs in a hook, in
 the contract, or in the ruleset — three things that do not depend on a model's cooperation.
