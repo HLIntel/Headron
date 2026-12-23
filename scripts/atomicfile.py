@@ -19,8 +19,10 @@ Or that the bytes reached the platter: on macOS fsync stops at the drive cache, 
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import stat
+import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -77,6 +79,25 @@ def move(source: Path | str, target: Path | str) -> None:
     _sync_directory(dst_dir)
     if src_dir != dst_dir:
         _sync_directory(src_dir)
+
+
+UNKEPT: set[Path] = set()
+
+
+@contextlib.contextmanager
+def optional(store: Path) -> Iterator[None]:
+    """Skip a record whose folder this process may not write, and say so once per folder.
+
+    SIGHTED: `headron verify` over a repository mounted read-only had its verdict and died in a traceback storing
+    it. For records about a run only: a file the caller asked for must still fail."""
+    try:
+        yield
+    except OSError as error:
+        if error.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+            raise
+        if store.parent not in UNKEPT:
+            UNKEPT.add(store.parent)
+            print(f"not recorded: {store.parent} cannot be written here; the next run measures again", file=sys.stderr)
 
 
 @contextlib.contextmanager

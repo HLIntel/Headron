@@ -123,8 +123,12 @@ def caller_tree() -> Path:
     `headron resume` reported that tree's branch as the caller's own."""
     tree, here = target_tree(), Path.cwd().resolve()
     if tree == resolved_once(ROOT) and not here.is_relative_to(tree):
+        # git's own reason: a mount can hold a repository git refuses, or a worktree whose main repository is absent
+        asked = subprocess.run(["git", "rev-parse"], cwd=here, capture_output=True, text=True, timeout=30, check=False)
+        why = next(iter(asked.stderr.strip().splitlines()), "git names no working tree")
         raise ValueError(
-            f"REFUSED: {here} is not inside a git repository, so there is no work here to report on or verify"
+            f"REFUSED: {here} is not inside a git repository this process can read, so there is no work here to "
+            f"report on or verify ({why})"
         )
     return tree
 
@@ -167,8 +171,7 @@ def gate_dependencies(gates: list[dict]) -> dict[str, tuple[str, ...]]:
 
 def merge_evidence(target: Path, rows: dict, attempted: set[str] | None, schema: object) -> None:
     """Replace a full snapshot or update only attempted gates, invalidating missing passes."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with atomicfile.locked(target.with_suffix(".lock")):
+    with atomicfile.optional(target), atomicfile.locked(target.with_suffix(".lock")):
         try:
             old = json.loads(target.read_bytes())
         except (OSError, ValueError):

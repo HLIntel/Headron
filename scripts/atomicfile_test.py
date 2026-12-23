@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import errno
+import io
 import os
 import stat
 import sys
@@ -148,6 +151,26 @@ def move_case(directory: Path) -> None:
         raise SystemExit("FAIL moving a missing file passed: two workers would both believe they won the job")
 
 
+def optional_case(directory: Path) -> None:
+    """Only a refused write is skipped, once per folder; a full disk or a bug still ends the run."""
+    told = io.StringIO()
+    with mock.patch.object(atomicfile, "UNKEPT", set()), contextlib.redirect_stderr(told):
+        for code in (errno.EACCES, errno.EPERM, errno.EROFS):
+            with atomicfile.optional(directory / "store.json"):
+                raise OSError(code, "refused")
+        for real in (OSError(errno.ENOSPC, "disk full"), ValueError("bug")):
+            try:
+                with atomicfile.optional(directory / "store.json"):
+                    raise real
+            except (OSError, ValueError) as seen:
+                if seen is real:
+                    continue
+            raise SystemExit(f"FAIL an optional record swallowed {real!r}")
+    if told.getvalue().count("not recorded") != 1:
+        raise SystemExit(f"FAIL a skipped record was not reported exactly once: {told.getvalue()!r}")
+    print("  ok    a refused record is skipped and said once; a full disk is not")
+
+
 def guard_case(directory: Path) -> None:
     """forbidden_calls/hand_rolled_atomic_write, on planted files: both receivers bite, a string edit never does."""
     row = callshape.rules()["hand_rolled_atomic_write"]
@@ -184,6 +207,7 @@ def run(module: ModuleType | None) -> None:
         synced_before_rename_case,
         concurrent_writers_case,
         move_case,
+        optional_case,
         guard_case,
     ):
         with tempfile.TemporaryDirectory(prefix="atomicfile-") as directory:
