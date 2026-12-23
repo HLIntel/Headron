@@ -7,7 +7,7 @@
        width="512">
   <h1>Headron</h1>
   <p><strong>Verification for agentic software.</strong><br>
-  <a href="https://headron.tech">headron.tech</a></p>
+  Your coding agent says "done". Headron shows what passed, what failed and what never ran.</p>
   <p>
     <a href="https://github.com/HLIntel/Headron/actions"><img src="https://github.com/HLIntel/Headron/actions/workflows/headron-gate.yml/badge.svg?event=pull_request" alt="Gate Check"></a>
     <a href="https://pypi.org/project/headron/"><img src="https://img.shields.io/badge/dynamic/json?url=https://pypi.org/pypi/headron/json&query=info.version&prefix=v&label=PyPI" alt="PyPI"></a>
@@ -18,24 +18,37 @@
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-**38,256** recorded checks · **64** verification gates · **40** languages
+**38,256** [recorded checks](docs/RESULTS.md#field-history), failures included · **64** verification gates · **40** languages
 
 [Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)
 
 <!-- END generated: headline -->
 
-**An agent says "done". Headron shows what was checked.** It names the checks a changed file needs,
-runs them and writes a receipt of what passed, failed or never ran. An unrun check is never clean.
+An agent changed `a + b` to `a - b` and reported success. This is what you see instead:
+
+```console
+$ headron verify --receipt ../verify.json
+HEADRON / VERIFY VERIFICATION REFUSED
+3 PASS, 0 REUSED, 1 FAIL, 0 NOT RUN of 4 declared gates — NOT done
+PASS    formatter:src/calc.py
+PASS    compiler_or_typechecker:src/calc.py
+FAIL    unit_tests:src/calc.py  FAILED tests/test_calc.py::test_add - assert -1 == 5
+```
+
+| Exit code | Meaning |
+| :--- | :--- |
+| `0` | every required check ran and passed |
+| `1` | a check failed |
+| `2` | a check could not run, such as formatting in a repository with no formatter set up |
 
 ## Quickstart
+
+You need Git and [uv](https://docs.astral.sh/uv/).
 
 <!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
 
 ```bash
-# install
 uv tool install headron && headron doctor
-# editable, to change Headron itself
-git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 
 <!-- END generated: install -->
@@ -44,12 +57,14 @@ git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headro
 # In your repository
 headron init --dry-run
 headron init
-headron verify --receipt verify.json
-headron receipt verify verify.json --expect-verdict PASS
+git add -A && git commit -m "Add Headron"
+# Change a file, then check the change
+headron verify --receipt ../verify.json
+headron receipt verify ../verify.json
 ```
 
-Preview before applying; `headron init --no-wiring` leaves agent settings alone.
-[Check a trusted policy](docs/VERIFY.md) · [Enforce in CI](docs/CONSUMING.md)
+`headron init --no-wiring` leaves agent settings alone. Keep the receipt outside the repository:
+an untracked file counts as a change. Next: [enforce it in CI](docs/CONSUMING.md).
 
 ## How it works
 
@@ -62,27 +77,17 @@ Preview before applying; `headron init --no-wiring` leaves agent settings alone.
 
 <!-- END generated: proof-flow -->
 
-1. `headron port <file>` shows which checks apply.
-2. Run `headron verify --receipt verify.json`. Look for skipped or missing checks first.
-3. Review [changes to the checks](scripts/weakening.py) and share a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle) (`headron mind --micro ron.verify`).
-
-<!-- BEGIN generated: gate-example (python scripts/atlas.py index --write) -->
-
-```console
-$ headron gate scripts/doctor.py
-1. formatter: ruff format --check scripts/doctor.py
-2. compiler_or_typechecker: python3 -c 'import ast,sys; [ast.parse(open(f, encoding="utf-8").read(), f) for f in sys.argv[1:]]' scripts/doctor.py
-3. unit_tests: pytest
-```
-
-<!-- END generated: gate-example -->
+1. **Pick.** `headron port <file>` names the checks that file needs, from your own toolchain.
+2. **Run.** `headron verify` runs them and flags [checks that were weakened](scripts/weakening.py).
+3. **Prove.** The receipt can be [checked again later](docs/VERIFY.md), by someone else, offline, or
+   shared as a [`.ron` bundle](docs/HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle).
 
 ## MCP server
 
 | | Local (stdio) | Hosted: `https://headron.tech/mcp` |
 | :--- | :--- | :--- |
 | For | your repository: 17 read-only tools | supplied inputs, no install |
-| Access | free, MIT | Design, docs public; Mind on Trust and Pro, 3 free previews a day |
+| Access | free, MIT | Design, docs public; Mind on Trust and Pro, 1 free plan preview a day |
 
 ```bash
 claude mcp add headron -- uvx --from headron headron-mcp
@@ -115,18 +120,8 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 Task rows: the repository declares the answers, so they measure delivery, not skill.
 
-<!-- prettier-ignore -->
-| Field evidence | Owner-operated history |
-| :--- | :--- |
-| Recorded checks | **38,256** · 23,925 PASS, 1,506 REUSED, 1,996 FAIL, 10,829 NOT RUN |
-| Verification runs | **1,952** · 489 clean, 1,006 failed, 457 incomplete |
-| Coverage | 457 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
-| Operations | **894** recorded landings · **1,256** refusals |
-
-These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
-
 Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
-[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, per record](docs/RESULTS.md).
+[Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, and our own run history](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->
 
@@ -136,7 +131,10 @@ Entry context: ~1,646 tokens. Each experiment uses its own contract and task set
 - **Trust** and **Pro**: hosted Mind planning with an API key, and Workspace chat with your own model
   provider. Pro adds connected apps. [Compare plans](https://headron.tech/pricing).
 
-## Project
+## Help and project
+
+**Something wrong or missing?** [Open an issue](https://github.com/HLIntel/Headron/issues/new/choose) ·
+[support](https://headron.tech/support) · [report a vulnerability](SECURITY.md)
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
 
@@ -150,7 +148,7 @@ Entry context: ~1,646 tokens. Each experiment uses its own contract and task set
 
 **Docs:** [index](docs/INDEX.md) · [wiki](docs/wiki/README.md) · [languages](languages/ATLAS.md) · [contributing](CONTRIBUTING.md)
 
-**Help and privacy:** [support](https://headron.tech/support) · [security](SECURITY.md) · [privacy](https://headron.tech/privacy) · [terms](https://headron.tech/terms)
+**Site and terms:** [headron.tech](https://headron.tech) · [privacy](https://headron.tech/privacy) · [terms](https://headron.tech/terms)
 
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](ABOUT.md)). [MIT License](LICENSE).

@@ -127,6 +127,7 @@ examples/swift/** linguist-detectable=false
 /translations/llms-ko.txt merge=headron-generated
 /translations/llms-zh.txt merge=headron-generated
 /ABOUT.md merge=headron-blocks
+/CONTRIBUTING.md merge=headron-blocks
 /MODEL.md merge=headron-blocks
 /README.md merge=headron-blocks
 /docs/CERTIFICATION.md merge=headron-blocks

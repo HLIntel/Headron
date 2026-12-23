@@ -119,10 +119,7 @@ trae://trae.ai-ide/mcp-import?type=http&name=headron-hosted&config=eyJ1cmwiOiJod
 
 <!-- BEGIN generated: install (python scripts/atlas.py index --write) -->
 ```bash
-# install
 uv tool install headron && headron doctor
-# editable, to change Headron itself
-git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 <!-- END generated: install -->
 

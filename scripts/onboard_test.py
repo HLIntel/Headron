@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -327,6 +328,73 @@ def isolated_settings_cases() -> None:
     print("  ok    malformed or changed settings are preserved independently")
 
 
+README_SAMPLE = {
+    "src/calc.py": "def add(a: int, b: int) -> int:\n    return a + b\n",
+    "tests/test_calc.py": "from src.calc import add\n\n\ndef test_add() -> None:\n    assert add(2, 3) == 5\n",
+    "pyproject.toml": '[project]\nname = "demo"\nversion = "0.1.0"\n\n[tool.pytest.ini_options]\npythonpath = ["."]\n\n'
+    "[tool.ruff]\nline-length = 100\n",
+}
+README_TOOLS = {"pytest": "pytest==8.3.5", "ruff": "ruff==0.17.3"}
+
+
+def readme_parts(text: str) -> tuple[list[str], list[str]]:
+    """The commands the quickstart prints for a repository, and the output the page shows for a planted bug."""
+    quickstart = text.split("\n## Quickstart\n", 1)[1].split("\n## ", 1)[0]
+    block = re.search(r"```bash\n# In your repository\n(.*?)```", quickstart, re.S)
+    shown = re.search(r"```console\n\$ headron verify [^\n]*\n(.*?)```", text, re.S)
+    assert block and shown, "README lost its quickstart commands or its sample output"
+    return block[1].splitlines(), shown[1].splitlines()
+
+
+def readme_case(top: Path, env: dict, headron: list[str]) -> None:
+    """The printed quickstart, run line by line on a clone with a planted bug, prints what the page shows."""
+    tools, repo = top / "tools", top / "readme"
+    tools.mkdir()
+    uvx = shutil.which("uvx")
+    assert uvx, "the README quickstart needs uv, and uvx is not on PATH"
+    shims = {name: [uvx, "--from", pin, name] for name, pin in README_TOOLS.items()} | {"headron": headron}
+    for name, argv in shims.items():
+        (tools / name).write_text(f'#!/bin/sh\nexec {shlex.join(argv)} "$@"\n', encoding="utf-8")
+        (tools / name).chmod(0o755)
+    cache = subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=True, timeout=60)
+    env = env | {"PATH": f"{tools}{os.pathsep}{env['PATH']}", "UV_CACHE_DIR": cache.stdout.strip()}
+    env |= {f"GIT_{who}_{key}": "t@example.com" for who in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
+    for rel, body in README_SAMPLE.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(body, encoding="utf-8")
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "base")
+    _git(top, "clone", "-q", "--bare", str(repo), "readme.git")
+    _git(repo, "remote", "add", "origin", str(top / "readme.git"))
+    _git(repo, "fetch", "-q")
+    _git(repo, "remote", "set-head", "origin", "main")
+
+    def sh(line: str) -> tuple[int, str]:
+        done = subprocess.run(line, shell=True, cwd=repo, env=env, capture_output=True, text=True, timeout=600)
+        return done.returncode, re.sub(r"(?m)[ \t]+\d+\.\d+s(?=\s)", "", done.stdout + done.stderr)
+
+    commands, shown = readme_parts((ROOT / "README.md").read_text(encoding="utf-8"))
+    edit = next(i for i, line in enumerate(commands) if line.startswith("# Change a file"))
+    for line in commands[:edit]:
+        code, out = sh(line)
+        assert code == 0, f"README quickstart: `{line}` exited {code}: {out[-600:]}"
+    _git(repo, "push", "-q", "origin", "main")
+    source = repo / "src/calc.py"
+    source.write_text(README_SAMPLE["src/calc.py"].replace("a + b", "a - b"), encoding="utf-8")
+    verify, check = commands[edit + 1 :]
+    code, out = sh(verify)
+    lines = [line.rstrip() for line in out.splitlines()]
+    missing = [line for line in shown if line not in lines]
+    assert code == 1 and not missing, f"README sample output drifted (exit {code}): {missing} not in {out}"
+    code, out = sh(check)
+    assert code == 0 and "verdict FAIL" in out, f"README: `{check}` exited {code}: {out}"
+    source.write_text('"""Sums."""\n\n\n' + README_SAMPLE["src/calc.py"], encoding="utf-8")
+    code, out = sh(verify)
+    assert code == 0 and "VERIFIED" in out, f"README: a good change exited {code}: {out}"
+    print("onboard: the README's printed quickstart runs, and its sample output is what verify prints")
+
+
 def fixture_cases() -> None:
     codex_config_cases()
     isolated_settings_cases()
@@ -352,6 +420,7 @@ def fixture_cases() -> None:
             assert "Keep this line." in (repo / "AGENTS.md").read_text(), f"{name}: init dropped the user's AGENTS.md"
         commit_hook_cases(top, env, headron)
         proof_case(top / "hooked", env, headron)
+        readme_case(top, env, headron)
         bare = top / "not-a-repo"
         bare.mkdir()
         code, out, _ = init(bare, env, headron)

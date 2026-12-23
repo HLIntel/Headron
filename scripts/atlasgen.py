@@ -337,7 +337,7 @@ def headline_block() -> str:
     """Use the same snapshot as the machine-readable export."""
     f = public_figures()
     states = f.get("field_verify_check_verdicts")
-    checks = f"**{sum(states.values()):,}** recorded checks · " if states else ""
+    checks = f"**{sum(states.values()):,}** [recorded checks](docs/RESULTS.md#field-history), failures included · " if states else ""
     return (f"{checks}**{f['gates']}** verification gates · **{f['languages']}** languages\n\n"
             "[Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)")
 
@@ -732,8 +732,9 @@ BLOCKS: dict[str, tuple[tuple[str, ...], Callable[[], str]]] = {
     "agreement-edges": (("docs/CERTIFICATION.md",), lambda: __import__("agreement").edges_block()),
     "runtime-entry": (("models/README.md",), runtime_entry_block),
     "measured-benefits": (("README.md",), measured_block),
-    # NOT README: one row per model per record, on a ratcheted landing page.
     "model-details": (("docs/RESULTS.md",), lambda: __import__("abtest").model_details()),
+    # NEITHER IS ON README, a ratcheted landing page. The headline links the history, so its total is never read as passes.
+    "field-history": (("docs/RESULTS.md",), lambda: __import__("abtest").field_history_block()),
     "headline": (("README.md",), headline_block),
     "badges": (("README.md",), lambda: f"**Contract {read('VERSION').strip()}** · MIT · verdicts carry receipts: `headron verify --receipt <file>`"),
     **{k: (("README.md",), lambda f=f: f()) for k, f in __import__("knowledgecli").README_BLOCKS.items()},
@@ -761,6 +762,7 @@ BLOCKS: dict[str, tuple[tuple[str, ...], Callable[[], str]]] = {
     "topics": (("ABOUT.md",), topics_block),
     # EVERY INSTALL DOCUMENT, ONE DECLARATION (llms-install.md is the MCP-marketplace entry): the command CI executes is the command a reader pastes.
     "install": (("README.md", "docs/CONSUMING.md", "llms-install.md"), lambda: __import__("installcheck").install_block()),
+    "install-checkout": (("CONTRIBUTING.md",), lambda: __import__("installcheck").install_block("install-checkout")),
 }
 
 

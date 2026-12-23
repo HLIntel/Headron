@@ -502,6 +502,17 @@ def measured_block() -> str:
         "",
         "Task rows: the repository declares the answers, so they measure delivery, not skill.",
         "",
+        f"Entry context: ~{f['pre_tokens']:,} tokens. Each experiment uses its own contract and task set.",
+        "[Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
+        "[screens](benchmarks/). [Per model, and our own run history](docs/RESULTS.md).",
+    ]
+    return "\n".join(lines)
+
+
+def field_history_block() -> str:
+    """The owner's recorded runs with every outcome, under the sentence that says what they do not measure."""
+    f = measured_figures()
+    lines = [
         "<!-- prettier-ignore -->",
         "| Field evidence | Owner-operated history |",
         "| :--- | :--- |",
@@ -512,9 +523,7 @@ def measured_block() -> str:
         "",
         "These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.",
         "",
-        f"Entry context: ~{f['pre_tokens']:,} tokens. Each experiment uses its own contract and task set.",
-        "[Verification ledger totals](benchmarks/field-latest.json). [Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
-        "[screens](benchmarks/). [Per model, per record](docs/RESULTS.md).",
+        "[Verification ledger totals](../benchmarks/field-latest.json).",
     ]
     return "\n".join(lines)
 
