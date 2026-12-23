@@ -31,12 +31,12 @@ flowchart LR
 | `gate_tools/*/role` | gate_role | 64 |
 | `decision_tables/gate_categories/*/*` | done_gate | 9 |
 | `drift_review/structural/*` | tree | 10 |
-| `directory_scopes/@` | directory | 23 |
+| `directory_scopes/@` | directory | 25 |
 | `directory_scopes/*/never/*` | tree | 6 |
 | `identity/banner` | tree | 1 |
 | `public_surface/network_modules/*` | file | 10 |
 | `instruments/*/script` | tree | 96 |
-| `instrument_roster/not_a_script/@` | script | 214 |
+| `instrument_roster/not_a_script/@` | script | 215 |
 | `instrument_roster/unreached/@` | script | 9 |
 | `language_selection/*/packs/*` | route | 60 |
 | `linguist_names/@` | route | 40 |
