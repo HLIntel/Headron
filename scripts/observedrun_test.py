@@ -104,19 +104,13 @@ def _refusal_problems() -> list[str]:
     return problems
 
 
-def _signalled(repo: Path, body: str, send: Callable[[int], None], pid: str = "") -> tuple[int, str]:
+def _signalled(repo: Path, body: str, send: Callable[[int], None]) -> tuple[int, str]:
     # a background shell starts its children with Ctrl-C ignored, and that would hide a missing handler
     fresh = "import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execv(sys.argv[1], sys.argv[1:])"
-    argv = _argv("--", PY, "-c", body)
-    if pid:  # stands in for the process number a container gives its entry point
-        posed = f"import os, runpy, sys; os.getpid = lambda: {pid}; sys.argv = sys.argv[1:]; "
-        posed += "sys.path.insert(0, os.path.dirname(sys.argv[0])); runpy.run_path(sys.argv[0], run_name='__main__')"
-        argv = [PY, "-c", posed, *argv[1:]]
     child = subprocess.Popen(
-        [PY, "-c", fresh, *argv],
+        [PY, "-c", fresh, *_argv("--", PY, "-c", body)],
         cwd=repo,
         env=_env(),
-        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
@@ -137,6 +131,33 @@ def _signalled(repo: Path, body: str, send: Callable[[int], None], pid: str = ""
             child.wait(timeout=10)
 
 
+def _first_process() -> tuple[int, str]:
+    """The MCP server posing as a container's process 1, told to stop once it has answered."""
+    posed = "import os, sys; os.getpid = lambda: 1; import atlas_cli; sys.argv = ['headron-mcp']; atlas_cli.mcp_main()"
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    with subprocess.Popen(
+        [PY, "-c", posed],
+        cwd=ROOT / "scripts",
+        env=_env(),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    ) as child:
+        assert child.stdin is not None
+        assert child.stdout is not None
+        try:
+            child.stdin.write(json.dumps(ask) + "\n")
+            child.stdin.flush()
+            said = child.stdout.readline()
+            child.terminate()
+            return child.wait(timeout=12), said
+        except subprocess.TimeoutExpired:
+            return -1, "still running 12s after the signal"
+        finally:
+            child.kill()
+
+
 def _signal_problems() -> list[str]:
     if not hasattr(os, "killpg"):
         return []
@@ -152,15 +173,15 @@ def _signal_problems() -> list[str]:
         with ThreadPoolExecutor(3) as pool:
             asked = pool.submit(_signalled, repo, cancels, lambda pid: os.killpg(pid, signal.SIGINT))
             told = pool.submit(_signalled, repo, waits, lambda pid: os.kill(pid, signal.SIGTERM))
-            held = pool.submit(_signalled, repo, waits, lambda pid: os.kill(pid, signal.SIGINT), "1")
-        interrupted, stopped, contained = asked.result(), told.result(), held.result()
+            first = pool.submit(_first_process)
+        interrupted, stopped, contained = asked.result(), told.result(), first.result()
     problems = []
     if interrupted != (5, "cancelled\n"):
         problems.append(f"Ctrl-C did not leave the command to answer: {interrupted}")
     if stopped[0] != 128 + signal.SIGTERM:
         problems.append(f"a stop was not passed on to the command: {stopped}")
-    if contained[0] != 128 + signal.SIGINT:
-        problems.append(f"a container's stop did not reach the command: {contained}")
+    if contained[0] != 128 + signal.SIGTERM:
+        problems.append(f"a container's first process did not answer a stop: {contained}")
     return problems
 
 
@@ -210,7 +231,7 @@ PLANTS = (
         (
             (SCRIPT, "signal.signal(signal.SIGINT, lambda *_: None)", "signal.getsignal(signal.SIGINT)"),
             (SCRIPT, "child.send_signal(got)", "None"),
-            (SCRIPT, "os.getpid() == 1 and", "False and"),
+            ("scripts/atlas_cli.py", "if os.getpid() == 1:", "if False:"),
         ),
     ),
     (

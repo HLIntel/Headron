@@ -111,6 +111,13 @@ jobs:
           python scripts/atlas.py check
           python scripts/atlas_test.py
 
+      - name: Build the receipt verifier for every platform and test the one that runs here
+        if: env.SKIP != '1'
+        run: |
+          set -euo pipefail
+          bash cmd/headron-verify/build.sh "$TAG" "$RUNNER_TEMP/verifier"
+          echo "VERIFIER=$RUNNER_TEMP/verifier" >> "$GITHUB_ENV"
+
       - name: Tag a version bump after privacy and contract checks
         if: env.SKIP != '1' && github.ref_type != 'tag' && env.TAG_EXISTS != '1'
         env:
@@ -148,13 +155,6 @@ jobs:
           (cd models/chat && find headron -type f | sort | TZ=UTC xargs touch -t 198001010000 && find headron -type f | sort | zip -X -q "../../$skill" -@)
           sha256sum "$skill" | tee "$skill.sha256"
           echo "SKILL=$skill" >> "$GITHUB_ENV"
-
-      - name: Build the receipt verifier for every platform and test the one that runs here
-        if: env.SKIP != '1'
-        run: |
-          set -euo pipefail
-          bash cmd/headron-verify/build.sh "$TAG" "$RUNNER_TEMP/verifier"
-          echo "VERIFIER=$RUNNER_TEMP/verifier" >> "$GITHUB_ENV"
 
       - name: Generate SBOM
         if: env.SKIP != '1'
