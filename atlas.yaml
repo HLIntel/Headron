@@ -522,7 +522,7 @@ instrument_roster:
     capability_catalog.py: 'permanent numerical capability registry (contract v1) mapping operations 100..500; its proof is polyglot_test.py'
     polyglot.py: 'polyglot capability resolver facade for project inspection and capability states; its proof is polyglot_test.py'
     polyglot_boundary.py: 'cross-language contract boundary detector for API schemas, protobuf, and migrations; its proof is polyglot_test.py'
-    polyglot_test.py: 'a case module verifying polyglot inspection, boundaries, and capability resolution; run by test suite'
+    polyglot_test.py: 'pytest cases for polyglot inspection, boundaries, capability resolution and the operations file; run by the artifacts_tests gate'
     operations_file.py: 'generates tools/operations.json, every CLI verb and MCP tool once; its proof is polyglot_test.py'
     help_intent.py: 'deterministic model-free intent compiler, slot resolver, and page-aware question ranker; its proof is help_intent_test.py'
     help_redact.py: 'sensitive-result redactor scrubbing API keys, tokens, and private credentials; its proof is help_intent_test.py'
@@ -2081,7 +2081,7 @@ verification_policy:
   - {id: invariants, argv: [python, scripts/atlas.py, invariants], mutates: false, machine_dependent: false, depends_on: [contract], env: [HEADRON_PRIVATE_TERMS]}
   # THE PYTEST CASES FOR ARTIFACTS, RUN BY A PINNED PYTEST (trim-assets). They need a `tmp_path` fixture, so
   # bare `python` cannot call them; `uvx` fetches the pinned runner, so a machine without uv or network reports NOT RUN.
-  - {id: artifacts_tests, argv: [uvx, --from, 'pytest==8.3.5', --with-requirements, scripts/requirements.lock.txt, pytest, -q, -p, no:cacheprovider, scripts/artifacts_test.py, scripts/datakit_test.py, scripts/formula_test.py], mutates: false, machine_dependent: true, depends_on: [contract],
+  - {id: artifacts_tests, argv: [uvx, --from, 'pytest==8.3.5', --with-requirements, scripts/requirements.lock.txt, pytest, -q, -p, no:cacheprovider, scripts/artifacts_test.py, scripts/datakit_test.py, scripts/formula_test.py, scripts/polyglot_test.py], mutates: false, machine_dependent: true, depends_on: [contract],
      why_machine_dependent: 'the runner is fetched by pinned version on first run, so a machine with no uv or no network reports NOT RUN where another one runs it'}
 # INPUTS (per-gate proof): ruff reads only Python sources and the config that shapes them. A pattern
   # matches with fnmatch, so *.py reaches every directory; .gitignore decides which files ruff sees.
