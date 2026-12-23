@@ -248,7 +248,8 @@ func (p *parser) hex4(at int) (rune, bool) {
 	if at+4 > len(p.data) {
 		return 0, false
 	}
-	n, err := strconv.ParseUint(string(p.data[at:at+4]), 16, 32)
+	// Four hex digits fit 16 bits, so the conversion to a rune never wraps.
+	n, err := strconv.ParseUint(string(p.data[at:at+4]), 16, 16)
 	return rune(n), err == nil
 }
 
