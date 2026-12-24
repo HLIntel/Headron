@@ -29,6 +29,7 @@ import shutil
 import sys
 import threading
 from collections import Counter
+from itertools import chain
 from pathlib import Path
 
 import atomicfile
@@ -151,7 +152,7 @@ def store_dir() -> Path:
 
 def build() -> dict:
     """Chunk every tracked text file on a declared boundary and write one sidecar per chunk."""
-    global _RECORDS_CACHE, _IDF_CACHE, _VECTORS_CACHE
+    global _RECORDS_CACHE
     fields = [str(f) for f in policy().get("sidecar_fields") or []]
     version = str(atlas().get("version"))
     records: list[dict] = []
@@ -195,9 +196,13 @@ def build() -> dict:
                     "last_verified_contract": version,
                     "lines": [start, end],
                     "boundary_rule": rule,
-                    "tokens": [t.lower() for t in all_tokens],
+                    "tokens": Counter(t.lower() for t in all_tokens),
                 }
             )
+    # The norm needs the whole corpus, so it is settled here once and never by a reader.
+    idf = _idf([r["tokens"] for r in records])
+    for r in records:
+        r["norm"] = math.sqrt(sum((idf[t] * c) ** 2 for t, c in r["tokens"].items())) or 1.0
     missing = [f for f in fields if records and f not in records[0]]
     store = store_dir()
     store.mkdir(parents=True, exist_ok=True)
@@ -213,8 +218,6 @@ def build() -> dict:
             store / "chunks.jsonl", "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records)
         )
         _RECORDS_CACHE = None
-        _IDF_CACHE = None
-        _VECTORS_CACHE = None
     return {
         "chunks": len(records),
         "files": len({r["path"] for r in records}),
@@ -239,16 +242,20 @@ def load() -> list[dict]:
     return [json.loads(line) for line in text_of(path).splitlines() if line.strip()]
 
 
-def _idf(counts: list[Counter[str]]) -> dict[str, float]:
+def _idf(counts: list[dict[str, int]], terms: set[str] | None = None) -> dict[str, float]:
     """TF-IDF with Zipf-aware weighting: high-frequency syntax tokens get penalized.
 
     Code tokens follow Zipf's distribution (f(r) ∝ 1/r^α). A token that appears in nearly every
     chunk (def, class, import, return) has low discriminative power. The Zipf penalty multiplies
     its IDF score down, so rare domain-specific tokens dominate the ranking.
+
+    `terms` limits the answer to those a query asks about: weighing every token in the corpus to
+    read a handful was a tenth of a cold search. A term no chunk holds is left out, never weighted.
     """
-    seen: Counter[str] = Counter()
-    for tokens in counts:
-        seen.update(tokens.keys())
+    if terms is None:
+        seen = Counter(chain.from_iterable(counts))
+    else:
+        seen = {t: n for t in terms if (n := sum(t in c for c in counts))}
     total = len(counts) or 1
     idf_base = {term: math.log(total / (1 + count)) + 1.0 for term, count in seen.items()}
     # Apply Zipf penalty: tokens in ZIPF_STOP get reduced weight
@@ -265,8 +272,6 @@ def _identifiers() -> set[str]:
 
 
 _RECORDS_CACHE: list[dict] | None = None
-_IDF_CACHE: dict[str, float] | None = None
-_VECTORS_CACHE: list[tuple[Counter[str], float]] | None = None
 _CACHE_LOCK = threading.RLock()  # reentrant: a cold cache builds the store, and build() takes this lock too
 _TIERS: list[dict] = []
 _TIER_CACHE: dict[str, str] = {}
@@ -285,14 +290,14 @@ def _place(path: str) -> tuple[str, str]:
     return _TIER_CACHE[path], _SHARD_CACHE[path]
 
 
-def _get_cached_records() -> tuple[list[dict], dict[str, float], list[tuple[Counter[str], float]]]:
-    global _RECORDS_CACHE, _IDF_CACHE, _VECTORS_CACHE
+def _get_cached_records() -> list[dict]:
+    global _RECORDS_CACHE
     with _CACHE_LOCK:
         rebuilt = _RECORDS_CACHE is not None and bool(verify(_RECORDS_CACHE) if _RECORDS_CACHE else _indexable())
         if rebuilt:
             build()
-            _RECORDS_CACHE = _IDF_CACHE = _VECTORS_CACHE = None
-        if _RECORDS_CACHE is None or _IDF_CACHE is None or _VECTORS_CACHE is None:
+            _RECORDS_CACHE = None
+        if _RECORDS_CACHE is None:
             records = load()
             missing = not records and not (store_dir() / "chunks.jsonl").exists()
             # A missing store is a fresh checkout, not a repo with no matches: build it rather than
@@ -303,14 +308,8 @@ def _get_cached_records() -> tuple[list[dict], dict[str, float], list[tuple[Coun
             if not rebuilt and (missing or (records and verify(records))):
                 build()
                 records = load()
-            counters = [Counter(record["tokens"]) for record in records]
-            idf = _idf(counters)
-            vectors = []
-            for counts in counters:
-                norm = math.sqrt(sum((idf.get(t, 0.0) * c) ** 2 for t, c in counts.items())) or 1.0
-                vectors.append((counts, norm))
-            _RECORDS_CACHE, _IDF_CACHE, _VECTORS_CACHE = records, idf, vectors
-        return _RECORDS_CACHE, _IDF_CACHE, _VECTORS_CACHE
+            _RECORDS_CACHE = records
+        return _RECORDS_CACHE
 
 
 def source_status(record: dict, with_snippet: bool = False) -> dict:
@@ -412,7 +411,7 @@ def search(
     Combines dense TF-IDF vocabulary overlap with instant symbol/prefix/acronym matching, and
     enriches top candidates with architectural shards, stack tiers, and knowledge graph tunnels.
     """
-    records, idf, vectors = _get_cached_records()
+    records = _get_cached_records()
     if not records:
         return []
 
@@ -424,14 +423,15 @@ def search(
     cleaned_query = " ".join(pos_terms)
 
     terms = [t.lower() for t in TOKEN.findall(cleaned_query)]
-    q_weights = {t: idf.get(t, 0.0) for t in set(terms)}
-    for name in {n for t in set(terms) if len(t) > 3 for n in _identifiers() if t in n} - set(q_weights):
-        q_weights[name] = 0.5 * idf.get(name, 0.0)
+    named = {n for t in set(terms) if len(t) > 3 for n in _identifiers() if t in n} - set(terms)
+    idf = _idf([record["tokens"] for record in records], named.union(terms))
+    q_weights = {t: idf.get(t, 0.0) for t in set(terms)} | {n: 0.5 * idf.get(n, 0.0) for n in named}
     q_norm = math.sqrt(sum(w * w for w in q_weights.values())) or 1.0
 
     scored: list[tuple[float, str, dict]] = []
     q_stripped = cleaned_query.strip()
-    for record, (counts, norm) in zip(records, vectors, strict=True):
+    for record in records:
+        counts, norm = record["tokens"], record["norm"]
         rec_path = record["path"]
         rec_symbols = record.get("symbols") or []
 
@@ -609,9 +609,6 @@ def find_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="emit as JSON record")
     args = parser.parse_args(argv)
 
-    if not _get_cached_records()[0]:
-        print("search index is empty; run `python scripts/atlasindex.py build` first", file=sys.stderr)
-        return 1
     q = " ".join(args.query)
     hits = search(
         q,
@@ -623,6 +620,9 @@ def find_main(argv: list[str] | None = None) -> int:
         exact_only=args.exact,
         with_snippet=args.snippet,
     )
+    if not hits and not _get_cached_records():  # asked only on no answer: each read verifies the whole store
+        print("search index is empty; run `python scripts/atlasindex.py build` first", file=sys.stderr)
+        return 1
     if args.json:
         record = {"schema": "headron-find/1", "command": "find", "query": q, "count": len(hits), "hits": hits}
         print(json.dumps(record, separators=(",", ":")))

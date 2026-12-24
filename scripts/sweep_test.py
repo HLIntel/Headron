@@ -129,12 +129,11 @@ def test_search_finds_path_terms_without_body_overlap():
         "checksum": "digest",
         "route": "docs",
         "last_verified_contract": "test",
-        "tokens": ["overview"],
+        "tokens": {"overview": 1},
+        "norm": 1.0,
     }
     with (
-        patch.object(
-            atlasindex, "_get_cached_records", return_value=([record], {"overview": 1.0}, [({"overview": 1}, 1.0)])
-        ),
+        patch.object(atlasindex, "_get_cached_records", return_value=[record]),
         patch.object(atlasindex, "_identifiers", return_value=set()),
         patch.object(atlasindex, "_enrich_hit", return_value={}),
     ):
@@ -165,11 +164,11 @@ def test_search_citation_freshness():
             path.unlink()
             assert atlasindex.source_status(record, with_snippet=True) == {"freshness": "missing"}
             path.write_text(source, encoding="utf-8")
-            record.update(symbols=["target"], route="test", last_verified_contract="test", tokens=["target"])
+            record.update(
+                symbols=["target"], route="test", last_verified_contract="test", tokens={"target": 1}, norm=1.0
+            )
             with (
-                patch.object(
-                    atlasindex, "_get_cached_records", return_value=([record], {"target": 1.0}, [({"target": 1}, 1.0)])
-                ),
+                patch.object(atlasindex, "_get_cached_records", return_value=[record]),
                 patch.object(atlasindex, "_identifiers", return_value=set()),
             ):
                 assert atlasindex.search("target", with_snippet=True)[0]["freshness"] == "current"
@@ -185,7 +184,7 @@ def test_find_refuses_empty_index():
     from unittest.mock import patch
 
     errors = StringIO()
-    with patch.object(atlasindex, "_get_cached_records", return_value=([], {}, [])), redirect_stderr(errors):
+    with patch.object(atlasindex, "_get_cached_records", return_value=[]), redirect_stderr(errors):
         assert atlasindex.find_main(["missing", "--json"]) != 0
     assert "python scripts/atlasindex.py build" in errors.getvalue()
 
@@ -203,21 +202,21 @@ def _cold_store_cases(tmp_path: Path) -> None:
 
     record = {"tokens": ["alpha"]}
     with (
-        patch.multiple(atlasindex, _RECORDS_CACHE=None, _IDF_CACHE=None, _VECTORS_CACHE=None),
+        patch.object(atlasindex, "_RECORDS_CACHE", None),
         patch.object(atlasindex, "STORE", str(tmp_path / "absent")),
         patch.object(atlasindex, "load", side_effect=[[], [record]]),
         patch.object(atlasindex, "build") as build,
     ):
-        assert atlasindex._get_cached_records()[0] == [record]
+        assert atlasindex._get_cached_records() == [record]
         assert build.call_count == 1
     (tmp_path / "chunks.jsonl").write_text("", encoding="utf-8")
     with (
-        patch.multiple(atlasindex, _RECORDS_CACHE=None, _IDF_CACHE=None, _VECTORS_CACHE=None),
+        patch.object(atlasindex, "_RECORDS_CACHE", None),
         patch.object(atlasindex, "STORE", str(tmp_path)),
         patch.object(atlasindex, "load", return_value=[]),
         patch.object(atlasindex, "build") as build,
     ):
-        assert atlasindex._get_cached_records()[0] == []
+        assert atlasindex._get_cached_records() == []
         assert build.call_count == 0, "an existing empty store is verify()'s to name, not rebuilt on every read"
 
 
@@ -248,7 +247,7 @@ def _warm_store_cases(root: Path) -> None:
 
     def cached(records: list[dict], files: list[Path]) -> int:
         with (
-            patch.multiple(atlasindex, _RECORDS_CACHE=None, _IDF_CACHE=None, _VECTORS_CACHE=None),
+            patch.object(atlasindex, "_RECORDS_CACHE", None),
             patch.object(atlasindex, "ROOT", root),
             patch.object(atlasindex, "tracked", return_value=files),
             patch.object(atlasindex, "load", return_value=records),
@@ -261,29 +260,29 @@ def _warm_store_cases(root: Path) -> None:
     assert cached([current], [kept, added]) == 1, "a tracked file the store never indexed rebuilds it"
     assert cached([dict(current, checksum="0" * 64)], [kept]) == 1, "a changed file rebuilds the store"
     with (
-        patch.multiple(atlasindex, _RECORDS_CACHE=None, _IDF_CACHE=None, _VECTORS_CACHE=None),
+        patch.object(atlasindex, "_RECORDS_CACHE", None),
         patch.object(atlasindex, "ROOT", root),
         patch.object(atlasindex, "tracked", return_value=[kept]) as tracked,
     ):
         atlasindex.build()
-        assert {r["path"] for r in atlasindex._get_cached_records()[0]} == {"kept.md"}
+        assert {r["path"] for r in atlasindex._get_cached_records()} == {"kept.md"}
         tracked.return_value = [kept, added]
-        assert {r["path"] for r in atlasindex._get_cached_records()[0]} == {"kept.md", "added.md"}
+        assert {r["path"] for r in atlasindex._get_cached_records()} == {"kept.md", "added.md"}
         kept.write_text("# kept\nchangedword\n", encoding="utf-8")
-        assert "changedword" in {t for r in atlasindex._get_cached_records()[0] for t in r["tokens"]}
+        assert "changedword" in {t for r in atlasindex._get_cached_records() for t in r["tokens"]}
         tracked.return_value = [added]
-        assert {r["path"] for r in atlasindex._get_cached_records()[0]} == {"added.md"}
+        assert {r["path"] for r in atlasindex._get_cached_records()} == {"added.md"}
     with patch.object(atlasindex, "ROOT", root), patch.object(atlasindex, "tracked", return_value=[kept, added]):
         assert any("added.md" in p and "not indexed" in p for p in atlasindex.verify([current]))
     with (
-        patch.multiple(atlasindex, _RECORDS_CACHE=None, _IDF_CACHE=None, _VECTORS_CACHE=None),
+        patch.object(atlasindex, "_RECORDS_CACHE", None),
         patch.object(atlasindex, "ROOT", root),
         patch.object(atlasindex, "tracked", return_value=[]) as tracked,
     ):
         atlasindex.build()
-        assert atlasindex._get_cached_records()[0] == []
+        assert atlasindex._get_cached_records() == []
         tracked.return_value = [added]
-        assert {r["path"] for r in atlasindex._get_cached_records()[0]} == {"added.md"}
+        assert {r["path"] for r in atlasindex._get_cached_records()} == {"added.md"}
 
 
 def test_build_replaces_store_atomically():
@@ -350,11 +349,7 @@ def _best_search_ms(cold: bool) -> tuple[float, list]:
 
     best, hits = float("inf"), []
     for _ in range(3):
-        caches = (patch.object(atlasindex, name, None) for name in ("_RECORDS_CACHE", "_IDF_CACHE", "_VECTORS_CACHE"))
-        with contextlib.ExitStack() as stack:
-            if cold:
-                for cache in caches:
-                    stack.enter_context(cache)
+        with patch.object(atlasindex, "_RECORDS_CACHE", None) if cold else contextlib.nullcontext():
             t0 = time.process_time()
             hits = atlasindex.search("mind", limit=5)
             best = min(best, (time.process_time() - t0) * 1000)
@@ -396,29 +391,30 @@ def test_search_speed_and_cache():
     )
 
 
-def test_search_vector_cache():
-    """Cached vector statistics preserve scores and are rebuilt after invalidation."""
-    from collections import Counter
+def test_build_stores_what_a_reader_would_compute():
+    """The store holds each chunk's counts and norm, so a cold reader weighs only the terms it was asked."""
+    import tempfile
     from unittest.mock import patch
 
-    records = [{"tokens": ["alpha", "alpha", "beta"]}, {"tokens": []}]
-    with (
-        patch.object(atlasindex, "_RECORDS_CACHE", None),
-        patch.object(atlasindex, "_IDF_CACHE", None),
-        patch.object(atlasindex, "_VECTORS_CACHE", None),
-        patch.object(atlasindex, "load", return_value=records) as load,
-        patch.object(atlasindex, "verify", return_value=[]),
-    ):
-        cached_records, idf, vectors = atlasindex._get_cached_records()
-        assert cached_records == records
-        assert vectors[0][0] == Counter(records[0]["tokens"])
-        assert vectors[0][1] == sum((idf[t] * c) ** 2 for t, c in vectors[0][0].items()) ** 0.5
-        assert vectors[1] == (Counter(), 1.0)
-        assert atlasindex._get_cached_records()[2] is vectors
-        assert load.call_count == 1
-        atlasindex._VECTORS_CACHE = None
-        assert atlasindex._get_cached_records()[2] is not vectors
-        assert load.call_count == 2
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        (root / "a.md").write_text("# a\nalpha alpha beta\n", encoding="utf-8")
+        (root / "b.md").write_text("# b\nbeta gamma\n", encoding="utf-8")
+        with (
+            patch.object(atlasindex, "ROOT", root),
+            patch.object(atlasindex, "tracked", return_value=[root / "a.md", root / "b.md"]),
+            patch.object(atlasindex, "_RECORDS_CACHE", None),
+            patch.object(atlasindex, "load", wraps=atlasindex.load) as load,
+        ):
+            atlasindex.build()
+            records = atlasindex._get_cached_records()
+            assert atlasindex._get_cached_records() is records and load.call_count == 1
+        counts = [r["tokens"] for r in records]
+        assert counts[0]["alpha"] == 2 * counts[0]["beta"] and "alpha" not in counts[1], counts
+        idf = atlasindex._idf(counts)
+        for record in records:
+            assert record["norm"] == sum((idf[t] * c) ** 2 for t, c in record["tokens"].items()) ** 0.5
+        assert atlasindex._idf(counts, {"alpha", "beta", "absent"}) == {t: idf[t] for t in ("alpha", "beta")}
 
 
 def test_search_filters():
@@ -469,7 +465,7 @@ def main() -> int:
         test_port_agent_frame_says_what_a_directory_proves,
         test_search_timing_takes_the_best_sample,
         test_search_speed_and_cache,
-        test_search_vector_cache,
+        test_build_stores_what_a_reader_would_compute,
         test_search_filters,
         test_search_snippet,
         test_sweep_line_mode,

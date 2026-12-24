@@ -331,7 +331,7 @@ def _lock_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes],
         """The index build `headron find` runs, against the fetched tree."""
         import atlasindex
 
-        held = {"_RECORDS_CACHE": None, "_IDF_CACHE": None, "_VECTORS_CACHE": None, "ROOT": tree}
+        held = {"_RECORDS_CACHE": None, "ROOT": tree}
         with (
             mock.patch.multiple(atlasindex, **held),
             mock.patch.object(atlasindex, "tracked", lambda: [tree / "atlas.yaml"]),
