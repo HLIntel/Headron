@@ -109,19 +109,33 @@ Scope: [instrument limits](docs/CERTIFICATION.md#what-the-numbers-do-not-prove).
 
 <!-- BEGIN generated: measured-benefits (python scripts/atlas.py index --write) -->
 
+**Outside tests**, not scored by Headron's rules:
+
 <!-- prettier-ignore -->
-| Controlled experiments | Results within the tested scope |
+| Test | Headron | Compared with |
+| :--- | :--- | :--- |
+| Code changes that passed hidden tests | **11/12** | keyword search 6/12; whole repo 3/12 |
+| Tampered receipts refused | **425/425** | valid receipts rejected: 0 |
+| HumanEval+ verdicts that matched the tests | **1,148/1,148** | correct code blocked: 0 |
+| Changed file in the top five, 300 real fixes | 56% | **keyword search 65%**, about 7x faster |
+
+Headron lost file search: if its first answer is wrong, use keyword search.
+At 12 code changes per arm, the lead over search could be chance (p = 0.0625).
+We ran these; per-run records are unpublished and nobody has repeated them. [Counts](benchmarks/external-latest.json).
+
+**Headron's own tasks.** This repository declares the answers, so they measure delivery, not skill.
+Each row has its own contract and task set; only tasks both arms answered count.
+
+<!-- prettier-ignore -->
+| Experiment | Result |
 | :--- | :--- |
 | Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **1019** declared planted cases |
-| Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted, across identified models |
-| Task bench, 3 Claude models (contract 2.29.0) | with Headron 137/138; blind 78/138; every task answered by both arms |
-| OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | both arms answered: Headron 173/174; blind 83/174 |
-| Free-model screen, 18 lanes (contract 3.63.0, 22 tasks) | both arms answered: Headron 115/138; blind 58/138 |
+| Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted |
+| Task bench, 3 Claude models (contract 2.29.0) | Headron 137/138; blind 78/138 |
+| OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | Headron 173/174; blind 83/174 |
+| Free-model screen, 18 lanes (contract 3.63.0, 22 tasks) | Headron 115/138; blind 58/138 |
 
-Task rows: the repository declares the answers, so they measure delivery, not skill.
-
-Entry context: ~1,646 tokens. Each experiment uses its own contract and task set.
-[Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), [screens](benchmarks/). [Per model, and our own run history](docs/RESULTS.md).
+Entry context: ~1,646 tokens. [Records](benchmarks/) · [per model, and our own run history](docs/RESULTS.md).
 
 <!-- END generated: measured-benefits -->
 
