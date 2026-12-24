@@ -11,6 +11,7 @@ from it; atlas.py enforces the contract and owns the CLI.
 from __future__ import annotations
 
 import ast
+import contextlib
 import copy
 import functools
 import hashlib
@@ -421,11 +422,51 @@ def nodes_of(node: ast.AST, kind: type) -> tuple:
     return hit[1].get(kind, ())
 
 
+# What an agent asks at every step: these answer from the kept parse. A command that judges a tree parses it.
+ANSWERS = frozenset(
+    ("-V", "--version", "port", "route", "gate", "find", "plan", "failures", "successes", "shell", "intake")
+)
+
+
+def _slot(argv: list[str]) -> Path | None:
+    """Where this process keeps its parsed contract, or None: only the CLI, and only for a command that answers.
+
+    Read from the process's own argv, so a test, a hook script or a child of a judging command never has one."""
+    if Path(argv[0]).stem not in ("headron", "atlas_cli", "atlas") or argv[1:2] == [] or argv[1] not in ANSWERS:
+        return None
+    one_of_16 = hashlib.sha256(os.fsencode(ROOT)).hexdigest()[0]  # so worktrees never pile up
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache", "headron", f"policy-{one_of_16}.json")
+
+
+def _kept_parse(source: str, slot: Path) -> Any:
+    """atlas.yaml as strict_yaml parses it, kept as JSON in `slot`. MEASURED: 25 ms of YAML against 1 ms of JSON,
+    in every call an agent's hook makes. The seal covers the TEXT, this file, PyYAML's version and the answer, so a
+    changed policy or parser, or half a write, is parsed again; only a parse JSON gives back exactly is kept, and a
+    slot that cannot be used costs a parse. No new trust: whoever can write `slot` can write the bytecode beside it."""
+    made_from = b"\0".join((yaml.__version__.encode(), Path(__file__).read_bytes(), source.encode()))
+
+    def seal(body: bytes) -> bytes:
+        return hashlib.sha256(made_from + b"\0" + body).hexdigest().encode()
+
+    with contextlib.suppress(OSError):
+        kept = slot.read_bytes()
+        if kept[:64] == seal(kept[64:]):
+            return json.loads(kept[64:])
+    data = strict_yaml(source, "atlas.yaml")
+    with contextlib.suppress(OSError, TypeError, ValueError):  # TypeError: a value JSON has no word for, a date
+        body = json.dumps(data).encode()
+        if repr(json.loads(body)) == repr(data):
+            slot.parent.mkdir(parents=True, exist_ok=True)
+            slot.write_bytes(seal(body) + body)
+    return data
+
+
 class _AtlasLoader:
     @staticmethod
     @lru_cache(maxsize=1)
     def _parse(source: str) -> dict:
-        data = strict_yaml(source, "atlas.yaml")
+        slot = _slot(sys.argv)
+        data = _kept_parse(source, slot) if slot else strict_yaml(source, "atlas.yaml")
         if not isinstance(data, dict):
             raise SystemExit("atlas.yaml did not parse to a mapping")
         return data

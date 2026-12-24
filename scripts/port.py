@@ -39,7 +39,7 @@ import contextcost
 from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, worktree
 from dirscope import stack_tiers, tier_of
 from gateplace import gate_record, plan_record
-from localtools import find_tool
+from localtools import find_tool, local_bin_dirs
 from presentation import MODES, colors, heading, paint
 
 LENSES = ("narrow", "code", "codebase")
@@ -70,6 +70,7 @@ def narrow(tree: Path, rel: str) -> dict:
     gates = []
     if route:
         plan = plan_record(rel, route, "default", "source_change", [])
+        local = local_bin_dirs(tree / rel)
         for gate in plan.get("required_gates") or []:
             argv = gate_record(rel, gate).get("argv")
             # INSTALLED IS SAID ON THE ROW (B10): a gate printed without it reads as runnable here, and a
@@ -78,7 +79,7 @@ def narrow(tree: Path, rel: str) -> dict:
                 {
                     "gate": gate,
                     "run": shlex.join(argv) if argv else None,
-                    "installed": bool(argv) and bool(find_tool(argv[0], tree / rel)),
+                    "installed": bool(argv) and bool(find_tool(argv[0], local=local)),
                 }
             )
     place_name, place = dirscope.scope_for(rel) if tree == resolved_once(ROOT) else ("", {})

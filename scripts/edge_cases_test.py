@@ -579,6 +579,46 @@ def shared_read_cases() -> None:
     print("  ok    text_of never answers from before a write")
 
 
+def kept_parse_cases() -> None:
+    """The kept parse is only speed: any doubt about it costs a parse, and no command that judges a tree has one."""
+    import atlascore  # noqa: PLC0415
+
+    kept = atlascore._kept_parse
+    with (
+        tempfile.TemporaryDirectory(prefix="atlas-kept-") as scratch,
+        mock.patch.dict(os.environ, {"XDG_CACHE_HOME": scratch}),
+    ):
+        slot = cast("Path", atlascore._slot(["/usr/local/bin/headron", "port", "a.py"]))
+        assert slot.parent == Path(scratch, "headron"), "the slot is not in the release cache"
+        for argv in (
+            ["headron"],
+            ["headron", "check"],
+            ["headron", "verify"],
+            ["atlas_test.py", "port"],
+            ["-c", "gate"],
+        ):
+            assert atlascore._slot(argv) is None, f"{argv} would judge by a kept parse"
+
+        def parses(source: str) -> tuple[Any, int]:
+            with mock.patch.object(atlascore, "strict_yaml", side_effect=atlascore.strict_yaml) as parse:
+                return kept(source, slot), parse.call_count
+
+        assert parses("a: [1, x]\n") == ({"a": [1, "x"]}, 1), "a first read did not parse"
+        assert parses("a: [1, x]\n") == ({"a": [1, "x"]}, 0), "an unchanged contract was parsed again"
+        assert parses("a: [2, x]\n") == ({"a": [2, "x"]}, 1), "a changed contract was answered from the old parse"
+        good = slot.read_text(encoding="utf-8")
+        for bad in ("", "[]", good[:-1], good[:64], good.replace("2", "3"), "0" * 64 + '{"a": "forged"}'):
+            slot.write_text(bad, encoding="utf-8")
+            assert parses("a: [2, x]\n") == ({"a": [2, "x"]}, 1), f"a damaged slot was believed: {bad[:20]!r}"
+        for odd in ("1: x\n", time.strftime("a: %Y-%m-%d\n")):  # JSON turns the key to text, and has no word for a date
+            assert [parses(odd)[1] for _ in range(2)] == [1, 1], f"{odd!r} was kept, and JSON cannot give it back"
+        slot.unlink()
+        slot.mkdir()  # neither readable nor writable, on any system and for any user
+        assert parses("a: 1\n") == ({"a": 1}, 1), "a slot that cannot be used stopped the command"
+    CASES.append(("a kept contract parse is never believed in doubt", "a changed policy answered from the old parse"))
+    print("  ok    a kept contract parse is never believed in doubt")
+
+
 def walk_index_cases() -> None:
     """The fast walk and the index by class are only speed: both must give what the slow form gave, in its order."""
     import ast  # noqa: PLC0415
@@ -771,6 +811,7 @@ def run(module: ModuleType) -> None:
     cache_invariant_case()
     toolchain_pin_case()
     shared_read_cases()
+    kept_parse_cases()
     walk_index_cases()
     flow_prose_cases()
     leak_anchor_cases()

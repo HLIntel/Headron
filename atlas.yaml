@@ -1379,7 +1379,7 @@ code_shape:
                                    # 13 -> 6 when edited_link_errors moved from atlas to linkcheck,
                                    # TOOL/UNOFFERED moved from headron_mcp to mcp_tools, and doctor
                                    # computed its release_cache path without importing atlas_cli
-  lazy_imports: 253                # sibling imports written inside a function; TARGET under 100;
+  lazy_imports: 252                # sibling imports written inside a function; TARGET under 100;
                                    # 268 -> 265 on the same compaction moves; 262 -> 257 when agents.py
                                    # imported atlascore once, which fieldstats had already loaded;
                                    # 257 -> 256 when cilocal imported agents once

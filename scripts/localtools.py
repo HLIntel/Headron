@@ -70,9 +70,10 @@ def local_bin_dirs(start: Path) -> list[Path]:
     return found
 
 
-def find_tool(name: str, start: Path | str | None = None) -> str | None:
-    """Where name runs from for a file or directory at start: its project's copy, else PATH's, else None."""
-    local = local_bin_dirs(Path(start) if start else Path.cwd())
+def find_tool(name: str, start: Path | str | None = None, local: list[Path] | None = None) -> str | None:
+    """Where name runs from for a file or directory at start: its project's copy, else PATH's, else None. A caller
+    asking for several tools at one place passes its local_bin_dirs: finding them asks git once per call."""
+    local = local_bin_dirs(Path(start) if start else Path.cwd()) if local is None else local
     return shutil.which(name, path=os.pathsep.join([*map(str, local), os.environ.get("PATH", os.defpath)]))
 
 

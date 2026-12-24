@@ -59,6 +59,8 @@ def nearest_wins_and_top_stops_case(top: Path) -> None:
     _stub(repo / ".venv/bin")
     nearest = _stub(repo / "packages/app/node_modules/.bin")
     _expect(find_tool(TOOL, repo / "packages/app/a.ts"), str(nearest.resolve()), "the nearest of two installs")
+    held = local_bin_dirs(repo / "packages/app/a.ts")  # what `port` asks for once, then hands to every gate's lookup
+    _expect(find_tool(TOOL, local=held), str(nearest.resolve()), "the same install from directories already found")
 
 
 def tracked_directory_refused_case(top: Path) -> None:
