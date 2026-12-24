@@ -159,9 +159,10 @@ def main(argv: list[str]) -> int:
         print(SKELETON.format(question=" ".join(argv[1:]) or "the decision this serves, in one sentence"), end="")
         return 0
     paths = [a for a in argv if not a.startswith("--")]
-    if len(paths) != 1:
-        print(__doc__)
-        return 2
+    if len(paths) != 1 or not Path(paths[0]).is_file():
+        raise ValueError(
+            f"REFUSED: name one brainstorm record that exists (got {' '.join(paths) or 'none'}); --new prints one"
+        )
     record = strict_yaml(text_of(Path(paths[0])), paths[0]) or {}
     errors = record_errors(record)
     if "--json" in argv:

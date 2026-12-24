@@ -173,6 +173,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     target_path = Path(args.target).resolve()
+    if not target_path.exists():
+        raise ValueError(f"REFUSED: {args.target} does not exist, so there is nothing to sweep")
     target_tree = target_path if target_path.is_dir() else target_path.parent
     rec = sweep_record(target_tree)
     if args.json:

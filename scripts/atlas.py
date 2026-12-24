@@ -52,6 +52,7 @@ from atlascore import (
     tracked,
 )
 from atlasinv import BLOB_SUFFIXES, CODE_SUFFIXES, MAX_BLOB_BYTES, ORPHAN_ROOTS
+from boundedinput import one_of, routed
 from capability_catalog import answer, core_inventory
 from cidrift import workflow_files
 from commands import (
@@ -663,17 +664,11 @@ def route(path_value: str, as_json: bool = False) -> int:
 def plan(path_value: str, task: str, change: str | None, as_json: bool = False,
          modifiers: list[str] | None = None, as_headron: bool = False,
          objective: str | None = None) -> int:
-    language = route_for(path_value)
+    language = routed(path_value, route_for(path_value))
     profiles = atlas().get("task_profiles") or {}
     gates = (atlas().get("verification_policy") or {}).get("profiles") or {}
     tiers = (atlas().get("verification_policy") or {}).get("tiers") or {}
-    if not language:
-        print(f"no Atlas route for {path_value}")
-        return 2
-    if task not in profiles:
-        print(f"unknown task profile: {task}")
-        print("available: " + ", ".join(profiles))
-        return 2
+    one_of("task profile", task, profiles)
     record = plan_record(path_value, language, task, change, modifiers)
     if as_headron:
         text, refusal = plan_program(record, objective, change)
@@ -720,8 +715,6 @@ def proof(path_value: str, task: str, change: str, modifiers: list[str], measure
     from workflow_runner import proof_record  # noqa: PLC0415 — runs gates through verify, read only by this verb
 
     record, code = proof_record(path_value, task, change, modifiers, measure)
-    if record is None:
-        return code
     if as_json:
         print(json.dumps(record, indent=2, sort_keys=False))
     else:
@@ -782,10 +775,7 @@ def do(path_value: str, action: str | None, execute: bool) -> int:
     Printing is the default and running is opt-in, because this resolves a command from a
     declaration and the reader should see which one before it touches their tree.
     """
-    language = route_for(path_value)
-    if not language:
-        print(f"no Atlas route for {path_value}")
-        return 2
+    language = routed(path_value, route_for(path_value))
     actions = atlas().get("pack_actions") or {}
     if action is None:
         print(f"{path_value} -> {language}")
@@ -833,11 +823,7 @@ def process(name: str | None, as_json: bool) -> int:
             print(f"{key:<20} profile {spec.get('task_profile'):<18} class {spec.get('change_class')}")
         print(f"{len(registry)} processes; `atlas process <id> --json` for one")
         return 0
-    if name not in registry:
-        print(f"unknown process: {name}")
-        print("available: " + ", ".join(sorted(registry)))
-        return 2
-    record = process_record(name)
+    record = process_record(one_of("process", name, sorted(registry)))
     if as_json:
         print(json.dumps(record, indent=2, sort_keys=False))
         return 0
@@ -855,8 +841,22 @@ def process(name: str | None, as_json: bool) -> int:
     return 0
 
 
+def name_other_checkout(command: str) -> None:
+    """Say on stderr that the code running is not the checkout the caller stands in.
+
+    SIGHTED: HEADRON_ROOT, exported once for a machine, decides whose code the installed CLI runs, so a branch was
+    timed and tested against the main checkout and its result read as the branch's. `verify` and `resume` enter
+    the caller's lane themselves. Two stat calls a directory: every command pays this."""
+    here = Path.cwd()
+    tree = next((d for d in (here, *here.parents) if (d / "atlas.yaml").is_file()), None)
+    if tree in (None, ROOT) or command in ("verify", "resume") or not (tree / "scripts" / "atlas.py").is_file():
+        return
+    print(f"note: {ROOT} ran this, not {tree}; for this checkout run `python scripts/atlas.py`", file=sys.stderr)
+
+
 def main(argv: list[str] | None=None) -> int:
     safe_streams()
+    name_other_checkout(next(iter(sys.argv[1:] if argv is None else argv), ""))
     try:
         return _run(argv)
     except ValueError as refused:  # a declared refusal is an answer; any other ValueError is a crash and stays one

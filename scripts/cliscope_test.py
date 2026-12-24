@@ -4,6 +4,9 @@ Run by cli_test inside the core shard of `scripts/atlas_test.py`, which owns the
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -20,6 +23,8 @@ def run(module: ModuleType) -> None:
     draft_cases()
     ledger_scope_cases()
     refusal_cases()
+    json_cases()
+    whose_code_cases()
 
 
 def _draft_problems() -> list[str]:
@@ -150,6 +155,82 @@ def _refusal_problems() -> list[str]:
             if rc != 2 or not err.startswith("REFUSED: ") or len(err.splitlines()) != 1:
                 problems.append(f"port {target} from {cwd}: rc={rc} {err[-160:]!r}")
     return problems
+
+
+def _json_problems() -> list[str]:
+    """With `--json`, stdout is one JSON document or empty: prose on it breaks the program that asked for a record."""
+    problems, no = [], "no/such-thing.zz"
+    for argv in (
+        ("plan", no), ("plan", "README.md", "--task", no), ("proof", no), ("proof", "README.md", "--task", no),
+        ("process", no), ("role", no), ("role",), ("steps", "README.md", "--runtime", no), ("brainstorm",),
+        ("brainstorm", no), ("sweep", no),
+    ):  # fmt: skip
+        rc, out, err = _atlas_from(ROOT, *argv, "--json")
+        if argv == ("role",):
+            refused = rc == 0 and json.loads(out or "{}").get("command") == "role_index"
+        else:
+            refused = rc == 2 and not out and err.startswith("REFUSED: ") and len(err.splitlines()) == 1
+        if not refused:
+            problems.append(f"{' '.join(argv)} --json: rc={rc} stdout={out[:80]!r} stderr={err[-120:]!r}")
+    return problems
+
+
+def json_cases() -> None:
+    """Five commands printed their refusal on stdout under `--json`, and two crashed on a path that does not exist."""
+    if problems := _json_problems():
+        raise SystemExit("FAIL a refusal under --json:\n  " + "\n  ".join(problems))
+    CASES.append(
+        (
+            "a refusal under `--json` leaves stdout empty, says why in one line on stderr and exits 2",
+            "prose or a traceback where a program reads a record",
+        )
+    )
+    raised = "raise ValueError(f\"REFUSED: unknown {kind} {name!r}; one of: {', '.join(names)}\")"
+    for rel, old, new_ in (
+        ("scripts/boundedinput.py", raised, 'print(f"unknown {kind}: {name}")'),
+        ("scripts/sweep.py", "if not target_path.exists():", "if False:"),
+    ):
+        with mutated(rel, lambda s, o=old, n=new_: s.replace(o, n, 1)):
+            if not _json_problems():
+                raise SystemExit(f"FAIL the --json refusal case missed a planted defect: {old!r} -> {new_!r}")
+    print("  ok    11 commands under --json keep prose off stdout; 2 planted defects each caught")
+
+
+def _whose_code_problems() -> list[str]:
+    """A command run from another checkout names both trees; from its own, or no checkout, it adds nothing."""
+    import safeedit
+
+    problems = []
+    with tempfile.TemporaryDirectory() as bare:
+        other = Path(bare).resolve() / "other"
+        (other / "scripts").mkdir(parents=True)
+        for name in ("atlas.yaml", "scripts/atlas.py"):
+            (other / name).write_text("", encoding="utf-8")
+        for cwd, wanted in ((other / "scripts", True), (bare, False), (ROOT, False)):
+            _, _, err = _atlas_from(cwd, "role")
+            if (f"{ROOT} ran this, not {other}" in err) != wanted or bool(err) != wanted:
+                problems.append(f"role from {cwd}: {err[-200:]!r}")
+    for argv, code in ((["--help"], 0), (["core"], 2), ([], None)):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            if (got := safeedit.suite_arguments(argv, ROOT)) != code:
+                problems.append(f"atlas_test.py {argv}: {got}, wanted {code}")
+    return problems
+
+
+def whose_code_cases() -> None:
+    """HEADRON_ROOT names one checkout for the machine, so a branch was measured against the main checkout's code."""
+    if problems := _whose_code_problems():
+        raise SystemExit("FAIL whose code ran:\n  " + "\n  ".join(problems))
+    CASES.append(
+        (
+            "a command that runs another checkout's code says so, and the suite refuses an argument it does not know",
+            "a branch judged by the main checkout, and `--help` that runs every case",
+        )
+    )
+    with mutated("scripts/atlas.py", lambda s: s.replace("if tree in (None, ROOT) or", "if True or", 1)):
+        if not _whose_code_problems():
+            raise SystemExit("FAIL the whose-code case missed a planted defect: a silent note")
+    print("  ok    another checkout's code is named on stderr, and the suite refuses an unknown argument")
 
 
 def refusal_cases() -> None:
