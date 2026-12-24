@@ -138,6 +138,7 @@ def footprint() -> dict:
     requirements = [line.split("#", 1)[0].strip() for line in read("scripts/requirements.txt").splitlines()]
     return {
         "modules": len(modules),
+        "files": [f"scripts/{p.name}" for p in modules],
         "development_only": len(list((ROOT / "scripts").glob("*.py"))) - len(modules),
         "bytes": sum(p.stat().st_size for p in modules),
         "dependencies": len([r for r in requirements if r]),

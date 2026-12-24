@@ -81,16 +81,21 @@ def edit_trap_cases(module: ModuleType, port: ModuleType) -> None:
     entry, plain = port.edit_traps(root, "README.md"), port.edit_traps(root, "scripts/port.py")
     with mock.patch.object(port, "_tracked", lambda tree, under="": []):  # planted: scripts/port.py read as new
         fresh = port.edit_traps(root, "scripts/port.py")
+    shipped, core = port.edit_traps(root, "scripts/atlas_cli.py"), port.edit_traps(root, "scripts/atlascore.py")
     if (
         not any("entry path" in t and "B (" in t for t in entry)
+        or not any("ships in every install" in t and " left)" in t for t in shipped)
+        or not any("may import 0 sibling" in t for t in core)
         or plain
         or not any("index --write" in t for t in fresh)
     ):
-        raise SystemExit(f"FAIL port edit traps: entry={entry} plain={plain} fresh={fresh}")
+        raise SystemExit(f"FAIL port edit traps: {entry=} {shipped=} {core=} {plain=} {fresh=}")
     module.CASES.append(
         (
-            "the port names an entry path's byte headroom and a new file's index rewrite before the edit",
-            "a README grown past its budget, or a new file committed without regenerated facts, found only at commit",
+            "the port names an entry path's and the install's byte headroom, the core's import pin and a new file's "
+            "index rewrite before the edit",
+            "a README or the shipped CLI grown past its bytes, a sibling imported into the core, or a new file "
+            "committed without regenerated facts, found only at commit",
         )
     )
     print("  ok    the port warns of entry-path budget and untracked-file index drift before the edit")

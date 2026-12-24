@@ -96,8 +96,9 @@ def narrow(tree: Path, rel: str) -> dict:
 
 
 def edit_traps(tree: Path, rel: str) -> list[str]:
-    """Gate failures an edit to `rel` can cause, said BEFORE the edit: an entry path's byte budget and
-    the generated facts a new file changes. Both were found only at commit, after the work was done."""
+    """Gate failures an edit to `rel` can cause, said BEFORE the edit: an entry path's byte budget, the shipped
+    install's byte cap, the import pin on the core, and the generated facts a new file changes. Each was found
+    only at commit, after the work was done."""
     traps = []
     for name, row in contextcost.measure().items():
         files = [str(f).split(" (one of ")[0] for f, _ in row["files"]]
@@ -106,6 +107,19 @@ def edit_traps(tree: Path, rel: str) -> list[str]:
                 f"entry path '{name}' is {row['bytes']} of {row['budget']} B ({row['budget'] - row['bytes']} left): "
                 f"growing {rel} past it fails python scripts/atlas.py check — take bytes out, never raise the budget"
             )
+    install = contextcost.footprint()
+    if rel in install["files"]:
+        cap = int(install["declared"].get("module_bytes") or 0)
+        traps.append(
+            f"{rel} ships in every install: {install['bytes']} of {cap} B ({cap - install['bytes']} left): growing past "
+            "it fails python scripts/atlas.py check — put the code in a module that does not ship"
+        )
+    if rel == "scripts/atlascore.py":
+        pin = (atlas().get("code_shape") or {}).get("core_imports")
+        traps.append(
+            f"{rel} may import {pin} sibling module(s), lazy ones included: one more fails python scripts/astshape.py — "
+            "pass the value in, or put the code in the caller"
+        )
     if (tree / rel).is_file() and rel not in _tracked(tree, rel):
         traps.append(
             f"{rel} is untracked: a new file changes generated facts — run python scripts/atlas.py index --write "
