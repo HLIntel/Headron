@@ -502,18 +502,18 @@ def external_lines() -> list[str]:
         "<!-- prettier-ignore -->",
         "| Test | Headron | Compared with |",
         "| :--- | :--- | :--- |",
-        f"| Code changes that passed hidden tests | **{code['headron']}/{n}** "
+        f"| Code changes that passed hidden tests (contract {code['contract']}) | **{code['headron']}/{n}** "
         f"| keyword search {code['keyword_search']}/{n}; whole repo {code['whole_repo']}/{n} |",
         f"| Tampered receipts refused | **{sealed['tampered_refused']}/{sealed['tampered']}** "
-        f"| valid receipts rejected: {sealed['valid_rejected']} |",
+        f"| valid rejected: {sealed['valid_rejected']} |",
         f"| {gate['dataset']} verdicts that matched the tests | **{gate['verdict_matched_tests']:,}/{gate['runs']:,}** "
         f"| correct code blocked: {gate['correct_code_blocked']} |",
         f"| Changed file in the top five, {find['fixes']} real fixes | {find['headron_pct']}% "
         f"| **keyword search {find['keyword_search_pct']}%**, about {find['times_slower']}x faster |",
         "",
-        "Headron lost file search: if its first answer is wrong, use keyword search.",
-        f"At {n} code changes per arm, the lead over search could be chance (p = {code['p_vs_keyword_search']}).",
-        "We ran these; per-run records are unpublished and nobody has repeated them. "
+        "Other rows: version not recorded. Headron lost file search; if its first answer is wrong, use keyword search.",
+        f"At {n} changes each, the lead over search could be chance (p = {code['p_vs_keyword_search']}).",
+        "We ran these; run records are unpublished and nobody has repeated them. "
         "[Counts](benchmarks/external-latest.json).",
     ]
 
@@ -524,8 +524,8 @@ def measured_block() -> str:
     lines = [
         *external_lines(),
         "",
-        "**Headron's own tasks.** This repository declares the answers, so they measure delivery, not skill.",
-        "Each row has its own contract and task set; only tasks both arms answered count.",
+        "**Headron's own tests**, each on its own contract. Bench and screen rows measure delivery, not skill:",
+        "this repo declares the answers, and only tasks both arms answered count.",
         "",
         "<!-- prettier-ignore -->",
         "| Experiment | Result |",
@@ -534,7 +534,7 @@ def measured_block() -> str:
         f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted |",
         *task_rows(),
         "",
-        f"Entry context: ~{f['pre_tokens']:,} tokens. [Records](benchmarks/) · [per model, and our own run history](docs/RESULTS.md).",
+        f"Entry context: ~{f['pre_tokens']:,} tokens. [Records](benchmarks/) · [per model and run history](docs/RESULTS.md).",
     ]
     return "\n".join(lines)
 

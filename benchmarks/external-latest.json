@@ -1,7 +1,7 @@
 {
   "schema": "headron.bench.external/1",
   "title": "Tests scored outside Headron's own rules",
-  "provenance": "Run by the owner outside this repository and transcribed from the run reports. Per-run records are not published. Not independently reproduced.",
+  "provenance": "Run by the owner outside this repository and transcribed from the run reports. Per-run records are not published. Not independently reproduced. A null contract was not recorded by the run report.",
   "code_changes": {
     "contract": "3.64.0",
     "task": "multi-file changes to four services written outside Headron, three Gemini runs",
@@ -13,14 +13,16 @@
     "p_vs_keyword_search": 0.0625,
     "p_vs_whole_repo": 0.00781
   },
-  "receipts": { "tampered": 425, "tampered_refused": 425, "valid_rejected": 0 },
+  "receipts": { "contract": null, "tampered": 425, "tampered_refused": 425, "valid_rejected": 0 },
   "verify_gate": {
+    "contract": null,
     "dataset": "HumanEval+",
     "runs": 1148,
     "verdict_matched_tests": 1148,
     "correct_code_blocked": 0
   },
   "retrieval": {
+    "contract": null,
     "metric": "changed file in the top 5 results",
     "fixes": 300,
     "headron_pct": 56,
