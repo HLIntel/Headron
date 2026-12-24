@@ -152,7 +152,7 @@ Entry context: ~1,646 tokens. [Records](benchmarks/) · [per model and run histo
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
 
-**Contract 3.69.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
+**Contract 3.70.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
 
 <!-- END generated: badges -->
 
@@ -167,4 +167,4 @@ Entry context: ~1,646 tokens. [Records](benchmarks/) · [per model and run histo
 Version tracks the **contract** ([versioning](docs/VERSIONING.md)).
 Built by **HLIntel LLC**, public on purpose ([about](docs/ABOUT.md)). [MIT License](LICENSE).
 
-Updated: contract v3.69.0
+Updated: contract v3.70.0

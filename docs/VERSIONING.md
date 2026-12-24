@@ -1,6 +1,6 @@
 # Repository Versioning
 
-Current version: 3.69.0
+Current version: 3.70.0
 
 Version tracks the behavioral and tooling contract — **not the content**. Adding a paragraph to a
 guide is not a version change; changing what the harness enforces, what a route resolves to, or
@@ -160,3 +160,4 @@ commit message carries the detail; this file carries the sentence.
 3.67.0 segregates compromised historical field streams, tracks NOT RUN reason codes and task correlation, enforces expected-verdict on computation receipts, executes every declared mutation table in the done set, adds SARIF location attribution and optional signed DSSE envelopes, benchmarks hashed receipt vectors, aligns distribution metadata, and removes the Codespaces devcontainer.
 3.68.0 Enforce policy mutation tests, isolate parallel shards, honor cached prerequisites and validate consumer receipts, signed statements and MCP requests.
 3.69.0 Judge pull requests with the default branch's verifier, refuse edited pinned checkouts, malformed artifacts and self-contradicting receipts, and stop a land before its suite when the push would be refused.
+3.70.0 `headron find` no longer locks an installed release out of its own checkout, `headron run -- <command>` records what an agent changed, `headron capabilities` lists every operation, `headron-verify` reads receipts without Python, the CLI ships as a container image, and each kind of reader gets one entry file.

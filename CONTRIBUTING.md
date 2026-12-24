@@ -9,7 +9,7 @@ Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 <!-- BEGIN generated: install-checkout (python scripts/atlas.py index --write) -->
 ```bash
-git clone --depth 1 --branch v3.69.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+git clone --depth 1 --branch v3.70.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 <!-- END generated: install-checkout -->
 
