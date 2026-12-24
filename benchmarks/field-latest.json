@@ -1,139 +1,140 @@
 {
-  "events": 6499,
+  "events": 6692,
   "broken_chains": 1,
-  "refusals": 1256,
-  "gate_refusals": 287,
+  "refusals": 1273,
+  "gate_refusals": 288,
   "refusal_shapes": 39,
-  "refires": 709,
+  "refires": 723,
   "refusals_by_control": {
     "unattributed": 1113,
-    "audit": 143
+    "audit": 160
   },
   "refires_by_control": {
     "unattributed": 656,
-    "audit": 53
+    "audit": 67
   },
   "refusals_without_session": 164,
-  "verify_runs": 1952,
-  "verify_pass": 489,
-  "verify_fail": 1463,
+  "verify_runs": 2052,
+  "verify_pass": 511,
+  "verify_fail": 1541,
   "verify_exit_codes": {
-    "0": 489,
-    "1": 1006,
-    "2": 457
+    "0": 511,
+    "1": 1048,
+    "2": 493
   },
-  "verify_other_nonzero": 457,
+  "verify_other_nonzero": 493,
   "verify_check_verdicts": {
-    "PASS": 23925,
-    "REUSED": 1506,
-    "FAIL": 1996,
-    "NOT RUN": 10829
+    "PASS": 25374,
+    "REUSED": 1527,
+    "FAIL": 2066,
+    "NOT RUN": 11363
   },
   "verify_measurements": {
     "wall_seconds": {
-      "runs": 1075,
-      "total": 480776.12
+      "runs": 1175,
+      "total": 526887.58
     },
     "spared_seconds": {
-      "runs": 435,
-      "total": 4116.8
+      "runs": 535,
+      "total": 4769.9
     },
     "ran_seconds": {
-      "runs": 313,
-      "total": 152083.2
+      "runs": 413,
+      "total": 217368.0
     },
     "duplicate_checks_avoided": {
-      "runs": 435,
-      "total": 212
+      "runs": 535,
+      "total": 296
     }
   },
-  "verify_intact_stream_runs": 1248,
-  "intact_events": 3527,
+  "verify_intact_stream_runs": 1348,
+  "intact_events": 3720,
   "compromised_events": 2972,
   "compromised_verify_runs": 704,
   "intact_verify_check_verdicts": {
-    "PASS": 19926,
-    "REUSED": 644,
-    "FAIL": 1312,
-    "NOT RUN": 4263
+    "PASS": 21375,
+    "REUSED": 665,
+    "FAIL": 1382,
+    "NOT RUN": 4797
   },
   "verify_not_run_by_reason": {
-    "other": 610,
-    "undecided": 72,
-    "timeout": 3
+    "other": 1110,
+    "undecided": 104,
+    "timeout": 4,
+    "missing_tool": 1
   },
   "verify_cpu_seconds": {
-    "runs": 256,
-    "total": 209230.6
+    "runs": 356,
+    "total": 340720.29
   },
   "verify_recent_planted_suite": {
-    "observations": 112,
+    "observations": 167,
     "window": 30,
-    "last_ts": 1797906341.865,
+    "last_ts": 1798084282.891,
     "counts": {
-      "PASS": 23,
+      "PASS": 26,
       "FAIL": 2,
-      "NOT RUN": 5,
+      "NOT RUN": 2,
       "SKIP": 0,
       "REUSED": 0
     },
-    "executed": 25,
-    "failure_rate": 0.08
+    "executed": 28,
+    "failure_rate": 0.07142857142857142
   },
   "verify_task_costs": {
-    "tasks": 0,
-    "verified": 0,
-    "attempts": 0,
+    "tasks": 6,
+    "verified": 1,
+    "attempts": 2,
     "wall_seconds": {
-      "tasks": 0,
-      "mean": null
+      "tasks": 1,
+      "mean": 1380.89
     },
     "cpu_seconds": {
-      "tasks": 0,
-      "mean": null
+      "tasks": 1,
+      "mean": 2795.53
     },
     "ran_seconds": {
-      "tasks": 0,
-      "mean": null
+      "tasks": 1,
+      "mean": 1936.3
     },
     "spared_seconds": {
-      "tasks": 0,
-      "mean": null
+      "tasks": 1,
+      "mean": 0.0
     }
   },
-  "verify_runs_with_split_gate_lists": 1063,
+  "verify_runs_with_split_gate_lists": 1163,
   "verify_failed_gates": {
-    "planted_suite": 173,
-    "unpushed_bound": 147,
-    "contract": 131,
-    "input_stability": 60,
+    "planted_suite": 189,
+    "unpushed_bound": 153,
+    "contract": 134,
+    "input_stability": 61,
+    "unit_tests": 53,
+    "own_enforcement": 52,
     "compiler_or_typechecker": 50,
-    "unit_tests": 49,
-    "own_enforcement": 45,
-    "formatter": 45,
+    "formatter": 48,
     "typecheck": 25,
-    "hooks_active": 17,
-    "format": 15,
-    "code_shape": 10
+    "hooks_active": 22,
+    "format": 16,
+    "code_shape": 13
   },
   "verify_not_run_gates": {
-    "planted_suite": 182,
-    "secret_scan": 165,
-    "changed_files": 148,
-    "other": 139,
-    "agent_controls": 120,
-    "artifacts_tests": 120,
-    "cidrift": 120,
-    "cli_smoke": 120,
-    "code_shape": 120,
-    "context_cost": 120,
-    "examples": 120,
-    "format": 120
+    "planted_suite": 185,
+    "changed_files": 181,
+    "secret_scan": 167,
+    "other": 140,
+    "agent_controls": 122,
+    "artifacts_tests": 122,
+    "cidrift": 122,
+    "cli_smoke": 122,
+    "code_shape": 122,
+    "context_cost": 122,
+    "examples": 122,
+    "format": 122
   },
   "verify_chronic_not_run": [
     "planted_suite",
-    "secret_scan",
     "changed_files",
+    "secret_scan",
     "other",
     "agent_controls",
     "artifacts_tests",
@@ -159,43 +160,46 @@
     "compiler_or_typechecker",
     "policy_mutations"
   ],
-  "verify_gaps_held": 457,
+  "verify_gaps_held": 493,
   "verify_clean_with_gap": 0,
   "verify_ran_nothing": 271,
-  "sessions_failed": 81,
-  "sessions_recovered": 34,
-  "lessons_served": 1016,
-  "lessons_shown": 1503,
+  "sessions_failed": 87,
+  "sessions_recovered": 35,
+  "lessons_served": 1034,
+  "lessons_shown": 1539,
   "lesson_shapes": 103,
-  "lands": 894,
-  "lands_armed": 602,
-  "lands_not_armed": 292,
-  "landing_retries": 100,
+  "lands": 937,
+  "lands_armed": 634,
+  "lands_not_armed": 303,
+  "landing_retries": 104,
   "lands_refused_by_reason": {
     "unrecorded": 59,
-    "replay": 97,
+    "replay": 104,
     "rebase": 4,
-    "gate": 47,
+    "gate": 51,
     "merge": 4,
     "diverged": 3
   },
-  "sessions_ended": 1094,
-  "events_without_session": 2747,
-  "events_with_task": 0,
-  "events_without_task": 6499,
-  "task_correlation_rate": 0.0,
+  "sessions_ended": 1108,
+  "events_without_session": 2796,
+  "events_with_task": 53,
+  "events_without_task": 6639,
+  "events_by_task_source": {
+    "lane": 53
+  },
+  "task_correlation_rate": 0.0142,
   "months": 9,
   "current_months": 3,
   "archived_months": 6,
   "reporting_window": "all readable field streams (current and archived)",
-  "measured_at": "3.69.0",
+  "measured_at": "3.70.0",
   "headline": {
-    "verifications": 1952,
-    "clean_verifications": 489,
-    "refusals": 1256,
-    "landings": 894,
-    "lessons": 1016,
-    "sessions": 1094
+    "verifications": 2052,
+    "clean_verifications": 511,
+    "refusals": 1273,
+    "landings": 937,
+    "lessons": 1034,
+    "sessions": 1108
   },
   "headline_dropped": {},
   "accepted_broken_chains": 1,

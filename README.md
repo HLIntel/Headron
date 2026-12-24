@@ -18,7 +18,7 @@
 
 <!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
 
-**38,256** [recorded checks](docs/RESULTS.md#field-history), failures included · **64** verification gates · **40** languages
+**40,330** [recorded checks](docs/RESULTS.md#field-history), failures included · **64** verification gates · **40** languages
 
 [Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)
 
