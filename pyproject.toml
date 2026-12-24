@@ -24,7 +24,7 @@ Review the preview before running `headron init`. Run `headron verify --receipt 
 """}
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["pyyaml>=6.0.3,<7", "defusedxml>=0.7.1,<0.8"]  # runtime deps, mirrored from scripts/requirements.txt
+dependencies = ["pyyaml>=6.0.3,<7"]  # runtime deps, mirrored from scripts/requirements.txt
 keywords = ["headron", "code-verification", "ai-agents", "developer-tools", "mcp", "agents-md",
             "code-quality", "continuous-integration", "testing", "static-analysis", "polyglot",
             "policy-as-code", "software-supply-chain", "verification-receipts", "sarif", "in-toto"]

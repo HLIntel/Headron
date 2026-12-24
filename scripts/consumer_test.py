@@ -435,10 +435,7 @@ def _closure_verdict(has_git: bool, installed: set[str]) -> str | None:
 
     import closureinv
 
-    declared = {
-        "headron-software": ["pyyaml<7", "defusedxml<1", 'jsonschema>=4; extra == "crosscheck"'],
-        "jsonschema": ["rpds-py>=1"],
-    }
+    declared = {"headron-software": ["pyyaml<7", 'jsonschema>=4; extra == "crosscheck"'], "jsonschema": ["rpds-py>=1"]}
 
     def requires(name: str) -> list[str]:
         if name not in installed:
@@ -458,7 +455,7 @@ def _closure_verdict(has_git: bool, installed: set[str]) -> str | None:
 
 def plain_install_case(module: ModuleType) -> None:
     """SIGHTED at 3.69.0: every clean install answered FAIL to `headron`, over an extra nobody had asked for."""
-    plain = {"headron-software", "pyyaml", "defusedxml"}
+    plain = {"headron-software", "pyyaml"}
     passes = _closure_verdict(False, plain)
     fails = {
         "a git checkout": _closure_verdict(True, plain),

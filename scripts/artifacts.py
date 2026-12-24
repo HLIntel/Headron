@@ -1,8 +1,8 @@
 """Artifact adapters: structured records and deterministic checks for office and archive files.
 
-Standard library plus defusedxml for XML: the parser refuses entity expansion and external
-references, so an OOXML part cannot expand into a bomb or reach the filesystem. An adapter reads parts
-in memory and never extracts to disk or runs anything from the file.
+Standard library only: the XML parse refuses any DTD, so an OOXML part has no entity to expand into a
+bomb and no external reference to follow. An adapter reads parts in memory and never extracts to disk or
+runs anything from the file.
 
 Verdicts follow the repo's rule: PASS, FAIL or NOT RUN. A file no adapter reads, or one that is
 malformed, is NOT RUN with its reason. An unsafe container (traversal, symlink, DTD, zip bomb) is FAIL.
@@ -20,9 +20,7 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
-from xml.etree.ElementTree import Element
-
-from defusedxml import ElementTree as ET
+from xml.etree.ElementTree import Element, TreeBuilder
 
 VERSION = "1.0.0"
 MAX_PART_BYTES = 32 * 1024 * 1024
@@ -76,19 +74,26 @@ def _m(ns: str, tag: str) -> str:
     return f"{{{ns}}}{tag}"
 
 
-def _refuse_dtd(data: bytes, name: str) -> None:
-    # A byte search misses a UTF-16 part, where "<!DOCTYPE" is not the bytes it looks for, so the
-    # parser itself reports the declaration, whatever the encoding.
+def _tree(data: bytes, name: str) -> Element:
+    """The part's tree, from the one parse that also refuses a DTD: no entity or external reference exists without
+    one, so nothing here can expand or reach outside. The refusal is the parser's own report of the declaration,
+    because a byte search misses a UTF-16 part."""
+
     def refuse(*_args: object) -> None:
         raise Unsafe("dtd_or_entity", name, "XML declares a DTD or entities; office parts never do")
 
-    probe = expat.ParserCreate()
-    probe.StartDoctypeDeclHandler = refuse
-    probe.EntityDeclHandler = refuse
-    try:
-        probe.Parse(data, True)
-    except expat.ExpatError:
-        return  # not well-formed: _xml reports it as Unreadable with the parser message
+    def full(tag: str) -> str:
+        return "{" + tag if "}" in tag else tag
+
+    tree = TreeBuilder()
+    parser = expat.ParserCreate(namespace_separator="}")
+    parser.buffer_text = True
+    parser.StartDoctypeDeclHandler = parser.EntityDeclHandler = refuse
+    parser.StartElementHandler = lambda tag, attrs: tree.start(full(tag), {full(k): v for k, v in attrs.items()})
+    parser.EndElementHandler = lambda tag: tree.end(full(tag))
+    parser.CharacterDataHandler = tree.data
+    parser.Parse(data, True)
+    return tree.close()
 
 
 def _xml(zf: zipfile.ZipFile, name: str) -> Element:
@@ -99,10 +104,9 @@ def _xml(zf: zipfile.ZipFile, name: str) -> Element:
     if info.file_size > MAX_PART_BYTES:
         raise Unreadable(f"part {name} exceeds {MAX_PART_BYTES} bytes")
     data = zf.read(name)
-    _refuse_dtd(data, name)
     try:
-        return ET.fromstring(data)
-    except ET.ParseError as exc:
+        return _tree(data, name)
+    except (expat.ExpatError, LookupError, ValueError) as exc:  # the last two: an encoding it has no codec for
         raise Unreadable(f"part {name} is not well-formed XML: {exc}") from exc
 
 

@@ -20,8 +20,8 @@
       "effects",
       "audit"
     ],
-    "deps": 2,
-    "deps_closure": 8,
+    "deps": 1,
+    "deps_closure": 7,
     "edges": 402,
     "enf_langs": 20,
     "enf_planted": 31,
