@@ -1,5 +1,5 @@
 {
-  "contract": "3.69.0",
+  "contract": "3.70.0",
   "schema": 2,
   "schemas": {
     "tools/agent-task.schema.json": "2830f729c77be278",
@@ -19,7 +19,7 @@
   "sections": {
     "absent_input_owners": "dc1bf9aeba73ccf0",
     "adaptive_recovery": "3091ec1dc9d0a93c",
-    "agent_failure_modes": "89a9da9c175c11f5",
+    "agent_failure_modes": "ffd424703be1e354",
     "agent_policy": "d593fe9058b6fce0",
     "agent_roles": "59062529286c0008",
     "agent_success_patterns": "74624b455bc6ace6",
@@ -103,7 +103,7 @@
     "toolchain": "50216c32653c014d",
     "topologies": "4e83682924e1021b",
     "verification_policy": "20ef3c724a5bab92",
-    "version": "99c428b6844624ad",
+    "version": "678bcc93ab9bf025",
     "version_sites": "d726f204bd49a24f",
     "worktree_policy": "4189b7544a992b94"
   }

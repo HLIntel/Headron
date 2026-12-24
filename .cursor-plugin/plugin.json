@@ -1,6 +1,6 @@
 {
   "name": "headron",
-  "version": "3.69.0",
+  "version": "3.70.0",
   "displayName": "Headron",
   "description": "Routes each file to the checks it owes, plans a change's gates and searches recorded failures, as skills and read-only MCP tools on your machine, with the hosted Headron endpoint beside them.",
   "author": {

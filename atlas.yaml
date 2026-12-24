@@ -1,4 +1,4 @@
-version: 3.69.0
+version: 3.70.0
 
 # WHO OWNS THIS TREE, DECLARED ONCE SO A RENAME IS ONE LINE RATHER THAN A SWEEP.
 #
@@ -3900,7 +3900,6 @@ agent_failure_modes:
     prevented_by: 'before rerunning, explain the failed value: put the page back in its first-frame state and measure it there; a rerun settles only a failure whose cause was outside the page'
     unenforceable: 'the page and its test live in a consuming repository, and nothing here sees that a run was repeated'
     closed_by: 'a test in that repository that plants the first-frame state and fails without the fix, as the workspace first-run case does'
-    intake: 3.68.0
     sightings: 1
   a_layout_that_follows_the_slower_of_two_signals:
     shape: 'the platform reports one change through two values that settle at different times, and the layout follows only the slower one, so it holds the old geometry after the screen has already moved'
@@ -3909,7 +3908,6 @@ agent_failure_modes:
     prevented_by: 'settle on whichever value arrives first: once innerHeight is back, size the frame from it. Prove it on a simulator or device with the software keyboard, never on emulation alone'
     unenforceable: 'the page and its viewport script live in a consuming repository, and nothing here runs a phone browser'
     closed_by: 'a test in that repository that holds visualViewport at the keyboard height while innerHeight is full, and fails if the frame stays short'
-    intake: 3.68.0
     sightings: 1
   a_page_transition_that_draws_both_pages_at_once:
     shape: 'a cross-document transition fades the old page out while the new one fades in, so any two pages whose layouts differ are drawn over each other on every navigation'
@@ -3918,7 +3916,6 @@ agent_failure_modes:
     prevented_by: 'swap pages in one frame; animate only an element both pages share, and judge a transition from a mid-flight frame rather than from its end state'
     unenforceable: 'the stylesheets live in a consuming repository, and nothing here reads or renders them'
     closed_by: 'a test in that repository that reads every served page, stylesheet and script and fails on a cross-document transition'
-    intake: 3.68.0
     sightings: 1
 # WHAT COUNTS AS A SUCCESS (3.45.0). A success is a MOVE worth repeating, never a record that something was
 # built: "shipped X", "fixed Y" and "merged Z" are accomplishments and are refused. Each success declares
