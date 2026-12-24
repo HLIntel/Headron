@@ -5,6 +5,7 @@ from __future__ import annotations
 import stat
 import zipfile
 from pathlib import Path
+from xml.etree.ElementTree import XMLParser, tostring
 
 import artifacts
 
@@ -188,10 +189,44 @@ def test_utf16_dtd_part_fails(tmp_path: Path):
     # A byte search for <!DOCTYPE misses UTF-16; the parser probe must still refuse the part.
     part = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE r [<!ENTITY e "x">]><r>&e;</r>'.encode("utf-16")
     try:
-        artifacts._refuse_dtd(part, "part.xml")
+        artifacts._tree(part, "part.xml")
     except artifacts.Unsafe:
         return
     raise AssertionError("UTF-16 part with a DTD passed")
+
+
+def test_entities_never_expand_or_reach_outside(tmp_path: Path):
+    bomb = "".join(f'<!ENTITY e{i} "{f"&e{i - 1};" * 10}">' for i in range(1, 10))
+    for dtd in (f'<!DOCTYPE r [<!ENTITY e0 "lol">{bomb}]>', '<!DOCTYPE r [<!ENTITY e9 SYSTEM "file:///etc/hosts">]>'):
+        try:
+            artifacts._tree(f"{dtd}<r>&e9;</r>".encode(), "part.xml")
+        except artifacts.Unsafe:
+            continue
+        raise AssertionError(f"a part with {dtd[:40]} was read")
+
+
+def test_tree_is_what_the_standard_parser_builds(tmp_path: Path):
+    """The tree is built here so one parse both reads and refuses; it must be the tree any reader would get."""
+    part = (
+        "<x:r xmlns:x='u:1' xmlns='u:2' x:a='&lt;1' b='2'>t&amp;<!--c--><![CDATA[<z>]]><?pi x?>"
+        "<k xml:space='preserve'> </k>tail<k xmlns=''>\u00e9&#x41;</k></x:r>"
+    ).encode("utf-16")
+    standard = XMLParser()
+    standard.feed(part)
+    assert tostring(artifacts._tree(part, "part.xml")) == tostring(standard.close())
+
+
+def test_unknown_encoding_is_unreadable(tmp_path: Path):
+    for encoding in ("nope", "shift_jis"):
+        path = tmp_path / "part.zip"
+        with zipfile.ZipFile(path, "w") as made:
+            made.writestr("part.xml", f"<?xml version='1.0' encoding='{encoding}'?><r/>")
+        with zipfile.ZipFile(path) as held:
+            try:
+                artifacts._xml(held, "part.xml")
+            except artifacts.Unreadable:
+                continue
+        raise AssertionError(f"encoding {encoding} was read")
 
 
 TESTS = [
@@ -211,6 +246,9 @@ TESTS = [
     test_receipt_is_deterministic_and_verdict_bound,
     test_json_record_caps_sample,
     test_utf16_dtd_part_fails,
+    test_entities_never_expand_or_reach_outside,
+    test_tree_is_what_the_standard_parser_builds,
+    test_unknown_encoding_is_unreadable,
 ]
 
 
