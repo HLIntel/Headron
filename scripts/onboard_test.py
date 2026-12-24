@@ -356,7 +356,9 @@ def readme_case(top: Path, env: dict, headron: list[str]) -> None:
     for name, argv in shims.items():
         (tools / name).write_text(f'#!/bin/sh\nexec {shlex.join(argv)} "$@"\n', encoding="utf-8")
         (tools / name).chmod(0o755)
-    cache = subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=True, timeout=60)
+    # uvx runs the uv beside it, so ask that one: a host may link only uvx onto PATH.
+    uv = str(Path(uvx).resolve().with_name("uv"))
+    cache = subprocess.run([uv, "cache", "dir"], capture_output=True, text=True, check=True, timeout=60)
     env = env | {"PATH": f"{tools}{os.pathsep}{env['PATH']}", "UV_CACHE_DIR": cache.stdout.strip()}
     env |= {f"GIT_{who}_{key}": "t@example.com" for who in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
     for rel, body in README_SAMPLE.items():
