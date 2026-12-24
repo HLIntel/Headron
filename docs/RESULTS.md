@@ -77,10 +77,10 @@ Free-model screen (paired tasks only; tokens are the lane's whole run):
 <!-- prettier-ignore -->
 | Field evidence | Owner-operated history |
 | :--- | :--- |
-| Recorded checks | **38,256** · 23,925 PASS, 1,506 REUSED, 1,996 FAIL, 10,829 NOT RUN |
-| Verification runs | **1,952** · 489 clean, 1,006 failed, 457 incomplete |
-| Coverage | 457 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
-| Operations | **894** recorded landings · **1,256** refusals |
+| Recorded checks | **40,330** · 25,374 PASS, 1,527 REUSED, 2,066 FAIL, 11,363 NOT RUN |
+| Verification runs | **2,052** · 511 clean, 1,048 failed, 493 incomplete |
+| Coverage | 493 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
+| Operations | **937** recorded landings · **1,273** refusals |
 
 These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
 

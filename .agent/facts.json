@@ -36,53 +36,53 @@
     "failures_recurring_host_only": 4,
     "failures_sightings": 248,
     "field_headline": {
-      "clean_verifications": 489,
-      "landings": 894,
-      "lessons": 1016,
-      "refusals": 1256,
-      "sessions": 1094,
-      "verifications": 1952
+      "clean_verifications": 511,
+      "landings": 937,
+      "lessons": 1034,
+      "refusals": 1273,
+      "sessions": 1108,
+      "verifications": 2052
     },
-    "field_lands": 894,
-    "field_lands_armed": 602,
-    "field_lessons": 1503,
-    "field_lessons_served": 1016,
-    "field_refires": 709,
+    "field_lands": 937,
+    "field_lands_armed": 634,
+    "field_lessons": 1539,
+    "field_lessons_served": 1034,
+    "field_refires": 723,
     "field_refusal_shapes": 39,
-    "field_refusals": 1256,
-    "field_sessions": 1094,
+    "field_refusals": 1273,
+    "field_sessions": 1108,
     "field_verify_check_verdicts": {
-      "FAIL": 1996,
-      "NOT RUN": 10829,
-      "PASS": 23925,
-      "REUSED": 1506
+      "FAIL": 2066,
+      "NOT RUN": 11363,
+      "PASS": 25374,
+      "REUSED": 1527
     },
     "field_verify_exit_codes": {
-      "0": 489,
-      "1": 1006,
-      "2": 457
+      "0": 511,
+      "1": 1048,
+      "2": 493
     },
-    "field_verify_fail": 1463,
+    "field_verify_fail": 1541,
     "field_verify_measurements": {
       "duplicate_checks_avoided": {
-        "runs": 435,
-        "total": 212
+        "runs": 535,
+        "total": 296
       },
       "ran_seconds": {
-        "runs": 313,
-        "total": 152083.2
+        "runs": 413,
+        "total": 217368.0
       },
       "spared_seconds": {
-        "runs": 435,
-        "total": 4116.8
+        "runs": 535,
+        "total": 4769.9
       },
       "wall_seconds": {
-        "runs": 1075,
-        "total": 480776.12
+        "runs": 1175,
+        "total": 526887.58
       }
     },
-    "field_verify_pass": 489,
-    "field_verify_runs": 1952,
+    "field_verify_pass": 511,
+    "field_verify_runs": 2052,
     "gate_classes": 7,
     "gates": 64,
     "harness_py": 295,
