@@ -413,15 +413,15 @@ def task_rows() -> list[str]:
         got = {arm: sum(c[arm]["correct"] for c in cells) for arm in ("blind", "headron")}
         versions = "/".join(sorted({str(m.get("measured_at")) for m in models.values()}))
         rows.append(
-            f"| Task bench, {len(models)} Claude models (contract {versions}) | with Headron "
-            f"{got['headron']}/{asked}; blind {got['blind']}/{asked}; every task answered by both arms |"
+            f"| Task bench, {len(models)} Claude models (contract {versions}) | "
+            f"Headron {got['headron']}/{asked}; blind {got['blind']}/{asked} |"
         )
     for path in sorted(ROOT.glob(SCREEN_RECORDS)):
         doc = json.loads(text_of(path))
         p = doc["paired"]
         rows.append(
             f"| {doc.get('label', 'Free-model screen')}, {len(doc['lanes'])} lanes (contract {doc['ingested_at']}, "
-            f"{doc['tasks']} tasks) | both arms answered: Headron {p['headron']}/{p['n']}; "
+            f"{doc['tasks']} tasks) | Headron {p['headron']}/{p['n']}; "
             f"blind {p['blind']}/{p['n']} |"
         )
     return rows
@@ -489,22 +489,52 @@ def model_details() -> str:
     return "\n".join(out)
 
 
+def external_lines() -> list[str]:
+    """The tests Headron's own rules do not score, the lost one included: a table of wins alone is an advert."""
+    doc = _record("external-latest.json")
+    if not doc:
+        return ["Outside tests: not recorded."]
+    code, sealed, gate, find = (doc[k] for k in ("code_changes", "receipts", "verify_gate", "retrieval"))
+    n = code["attempted"]
+    return [
+        "**Outside tests**, not scored by Headron's rules:",
+        "",
+        "<!-- prettier-ignore -->",
+        "| Test | Headron | Compared with |",
+        "| :--- | :--- | :--- |",
+        f"| Code changes that passed hidden tests | **{code['headron']}/{n}** "
+        f"| keyword search {code['keyword_search']}/{n}; whole repo {code['whole_repo']}/{n} |",
+        f"| Tampered receipts refused | **{sealed['tampered_refused']}/{sealed['tampered']}** "
+        f"| valid receipts rejected: {sealed['valid_rejected']} |",
+        f"| {gate['dataset']} verdicts that matched the tests | **{gate['verdict_matched_tests']:,}/{gate['runs']:,}** "
+        f"| correct code blocked: {gate['correct_code_blocked']} |",
+        f"| Changed file in the top five, {find['fixes']} real fixes | {find['headron_pct']}% "
+        f"| **keyword search {find['keyword_search_pct']}%**, about {find['times_slower']}x faster |",
+        "",
+        "Headron lost file search: if its first answer is wrong, use keyword search.",
+        f"At {n} code changes per arm, the lead over search could be chance (p = {code['p_vs_keyword_search']}).",
+        "We ran these; per-run records are unpublished and nobody has repeated them. "
+        "[Counts](benchmarks/external-latest.json).",
+    ]
+
+
 def measured_block() -> str:
     """Render recorded measurements with their scope, without treating samples as guarantees."""
     f = measured_figures()
     lines = [
+        *external_lines(),
+        "",
+        "**Headron's own tasks.** This repository declares the answers, so they measure delivery, not skill.",
+        "Each row has its own contract and task set; only tasks both arms answered count.",
+        "",
         "<!-- prettier-ignore -->",
-        "| Controlled experiments | Results within the tested scope |",
+        "| Experiment | Result |",
         "| :--- | :--- |",
         f"| Enforcement | **{f.get('enf_refused', 'unknown')}/{f.get('enf_planted', 'unknown')}** introduced breaks refused across {f.get('enf_langs', 'unknown')} tested toolchains · **{f['planted']}** declared planted cases |",
-        f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted, across identified models |",
+        f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted |",
         *task_rows(),
         "",
-        "Task rows: the repository declares the answers, so they measure delivery, not skill.",
-        "",
-        f"Entry context: ~{f['pre_tokens']:,} tokens. Each experiment uses its own contract and task set.",
-        "[Routing data](benchmarks/ab-latest.json). [Task records](benchmarks/tasks-latest.json), "
-        "[screens](benchmarks/). [Per model, and our own run history](docs/RESULTS.md).",
+        f"Entry context: ~{f['pre_tokens']:,} tokens. [Records](benchmarks/) · [per model, and our own run history](docs/RESULTS.md).",
     ]
     return "\n".join(lines)
 

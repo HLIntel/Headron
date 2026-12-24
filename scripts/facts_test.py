@@ -22,6 +22,12 @@ def _rows() -> list[tuple[str, str, bool]]:
         measured = abtest.measured_block()
     with mock.patch.object(knowledgecli, "glance_figures", lambda: {**real_g, "failures": PLANTED}):
         glance = knowledgecli.glance_block()
+    lost = {**abtest._record("external-latest.json")}
+    lost["retrieval"] = {**lost["retrieval"], "headron_pct": 41, "keyword_search_pct": 87}
+    with mock.patch.object(abtest, "_record", lambda name: lost):
+        external = "\n".join(abtest.external_lines())
+    with mock.patch.object(abtest, "_record", lambda name: {}):
+        unrecorded = abtest.external_lines()
     facts = json.loads(atlasgen.public_facts())
     wrote: list[bool] = []
     with (
@@ -44,6 +50,13 @@ def _rows() -> list[tuple[str, str, bool]]:
             and "eliminated before code landing" not in measured
             and "whole-tree" in measured
             and "unassisted" in measured,
+        ),
+        (
+            "the outside-test rows print the record's figures, the lost search row included",
+            "a results table that drops the test Headron lost, or states a figure with no record",
+            "| 41% | **keyword search 87%**" in external
+            and "nobody has repeated them" in external
+            and unrecorded == ["Outside tests: not recorded."],
         ),
         (
             "the glance line prints the planted figure from glance_figures",

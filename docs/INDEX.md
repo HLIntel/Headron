@@ -10,10 +10,8 @@
 |---|---|
 | Get started | [Install, initialize and verify](../README.md#quickstart) |
 | Connect an agent | [Claude, Codex and other runtimes](../README.md#agent-entry-points) · [MCP](../README.md#mcp-server) |
-| Enforce in CI | [Repository gates and Actions](CONSUMING.md) |
-| Verify evidence | [Receipts and signatures](VERIFY.md) · [Independent implementations](SPEC.md) |
+| Enforce in CI | [Repository gates and Actions](CONSUMING.md) · [hosts](HOST-ADAPTERS.md) |
 | Explore architecture | [Task to evidence](#task-to-evidence) · [Language packs](../languages/ATLAS.md) |
-| Research and benchmarks | [Results](RESULTS.md) · [Scope and limitations](CERTIFICATION.md) |
 
 ## Task to evidence
 
@@ -27,13 +25,11 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 
 | Need | Start |
 |---|---|
-| install, then wire a repo | [README quickstart](../README.md#quickstart) |
-| using this atlas from another repository | [CONSUMING.md](CONSUMING.md) · [hosts](HOST-ADAPTERS.md) |
 | verification: gates, verdicts, receipts | [VERIFY.md](VERIFY.md) · [task to proof](../README.md#how-it-works) |
 | checking a receipt elsewhere | [SPEC.md](SPEC.md) · [conformance vectors](../scripts/receiptvectors.py) |
 | what each instrument proves | [instruments table](INSTRUMENTS.md) · [certification, per check](CERTIFICATION.md) |
 | how the code fits | [module map](MODULES.md) · [pointers](POINTERS.md) · [computation](COMPUTATION.md) |
-| reported measurements | [recorded results](../README.md#recorded-results), [polyglot benchmark](BENCHMARK-POLYGLOT.md) |
+| reported measurements | [recorded results](../README.md#recorded-results), [per model](RESULTS.md), [polyglot benchmark](BENCHMARK-POLYGLOT.md) |
 | the `.headron` task surface | [HEADRON-LANGUAGE.md](HEADRON-LANGUAGE.md) |
 | security policy and controls | [SECURITY.md](../SECURITY.md) · [github-controls.json](../config/github-controls.json) |
 | package architecture and boundaries | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |
