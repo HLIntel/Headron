@@ -1950,7 +1950,7 @@ context_policy:
       .editorconfig: '3.60.0'
       .githooks: '3.53.0'
       prompts: '3.53.0'
-      .git-blame-ignore-revs: '3.60.0'
+      .git-blame-ignore-revs: '3.70.0'
       .vscode: '3.60.0'
       fuzz: '3.60.0'
       skills: '3.60.0'
