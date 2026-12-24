@@ -10,7 +10,7 @@ declares which commands prove a change. Your job is not done when the code is
 written; it is done when the checks the change owes have run and the receipt exists.
 
 Full reference: https://headron.tech/llms-full.txt
-Chat-only entry point: https://github.com/HLIntel/Headron/blob/main/CHAT.md
+Chat-only entry point: https://github.com/HLIntel/Headron/blob/main/docs/CHAT.md
 
 ## Before you finish a change
 
