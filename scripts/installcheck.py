@@ -149,7 +149,9 @@ def main(argv: list[str]) -> int:
             command = rendered(template, repo)
             env = _clean_env(work)
             if command.startswith("pip "):  # a system Python may refuse pip (PEP 668): run it where a reader would
-                subprocess.run(["uv", "venv", "--quiet", "--seed", str(work / "venv")], check=True, env=env, timeout=300)
+                subprocess.run(
+                    ["uv", "venv", "--quiet", "--seed", str(work / "venv")], check=True, env=env, timeout=300
+                )
                 env["PATH"] = f"{work / 'venv' / 'bin'}{os.pathsep}{env['PATH']}"
             done = subprocess.run(
                 ["bash", "-c", command], cwd=work, env=env, capture_output=True, text=True, timeout=900
