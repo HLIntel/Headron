@@ -194,6 +194,17 @@ def run_guard_halves(module: ModuleType, run_half: Callable[[int], object]) -> N
             raise SystemExit(moved)
 
 
+def pin_to_write(shard: str, off: int) -> str:
+    """The literal a moved count asks for. COPYING `ran` WROTE A WRONG PIN: a core run also counts the optional
+    jsonschema cross-check, which CORE_CASES leaves out, so 192 ran against a pin of 190 means 191."""
+    if shard == "core":
+        return f"CORE_CASES = {CORE_CASES + off}"
+    if shard in ("guards-0", "guards-1"):
+        part = int(shard[-1])
+        return f"GUARD_PARTS = {tuple(n + off * (i == part) for i, n in enumerate(GUARD_PARTS))}"
+    return "the pin of the shard it runs in, measured alone: ATLAS_SHARD=core, guards-0 or guards-1"
+
+
 def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = None):
     impact.save()  # every passing group's record, failed or not elsewhere: a failed group's record is dropped
     if failures := getattr(module, "SUITE_ERRORS", []):
@@ -201,7 +212,8 @@ def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = Non
         return 1
     if counted(module) != expected:
         raise SystemExit(
-            f"CASE COUNT MOVED: {counted(module)} ran, {expected} expected — a harness that silently skips cases prints a full pass"
+            f"CASE COUNT MOVED: {counted(module)} ran, {expected} expected — a harness that silently skips cases prints a "
+            f"full pass. If the change is meant, write {pin_to_write(shard_name(), counted(module) - expected)}"
         )
     if moved := split_moved(guards_ran):
         raise SystemExit(moved)

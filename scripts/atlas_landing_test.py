@@ -398,6 +398,16 @@ def shard_split_cases() -> None:
         testgroups.impact = real
     if "SHARD SPLIT MOVED" not in said:
         raise SystemExit(f"FAIL finish_suite passed a moved split: {said!r}")
+    core, (left, right) = testgroups.CORE_CASES, testgroups.GUARD_PARTS
+    named = [testgroups.pin_to_write(shard, 1) for shard in ("core", "guards-0", "guards-1", "all")]
+    if named[:3] != [
+        f"CORE_CASES = {core + 1}",
+        f"GUARD_PARTS = {(left + 1, right)}",
+        f"GUARD_PARTS = {(left, right + 1)}",
+    ]:
+        raise SystemExit(f"FAIL a moved count names the wrong pin: {named}")
+    if "alone" not in named[3]:
+        raise SystemExit(f"FAIL a whole-suite count names one shard's pin: {named[3]!r}")
     CASES.append(
         (
             "a whole-suite run refuses a split the guards pin disagrees with",
