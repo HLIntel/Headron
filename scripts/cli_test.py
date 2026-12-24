@@ -519,7 +519,8 @@ def cli_and_mcp_cases() -> None:
     sub.add_parser("planted", help="")
     sub.add_parser("planted_mute", help="a command with no --json and no reason")
     hidden = min(set(_commands.instruments_on_path()) - set(sub.choices))  # an instrument only the epilog names
-    parser.epilog = cast(str, parser.epilog).replace(f" {hidden},", " ").replace(f", {hidden}", "")
+    said = parser.format_help().replace(f" {hidden},", " ").replace(f", {hidden}", "")
+    parser.format_help = lambda: said
     if _commands.cli_errors() or not all(
         any(f"'{n}'" in e for e in _commands.cli_errors(parser)) for n in ("planted", "planted_mute", hidden)
     ):

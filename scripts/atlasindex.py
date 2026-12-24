@@ -33,7 +33,7 @@ from pathlib import Path
 
 import atomicfile
 from atlascore import ROOT, atlas, parsed_python, resolved_once, route_for, text_of, tracked
-from dirscope import tier_of
+from dirscope import stack_tiers, tier_of
 
 STORE = ".agent/index"
 RELEASE_MARKER = ".headron-release.sha256"  # atlas_cli.MARKER; fetch_test fails if the two part
@@ -268,8 +268,21 @@ _RECORDS_CACHE: list[dict] | None = None
 _IDF_CACHE: dict[str, float] | None = None
 _VECTORS_CACHE: list[tuple[Counter[str], float]] | None = None
 _CACHE_LOCK = threading.RLock()  # reentrant: a cold cache builds the store, and build() takes this lock too
+_TIERS: list[dict] = []
 _TIER_CACHE: dict[str, str] = {}
 _SHARD_CACHE: dict[str, str] = {}
+
+
+def _place(path: str) -> tuple[str, str]:
+    """A path's (tier, shard). The tiers are read once: `tier_of` alone asks git for the worktree at every call."""
+    import sweep  # noqa: PLC0415
+
+    if path not in _TIER_CACHE:
+        if not _TIERS:
+            _TIERS.append(stack_tiers())
+        _TIER_CACHE[path] = tier_of(path, _TIERS[0])
+        _SHARD_CACHE[path] = sweep.shard_of(path)
+    return _TIER_CACHE[path], _SHARD_CACHE[path]
 
 
 def _get_cached_records() -> tuple[list[dict], dict[str, float], list[tuple[Counter[str], float]]]:
@@ -361,9 +374,9 @@ def _symbol_match_score(query: str, symbols: list[str], path: str) -> tuple[floa
 def _enrich_hit(record: dict, with_snippet: bool = False) -> dict:
     """Enrich a search hit with stack tier, shard, and knowledge graph edges/tunnels."""
     import graph  # noqa: PLC0415
-    import sweep  # noqa: PLC0415
 
     path = record["path"]
+    tier, shard = _place(path)
     symbols = record.get("symbols") or []
     fname = Path(path).stem
     g = graph.get_graph()
@@ -373,14 +386,9 @@ def _enrich_hit(record: dict, with_snippet: bool = False) -> dict:
     edges = [f"{e.type.value} → {e.target}" for e in g.edges if e.source in matched_nodes]
     tunnels = [t.name for t in g.tunnels if any(n in t.path for n in matched_nodes)]
 
-    if path not in _TIER_CACHE:
-        _TIER_CACHE[path] = tier_of(path)
-    if path not in _SHARD_CACHE:
-        _SHARD_CACHE[path] = sweep.shard_of(path)
-
     res = {
-        "tier": _TIER_CACHE[path],
-        "shard": _SHARD_CACHE[path],
+        "tier": tier,
+        "shard": shard,
         "pointers": sorted(set(pointers)),
         "edges": sorted(set(edges)),
         "tunnels": sorted(set(tunnels)),
@@ -451,15 +459,8 @@ def search(
             continue
 
         if tier or shard:
-            import sweep  # noqa: PLC0415
-
-            if rec_path not in _TIER_CACHE:
-                _TIER_CACHE[rec_path] = tier_of(rec_path)
-            if rec_path not in _SHARD_CACHE:
-                _SHARD_CACHE[rec_path] = sweep.shard_of(rec_path)
-            if tier and _TIER_CACHE[rec_path] != tier:
-                continue
-            if shard and _SHARD_CACHE[rec_path] != shard:
+            rec_tier, rec_shard = _place(rec_path)
+            if (tier and rec_tier != tier) or (shard and rec_shard != shard):
                 continue
 
         found_by = (

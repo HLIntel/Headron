@@ -581,10 +581,11 @@ def port_hook(text: str) -> int:
     source = Path(path).expanduser().absolute()
     try:  # the edited file's own repository is the tree, wherever the runtime started this process
         os.chdir(source.resolve().parent)
-        rec = port.record(str(source), None, "agent", None)
+        tree = worktree()
+        rec = port.record(source.resolve().relative_to(tree).as_posix(), None, "agent", None, tree)
     except (OSError, ValueError, KeyError):
         return 0
-    findings = edited_link_errors(source, worktree())
+    findings = edited_link_errors(source, tree)
     if rec["route"] is not None:  # a file no pack routes has no gate to name: silence, not a "none" line
         import agents  # noqa: PLC0415
 

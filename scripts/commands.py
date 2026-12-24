@@ -213,7 +213,7 @@ def cli_errors(parser: argparse.ArgumentParser | None = None) -> list[str]:
             for name in sorted(
                 set(instruments_on_path())
                 - set(table)
-                - set(re.findall(r"[\w-]+", (parser.epilog or "").partition("):")[2]))
+                - set(re.findall(r"[\w-]+", parser.format_help().partition(ROSTER)[2]))
             )
         ]
         + [
@@ -880,13 +880,14 @@ NO_JSON = {name: why for name, _, why, _ in COMMAND_ROWS if not why.startswith("
 
 
 _PARSERS: dict[tuple, tuple] = {}
+ROSTER = "Instruments (run by name): "
 
 
 def build_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:
     """The argparse tree, built once per content (3.50.0). MEASURED: one contract run rebuilt it for every
-    reader, a few dozen times; every reader only parses or lists it. Keyed on what it is built FROM — the
-    version and the instrument roster — never on a name, so an edit to either builds a fresh tree."""
-    key = (atlas().get("version"), tuple(sorted(instruments_on_path().items())))
+    reader, a few dozen times; every reader only parses or lists it. Keyed on the one value it is built FROM,
+    the version; the instrument roster is read when help is asked for (_Parser), never to route a file."""
+    key = (atlas().get("version"),)
     if key not in _PARSERS:
         _PARSERS.clear()
         _PARSERS[key] = _built_parser()
@@ -914,10 +915,17 @@ def parsed(parser: argparse.ArgumentParser, argv: list[str]) -> argparse.Namespa
     return args
 
 
+class _Parser(argparse.ArgumentParser):
+    """`headron --help` names every instrument. MEASURED: finding them reads every instrument's source, 10 ms of a
+    150 ms call that prints no help, so the roster is read when help is written, and is never stale."""
+
+    def format_help(self) -> str:
+        return f"{super().format_help()}\n{ROSTER}{', '.join(sorted(instruments_on_path()))}\n"
+
+
 def _built_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="headron",
-        epilog="Instruments (run by name): " + ", ".join(sorted(instruments_on_path())),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description="""Headron / Independent verification
 
@@ -929,7 +937,7 @@ def _built_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction
 Run headron commands for the full inventory or headron COMMAND --help.""",
     )
     parser.add_argument("-V", "--version", action="version", version=f"headron {atlas().get('version')}")
-    sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND", parser_class=argparse.ArgumentParser)
     for name, help_line, json_cell, args in COMMAND_ROWS:
         command = sub.add_parser(name, help=help_line)
         for flags, kw in args + ((_arg("--json", **_ON, help=json_cell),) if name not in NO_JSON else ()):
