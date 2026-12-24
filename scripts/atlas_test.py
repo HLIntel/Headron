@@ -990,8 +990,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--restore"]:
-        _lines = safeedit.restore_leftovers(ROOT)
-        print("\n".join(_lines) or "no plant was left behind")
-        raise SystemExit(1 if any("left alone" in x for x in _lines) else 0)
-    raise SystemExit(main())
+    _done = safeedit.suite_arguments(sys.argv[1:], ROOT)
+    raise SystemExit(main() if _done is None else _done)

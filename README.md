@@ -129,7 +129,7 @@ this repo declares the answers, and only tasks both arms answered count.
 <!-- prettier-ignore -->
 | Experiment | Result |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **1021** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **1023** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted |
 | Task bench, 3 Claude models (contract 2.29.0) | Headron 137/138; blind 78/138 |
 | OpenAI screen, 9 lanes (contract 3.66.1, 21 tasks) | Headron 173/174; blind 83/174 |

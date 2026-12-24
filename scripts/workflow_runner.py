@@ -30,6 +30,7 @@ import receipt as receipt_mod
 from agentpolicy import required_gates
 from agentrun import environment_fingerprint, workspace_report
 from atlascore import atlas, route_for
+from boundedinput import one_of, routed
 from gateplace import gate_record
 from runtime import resolve
 
@@ -145,21 +146,13 @@ def run_workflow(
     return record, exit_code
 
 
-def proof_record(
-    path_value: str, task: str, change: str, modifiers: list[str], measure: bool
-) -> tuple[dict | None, int]:
+def proof_record(path_value: str, task: str, change: str, modifiers: list[str], measure: bool) -> tuple[dict, int]:
     """`headron proof`: a task profile's gates on one path, PLANNED (exit 2) until `measure` runs them.
 
     The same contract as run_workflow: a gate that did not run is NOT RUN with why, never a pass."""
     profiles = atlas().get("task_profiles") or {}
-    language = route_for(path_value)
-    if not language:
-        print(f"no Atlas route for {path_value}")
-        return None, 2
-    if task not in profiles:
-        print(f"unknown task profile: {task}")
-        print("available: " + ", ".join(profiles))
-        return None, 2
+    language = routed(path_value, route_for(path_value))
+    one_of("task profile", task, profiles)
     planned = required_gates({"change_class": change, "risk_modifiers": modifiers, "task_profile": task})
     declared = [gate_record(path_value, gate) for gate in planned]
     rows = [

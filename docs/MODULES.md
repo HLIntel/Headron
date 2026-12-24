@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-186 modules and 584 imports between them, read from the source; 109 test modules are left out of the rows. `atlascore` is left out of the imports column, because 126 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 85 rows are the modules at least 2 others use; the other 101, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
+186 modules and 587 imports between them, read from the source; 109 test modules are left out of the rows. `atlascore` is left out of the imports column, because 126 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 85 rows are the modules at least 2 others use; the other 101, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -11,7 +11,7 @@
 | [agentpolicy](../scripts/agentpolicy.py) | The agent execution policy: six verdicts,… | 33 | agenteffects, agentvocab, dirscope, headronlang, packmanifest, processpolicy, shellsplit | [agent_properties_test](../scripts/agent_properties_test.py), [agent_test](../scripts/agent_test.py) +11 |
 | [atomicfile](../scripts/atomicfile.py) | Replace one file whole: a reader sees the… | 21 | resilience | [atomicfile_test](../scripts/atomicfile_test.py), [fetch_test](../scripts/fetch_test.py) +2 |
 | [dirscope](../scripts/dirscope.py) | Directory scopes: what a PLACE in this… | 16 | knowledge | [atlas_rules_test](../scripts/atlas_rules_test.py), [cli_test](../scripts/cli_test.py) +1 |
-| [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 |  | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
+| [knowledge](../scripts/knowledge.py) | Where a fact may live, how it is retrieved,… | 15 | boundedinput | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) |
 | [receipt](../scripts/receipt.py) | Headron receipt v2: one verify run as a… | 14 | receiptsign, safeedit | [computation_receipt_test](../scripts/computation_receipt_test.py), [compute_compose_test](../scripts/compute_compose_test.py) +9 |
 | [resilience](../scripts/resilience.py) | Retry what can succeed, refuse what cannot,… | 12 |  | [agent_test](../scripts/agent_test.py), [atlas_test](../scripts/atlas_test.py) +8 |
 | [gateplace](../scripts/gateplace.py) | Where one gate runs for one file, and… | 11 | agentpolicy | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +4 |
@@ -19,9 +19,10 @@
 | [contextcost](../scripts/contextcost.py) | What this repository HANDS OVER before it is… | 9 | importgraph, intake | [deps_test](../scripts/deps_test.py) |
 | [headronlang](../scripts/headronlang.py) | The surface notation: a `.headron` program… | 8 | agenteffects, agentpolicy, dirscope, knowledge | [agent_test](../scripts/agent_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
 | [packmanifest](../scripts/packmanifest.py) | The language tool manifest contract — ONE… | 8 | agentpolicy | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +3 |
-| [safeedit](../scripts/safeedit.py) | Edits that cannot fail silently: an anchor… | 8 |  | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +3 |
+| [safeedit](../scripts/safeedit.py) | Edits that cannot fail silently: an anchor… | 8 |  | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +4 |
 | [verifyinputs](../scripts/verifyinputs.py) | Content identities for verification evidence | 8 | atomicfile | [verifyrun_test](../scripts/verifyrun_test.py) |
 | [importgraph](../scripts/importgraph.py) | One reading of what a Python module imports,… | 7 |  | [importgraph_test](../scripts/importgraph_test.py) |
+| [boundedinput](../scripts/boundedinput.py) | Input a command refuses: oversized or… | 6 |  | [readiness_test](../scripts/readiness_test.py) |
 | [capability_catalog](../scripts/capability_catalog.py) | Headron permanent numerical capability… | 6 |  | [help_cap_auth_test](../scripts/help_cap_auth_test.py), [help_intent_test](../scripts/help_intent_test.py) +2 |
 | [runtime](../scripts/runtime.py) | Which agent runtime produced a change —… | 6 |  | [runtime_test](../scripts/runtime_test.py) |
 | [abtest](../scripts/abtest.py) | Does the atlas actually help a model? Three… | 5 | agentbench, agentpolicy, contextcost, providers, resilience, testgroups | [agent_test](../scripts/agent_test.py), [bounds_test](../scripts/bounds_test.py) +1 |
@@ -44,11 +45,10 @@
 | [verify](../scripts/verify.py) | Run the declared checks and return a verdict… | 4 | agentpolicy, agents, atomicfile, branchstate, consumergates, dirscope, edges, gateplace, impact, localtools, mind_verifier, presentation, receipt, refusal, resilience, runtime, safeedit, shardtree, upstream, verifyinputs | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_landing_test](../scripts/atlas_landing_test.py) +11 |
 | [agenteffects](../scripts/agenteffects.py) | Effects: what a task may DO, as a kind… | 3 | agentpolicy | [agent_test](../scripts/agent_test.py) |
 | [agreement](../scripts/agreement.py) | The agreement graph: which file implements… | 3 | atlasinv, commands, mcp_tools | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
-| [atlas](../scripts/atlas.py) | Atlas router + repository contract | 3 | agentpolicy, agreement, atlasgen, atlasindex, atlasinv, branchstate, capability_catalog, cidrift, commands, consumergates, contextcost, dateclaims, decide, decide_cli, declcheck, dirscope, doctor, entryglance, gateplace, headronlang, identity, knowledge, knowledgecli, linkcheck, microprogram, onboard, packmanifest, parsegate, presentation, roster, safeedit, toolpins, verify, verifyinputs, workflow_runner | [agents_test](../scripts/agents_test.py), [atlas_test](../scripts/atlas_test.py) +6 |
+| [atlas](../scripts/atlas.py) | Atlas router + repository contract | 3 | agentpolicy, agreement, atlasgen, atlasindex, atlasinv, boundedinput, branchstate, capability_catalog, cidrift, commands, consumergates, contextcost, dateclaims, decide, decide_cli, declcheck, dirscope, doctor, entryglance, gateplace, headronlang, identity, knowledge, knowledgecli, linkcheck, microprogram, onboard, packmanifest, parsegate, presentation, roster, safeedit, toolpins, verify, verifyinputs, workflow_runner | [agents_test](../scripts/agents_test.py), [atlas_test](../scripts/atlas_test.py) +6 |
 | [atlasgen](../scripts/atlasgen.py) | Every document section and file GENERATED… | 3 | abtest, atomicfile, chatskill, commands, contextcost, dirscope, entryglance, exrun, hostgen, i18n, knowledgecli, mergegen, packmanifest, textguard | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
 | [atlasindex](../scripts/atlasindex.py) | A retrieval index that obeys the policy this… | 3 | atomicfile, dirscope, graph, sweep | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +3 |
 | [atlasinv](../scripts/atlasinv.py) | The hard invariants: one function per… | 3 | agentpolicy, atlasgen, cacheinv, callshape, cidrift, closureinv, contextcost, declcheck, failureledger, knowledge, langbar, leaks, nativetools, orphans, packmanifest, plantcheck, roster, schemainv, scoreboard, toolchaininv, treeformat, yamlshape | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
-| [boundedinput](../scripts/boundedinput.py) | Bounded UTF-8 stdin for hooks and local… | 3 |  | [readiness_test](../scripts/readiness_test.py) |
 | [cidrift](../scripts/cidrift.py) | Drift guard: every script CI runs is a… | 3 | cipipeline | [cilocal_test](../scripts/cilocal_test.py) |
 | [cievents](../scripts/cievents.py) | A CI run's failures as they happen: the… | 3 | resilience | [cilocal_test](../scripts/cilocal_test.py) |
 | [cipipeline](../scripts/cipipeline.py) | Headron's CI, declared in Python: every job,… | 3 | micrograph | [cilocal_test](../scripts/cilocal_test.py) |

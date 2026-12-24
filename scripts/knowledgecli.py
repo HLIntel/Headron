@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from atlascore import ROOT, atlas, git_run, route_targets, text_of, worktree
-from boundedinput import read_stdin
+from boundedinput import one_of, read_stdin
 from knowledge import (
     RECURRING,
     TIERS,
@@ -147,9 +147,7 @@ def steps(path_value: str, runtime: str, change: str, as_json: bool, tier: str =
     a = atlas()
     entry = {str(e["id"]): e for e in a.get("runtime_entry") or []}
     runtime = (runtime or "").strip() or resolve()["runtime"]
-    if runtime not in entry:
-        print(f"unknown runtime '{runtime}' — set --runtime to one of: {', '.join(sorted(entry))}")
-        return 2
+    one_of("runtime", runtime, sorted(entry))
     route = route_for(path_value)
     via = ((a.get("native_agent_tools") or {}).get("runtimes") or {}).get(runtime, {}).get("headron_via") or []
     runs = bool(via)

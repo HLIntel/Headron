@@ -14,6 +14,7 @@ is development-only, and a primitive with no shipped caller would be weight in e
 from __future__ import annotations
 
 import functools
+import sys
 from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Any, cast
@@ -117,6 +118,24 @@ def plant_leftovers(root: Path | None = None) -> list[Path]:
         return not target.exists() or target.read_bytes() != backup.read_bytes()
 
     return sorted(b for b in journal.glob("*.backup") if still_planted(b))
+
+
+def suite_arguments(argv: list[str], root: Path) -> int | None:
+    """The suite's exit code when its arguments settle it, None to run the suite. An argument it does not know is
+    refused: `--help`, or a shard named as an argument, used to run every case for minutes."""
+    if not argv:
+        return None
+    if argv == ["--restore"]:
+        lines = restore_leftovers(root)
+        print("\n".join(lines) or "no plant was left behind")
+        return 1 if any("left alone" in x for x in lines) else 0
+    helped = argv[0] in ("-h", "--help")
+    print(
+        "usage: [ATLAS_SHARD=core|guards|guards-0|guards-1] atlas_test.py [--restore]\n"
+        "runs the whole suite, or the shard ATLAS_SHARD names; --restore puts back what a killed run left planted",
+        file=sys.stdout if helped else sys.stderr,
+    )
+    return 0 if helped else 2
 
 
 def restore_leftovers(root: Path) -> list[str]:
@@ -242,8 +261,6 @@ def add_entry(path: Path, section: str, name: str, pairs: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    import sys
-
     if {"-h", "--help"} & set(sys.argv[1:]):  # a script with no parser would RUN on --help
         print((__doc__ or sys.argv[0]).strip())
         sys.exit(0)

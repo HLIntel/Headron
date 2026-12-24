@@ -13,6 +13,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from atlascore import ROOT, atlas, route_targets, strict_yaml, text_of, tracked
+from boundedinput import one_of
 
 if TYPE_CHECKING:
     pass
@@ -620,10 +621,12 @@ def role(name: str | None, as_json: bool) -> int:
     """`headron role [<name>]` — what an agent in this role may do, must not do, hands back, and when it ends."""
     import json as _json
     roles = atlas().get("agent_roles") or {}
-    if name is None or name not in roles:
-        print("\n".join(f"{r:<13} {' '.join(str((s or {}).get('hands_back')).split())}" for r, s in roles.items()))
-        return 0 if name is None else 2
-    spec = roles[name]
+    if name is None:
+        returns = {r: " ".join(str((s or {}).get("hands_back")).split()) for r, s in roles.items()}
+        index = {"schema": 1, "command": "role_index", "roles": returns}
+        print(_json.dumps(index, indent=2) if as_json else "\n".join(f"{r:<13} {b}" for r, b in returns.items()))
+        return 0
+    spec = roles[one_of("role", name, roles)]
     if as_json:
         print(_json.dumps({"schema": 1, "command": "role", "role": name, **spec}, indent=2))
     else:

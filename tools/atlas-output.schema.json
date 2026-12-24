@@ -59,6 +59,9 @@
       "$ref": "#/$defs/role"
     },
     {
+      "$ref": "#/$defs/role_index"
+    },
+    {
       "$ref": "#/$defs/resume"
     },
     {
@@ -2040,6 +2043,17 @@
         "measure": {
           "$ref": "#/$defs/string_list"
         }
+      }
+    },
+    "role_index": {
+      "type": "object",
+      "description": "`headron role --json` with no name: every declared role and what it hands back.",
+      "required": ["schema", "command", "roles"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": 1},
+        "command": {"const": "role_index"},
+        "roles": {"type": "object", "additionalProperties": {"type": "string"}}
       }
     },
     "role": {
