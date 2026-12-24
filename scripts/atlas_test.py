@@ -404,10 +404,10 @@ def route_ambiguity_cases() -> None:
         f"a .py inside the rust pack resolved {route!r} by {rule!r}; precedence is declared, not guessed"
     assert ".py" in evidence, "the evidence must name what decided it"
 
-    # A SYMLINK ROUTES BY ITS OWN NAME: docs/PYTHON.md points into languages/python, and since 3.54.0 .md is the
-    # markdown route — a link into a pack directory must not borrow the target's pack.
+    # A SYMLINK ROUTES BY WHAT IT POINTS AT: docs/PYTHON.md is languages/python/README.md under a second name,
+    # so it gets the pack its target lives in. Routed by its own name it would be plain markdown.
     assert (ROOT / "docs/PYTHON.md").is_symlink(), "fixture moved: docs/PYTHON.md is no longer a symlink"
-    assert atlas.route_for("docs/PYTHON.md") == "markdown", "a symlinked document routed as something else"
+    assert atlas.route_for("docs/PYTHON.md") == "python", "a link into a pack lost its target's pack"
 
     CASES.append((f"route ambiguity matrix: {len(cases)} paths + precedence, symlink and "
                   "extension-over-directory",
