@@ -37,7 +37,7 @@ agent_policy:
     a_control:
       enforced_by: policy.decide
 """
-PINS = "CORE_CASES = 10\nGUARD_PARTS = (4, 6)\n"
+PINS = "CORE_CASES = 10\nGUARD_PARTS = {'a': 4, 'b': 6}\n"
 PIPELINE = 'STEPS = [Step("Refuse a weakening", "python judge.py"), Step("Lint", "ruff check .")]\n'
 
 
@@ -112,7 +112,7 @@ PLANTS: dict[str, tuple[Callable[[Path], None], str]] = {
         "row/agent_policy/controls/a_control",
     ),
     "pins/CORE_CASES": (_replace("scripts/testgroups.py", "CORE_CASES = 10", "CORE_CASES = 9"), "pin/CORE_CASES"),
-    "pins/GUARD_PARTS": (_replace("scripts/testgroups.py", "(4, 6)", "(4, 5)"), "pin/GUARD_PARTS"),
+    "pins/GUARD_PARTS": (_replace("scripts/testgroups.py", "'b': 6", "'b': 5"), "pin/GUARD_PARTS"),
     "guarded_files/tests": (_delete("scripts/guard_test.py"), "deleted/scripts/guard_test.py"),
     "guarded_files/mutants": (_delete("scripts/guard_mutants.py"), "deleted/scripts/guard_mutants.py"),
     "guarded_files/githooks": (_delete(".githooks/pre-commit"), "deleted/.githooks/pre-commit"),
@@ -219,6 +219,56 @@ def _pattern_cases(module: ModuleType) -> None:
     )
 
 
+def _file_name_cases(module: ModuleType) -> None:
+    """A guarded file is found under any name git can track, and wherever its content went."""
+    accented, spaced = f"scripts/gu{chr(233)}_test.py", "scripts/{}_test.py"
+    names = {accented: accented, spaced.format("my guard"): spaced.format("my%20guard")}
+    seen = {}
+    for name in names:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            _repo(root)
+            (root / name).write_text("assert True\n")
+            weakening._git(root, "add", "-A")
+            weakening._git(root, "commit", "-qm", "guard")
+            weakening._git(root, "rm", "-q", name)
+            weakening._git(root, "commit", "-qm", "drop")
+            seen[name] = weakening.findings(root, "HEAD~1", "HEAD")
+    _case(
+        module,
+        "a deleted guarded file is named whatever its name holds, in a form a trailer can declare",
+        "a file list split on whitespace, or git's quoted spelling, matching no guard",
+        seen == {name: [f"deleted/{shown}"] for name, shown in names.items()},
+    )
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        base = _repo(root)
+        (root / "scripts" / "guard_test.py").write_text("assert True\n" * 9)
+        weakening._git(root, "commit", "-qam", "fill")
+        full = weakening._git(root, "rev-parse", "HEAD").strip()
+        weakening._git(root, "mv", "scripts/guard_test.py", "scripts/moved_test.py")
+        weakening._git(root, "commit", "-qm", "rename to another test")
+        kept = weakening.findings(root, full, "HEAD")
+        weakening._git(root, "mv", "scripts/moved_test.py", "scripts/old.txt")
+        weakening._git(root, "commit", "-qm", "rename away")
+        gone = weakening.findings(root, full, "HEAD")
+        (root / "atlas.yaml").write_bytes(ATLAS.encode() + b"# caf\xe9\n")
+        weakening._git(root, "commit", "-qam", "latin-1 comment")
+        decoded = weakening.findings(root, full, "HEAD")
+    _case(
+        module,
+        "a guarded file renamed out of its guard is named; one renamed to another guarded path is not",
+        "a test disabled by renaming it, which git reports as R and never as D",
+        kept == [] and gone == ["deleted/scripts/guard_test.py"],
+    )
+    _case(
+        module,
+        "a byte that is not UTF-8 in a judged file does not stop the judge",
+        "a UnicodeDecodeError in place of a verdict",
+        decoded == gone and bool(base),
+    )
+
+
 def run(module: ModuleType) -> None:
     _pattern_cases(module)
     rc, found = _verdict(_replace("atlas.yaml", "[guard.check, guard_test.cases]", "[guard.check]"))
@@ -242,7 +292,7 @@ def run(module: ModuleType) -> None:
         "cases removed with the pin lowered to match",
         rc == 1 and found == ["pin/CORE_CASES"],
     )
-    rc, found = _verdict(_replace("scripts/testgroups.py", "(4, 6)", "(5, 5)"))
+    rc, found = _verdict(_replace("scripts/testgroups.py", "'a': 4, 'b': 6", "'a': 5, 'b': 5"))
     _case(
         module,
         "cases moved between parts are not a weakening",
@@ -256,6 +306,7 @@ def run(module: ModuleType) -> None:
         "the planting suite deleted with the code it fails on",
         rc == 1 and found == ["deleted/scripts/guard_test.py"],
     )
+    _file_name_cases(module)
     drop = _replace("atlas.yaml", "[guard.check, guard_test.cases]", "[guard.check]")
     rc, _ = _verdict(
         drop, "change\n\nWeakens: enforcer/agent_failure_modes/a_shape/guard_test.cases — moved to guard.check"
@@ -283,7 +334,7 @@ def run(module: ModuleType) -> None:
         module,
         "a CI step removed from the pipeline is named",
         "the step that runs the judge deleted in the diff it judges",
-        rc == 1 and found == ["step/Refuse a weakening"],
+        rc == 1 and found == ["step/Refuse%20a%20weakening"],
     )
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)

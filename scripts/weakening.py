@@ -20,7 +20,7 @@ A finding is one of:
   enforcer/<section>/<row>/<ref>   a row lost an enforced_by reference
   row/<section>/<row>              a row that named an enforcer is gone
   pin/<name>                       a case pin went DOWN (cases were removed, not moved)
-  deleted/<path>                   a test, mutant, hook or workflow file was deleted, or the pattern file itself
+  deleted/<path>                   a test, mutant, hook or workflow file was deleted or renamed unguarded, or the pattern file itself
   step/<name>                      a CI step scripts/cipipeline.py declared is gone, this one included
   pattern/<kind>/<entry>           the head's tools/weakening.json dropped or changed an entry the base had
 
@@ -64,7 +64,9 @@ class NotRun(Exception):
 
 
 def _git(root: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=60, check=False)
+    done = subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, errors="replace", timeout=60, check=False
+    )
     if done.returncode:
         raise NotRun(f"git {' '.join(args)}: {done.stderr.strip()[:200]}")
     return done.stdout
@@ -173,7 +175,8 @@ def pins(testgroups_text: str, names: list[str]) -> dict[str, int]:
             name = node.targets[0].id
             if name in names:
                 value = ast.literal_eval(node.value)
-                found[name] = sum(value) if isinstance(value, tuple) else int(value)
+                value = value.values() if isinstance(value, dict) else value
+                found[name] = value if isinstance(value, int) else sum(value)
     return found
 
 
@@ -199,8 +202,23 @@ def _steps_at(root: Path, ref: str) -> set[str]:
     return steps(text)  # a pipeline that does not parse is NOT RUN, never "no steps"
 
 
+def _lost_files(root: Path, base: str, head: str, guarded: list[re.Pattern[str]]) -> list[str]:
+    """Guarded paths the head deleted, or renamed to a path nothing guards. NUL-split: a name with a space or a
+    non-ASCII letter comes back quoted or in pieces otherwise, and matches no guard."""
+    fields = iter(_git(root, "diff", "--name-status", "-M", "-z", "--diff-filter=DR", base, head).split("\0"))
+    lost = []
+    for status in fields:
+        if not status:
+            continue
+        path, kept = next(fields), next(fields) if status.startswith("R") else None
+        if any(rx.fullmatch(path) for rx in guarded) and not (kept and any(rx.fullmatch(kept) for rx in guarded)):
+            lost.append(path)
+    return lost
+
+
 def findings(root: Path, base: str, head: str) -> list[str]:
-    """Every enforcement the head has that the base had more of."""
+    """Every enforcement the head has that the base had more of. A space in a path or a step's name is written %20,
+    so a `Weakens:` trailer, which ends the finding at a space, can name it."""
     rules = patterns(_show(root, base, PATTERNS))  # the BASE decides what counts; never the head, never __file__
     out = _dropped_patterns(root, base, head, rules)
     sections = rules["sections"]
@@ -221,10 +239,8 @@ def findings(root: Path, base: str, head: str) -> list[str]:
     # THE STEP THAT RUNS THIS CHECK IS ITSELF A FINDING TO DROP: without it, one diff deletes the step and
     # nothing reports that the judge stopped running.
     out += [f"step/{name}" for name in sorted(_steps_at(root, base) - _steps_at(root, head))]
-    deleted = _git(root, "diff", "--name-only", "--diff-filter=D", base, head).split()
-    guarded = rules["guarded_files"].values()
-    out += [f"deleted/{path}" for path in deleted if any(rx.fullmatch(path) for rx in guarded)]
-    return out
+    out += [f"deleted/{path}" for path in _lost_files(root, base, head, list(rules["guarded_files"].values()))]
+    return [re.sub(r"\s", lambda space: f"%{ord(space[0]):02X}", item) for item in out]
 
 
 def declared(root: Path, base: str, head: str) -> dict[str, str]:
