@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from atlascore import atlas, ls_files, text_of
+from atlascore import atlas, git_run, ls_files, text_of
 
 JOURNAL = "headron-steps.jsonl"
 
@@ -69,7 +69,7 @@ def baseline_errors(record: dict | None, now: float, max_age_hours: float) -> li
         prior = [int(b) for b in row.get("budget_history") or [] if isinstance(b, int)]
         if prior and budget > min(prior) and not str(row.get("raised_for") or "").strip():
             errors.append(
-                f"{name}: budget rose to {budget} from {min(prior)} with no raised_for — the ratchet only falls"
+                f"{name}: budget rose to {budget} from {min(prior)} with no raised_for — the one-way limit only falls"
             )
     return errors
 
@@ -84,22 +84,22 @@ def _positive(value: object, upper: float | None = None) -> bool:
 
 
 def window_errors(record: dict | None) -> list[str]:
-    """Each harness declares the window its serving lane accepts, so compaction is a fraction of what is served."""
+    """Each harness declares the window its serving model accepts, so compaction is a fraction of what is served."""
     harnesses = (record or {}).get("harnesses") or {}
     if not harnesses:
-        return ["no harness window is recorded — a declared window nobody checks against its lane never compacts"]
+        return ["no harness window is recorded — a declared window nobody checks against its model never compacts"]
     errors: list[str] = []
     for name, row in sorted(harnesses.items()):
         declared, lane, fraction = row.get("declared_window"), row.get("lane_window"), row.get("compact_at")
         if not (_positive(declared) and _positive(lane) and _positive(fraction, 1)):
             errors.append(
                 f"{name}: declared_window and lane_window (tokens) and compact_at (0 < f <= 1) are all required — "
-                "an unread lane limit is not a window that fits"
+                "an unread model limit is not a window that fits"
             )
         elif declared > lane:
             fires = "never fires" if declared * fraction >= lane else "is a fraction of a label"
             errors.append(
-                f"{name}: declares a {declared}-token window over the lane's {lane}; "
+                f"{name}: declares a {declared}-token window over the model's {lane}; "
                 f"compaction at {round(declared * fraction)} tokens {fires}"
             )
     return errors
@@ -302,13 +302,7 @@ def root_drift_errors(configured: list[str], effective_by_cwd: dict[str, list[st
 
 
 def _git_dir() -> Path:
-    where = subprocess.run(
-        ["git", "rev-parse", "--git-dir"],
-        capture_output=True,
-        text=True,  # noqa: S607
-        check=False,
-        timeout=60,
-    ).stdout.strip()
+    where = git_run(None, "rev-parse", "--git-dir", timeout=60).stdout.strip()
     if not where:
         raise SystemExit("not inside a git repository — the journal lives in the repository's git dir")
     return Path(where).resolve()
@@ -333,13 +327,7 @@ def _tracked_and_staged() -> list[str]:
 
 
 def _home_toplevel(home: Path) -> str | None:
-    done = subprocess.run(
-        ["git", "-C", str(home), "rev-parse", "--show-toplevel"],
-        capture_output=True,
-        text=True,  # noqa: S607
-        check=False,
-        timeout=60,
-    )
+    done = git_run(None, "-C", str(home), "rev-parse", "--show-toplevel", timeout=60)
     if done.returncode == 0:
         return done.stdout.strip()
     return "" if "not a git repository" in done.stderr else None

@@ -1,0 +1,13 @@
+F.
+======================================================================
+FAIL: test_area (test_kit.T.test_area)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/work/py/test_kit.py", line 4, in test_area
+    self.assertEqual(7, 10)
+AssertionError: 7 != 10
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.000s
+
+FAILED (failures=1)

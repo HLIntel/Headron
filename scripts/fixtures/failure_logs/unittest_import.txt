@@ -1,0 +1,18 @@
+E
+======================================================================
+ERROR: test_imp (unittest.loader._FailedTest.test_imp)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_imp
+Traceback (most recent call last):
+  File "/opt/.pyenv/versions/3.12.4/lib/python3.12/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/work/py/test_imp.py", line 1, in <module>
+    import nope_missing
+ModuleNotFoundError: No module named 'nope_missing'
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)

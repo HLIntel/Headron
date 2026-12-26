@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Attach declared agent, model, chat, and plugin seats on this machine.
 
-The roster is atlas.yaml's runtime_entry plus the declared companion rows: a client never carries a
+The list is atlas.yaml's runtime_entry plus the declared companion rows: a client never carries a
 second list of attachable integrations.  State is deliberately local and contains only attachment
 times, never credentials, paths, network answers, or an assertion that an attached runtime is live.
 """
@@ -30,7 +30,7 @@ def state_path() -> Path:
 
 
 def roster() -> list[dict[str, Any]]:
-    """The only seat roster: atlas runtime entries, then declared companions, with atlas owning kinds."""
+    """The only seat list: atlas runtime entries, then declared companions, with atlas owning kinds."""
     spec = atlas().get("seats") or {}
     excluded = set(spec.get("exclude") or [])
     kinds = spec.get("kinds") or {}

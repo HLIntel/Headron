@@ -10,16 +10,16 @@ The [microprogram registry](../scripts/microprogram.py) dispatches named operati
 
 Deterministic change verification coordinates four sequential phases:
 
-1. **Owe (`obligations.py extract <task> <contract>`)**
+1. **Owe (`headron plan <file> --change <kind>`)**
    Extracts semantic requirements from the task description and binds them to matching contracts and gate obligations. The caller learns what checks the change owes before modifying repository state.
 
 2. **Check (`headron verify --receipt verify.json`)**
    Runs required gates across changed surfaces. Verification distinguishes four honest verdicts: `pass`, `fail`, `skip`, and `not run`. Results bind to the repository tree, input digests, and execution policy, writing a verifiable machine-readable receipt.
 
-3. **Seal (`ronbundle.py pack <task> out.ron --receipt verify.json`)**
+3. **Seal (`python scripts/ronbundle.py pack <task> out.ron --receipt verify.json`)**
    Packs the task specification, artifact changes, execution telemetry, and verification receipt into an immutable digest-addressed [.ron bundle](HEADRON-LANGUAGE.md#what-a-finished-program-carries-the-ron-bundle). Tampering with artifacts or receipts invalidates the bundle hash.
 
-4. **Trust (`headron mind --micro ron.verify out.ron`)**
+4. **Trust (`python scripts/ronbundle.py verify out.ron`)**
    Downstream systems, automated pull request queues, and secondary agent runtimes act only after validating the cryptographic bundle signature, base commit binding, and required pass verdicts.
 
 ## Deterministic computation graph (`compute.compose`)
@@ -58,11 +58,11 @@ Repository contents, external data, and generated agent programs remain untruste
 |---|---|---|---|
 | Level 1 | Discovery Passport | Read-only MCP, catalog inspection, static guidance | No mutation authority; read-only responses |
 | Level 2 | Workspace Passport | Repository hooks, local verify, reversible hygiene | In-repo changes only; out-of-tree writes refused |
-| Level 3 | Enforcement Boundary | CI enforcement, sealed .ron execution, landing | Signed cryptographic receipts with zero unrun checks |
+| Level 3 | Enforcement Boundary | CI enforcement, sealed .ron execution, merge | Signed cryptographic receipts with zero unrun checks |
 
 - **Level 1 (Discovery Passport)**: Read-only access to contracts, manifests, and documentation. No permission to mutate code or issue plan unlocks.
 - **Level 2 (Workspace Passport)**: Local execution of verification gates and reversible hygiene fixes. Out-of-tree writes and unverified credential reads are refused.
-- **Level 3 (Enforcement Boundary)**: Cryptographic signing, pull request gate enforcement, and branch landing. Requires verified check passes.
+- **Level 3 (Enforcement Boundary)**: Cryptographic signing, pull request gate enforcement, and branch merge. Requires verified check passes.
 
 Token redaction, environment scrubbing, and proxy sanitization prevent secrets from escaping the sandbox during execution.
 
@@ -72,19 +72,22 @@ Recurring mistakes become automated enforcement guards:
 
 1. **Intake and Ledger Recording**: Every failed gate registers its failure mode and input shape in the repository failure ledger.
 2. **Defect Promotion**: A defect observed twice across sessions must receive a dedicated automated guard, proven by a planted defect test that fails when the guard is absent.
-3. **Capacity-Aware Execution**: The scheduler prioritizes landing operations over speculative background work, throttling concurrent processes by observed machine capacity and idle cycles rather than static thread counts.
+3. **Capacity-Aware Execution**: The scheduler prioritizes merge operations over speculative background work, throttling concurrent processes by observed machine capacity and idle cycles rather than static thread counts.
 4. **Context Compaction**: Targeted repository routing delivers the obligations a file owes without whole-tree ingestion, reducing agent context requirements while preserving complete evidence.
 
 ## Incremental computation: recompute only what moved
 
-Every derived answer in the engine is keyed on the identity of its inputs, never on a name, so an unchanged input costs a lookup and a changed one costs exactly one recompute. There are three layers, each keyed on what it reads:
+Every derived answer in the engine is keyed on the identity of its inputs, never on a name, so an unchanged input costs a lookup and a changed one costs exactly one recompute. Each layer is keyed on what it reads:
 
 | Layer | Key | Where |
 |---|---|---|
 | file text | stat stamp (mtime, ctime, size, inode), held once the file's clock has moved on | `atlascore.text_of` |
 | parsed YAML | blake2b of the text | `atlascore.strict_yaml` |
+| what a Python file defines, imports, calls and names | sha256 of the text + the deriving code | `syntaxfacts.facts` |
 | gate verdicts | git tree id of a clean checkout + gate argv | `branchstate.clean_checkout_errors` |
 | full local-ci replay | git tree id + the replay entry point | `cilocal.replay_once` |
+
+**One contract for a kept answer.** `contentcache` owns how an input is identified and when a kept answer may stand in for work: the key names every input and the code that derives, content decides and never a clock, a doubtful entry is a miss, and a verdict is refused. An answer that comes from an object in memory hangs on that object and has no key at all; `contentcache_test` refuses a module that keeps a cache by hand. `verifyinputs`, `impact`, `atlasindex`, `decide`, `headronlang` and `syntaxfacts` ask it. `verify --fresh` reads no kept fact. Gate verdicts stay in the stores above, which also bind the tool, the environment and the tree.
 
 **The racy window follows the clock.** A stamp only stands for a file's bytes once a later write would get a later stamp. A stamp with sub-second digits comes from a clock no coarser than a kernel tick, so it is held after 50 ms. A whole-second stamp waits the full two seconds (`atlascore.settled_after`). A flat two-second window sized for the coarsest clock made every plant and restore of `atlas.yaml` un-cacheable for two seconds, and one core shard paid 123,961 re-reads for it.
 
@@ -120,7 +123,7 @@ Status: direction under review; nothing below is built or measured unless a sour
 3. **Content-addressed (Merkle) input identity**, built on git object ids or validated snapshots, never on timestamps alone.
 4. **Early cutoff for pure microprograms first:** downstream work reuses its result when an upstream recomputation yields an identical verified output. An unchanged interface does not prove unchanged behaviour, so gates come later, if ever.
 5. **Proof subsumption by declared rule:** a receipt may carry a derivation (rule, rule version, source evidence) instead of a duplicate run. Needs a protocol extension and independent validation first.
-6. **Sparse retrieval:** `atlasindex.search` scores every indexed record per query; candidate selection from postings, exact symbols and routes should cut that, with recall measured against the current scorer.
+6. **Sparse retrieval:** BUILT. `atlasindex.search` reads the posting lists of the query's own terms, from segments updated one changed file at a time. Recall at 5 against the TF-IDF scorer it replaced, over questions held out from tuning: recorded failures 0.24 to 0.45, instruments 0.23 to 0.94, commit subjects 0.47 to 0.90. `sweep_test.py` holds the floor and proves an updated index equal to a clean one. `knowledge` ranks the ledgers with the same formula, `bm25`: on held-out questions the right lesson is first 0.32 of the time, from 0.15.
 7. **Capability lattice for authority:** effective authority is the intersection of host, project, task and agent grants; delegation only attenuates. The lattice defines authority, a host sandbox enforces it, receipts record observations. `effects.py` states it does not see work on threads or processes a program starts, so the three stay distinct.
 8. **Cost-aware ordering** of independent gates by failure likelihood over cost, so a cheap failing check stops expensive ones early.
 
@@ -130,7 +133,7 @@ Status: direction under review; nothing below is built or measured unless a sour
 
 - CONFIRMED: receipt states are `PASS`, `FAIL`, `NOT RUN`, `SKIP` (`receipt.STATES`); verify's `REUSED` maps to `PASS` for the same tree (`receipt.check_state`), so semantic standing and execution provenance are already partly separate.
 - CONFIRMED: evidence standing is decided in `claims.standing`, not in `obligations.py`.
-- CONFIRMED: tree-wide invalidation in `crosscache.dag_invalidation_set` and the full-record scan in `atlasindex.search`, as described in items 2 and 6.
+- CONFIRMED: tree-wide invalidation in `crosscache.dag_invalidation_set`, as described in item 2.
 - Module and import counts come from `docs/MODULES.md` (generated); reduce coupling and duplicated semantics, not file count for its own sake.
 
 ## Ordered work

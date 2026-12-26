@@ -32,10 +32,10 @@ from atlascore import ROOT, nodes_of, parsed_python, text_of, walked
 def suites() -> list[str]:
     """Every planted suite, DERIVED from the tree rather than named.
 
-    SIGHTED ON THIS FILE at 3.31.0: the roster was the literal pair
+    SIGHTED ON THIS FILE at 3.31.0: the list was the literal pair
     ("scripts/atlas_test.py", "scripts/atlas_guards_test.py"). A suite split out to stay under the line
     cap was therefore invisible, and the anchor count silently FELL from 78 to 76 while printing a clean
-    pass — a roster of enumerated names narrows the moment a sibling is added beside it, which is the
+    pass — a list of enumerated names narrows the moment a sibling is added beside it, which is the
     exact shape this file exists to catch in someone else's code (code-quality §8).
 
     A suite is any `scripts/*_test.py` that calls `mutated(`: the capability, not the name.
@@ -214,7 +214,7 @@ def _read_target(node: ast.AST) -> str | None:
 
 
 def plant_anchor_errors(rows: list[tuple[str, str, str]] | None = None) -> list[str]:
-    """plants_can_still_apply — an anchor that matches nothing is refused, and an empty roster is too.
+    """plants_can_still_apply — an anchor that matches nothing is refused, and an empty list is too.
     Each target is read ONCE however many anchors it carries."""
     errors: list[str] = []
     rows = anchors() if rows is None else rows
@@ -233,7 +233,7 @@ def plant_anchor_errors(rows: list[tuple[str, str, str]] | None = None) -> list[
             )
     if not rows:
         errors.append(
-            "plants_can_still_apply found no mutation anchor at all — the roster has stopped "
+            "plants_can_still_apply found no mutation anchor at all — the list has stopped "
             "describing the suites, and an empty pass prints like a clean one"
         )
     return errors

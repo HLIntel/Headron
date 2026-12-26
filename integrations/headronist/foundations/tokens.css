@@ -1,0 +1,177 @@
+@layer headronist.foundation {
+:root {
+  color-scheme: dark;
+  --hd-color-ink: #08111f;
+  --hd-color-ink-soft: #101d31;
+  --hd-color-surface: #0c1626;
+  --hd-color-surface-raised: #13233a;
+  --hd-color-line: rgb(157 187 228 / .18);
+  --hd-color-line-strong: rgb(157 187 228 / .34);
+  --hd-color-text: #f5f8ff;
+  --hd-color-text-muted: #aebdd2;
+  --hd-color-text-subtle: #8093ad;
+  --hd-color-accent: #a9c9ff;
+  --hd-color-accent-strong: #d7e6ff;
+  --hd-color-accent-ink: #071321;
+  --hd-color-accent-tint: rgb(169 201 255 / .14);
+  --hd-color-ok: #3ecf7a;
+  --hd-color-ok-tint: rgb(62 207 122 / .14);
+  --hd-color-warn: #f5b83d;
+  --hd-color-warn-tint: rgb(245 184 61 / .14);
+  --hd-color-danger: #f08a78;
+  --hd-color-danger-tint: rgb(240 138 120 / .14);
+  /* Font roles: one home. Local and system faces only, no network fetch. Each stack
+     names a well-hinted face per OS, then a generic fallback. Override any role. */
+  --hd-font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --hd-font-display: var(--hd-font-ui);
+  --hd-font-editorial: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --hd-font-readable: ui-serif, Charter, "Sitka Text", Cambria, Georgia, serif;
+  --hd-font-humanist: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Trebuchet MS", sans-serif;
+  --hd-font-geometric: Avenir, "Avenir Next LT Pro", Montserrat, Corbel, "URW Gothic", sans-serif;
+  --hd-font-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --hd-font-code: var(--hd-font-mono);
+  --hd-line-body: 1.55;
+  --hd-tracking-heading: -.025em;
+  --hd-radius-sm: .5rem;
+  --hd-radius-md: .75rem;
+  --hd-radius-lg: 1.25rem;
+  --hd-radius-pill: 9999px;
+  --hd-shadow-xs: 0 1px 2px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .05);
+  --hd-shadow-md: 0 10px 24px -12px rgb(0 0 0 / .42), 0 0 0 1px rgb(255 255 255 / .08);
+  /* Spacing scale: 4px base rhythm. Steps are the only spacing values
+     primitives may use for gap, padding and margin (see docs/STARTER-STACK.md). */
+  --hd-space-1: .25rem;
+  --hd-space-2: .5rem;
+  --hd-space-3: .75rem;
+  --hd-space-4: 1rem;
+  --hd-space-5: 1.25rem;
+  --hd-space-6: 1.5rem;
+  --hd-space-7: 2rem;
+  --hd-space-8: 3rem;
+  --hd-space-9: 4rem;
+  --hd-space-10: 6rem;
+  /* Type scale: step sizes in px at 16px root (12/13/14/16/20/24/32/40/52).
+     Steps are drawn from sizes the primitives already used, so binding
+     classes to the scale does not move existing layouts. */
+  --hd-type-1: .75rem;
+  --hd-type-2: .8125rem;
+  --hd-type-3: .875rem;
+  --hd-type-4: 1rem;
+  --hd-type-5: 1.25rem;
+  --hd-type-6: 1.5rem;
+  --hd-type-7: 2rem;
+  --hd-type-8: 2.5rem;
+  --hd-type-9: 3.25rem;
+  --hd-type-body-fluid: clamp(.9375rem, .25vw + .9rem, 1.0625rem);
+  --hd-shadow-soft: 0 1.5rem 4rem rgb(0 0 0 / .2);
+  --hd-focus-ring: 0 0 0 .2rem var(--hd-color-ink), 0 0 0 .35rem var(--hd-color-accent);
+  --hd-header-height: 4.5rem;
+}
+
+:where(html) {
+  scroll-behavior: smooth;
+  background: var(--hd-color-ink);
+}
+
+:where(::selection) {
+  background: var(--hd-color-accent);
+  color: var(--hd-color-accent-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(html) { scroll-behavior: auto; }
+}
+}
+
+/* Opt-in palettes; the existing navy default and token names remain unchanged. */
+@layer headronist.foundation {
+:root[data-hd-theme="light"] {
+  color-scheme: light;
+  --hd-color-ink: #ffffff;
+  --hd-color-ink-soft: #f4f5f7;
+  --hd-color-surface: #ffffff;
+  --hd-color-surface-raised: #f4f5f7;
+  --hd-color-line: #d6dce5;
+  --hd-color-line-strong: #858d9b;
+  --hd-color-text: #0b1220;
+  --hd-color-text-muted: #3b4454;
+  --hd-color-text-subtle: #5c6575;
+  --hd-color-accent: #1d4ed8;
+  --hd-color-accent-strong: #1a43b8;
+  --hd-color-accent-ink: #ffffff;
+  --hd-color-accent-tint: #e6edfc;
+  --hd-color-ok: #0f7b3f;
+  --hd-color-ok-tint: #e8f7ee;
+  --hd-color-warn: #8a5a00;
+  --hd-color-warn-tint: #fdf4e3;
+  --hd-color-danger: #c22a2a;
+  --hd-color-danger-tint: #fbeaea;
+  --hd-shadow-xs: 0 1px 2px rgb(11 18 32 / .06);
+  --hd-shadow-md: 0 10px 24px -12px rgb(11 18 32 / .14);
+}
+:root[data-hd-palette="headron"] {
+  --hd-color-ink: #07080a;
+  --hd-color-ink-soft: #0f1013;
+  --hd-color-surface: #16181c;
+  --hd-color-surface-raised: #1f2227;
+  --hd-color-line: #1d2025;
+  --hd-color-line-strong: #30343c;
+  --hd-color-text: #f5f6f8;
+  --hd-color-text-muted: #dfe2e8;
+  --hd-color-text-subtle: #c3c8d2;
+  --hd-color-accent: #7891cc;
+  --hd-color-accent-strong: #a7b6db;
+  --hd-color-accent-ink: #07080a;
+  --hd-color-accent-tint: rgb(120 145 204 / .14);
+}
+:root[data-hd-theme="light"][data-hd-palette="headron"] {
+  --hd-color-ink: #ffffff;
+  --hd-color-ink-soft: #f4f5f7;
+  --hd-color-surface: #ffffff;
+  --hd-color-surface-raised: #f4f5f7;
+  --hd-color-line: #e1e4ea;
+  --hd-color-line-strong: #858d9b;
+  --hd-color-text: #0b1220;
+  --hd-color-text-muted: #3b4454;
+  --hd-color-text-subtle: #5c6575;
+  --hd-color-accent: #1d4ed8;
+  --hd-color-accent-strong: #1a43b8;
+  --hd-color-accent-ink: #ffffff;
+  --hd-color-accent-tint: #e6edfc;
+}
+:root[data-hd-accent="teal"] {
+  --hd-color-accent: #8de0d3;
+  --hd-color-accent-strong: #b7f4ea;
+  --hd-color-accent-ink: #071b1a;
+}
+:root[data-hd-theme="light"][data-hd-accent="teal"] {
+  --hd-color-accent: #00665e;
+  --hd-color-accent-strong: #004e48;
+  --hd-color-accent-ink: #ffffff;
+}
+:root[data-hd-accent="violet"] {
+  --hd-color-accent: #c8b4ff;
+  --hd-color-accent-strong: #e2d8ff;
+  --hd-color-accent-ink: #1c1033;
+}
+:root[data-hd-theme="light"][data-hd-accent="violet"] {
+  --hd-color-accent: #563593;
+  --hd-color-accent-strong: #432775;
+  --hd-color-accent-ink: #ffffff;
+}
+}
+
+/* Type pairings, opt-in on <html data-hd-type="...">: swap the display and UI roles
+   together so headings and body stay a deliberate pair. Token names never change. */
+@layer headronist.foundation {
+:root[data-hd-type="editorial"] { --hd-font-display: var(--hd-font-editorial); }
+:root[data-hd-type="humanist"] { --hd-font-ui: var(--hd-font-humanist); --hd-font-display: var(--hd-font-humanist); }
+:root[data-hd-type="geometric"] { --hd-font-display: var(--hd-font-geometric); }
+:root[data-hd-type="technical"] { --hd-font-display: var(--hd-font-mono); --hd-tracking-heading: -.01em; }
+}
+
+/* Reading comfort: even headline lines, no one-word last lines. Zero specificity, any rule overrides. */
+@layer headronist.foundation {
+:where(h1, h2, h3, h4) { text-wrap: balance; }
+:where(p, li, dd, figcaption, blockquote) { text-wrap: pretty; }
+}

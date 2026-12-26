@@ -88,7 +88,7 @@ def landing_target_cases() -> None:
 
 
 def merge_method_cases() -> None:
-    """A lane carrying a merge commit squashes; a linear-history base refuses its rebase merge."""
+    """A branch carrying a merge commit squashes; a linear-history base refuses its rebase merge."""
     import branchstate
 
     real = branchstate._git
@@ -97,16 +97,16 @@ def merge_method_cases() -> None:
             branchstate._git = lambda *a, m=merges: m if a[:3] == ("rev-list", "--count", "--merges") else ""
             got = branchstate.merge_method("origin/main", "lane")
             if got != want:
-                raise SystemExit(f"FAIL a lane with merges={merges!r} armed {got}, expected {want}")
+                raise SystemExit(f"FAIL a branch with merges={merges!r} armed {got}, expected {want}")
     finally:
         branchstate._git = real
     CASES.append(
         (
-            "a lane carrying a merge commit is squash-merged, every other lane rebase-merged",
+            "a branch carrying a merge commit is squash-merged, every other branch rebase-merged",
             "a rebase merge armed on a linear-history base, refused and escalated as two writers",
         )
     )
-    print("  ok    a lane carrying a merge commit is squash-merged, every other lane rebase-merged")
+    print("  ok    a branch carrying a merge commit is squash-merged, every other branch rebase-merged")
 
 
 def fast_gate_cases() -> None:
@@ -252,7 +252,7 @@ def full_replay_cases() -> None:
     CASES.append(
         (
             "the atlas's full replay runs before the push and a red one publishes nothing",
-            "a red shard after the push stranded a published lane that may only merge, never rebase",
+            "a red shard after the push stranded a published branch that may only merge, never rebase",
         )
     )
     print("  ok    the atlas's full replay runs before the push and a red one publishes nothing")
@@ -349,18 +349,20 @@ def shard_split_cases() -> None:
     import testgroups
 
     pinned = testgroups.GUARDS_CASES
-    import atlas_guards_test
-
-    groups = atlas_guards_test.PLANTED_GROUPS
+    groups = testgroups.PLANTED_GROUPS
     left = testgroups.micro_shreds(groups, 0, 2)
     right = testgroups.micro_shreds(groups, 1, 2)
-    if set(left) & set(right) or set(left + right) != set(groups) or sum(testgroups.GUARD_PARTS) != pinned:
+    if (
+        set(left) & set(right)
+        or set(left + right) != set(groups)
+        or testgroups.half_cases(0) + testgroups.half_cases(1) != pinned
+    ):
         raise SystemExit("FAIL guard partitions overlap or omit groups or cases")
     if testgroups.split_moved(pinned) or testgroups.split_moved(None) or not testgroups.split_moved(pinned + 1):
         raise SystemExit("FAIL split_moved must name a moved split and nothing else")
     half, failed = types.ModuleType("half"), types.ModuleType("failed")
     vars(failed).update(SUITE_ERRORS=["group: refused"])
-    short = testgroups.GUARD_PARTS[1] - 1
+    short = testgroups.half_cases(1) - 1
     if not testgroups.part_moved(half, 1, short) or testgroups.part_moved(half, 1, short + 1):
         raise SystemExit("FAIL part_moved must name a half whose count moved, and only that")
     if testgroups.part_moved(failed, 1, short):
@@ -398,20 +400,16 @@ def shard_split_cases() -> None:
         testgroups.impact = real
     if "SHARD SPLIT MOVED" not in said:
         raise SystemExit(f"FAIL finish_suite passed a moved split: {said!r}")
-    core, (left, right) = testgroups.CORE_CASES, testgroups.GUARD_PARTS
     named = [testgroups.pin_to_write(shard, 1) for shard in ("core", "guards-0", "guards-1", "all")]
-    if named[:3] != [
-        f"CORE_CASES = {core + 1}",
-        f"GUARD_PARTS = {(left + 1, right)}",
-        f"GUARD_PARTS = {(left, right + 1)}",
-    ]:
+    own = [f'"{half}": {testgroups.GUARD_PARTS[half] + 1} in' for half in ("guards-0", "guards-1")]
+    if not all(map(str.startswith, named, [f"CORE_CASES = {testgroups.CORE_CASES + 1}", *own])):
         raise SystemExit(f"FAIL a moved count names the wrong pin: {named}")
     if "alone" not in named[3]:
         raise SystemExit(f"FAIL a whole-suite count names one shard's pin: {named[3]!r}")
     CASES.append(
         (
             "a whole-suite run refuses a split the guards pin disagrees with",
-            "a lane moved the total alone, passed verify, and failed its shard only after the push",
+            "a branch moved the total alone, passed verify, and failed its shard only after the push",
         )
     )
     print("  ok    a whole-suite run refuses a split the guards pin disagrees with")
@@ -727,7 +725,8 @@ def consumer_check_cases() -> None:
         if problem := answers(repo):
             raise SystemExit(f"FAIL {problem}")
         with mutated(
-            "scripts/atlas.py", lambda s: s.replace("if (rc := consumer_check(", "if None is (rc := consumer_check(", 1)
+            "scripts/atlascheck.py",
+            lambda s: s.replace("if (rc := consumer_check(", "if None is (rc := consumer_check(", 1),
         ):
             if answers(repo) is None:
                 raise SystemExit("FAIL the consumer check case passed with the consumer branch removed")
@@ -749,11 +748,11 @@ def installed_copy_check_case() -> None:
         said = io.StringIO()
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
             answers = consumergates.consumer_check(False, False), consumergates.consumer_check(True, False)
-        (Path(copy) / ".git").write_text("gitdir: a lane's .git is a file\n")
+        (Path(copy) / ".git").write_text("gitdir: a branch's .git is a file\n")
         checkout = consumergates.consumer_check(False, True)
     if checkout is not None or answers != (0, 2) or "not in a git repository" not in said.getvalue():
         raise SystemExit(f"FAIL check outside a repository: {checkout!r}, {answers!r}: {said.getvalue()[-300:]}")
-    name = "check outside any repository says so and exits 0; a checkout or a lane is still proven"
+    name = "check outside any repository says so and exits 0; a checkout or a branch is still proven"
     CASES.append((name, "bare `headron` on a new machine exiting 1 on git ls-files (3.69.0)"))
     print(f"  ok    {name}")
 
@@ -844,11 +843,11 @@ def rescue_tag_cases() -> None:
             raise SystemExit("FAIL the ordering check passed a landing that never takes the rescue tag")
     CASES.append(
         (
-            "a landing tags the lane tip before rebasing, and the tag is taken before the rebase",
+            "a landing tags the branch tip before rebasing, and the tag is taken before the rebase",
             "a push refused after the rebase, leaving the commit reachable only from the reflog",
         )
     )
-    print("  ok    a landing tags the lane tip before rebasing, and the tag is taken before the rebase")
+    print("  ok    a landing tags the branch tip before rebasing, and the tag is taken before the rebase")
 
 
 def declared_input_cases() -> None:
@@ -871,7 +870,7 @@ def declared_input_cases() -> None:
     ):
         case(
             "a declared input no script reads FAILS",
-            "a roster that has stopped describing the tree",
+            "a list that has stopped describing the tree",
             True,
             "which no script reads",
             by="inv:declarations_are_read",

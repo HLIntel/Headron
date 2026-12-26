@@ -1,6 +1,6 @@
 name: Feature request
 description: Suggest a check, language, route or integration
-labels: [enhancement]
+labels: [kind/feature, status/needs-triage]
 body:
   - type: textarea
     id: goal

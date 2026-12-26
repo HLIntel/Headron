@@ -11,7 +11,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_success_rendering_read_as_an_answer` (any): one answer path in the same file refuses an empty payload and another returns it, so the predicate was written twice and one copy is missing a clause
 - `a_non_answer_scored_as_wrong` (any): a blind arm scores near zero on a yes/no question, below a coin flip, because the model declined to guess
 - `a_fixture_that_names_what_it_could_read` (any): the test's hard-coded value no longer exists in the file, so its planted edit changes nothing and the test still passes
-- `a_guard_that_crashes_on_another_guards_input` (headron): one checker throws a traceback on malformed input, and the checker whose job is to report that input never runs
+- `a_guard_that_crashes_on_another_guards_input` (any): one checker throws a traceback on malformed input, and the checker whose job is to report that input never runs
 - `an_instrument_wrong_in_its_scope` (any): every sum is correct, but it was computed over the wrong set of items
 - `a_test_that_inherits_the_host_environment` (any): the same commit passes on one host and fails on another
 - `a_guard_matched_on_the_tool_name_rather_than_the_act` (any): the guard has no misses to show
@@ -33,7 +33,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_check_satisfied_by_a_rendering` (any): the navigation line names an old version, and the check passes because a generated table in the same file carries the new one
 - `a_plant_that_does_not_fail` (any): the unchanged plant exits 0 under the task test: ratelimit's test never asked for the first call, and dedupe's list(set(...)) kept first-seen order on 8 of 41 hash seeds
 - `a_suite_that_writes_the_owners_state` (any): a ledger or registry under the owner's home holding a planted fixture's name, or one session re-firing the same refusal shape dozens of times
-- `a_turn_spent_rewording_instead_of_building` (any): a ratchet breach fixed by trimming and re-running the check, once per sentence, until it passes
+- `a_turn_spent_rewording_instead_of_building` (any): a size-limit breach fixed by trimming and re-running the check, once per sentence, until it passes
 - `a_read_only_audit_that_ran_a_mutating_suite` (any): an agent told to read only ran the planted suite in a worktree another session was editing
 - `a_second_declaration_of_one_value` (any): the same constant is written in two files, and after one edit they hold different values
 - `a_cached_reading_read_as_a_measurement` (any): a page or status still shows the old value after the change landed, and a fresh uncached read shows the new one
@@ -43,7 +43,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_lookup_that_reparses_per_call` (headron): a check got slower and a profile shows one loader or reader called once per item, even a cached one
 - `a_mutation_harness_scored_over_zero_runs` (any): every mutant is scored killed, or every one survived, though no test actually executed
 - `a_check_edited_by_the_diff_it_checks` (headron): an atlas.yaml or testgroups.py hunk that only removes, in the same diff as the code it guarded
-- `a_lane_on_a_replaced_history` (any): `headron landed <branch>` reports hundreds of unlanded commits for a lane that made two
+- `a_lane_on_a_replaced_history` (any): `headron landed <branch>` reports hundreds of unlanded commits for a branch that made two
 - `an_agent_landing_that_targets_the_atlas` (headron): every git call in the landing passes the policy root as its working directory, and nothing asks which repository the caller is standing in
 - `a_rebase_that_runs_before_a_push_that_will_be_refused` (any): a push or gate error and ahead=0 in the same run, and the commit is reachable only from `git reflog`
 - `a_prerequisite_reported_as_the_capability` (any): list every condition the capability needs and check each one
@@ -57,11 +57,14 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_passed_verdict_recomputed_on_identical_content` (any): the refused land's tree hash equals the tree whose suite passed minutes ago
 - `a_shared_lock_retried_once_against_siblings` (any): the land output prints 'landing again' once and then NOT RUN on the second attempt
 - `a_worktree_inside_the_tree_it_copies` (any): a failing path begins with .claude/worktrees/ or another directory that holds its own .git
+- `a_cache_key_that_leaves_out_an_input` (any): a module-level dictionary named as a cache whose key holds only the caller's arguments while the function under it reads files
 - `a_documented_step_names_a_dead_command` (any): exit 2 with invalid choice on a command copied verbatim from an entry surface
+- `a_failed_step_shown_as_done` (any): an empty catch, `.catch(() => {})` or `except Exception: pass` around the one call the next message is about
+- `a_style_variable_nobody_defines` (any): `var(--name)` with no fallback, and a search for `--name:` across the project finds no line
 - `a_landing_command_force_pushes` (any): a divergent remote branch is updated rather than refusing the push
 - `a_partial_edit_set_from_a_failed_assert` (any): a LINTER's pass read as covering the whole edit
 - `a_restore_from_a_stale_journal` (any): a restore that reports success on a tree it was not taken from
-- `a_walk_over_paths_another_session_owns` (any): the missing path is under a temp root or another lane, and `git worktree list` no longer shows it
+- `a_walk_over_paths_another_session_owns` (any): the missing path is under a temp root or another branch, and `git worktree list` no longer shows it
 - `a_working_directory_snapshotted_on_every_turn` (any): turn time is flat across wildly different context sizes, and the agent's own log names the directory
 - `a_fault_that_fails_fast_masking_a_slower_correct_path` (any): removing a stale lock, cache or marker increased the time it was supposed to reduce
 - `a_commit_hash_read_as_the_content_it_carries` (any): commits ahead of the base, and `git diff` against the base is empty
@@ -69,7 +72,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_search_that_skips_what_it_cannot_see` (any): a Python scanner over the same paths finds hits that grep in an agent shell did not
 - `a_gate_that_aliases_another` (any): race_detection resolves to `go test` without -race, and so do timeout, auth and contract tests
 - `a_class_that_skipped_its_base` (any): an API or security change must pass its own gates but not the compile, format and unit tests every code change needs
-- `a_flat_task_read_as_a_ranking` (any): one task at 0.0 in every lane, or one round at the same rate in every lane
+- `a_flat_task_read_as_a_ranking` (any): one task at 0.0 in every model, or one round at the same rate in every model
 - `a_chain_lane_read_as_a_model` (any): small, code, judge, cheap and deep all served codestral after their first choices returned 400, and scored 0.861 to 0.877 in one external run
 - `a_task_one_arm_could_not_see` (any): blind 0 of 8 and headron 7 of 8 on the gate-policy task moved a four-task total from 40.8% to 59.2%, while the three code tasks moved by 2 of 41
 - `a_seed_that_fails_a_check_nobody_named` (any): the failing gate reports a line the agent never edited, or passes when run inside the repository
@@ -78,6 +81,8 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_named_mechanism_that_does_not_exist` (any): the policy says a scheduled workflow runs these examples, and the workflows directory holds no such file
 - `a_bad_result_captioned_and_passed` (any): a surprising score is published beside a baseline or caveat, with no miss ever printed
 - `a_mutation_planted_where_the_checker_never_reads` (any): the planted file differs on disk and the in-process verdict does not move
+- `a_finding_collected_and_never_judged` (any): the finding is in the record the check prints as JSON, and the check exits 0
+- `a_hook_whose_repository_a_check_inherits` (any): commits by a fixture's identity on the branch being committed to, or a clone that says it is bare
 - `a_local_tweak_that_edited_a_public_repository` (any): a one-line edit to a file under ~/.claude that turns up as an unpushed commit on a public repository's main
 - `a_plant_left_by_a_killed_run` (any): a reviewer's verify reported a contract drift the source never contained
 - `a_local_green_read_as_a_verdict` (any): everything passes on this machine, and the tool it depends on is missing on the CI runner
@@ -111,7 +116,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `an_autosnapshot_sweeps_in_flight_edits` (headron): the snapshot commit touches paths another writer was editing at that minute
 - `a_self_update_that_leaves_a_placeholder_binary` (headron): the file at the command's path is far smaller than any real build, or the link is gone
 - `a_model_config_change_without_an_eval` (headron): the config change and the first failing task run share a day
-- `unpushed_lanes_past_their_bound` (headron): the lane report lists branches tens of hours past a bound of hours, and the session-end check passed
+- `unpushed_lanes_past_their_bound` (headron): the report lists branches tens of hours past a bound of hours, and the session-end check passed
 - `app_state_entering_a_notes_repo` (headron): staged paths under the editor's dot-directory: plugins, themes, workspace, cache
 - `a_work_tree_that_contains_home` (headron): `git rev-parse --show-toplevel` from home answers home itself or one of its parents
 - `a_filesystem_mcp_rooted_at_cwd_not_its_config` (headron): the denied request names a configured path
@@ -128,7 +133,9 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `an_env_secret_passed_as_argument` (any): the command line contains NAME=value for a credential-bearing name
 - `a_probe_invocation_read_as_absence` (any): the same probe with the flag, stdin, subcommand or PATH corrected finds the thing
 - `a_compact_copy_kept_beside_its_source` (any): both the source and the compact rendering are present, and the compact one was added by the saver
-- `a_declared_window_larger_than_the_lane` (headron): the declared window is above the lane limit, and the compaction fraction of the declared window is still above that limit
+- `a_declared_window_larger_than_the_lane` (headron): the declared window is above the model limit, and the compaction fraction of the declared window is still above that limit
+- `a_generated_file_that_reads_as_a_secret` (any): every finding is in a derived store, and the value is as long as a sha256
+- `a_kept_file_trusted_because_it_exists` (any): an existence test beside a write, where the reader checks a seal
 - `a_bytecode_cache_trusted_across_a_same_second_rewrite` (any): a planted case fails only where bytecode is written (CI) and passes with PYTHONDONTWRITEBYTECODE=1, and deleting __pycache__ makes it pass
 - `a_rerun_asked_of_a_check_that_cannot_rerun` (any): gh run rerun or the check-run rerequest answers 403 on a run whose app is github-advanced-security
 - `a_ci_speedup_aimed_at_an_unmeasured_step` (any): the job medians over the last runs on main are the same before and after the change
@@ -146,3 +153,8 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_real_first_frame_fault_filed_as_a_flake` (any): the failed value is an exact size the page really holds before its script runs (44 px, then 0), not a timeout or a missing element
 - `a_layout_that_follows_the_slower_of_two_signals` (any): log both values through the change: on iOS Safari window.innerHeight is back to full height about 500 ms before visualViewport.height is, and the gap lasts exactly that long
 - `a_page_transition_that_draws_both_pages_at_once` (any): a frame captured mid-navigation holds text from both pages, and the source declares @view-transition with navigation: auto
+- `a_parser_whose_own_error_nobody_catches` (any): the `except` line was written from memory, and no case hands the reader a file that does not parse
+- `a_side_of_the_change_left_unread` (any): the filter that picks which text to parse runs on each side alone, not on both together
+- `a_clean_environment_that_drops_the_certificates` (any): the same command passes once `SSL_CERT_FILE` is passed through
+- `a_hint_reported_as_the_cause` (any): the reported reason tells you what to try and never says what happened
+- `a_rule_shipped_before_it_was_replayed` (any): the rule's evidence is only cases its author wrote

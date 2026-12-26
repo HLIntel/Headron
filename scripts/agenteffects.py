@@ -27,7 +27,7 @@ from agentpolicy import Verdict, _resolves, policy
 
 
 def effect_classes() -> dict:
-    """atlas.yaml/agent_policy/effect_classes — the one roster of what a task may DO."""
+    """atlas.yaml/agent_policy/effect_classes — the one list of what a task may DO."""
     return policy().get("effect_classes") or {}
 
 
@@ -35,7 +35,7 @@ def argv_effects(argv: list[str]) -> set[str]:
     """The effects ONE command exercises, by the declared patterns. Public because `agentrun` reads
     it to report what a run actually exercised beside what its contract declared.
 
-    A pattern rather than a roster of tool names: an enumerated list narrows the moment a new
+    A pattern rather than a list of tool names: an enumerated list narrows the moment a new
     deployer or a new cloud CLI is installed beside it, and it narrows silently (code-quality §8).
     Running anything at all is `execute`, which is why the cheapest contract still names one effect
     rather than an empty list that reads as 'nothing decided'.
@@ -162,8 +162,8 @@ def delegation_errors(contract: dict) -> list[str]:
 
 
 def declaration_errors(declared: dict) -> list[str]:
-    """The roster itself: every effect states its derivation, its refuser and whether it binds a
-    token; every pattern compiles and names an effect the roster declares.
+    """The list itself: every effect states its derivation, its refuser and whether it binds a
+    token; every pattern compiles and names an effect the list declares.
 
     A control with no enforcer is refused, and this section is subject to that rule like every
     other one — which is why `refused_by` is resolved against the tree rather than read.

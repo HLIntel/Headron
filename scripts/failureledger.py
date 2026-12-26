@@ -36,8 +36,8 @@ def signature_errors(name: str, spec: Mapping[str, object], seen: dict[str, str]
 
 
 # THE KEY SET IS CLOSED (failure-ledger redesign). A key nothing reads stops counting without a sound: three
-# sightings sat in second-sighting, third-sighting and `still_open`, keys no summary summed. Each shape
-# carries these only. `history` is the text of sightings two and on; `gap` is the limit a guarded shape keeps.
+# occurrences sat in second-sighting, third-sighting and `still_open`, keys no summary summed. Each shape
+# carries these only. `history` is the text of occurrences two and on; `gap` is the limit a guarded shape keeps.
 FAILURE_ROW_KEYS = frozenset(
     {
         "shape",
@@ -65,7 +65,9 @@ def key_errors(name: str, spec: Mapping[str, object]) -> list[str]:
     if history is not None and not (
         isinstance(history, list) and all(isinstance(h, str) and h.strip() for h in history)
     ):
-        errors.append(f"agent_failure_modes/{name} history must be a list of non-empty strings, one per later sighting")
+        errors.append(
+            f"agent_failure_modes/{name} history must be a list of non-empty strings, one per later occurrence"
+        )
     if spec.get("gap") is not None and not (isinstance(spec["gap"], str) and spec["gap"].strip()):
         errors.append(f"agent_failure_modes/{name} gap must be a non-empty string naming the limit")
     return errors

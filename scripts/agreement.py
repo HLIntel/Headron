@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The agreement graph: which file implements which declaration, and what a diff puts at risk.
 
-WHY (3.37.0). Every roster here pointed ONE WAY. `INVARIANT_CHECKS` maps an invariant to the function
+WHY (3.37.0). Every list here pointed ONE WAY. `INVARIANT_CHECKS` maps an invariant to the function
 that enforces it, `agent_policy/controls` maps a control to its decider, `instruments` maps a name to
 a script, `agent_failure_modes` maps a shape to what refuses it, `language_mechanisms` maps a
 mechanism to where it was taken. Not one of them could answer the question a reader actually asks
 before editing: WHAT DOES THIS FILE ANSWER FOR? So a change landed against declarations nobody
 listed, and the only way to find out was to break something.
 
-IT IS DERIVED, NEVER TYPED. Every edge comes from a roster that already exists — a check function's
+IT IS DERIVED, NEVER TYPED. Every edge comes from a list that already exists — a check function's
 own `__code__.co_filename`, a control's `enforced_by`, an instrument's `script`. A hand-written index
 would be `a_derived_roster_written_out_by_hand`, which is in this repository's ledger because it was
 committed here.
@@ -21,14 +21,56 @@ wiring — and the level above it needs a runtime this repository deliberately d
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
 import subprocess
 import sys
 
+import commands
 from atlascore import ROOT, atlas, diff_names, rel, root_coherence_error, text_of, tracked
 from mcp_tools import FEATURED, MIND_API, TOOL, UNOFFERED
+
+OUTPUT_SCHEMA = "tools/atlas-output.schema.json"
+
+
+def output_schema_errors(parser: argparse.ArgumentParser | None = None, schema: dict | None = None) -> list[str]:
+    """Every `--json` command has its record frozen in OUTPUT_SCHEMA, and every record id is declared.
+
+    EARNED BY A REVIEW (3.47.0): the documents said every `--json` record was frozen here, and the schema
+    held only a minority of the commands that take `--json`; `port`, the command the entry file tells an
+    agent to run first, emitted `headron-port/1` against no declaration. Two halves, because an id can ship two
+    ways: a command that takes `--json` needs a `$defs/<command>` entry, offered at the top level, that
+    pins its id; and a literal `headron-<name>/<n>` id written in an instrument must be the `const` of some
+    schema under tools/, so a record emitted outside the command list is declared somewhere too.
+    """
+    tools: dict[str, dict] = {p.name: json.loads(text_of(p)) for p in sorted((ROOT / "tools").glob("*.schema.json"))}
+    schema = schema if schema is not None else tools.get(OUTPUT_SCHEMA.rsplit("/", 1)[1], {})
+    defs, offered = schema.get("$defs") or {}, {str(r.get("$ref")) for r in schema.get("oneOf") or []}
+    roster_ids = {str(((s.get("properties") or {}).get("schema") or {}).get("const")) for s in tools.values()}
+    errors = []
+    for name, row in commands.command_table(parser).items():
+        if not any("--json" in a.option_strings for a in row["arguments"]) or f"headron-{name}/1" in roster_ids:
+            continue
+        props = (defs.get(name) or {}).get("properties") or {}
+        pinned = (props.get("command") or {}).get("const") == name or re.fullmatch(
+            rf"headron-{re.escape(name)}/\d+", str((props.get("schema") or {}).get("const"))
+        )
+        if f"#/$defs/{name}" not in offered or not pinned:
+            errors.append(
+                f"`headron {name} --json` emits a record {OUTPUT_SCHEMA} does not freeze — add $defs/{name} "
+                "pinning its id and offer it in the top-level oneOf"
+            )
+    declared = {
+        str(c) for s in tools.values() for c in re.findall(r'"const":\s*"(headron-[a-z-]+/\d+)"', json.dumps(s))
+    }
+    for path in sorted((ROOT / "scripts").glob("*.py")):
+        if path.name.endswith("_test.py"):
+            continue
+        for rid in sorted(set(re.findall(r"[\"'](headron-[a-z-]+/\d+)[\"']", text_of(path))) - declared):
+            errors.append(f"scripts/{path.name} emits record id {rid} that no tools/*.schema.json declares")
+    return errors
 
 
 def _file_of(reference: str) -> str:
@@ -50,9 +92,9 @@ def _file_of(reference: str) -> str:
     import re
 
     # A REFERENCE OR NOTHING, DECIDED BEFORE THE IMPORT SYSTEM IS ASKED. `enforced_by` is MIXED in
-    # two rosters — some rows name a callable, some describe a practice — and an empty string reached
+    # two lists — some rows name a callable, some describe a practice — and an empty string reached
     # importlib, which raises ValueError rather than ImportError, so this crashed on input another
-    # roster owns. That is `a_guard_that_crashes_on_another_guards_input`, met for the second
+    # list owns. That is `a_guard_that_crashes_on_another_guards_input`, met for the second
     # time; the shape is the same and so is the fix: decide what this function OWNS first.
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*", str(reference).strip()):
         return ""
@@ -110,19 +152,19 @@ def _declaration_edges() -> list[tuple[str, str, str]]:
             target = str(reference)
             edges.append((target if "/" in target else _file_of(target), "failure_mode", name))
     # PARSER DISCIPLINE AND BRANCH POLICY NAME THEIR ENFORCERS TOO, and were outside this graph
-    # only because nobody read them. `enforced_by` in those rosters is MIXED — some rows name a
+    # only because nobody read them. `enforced_by` in those lists is MIXED — some rows name a
     # callable, some describe a practice a person follows — so a row is an edge when it RESOLVES and
     # is left alone when it does not. Refusing the prose rows would fire on correct content; reading
     # them as references would invent edges that point nowhere. Both are declared shapes here.
     # A ROW IS A MAPPING OR IT IS NOT THIS FUNCTION'S BUSINESS. branch_policy mixes mappings with
     # plain scalars, and assuming otherwise crashed here — the THIRD time a
-    # reader assumed the shape of a roster it does not own. Once is a bug and twice is a rule; the
-    # rule is that every roster read here is filtered to the shape it is read for, first.
+    # reader assumed the shape of a list it does not own. Once is a bug and twice is a rule; the
+    # rule is that every list read here is filtered to the shape it is read for, first.
     for section in ("parser_discipline", "branch_policy"):
         for name, row in (data.get(section) or {}).items():
             if not isinstance(row, dict):
                 continue
-            # THE BARE REFERENCE, NOT THE SENTENCE. `enforced_by` in these two rosters is prose
+            # THE BARE REFERENCE, NOT THE SENTENCE. `enforced_by` in these two lists is prose
             # that BEGINS with a reference, and parsing a reference out of a sentence is branching
             # on a rendering. `enforced_by_ref` is the declared identity; declcheck keeps the two
             # in step so the sentence cannot drift away from the function it names.
@@ -131,7 +173,7 @@ def _declaration_edges() -> list[tuple[str, str, str]]:
                 edges.append((where, section, name))
     # A POINTER ON A SECTION, NOT ONLY ON A ROW. Found by scanning the atlas rather than by
     # remembering: `worktree_policy.reported_by` was declared and wired to nothing, because every
-    # reader here walked ROWS and no section-level pointer had ever existed before. One roster with
+    # reader here walked ROWS and no section-level pointer had ever existed before. One list with
     # one such field is one edge; the point is that the next one is now read without being noticed.
     for section, spec in data.items():
         if not isinstance(spec, dict):
@@ -148,7 +190,7 @@ def _declaration_edges() -> list[tuple[str, str, str]]:
 
 
 def index() -> dict[str, list[dict]]:
-    """file -> everything it answers for. THE REVERSE OF EVERY ROSTER, computed rather than kept."""
+    """file -> everything it answers for. THE REVERSE OF EVERY LIST, computed rather than kept."""
     graph: dict[str, list[dict]] = {}
     for where, kind, name in _invariant_edges() + _declaration_edges():
         if not where:
@@ -285,7 +327,7 @@ NAMED_VERB = re.compile(r"\bthe `?([a-z][a-z0-9-]*)`? verb\b")
 def named_verbs(text: str) -> set[tuple[str, tuple[str, ...]]]:
     """Each verb a first-contact text names in prose ("the report verb"), as a flagless command.
 
-    SECOND SIGHTING (3.63.0): after `headron report` was cut from every backticked span, "the report verb"
+    SECOND OCCURRENCE (3.63.0): after `headron report` was cut from every backticked span, "the report verb"
     stayed in CHAT.md, llms.txt and the chat skill, a step no reader could run. Read on entry surfaces only:
     a changelog may name a verb that a later version removed.
     """
@@ -299,7 +341,7 @@ MCP_ARGV = re.compile(r'`\["([a-z][a-z0-9_-]*)"\s*,')
 def mcp_argv_errors(surface: str, text: str) -> list[str]:
     """An MCP example `["verify", ...]` must name a verb the read-only route actually offers.
 
-    SECOND SIGHTING of a documented step naming a dead command: the check above reads `headron <verb>`
+    SECOND OCCURRENCE of a documented step naming a dead command: the check above reads `headron <verb>`
     and "the <verb> verb", but a hosted agent is told to call the MCP tool with argv — and `verify`
     is refused there because it runs gates. A first step copied from llms.txt then exits with a refusal.
     """
@@ -384,7 +426,7 @@ def edges_block() -> str:
             kinds[row["kind"]] = kinds.get(row["kind"], 0) + 1
     total = sum(kinds.values())
     out = [
-        "An **edge** is `(file) → (declaration that file answers for)`. It exists when a roster in",
+        "An **edge** is `(file) → (declaration that file answers for)`. It exists when a list in",
         "`atlas.yaml` names a function, a script or a path and that name resolves to something real.",
         "",
         f"**{total} edges over {len(index())} files.** `agreement_errors` fails the build when any",

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" role="img" aria-labelledby="title desc">
+  <title id="title">From task to evidence</title>
+  <desc id="desc">The CLI, MCP, Mind API and Workspace all lead into one verification layer: a contract, checks with named outcomes, and a weakening guard. It writes an evidence receipt, which a consumer re-verifies before trusting it.</desc>
+  <defs>
+    <radialGradient id="field" cx=".5" cy=".42" r=".7">
+      <stop stop-color="#020f30"/>
+      <stop offset="1" stop-color="#000411"/>
+    </radialGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#6aa0f5" stroke-opacity=".035"/>
+    </pattern>
+    <filter id="glow" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 16 16" refX="15" refY="8" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0L16 8L0 16z" fill="#8ca5c9"/>
+    </marker>
+    <style>
+      text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 15px; letter-spacing: -.3px; fill: #b4bdce }
+      .h1 { font-size: 34px; font-weight: 700; letter-spacing: -1.4px; fill: #fff }
+      .h2 { font-size: 21px; font-weight: 700; letter-spacing: -.5px; fill: #fff }
+      .sub { font-size: 17px; letter-spacing: -.5px; fill: #9fa9bc }
+      .note { font-size: 14px; letter-spacing: -.2px; fill: #8d99b0 }
+      .label { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; fill: #6aa0f5 }
+      .lead { fill: #dfe5f0 }
+      .code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-size: 14px; letter-spacing: 0; fill: #e6ebf5 }
+      .tag { font-size: 12.5px; font-weight: 700; letter-spacing: .8px; text-anchor: middle }
+      .card { fill: #0a1126; stroke: #5a6b8a; stroke-width: 1.4 }
+      .wire { fill: none; stroke: #8ca5c9; stroke-width: 1.5 }
+    </style>
+  </defs>
+
+  <rect x=".5" y=".5" width="1199" height="739" rx="22" fill="url(#field)"/>
+  <rect x=".5" y=".5" width="1199" height="739" rx="22" fill="url(#grid)" stroke="#1d2a47"/>
+
+  <text class="h1" x="57" y="74">From task to evidence</text>
+  <text class="sub" x="57" y="107">Any agent, any door: one contract, named outcomes, and a receipt anyone can recheck.</text>
+
+  <g class="card">
+    <rect x="58" y="142" width="252" height="84" rx="13"/>
+    <rect x="336" y="142" width="252" height="84" rx="13"/>
+    <rect x="614" y="142" width="252" height="84" rx="13"/>
+    <rect x="892" y="142" width="252" height="84" rx="13"/>
+  </g>
+  <text class="h2" x="81" y="181">CLI</text>
+  <text class="note" x="81" y="207">headron gate · verify · proof</text>
+  <text class="h2" x="359" y="181">MCP</text>
+  <text class="note" x="359" y="207">local, read-only tools for agents</text>
+  <text class="h2" x="637" y="181">Mind API</text>
+  <text class="note" x="637" y="207">optional hosted verifier</text>
+  <text class="h2" x="915" y="181">Workspace</text>
+  <text class="note" x="915" y="207">local app on the public core</text>
+
+  <path class="wire" d="M184 226v25q0 8 8 8h818q8 0 8-8v-25M462 226v33M740 226v33"/>
+  <path class="wire" d="M601 259v29" marker-end="url(#arrow)"/>
+
+  <rect x="58" y="294" width="1086" height="268" rx="17" fill="#2f6fe0" opacity=".4" filter="url(#glow)"/>
+  <rect x="58" y="294" width="1086" height="268" rx="17" fill="#0a1433" stroke="#6aa0f5" stroke-width="2.4"/>
+  <path d="M432 367v170M804 367v170" stroke="#2c3b5e"/>
+  <text class="label" x="94" y="336">VERIFICATION LAYER</text>
+
+  <text class="label" x="94" y="380">1 · CONTRACT</text>
+  <text class="h2" x="94" y="413">What a file owes</text>
+  <text x="94" y="444">Route, toolchain and required</text>
+  <text x="94" y="466">checks, known before the edit.</text>
+  <text class="code" x="94" y="540">headron port &lt;file&gt;</text>
+
+  <text class="label" x="456" y="380">2 · CHECKS</text>
+  <text class="h2" x="456" y="413">Named outcomes</text>
+  <rect x="456" y="430" width="53" height="24" rx="5" fill="#123d2a"/>
+  <text class="tag" x="482.5" y="446.5" style="fill:#6ee7a0">PASS</text>
+  <rect x="515" y="430" width="48" height="24" rx="5" fill="#4a1a24"/>
+  <text class="tag" x="539" y="446.5" style="fill:#ff8d8d">FAIL</text>
+  <rect x="569" y="430" width="50" height="24" rx="5" fill="#3f3410"/>
+  <text class="tag" x="594" y="446.5" style="fill:#f5d060">SKIP</text>
+  <rect x="625" y="430" width="80" height="24" rx="5" fill="#3f3410"/>
+  <text class="tag" x="665" y="446.5" style="fill:#f5d060">NOT RUN</text>
+  <rect x="711" y="430" width="73" height="24" rx="5" fill="#1a2b57"/>
+  <text class="tag" x="747.5" y="446.5" style="fill:#8fb6ff">REUSED</text>
+  <text x="456" y="481">An unrun check is never a pass,</text>
+  <text x="456" y="503">whoever wrote the change.</text>
+
+  <text class="label" x="827" y="380">3 · WEAKENING GUARD</text>
+  <text class="h2" x="827" y="413">No quiet downgrades</text>
+  <text x="827" y="444">A diff that removes a check,</text>
+  <text x="827" y="466">rule or gate is judged against</text>
+  <text x="827" y="488">the base's copy, fail closed.</text>
+  <text class="code" x="827" y="540">weakening.py --base &lt;ref&gt;</text>
+
+  <path class="wire" d="M601 564v32" marker-end="url(#arrow)"/>
+
+  <text class="note" x="57" y="645">CLI and local MCP:</text>
+  <text class="note" x="57" y="666">offline, free, no key.</text>
+  <rect class="card" x="252" y="602" width="460" height="94" rx="13"/>
+  <text class="label" x="274" y="631">EVIDENCE RECEIPT</text>
+  <text class="lead" x="274" y="656">Each check bound to its evidence by a recomputed digest.</text>
+  <text class="code" x="274" y="680">headron verify --receipt verify.json</text>
+  <path class="wire" d="M713 649h50" marker-end="url(#arrow)"/>
+  <rect class="card" x="771" y="602" width="373" height="94" rx="13"/>
+  <text class="label" x="794" y="631">TRUST</text>
+  <text class="lead" x="794" y="656">A consumer re-verifies and acts only on ok.</text>
+  <text class="code" x="794" y="680">ronbundle.py verify out.ron</text>
+</svg>

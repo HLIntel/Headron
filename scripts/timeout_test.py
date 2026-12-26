@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 import edges
 import shardtree
+from testgroups import scratch_git
 
 
 def timeout_case(module: ModuleType) -> None:
@@ -217,9 +218,7 @@ def _added_file_is_tracked() -> None:
     repo = Path(tempfile.mkdtemp(prefix="shard-index-"))
 
     def git(*args: str, cwd: Path = repo) -> str:
-        ident = ["-c", "user.name=t", "-c", "user.email=", "-c", "commit.gpgsign=false"]
-        done = subprocess.run(["git", *ident, *args], cwd=cwd, capture_output=True, text=True, check=True, timeout=60)
-        return done.stdout
+        return scratch_git(cwd, *args)
 
     try:
         git("init", "-q")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bundle conformance: the reference `.ron` verifier answers every case of ronvectors.py.
 
-proves: `ronbundle.verify` gives each case its labelled answer with one finding on a refused one, standing is what an
+proves: `ronformat.verify` gives each case its labelled answer with one finding on a refused one, standing is what an
   intact case says, no malformed manifest or contract raises, and no case names a file that unpacks outside its folder.
   Deleting any rule of the verifier fails some case, except the few BACKSTOPPED names, and so does every row of
   ron_conformance_mutants.tsv. A standalone run does not import the mutation runner, which
@@ -23,7 +23,7 @@ from tempfile import TemporaryDirectory
 from types import ModuleType
 from typing import Any
 
-import ronbundle
+import ronformat
 import ronvectors
 from receipt_conformance_test import report, undefended_rules, weakened
 
@@ -51,7 +51,7 @@ def unpack(files: dict[str, bytes], into: Path, name: str = "case") -> Path:
     return bundle
 
 
-def answer(bundle: Path, module: ModuleType = ronbundle) -> tuple[list[str], str]:
+def answer(bundle: Path, module: ModuleType = ronformat) -> tuple[list[str], str]:
     """A verifier's findings, and the standing of an intact bundle on its own tree."""
     findings, contract = module.verify(bundle)
     if findings or contract is None:
@@ -71,7 +71,7 @@ def unpacked() -> Iterator[list[tuple[dict[str, Any], Path]]]:
         ]
 
 
-def misanswer(case: dict[str, Any], bundle: Path, module: ModuleType = ronbundle) -> str:
+def misanswer(case: dict[str, Any], bundle: Path, module: ModuleType = ronformat) -> str:
     """Why a verifier answers `case` wrongly, or "": a refused case owes exactly one finding, its label's."""
     try:
         findings, standing = answer(bundle, module)
@@ -112,7 +112,7 @@ def test_only_a_real_directory_is_a_bundle() -> None:
         link, plain = Path(tmp) / "link.ron", Path(tmp) / "plain.ron"
         link.symlink_to(good, target_is_directory=True)
         plain.write_bytes(b"{}")
-        said = [ronbundle.verify(path)[0] for path in (good, link, plain, Path(tmp) / "absent.ron")]
+        said = [ronformat.verify(path)[0] for path in (good, link, plain, Path(tmp) / "absent.ron")]
     assert not said[0] and all(len(s) == 1 and "is not a bundle directory" in s[0] for s in said[1:]), said
 
 
@@ -131,13 +131,13 @@ def test_no_input_raises() -> None:
     inputs += [ronvectors.bundle(ronvectors.payload(data)) for data in contracts]
     digest = ronvectors.ZERO.encode()
     listed = ronvectors.listing(ronvectors.LOG)
-    inputs.append({**listed, ronbundle.MANIFEST: listed[ronbundle.MANIFEST].replace(b'"' + digest + b'"', nested)})
+    inputs.append({**listed, ronformat.MANIFEST: listed[ronformat.MANIFEST].replace(b'"' + digest + b'"', nested)})
     for files in inputs:
         try:
             with TemporaryDirectory() as tmp:
                 answer(unpack(files, Path(tmp)))
         except Exception as error:
-            raise AssertionError(f"raised {type(error).__name__} on {files[ronbundle.MANIFEST][:200]!r}") from error
+            raise AssertionError(f"raised {type(error).__name__} on {files[ronformat.MANIFEST][:200]!r}") from error
 
 
 def test_a_large_file_is_not_held_in_memory() -> None:
@@ -163,18 +163,18 @@ def test_every_rule_and_mutant_is_caught() -> None:
     """A rule no case covers is one a second implementation can omit and still conform."""
     import mutants  # noqa: PLC0415 - kept out of a standalone run, which the mutation runner makes
 
-    source = Path(ronbundle.__file__).read_text(encoding="utf-8")
+    source = Path(ronformat.__file__).read_text(encoding="utf-8")
     _, _, rows = mutants.read_table(mutants.SCRIPTS / "ron_conformance_mutants.tsv")
     stale = [name for name, old, new in rows if old == new or source.count(old) != 1]
-    assert not stale, f"rows that no longer match ronbundle.py once: {stale}"
+    assert not stale, f"rows that no longer match ronformat.py once: {stale}"
     with unpacked() as cases:
 
         def answers(module: ModuleType) -> bool:
             return not any(misanswer(case, bundle, module) for case, bundle in cases)
 
-        survivors = [name for name, old, new in rows if answers(weakened(ronbundle, source.replace(old, new)))]
+        survivors = [name for name, old, new in rows if answers(weakened(ronformat, source.replace(old, new)))]
         assert not survivors, f"mutants no case catches: {survivors}"
-        undefended = undefended_rules(source, ronbundle, VERIFIER.__contains__, answers)
+        undefended = undefended_rules(source, ronformat, VERIFIER.__contains__, answers)
         assert undefended == set(BACKSTOPPED), undefended ^ set(BACKSTOPPED)
 
 

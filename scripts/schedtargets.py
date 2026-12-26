@@ -5,13 +5,13 @@ WHY (3.48.0). A scheduled job ran every half hour for a repository deleted long 
 was copied verbatim to a second host of another platform, where its paths could never exist. The wrapper
 said `cd X || { echo ...; exit 0; }`, so every run reported SUCCESS on both hosts. Nothing resolved a
 scheduler's targets: a probe of periodicity proves the job fires, never that what it fires at is there.
-This is the second sighting of `a_hook_that_runs_a_deleted_script`, one layer out.
+This is the second occurrence of `a_hook_that_runs_a_deleted_script`, one layer out.
 
 SOURCES: an agent job list ($HERMES_HOME/cron/jobs.json) · launchd user agents (darwin) · user units a
 `*.wants/` directory links, directly or through their timer (linux) · the user crontab.
 FAULTS on an active job: a missing script, program, working directory or cd/exec/interpreter target; a
 macOS home path on linux; a `cd X || ... exit 0` that turns a dead target into a green run. A paused job
-with the same fault WARNS — it resumes silently the day someone un-pauses it. An empty roster FAILS:
+with the same fault WARNS — it resumes silently the day someone un-pauses it. An empty list FAILS:
 a pass over nothing is not a pass.
 """
 
@@ -228,7 +228,7 @@ def main(argv: list[str]) -> int:
     )
     print(f"blind spot: {BLIND_SPOT}")
     if not r["jobs"]:
-        print("FAIL empty roster — no scheduler source found; a pass over nothing is not a pass")
+        print("FAIL empty list — no scheduler source found; a pass over nothing is not a pass")
         return 1
     return 1 if r["faults"] else 0
 

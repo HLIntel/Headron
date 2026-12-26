@@ -83,7 +83,7 @@ different runtime without changing those responsibilities.
 
 The IDE connection is task-scoped: load it only when its symbol or diagnostic context changes the
 decision. Native compiler, test, and Git exit codes remain authoritative; an IDE's green rendering
-is evidence to investigate, not proof to land.
+is evidence to investigate, not proof to merge.
 
 ### Handoff record
 
@@ -161,7 +161,7 @@ python scripts/atlas.py plan path/to/file.ext --task debugging --change source_c
 - **What may activate unasked** is capped: `policy.default_tools` per pack, with a declared
   ceiling, because a manifest that defaults to everything is not a bounded tool surface.
 - **A gate is a command, not a word**: `gate_tools` joins every declared gate to the manifest role
-  that runs it, and `role: none` is a real answer that names its closer rather than resolving to
+  that runs it, and `role: none` is a real answer that names what would close it rather than resolving to
   the nearest command that would print a zero.
 - **Six claims, not one**: `tool_claims` separates declared, available, version-compatible,
   executed, passed and authoritative. A manifest entry asserts only the first.

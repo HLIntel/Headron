@@ -3,7 +3,7 @@
 
 WHY. A Git blob is named by the hash of `blob <byte length>\\0<content>`. That is a dozen lines of hashlib, and it
 costs 17 microseconds on a small file where spawning `git hash-object` costs a median 9.79 ms (docs/GIT-OBJECTS.md).
-The same module owns what an object id LOOKS like: forty zeros written by hand made pre-push refuse a new lane and a
+The same module owns what an object id LOOKS like: forty zeros written by hand made pre-push refuse a new branch and a
 delete in a SHA-256 repository as "non-fast-forward", because an absent object there is sixty-four zeros.
 
 WHAT A MATCH PROVES. The bytes hashed are the bytes named: accidental corruption and a plain edit are caught.

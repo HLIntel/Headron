@@ -1,0 +1,51 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme Kit-Package -destination platform=macOS -derivedDataPath /work/dx
+
+Resolve Package Graph
+<date> 02:18:35.161 xcodebuild[17105:166152837] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+
+
+Resolved source packages:
+  Kit: /work/sx
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:macOS, arch:arm64, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:x86_64, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:arm64, variant:Mac Catalyst, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:x86_64, variant:Mac Catalyst, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:arm64, variant:DriverKit, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+[lines trimmed]
+    cd /work/sx
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name KitTests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk --xcode-version 27B52 --platform-family macOS --deplo
+<date> 02:18:41.507 appintentsmetadataprocessor[17349:166153874] Starting App Intents metadata extraction
+<date> 02:18:41.508 appintentsmetadataprocessor[17349:166153874] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+RegisterExecutionPolicyException /work/dx/Build/Products/Debug/KitTests.xctest (in target 'KitTests-product' from project 'Kit')
+    cd /work/sx
+    builtin-RegisterExecutionPolicyException /work/dx/Build/Products/Debug/KitTests.xctest
+
+[lines trimmed]
+Test Suite 'KitTests.xctest' started at <date> 02:18:42.286.
+Test Suite 'KitTests' started at <date> 02:18:42.286.
+Test Case '-[KitTests.KitTests testArea]' started.
+/work/sx/Tests/KitTests/KitTests.swift:4: error: -[KitTests.KitTests testArea] : XCTAssertEqual failed: ("7") is not equal to ("10")
+Test Case '-[KitTests.KitTests testArea]' failed (0.350 seconds).
+Test Suite 'KitTests' failed at <date> 02:18:42.637.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.350 (0.351) seconds
+Test Suite 'KitTests.xctest' failed at <date> 02:18:42.637.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.350 (0.351) seconds
+Test Suite 'All tests' failed at <date> 02:18:42.637.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.350 (0.352) seconds
+<date> 02:18:53.310 xcodebuild[17105:166152837] [MT] IDETestOperationsObserverDebug: 11.777 elapsed -- Testing started completed.
+<date> 02:18:53.311 xcodebuild[17105:166152837] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+<date> 02:18:53.311 xcodebuild[17105:166152837] [MT] IDETestOperationsObserverDebug: 11.777 sec, +11.777 sec -- end
+
+Test session results, code coverage, and logs:
+	/work/dx/Logs/Test/Test-Kit-Package-2026.12.24_02-18-35--0500.xcresult
+
+Failing tests:
+	KitTests.testArea()
+
+** TEST FAILED **
+
+Testing started

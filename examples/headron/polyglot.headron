@@ -54,6 +54,8 @@ task example-go-python-boundary {
     contract_tests
     endpoint_tests
     compatibility_check
+    forward_compatibility_test
+    diff_review
   }
 
   accept {

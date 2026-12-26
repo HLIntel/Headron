@@ -1,7 +1,28 @@
-# Recorded results, per model
+# Recorded results
 
 Each table is one record, read on its own contract version and task set. Rows are listed
-alphabetically, never ranked; a rate is never summed across records. The README carries the totals.
+alphabetically, never ranked; a rate is never summed across records. Tests that Headron's own rules do
+not score, the one it lost included, are on the [landing page](../README.md#recorded-results).
+
+## Headron's own tests
+
+<!-- BEGIN generated: own-tests (python scripts/atlas.py index --write) -->
+Each row is on its own contract. Bench and screen rows measure delivery, not skill:
+this repo declares the answers, and only tasks both arms answered count.
+
+<!-- prettier-ignore -->
+| Experiment | Result |
+| :--- | :--- |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **1081** declared planted cases |
+| Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted |
+| Task bench, 3 Claude models (contract 2.29.0) | Headron 137/138; blind 78/138 |
+| OpenAI screen, 9 model runs (contract 3.66.1, 21 tasks) | Headron 173/174; blind 83/174 |
+| Free-model screen, 18 model runs (contract 3.63.0, 22 tasks) | Headron 115/138; blind 58/138 |
+
+Entry context: ~1,551 tokens. [Records](../benchmarks/).
+<!-- END generated: own-tests -->
+
+## Per model
 
 <!-- BEGIN generated: model-details (python scripts/atlas.py index --write) -->
 Routing questions (unassisted vs scoped prompt):
@@ -31,9 +52,9 @@ Task bench (blind vs with Headron, by kind):
 | `claude-cli:sonnet` | 2.29.0 | hygiene | 6/10 | 10/10 |
 | `claude-cli:sonnet` | 2.29.0 | plan | 1/8 | 8/8 |
 
-OpenAI screen (paired tasks only; tokens are the lane's whole run):
+OpenAI screen (paired tasks only; tokens are the model's whole run):
 
-| Lane | Paired | Blind | With Headron | Tokens blind / Headron |
+| Model | Paired | Blind | With Headron | Tokens blind / Headron |
 | :--- | :--- | :--- | :--- | :--- |
 | `openai:gpt-5.4-mini` | 20 | 11 | 20 | 8,420 / 29,417 |
 | `openai:gpt-5.4-nano` | 16 | 9 | 16 | 6,043 / 29,417 |
@@ -45,9 +66,9 @@ OpenAI screen (paired tasks only; tokens are the lane's whole run):
 | `openai:gpt-6.2-sol` | 21 | 10 | 21 | 8,724 / 29,417 |
 | `openai:gpt-6.3-astra` | 21 | 9 | 21 | 8,724 / 29,417 |
 
-Free-model screen (paired tasks only; tokens are the lane's whole run):
+Free-model screen (paired tasks only; tokens are the model's whole run):
 
-| Lane | Paired | Blind | With Headron | Tokens blind / Headron |
+| Model | Paired | Blind | With Headron | Tokens blind / Headron |
 | :--- | :--- | :--- | :--- | :--- |
 | `gemini:models/gemini-3-flash-preview` | 11 | 3 | 3 | 12,352 / 36,916 |
 | `gemini:models/gemini-3.1-flash-lite` | 22 | 8 | 22 | 13,378 / 38,231 |

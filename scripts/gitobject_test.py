@@ -327,7 +327,7 @@ def prepush_formats_case(directory: Path) -> None:
         _stage(root, "a", b"1\n")
         head, zero = _commit(root), gitobject.absent(object_format)
         for label, line, code, text in (
-            ("new lane", f"refs/heads/x {head} refs/heads/x {zero}\n", 1, "bare push"),
+            ("new branch", f"refs/heads/x {head} refs/heads/x {zero}\n", 1, "bare push"),
             ("delete", f"(delete) {zero} refs/heads/x {head}\n", 0, ""),
         ):
             done = subprocess.run(
@@ -491,7 +491,7 @@ def run(module: ModuleType | None) -> None:
     with module.mutated("scripts/gitobject.py", lambda source: source + "ZERO = '0'" + " * 40\n"):
         module.case(
             "a forty-character object id in a scanned file FAILS",
-            "an id spelled for SHA-1 only, which refused every new lane in a SHA-256 repository for the wrong reason",
+            "an id spelled for SHA-1 only, which refused every new branch in a SHA-256 repository for the wrong reason",
             True,
             "assumes a forty-character object id",
             by="inv:object_ids_are_format_agnostic",

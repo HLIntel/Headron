@@ -1,0 +1,20 @@
+{
+  "cargo_build_fail": {"exit": 101, "tool": "cargo", "kind": "compile", "fix_in": "code", "file": "src/lib.rs", "line": 2, "column": 9, "test": null, "rerun": ["cargo", "check"]},
+  "cargo_test_fail": {"exit": 101, "tool": "cargo", "kind": "test", "fix_in": "code", "file": "src/lib.rs", "line": 9, "column": 9, "test": "tests::area_multiplies", "rerun": ["cargo", "test", "tests::area_multiplies", "--", "--exact"]},
+  "go_build_fail": {"exit": 1, "tool": "go", "kind": "compile", "fix_in": "code", "file": "./kit.go", "line": 3, "column": 38, "test": null, "rerun": ["go", "vet", "kit"]},
+  "go_test_fail": {"exit": 1, "tool": "go", "kind": "test", "fix_in": "code", "file": "kit_test.go", "line": 8, "column": null, "test": "TestArea/square", "rerun": ["go", "test", "-run", "^TestArea$/^square$", "kit"]},
+  "mypy_fail": {"exit": 1, "tool": "mypy", "kind": "compile", "fix_in": "code", "file": "r/m.py", "line": 2, "column": null, "test": null, "rerun": ["mypy", "r/m.py"]},
+  "node_test_fail": {"exit": 1, "tool": "node", "kind": "test", "fix_in": "code", "file": "a.test.mjs", "line": 2, "column": 1, "test": "adds", "rerun": ["node", "--test", "--test-name-pattern", "^adds$", "a.test.mjs"]},
+  "pytest_fail": {"exit": 1, "tool": "pytest", "kind": "test", "fix_in": "code", "file": "test_kit.py", "line": 4, "column": null, "test": "test_kit.py::T::test_area", "rerun": ["python3", "-m", "pytest", "test_kit.py::T::test_area"]},
+  "swift_build_fail": {"exit": 1, "tool": "swift", "kind": "compile", "fix_in": "code", "file": "/work/sw/Sources/Kit/Kit.swift", "line": 1, "column": 47, "test": null, "rerun": ["swift", "build"]},
+  "swift_module_fail": {"exit": 1, "tool": "swift", "kind": "missing_module", "fix_in": "unclear", "file": "/work/sm/Sources/Kit/Kit.swift", "line": 1, "column": 8, "test": null, "rerun": ["swift", "build"]},
+  "swift_test_fail": {"exit": 1, "tool": "swift", "kind": "test", "fix_in": "code", "file": "/work/sw/Tests/KitTests/KitTests.swift", "line": 4, "column": null, "test": "KitTests.KitTests/testArea", "rerun": ["swift", "test", "--filter", "KitTests.KitTests/testArea"]},
+  "swift_testing_fail": {"exit": 1, "tool": "swift", "kind": "test", "fix_in": "code", "file": "KitTests.swift", "line": 5, "column": 62, "test": "named one", "rerun": ["swift", "test"]},
+  "tsc_fail": {"exit": 2, "tool": "tsc", "kind": "compile", "fix_in": "code", "file": "a.ts", "line": 1, "column": 14, "test": null, "rerun": ["tsc", "--noEmit"]},
+  "unittest_fail": {"exit": 1, "tool": "unittest", "kind": "test", "fix_in": "code", "file": "/work/py/test_kit.py", "line": 4, "column": null, "test": "test_kit.T.test_area", "rerun": ["python3", "-m", "unittest", "discover", "-s", "/work/py", "-p", "test_kit.py", "-k", "test_kit.T.test_area"]},
+  "unittest_import": {"exit": 1, "tool": "unittest", "kind": "missing_module", "fix_in": "unclear", "file": "/work/py/test_imp.py", "line": 1, "column": null, "test": "test_imp", "rerun": ["python3", "-m", "unittest", "discover", "-s", "/work/py", "-p", "test_imp.py", "-k", "test_imp"]},
+  "xcodebuild_destination": {"exit": 70, "tool": "xcodebuild", "kind": "destination", "fix_in": "setup", "file": null, "line": null, "column": null, "test": null, "rerun": ["xcodebuild", "-showdestinations", "-scheme", "Kit-Package"]},
+  "xcodebuild_fail": {"exit": 65, "tool": "xcodebuild", "kind": "compile", "fix_in": "code", "file": "/work/sw/Sources/Kit/Kit.swift", "line": 1, "column": 47, "test": null, "rerun": ["xcodebuild", "-scheme", "Kit-Package", "-destination", "platform=macOS", "-derivedDataPath", "/work/dd", "build"]},
+  "xcodebuild_scheme": {"exit": 65, "tool": "xcodebuild", "kind": "scheme", "fix_in": "setup", "file": null, "line": null, "column": null, "test": null, "rerun": ["xcodebuild", "-list"]},
+  "xcodebuild_test_fail": {"exit": 65, "tool": "xcodebuild", "kind": "test", "fix_in": "code", "file": "/work/sx/Tests/KitTests/KitTests.swift", "line": 4, "column": null, "test": "KitTests.KitTests/testArea", "rerun": ["xcodebuild", "test", "-scheme", "Kit-Package", "-destination", "platform=macOS", "-derivedDataPath", "/work/dx", "-only-testing:KitTests/KitTests/testArea"]}
+}

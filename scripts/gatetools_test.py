@@ -12,12 +12,19 @@ dropped or weakened in the declaration fails here. A machine without the program
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import io
+import os
+import tarfile
 import tempfile
 from pathlib import Path
 from types import ModuleType
+from unittest import mock
 
+import secretscan
 import verify
-from atlascore import atlas
+from atlascore import ROOT, atlas
 
 CLEAN = (
     "name: ok\non: push\npermissions: {}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
@@ -32,7 +39,8 @@ def _gate(gate_id: str) -> dict:
     rows = [g for g in (atlas().get("verification_policy") or {}).get("done_set") or [] if g["id"] == gate_id]
     if len(rows) != 1:
         raise SystemExit(f"FAIL done_set declares {len(rows)} '{gate_id}' gate(s), not one")
-    return rows[0]
+    # Its cases run in a scratch tree, so a gate that is one of our scripts is named by its place in this one.
+    return rows[0] | {"argv": [str(ROOT / a) if a.startswith("scripts/") else a for a in rows[0]["argv"]]}
 
 
 def _verdict(gate_id: str, files: dict[str, str]) -> str:
@@ -72,6 +80,7 @@ def run(module: ModuleType) -> None:
         )
     print("  ok    secret, workflow, lint, format and typecheck gates: clean passes, planted refused")
     condition_grid(module)
+    launcher_cases(module)
 
 
 # Condition grid: one pivot file, byte-identical across four configurations. Two wordings refuse it (the
@@ -159,3 +168,75 @@ def condition_grid(module: ModuleType) -> None:
             ]
         )
     print("  ok    condition grid: flips follow the condition, paraphrases agree, controls hold")
+
+
+def _launch(
+    served: bytes | OSError, digest: str, cached: bytes = b"", found: str = "", strict: bool = False
+) -> tuple[int, int, bytes]:
+    """(exit, downloads, what the cache holds after) for secretscan.main; `found` is the version PATH holds, none if empty.
+
+    The PATH program always says clean and the archived one always finds, so the exit tells which of them ran."""
+    where = (secretscan.platform.system(), secretscan.platform.machine())
+    fetch = mock.Mock(side_effect=served) if isinstance(served, OSError) else mock.Mock(return_value=served)
+    with (
+        tempfile.TemporaryDirectory() as cache,
+        mock.patch.dict(os.environ, {"XDG_CACHE_HOME": cache}),
+        mock.patch.object(secretscan, "installed", return_value=("true", found) if found else None),
+        mock.patch.object(secretscan, "ARCHIVES", {where: ("fixture", digest)}),
+        mock.patch.object(secretscan, "fetch", fetch),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        store = Path(cache, "headron", f"gitleaks_{secretscan.VERSION}_fixture.tar.gz")
+        if cached:
+            store.parent.mkdir()
+            store.write_bytes(cached)
+        code = secretscan.main(strict)
+        return code, fetch.call_count, store.read_bytes() if store.exists() else b""
+
+
+def launcher_cases(module: ModuleType) -> None:
+    """The scanner's delivery, on a planted archive: no network is used, so these run on every host."""
+    program = b"#!/bin/sh\nexit 1\n"  # a scanner that always reports a finding: its code must reach the gate
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as bundle:
+        info = tarfile.TarInfo("gitleaks")
+        info.size = len(program)
+        bundle.addfile(info, io.BytesIO(program))
+    data = packed.getvalue()
+    good = hashlib.sha256(data).hexdigest()
+    altered = data + b"x"
+    for name, defect, got, want in (
+        (
+            "secretscan fetches once, caches, and returns the scanner's own exit code",
+            "a launcher that swallows a finding, or downloads on every run",
+            (_launch(data, good), _launch(altered, good, cached=data)),
+            ((1, 1, data), (1, 0, data)),
+        ),
+        (
+            "secretscan never runs an archive whose digest is not the pinned one, cached or fetched",
+            "a changed download or cache entry executed as the scanner",
+            (_launch(altered, good), _launch(data, good, cached=altered)),
+            ((secretscan.NOT_RUN, 1, b""), (1, 1, data)),
+        ),
+        (
+            "secretscan with no scanner, cache or network exits NOT RUN",
+            "a scan that never happened read as a clean tree",
+            _launch(OSError("no route"), good),
+            (secretscan.NOT_RUN, 1, b""),
+        ),
+        (
+            "secretscan --strict runs only the digest-checked archive, whatever version PATH claims",
+            "an unverified or older scanner's clean answer accepted where the pinned one is required",
+            [
+                _launch(served, good, found=version, strict=strict)[0]
+                for strict in (False, True)
+                for version in (secretscan.VERSION, "8.0.0")
+                for served in (data, OSError("no route"))
+            ],
+            [0, 0, 1, 0, 1, secretscan.NOT_RUN, 1, secretscan.NOT_RUN],
+        ),
+    ):
+        if got != want:
+            raise SystemExit(f"FAIL {name}: {got} is not {want}")
+        module.CASES.append((name, defect))
+    print("  ok    secretscan: fetched by digest, cached, altered bytes refused, no scanner is NOT RUN")

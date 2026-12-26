@@ -1,7 +1,19 @@
 name: Bug report
 description: A gate, route or guard that gave a wrong answer
-labels: [bug]
+labels: [kind/bug, status/needs-triage]
 body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong
+      options:
+        - It passed a change that is broken
+        - It refused a change that is correct
+        - It chose the wrong route, gate or tool
+        - It crashed, hung or printed an unclear error
+        - Something else
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
@@ -12,14 +24,25 @@ body:
   - type: textarea
     id: command
     attributes:
-      label: Command and exit code
-      description: The exact command you ran and the exit code it returned
+      label: Command, output and exit code
+      description: The exact command, what it printed and the exit code. Remove secrets and private paths.
       render: shell
     validations:
       required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest file or change that shows it
+      description: Paste it, or link a public commit. Without one the report may not be reproducible.
   - type: textarea
     id: expected
     attributes:
       label: What should have happened
     validations:
       required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: The output of `headron doctor`, and the agent or editor that ran the command, if any
+      render: shell

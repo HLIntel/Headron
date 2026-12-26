@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression cases for one-artifact handoff capsules, and for handing back a finished lane's worktree."""
+"""Regression cases for one-artifact handoff capsules, and for handing back a finished branch's worktree."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import cast
+
+from testgroups import scratch_git as _git_in
 
 
 def run(module: ModuleType) -> None:
@@ -89,7 +91,7 @@ def carried_case(module: ModuleType) -> None:
         raise SystemExit(f"FAIL carried_by: {found}, want ['other', None, None]")
     module.CASES.append(
         (
-            "--sync names an open request whose every patch main or another open lane already holds",
+            "--sync names an open request whose every patch main or another open branch already holds",
             "a superseded request left open and armed, DIRTY forever, that nothing will merge or close",
         )
     )
@@ -147,7 +149,7 @@ def ci_ruff_case(module: ModuleType) -> None:
     module.CASES.append(
         (
             "a landing's clean checkout runs every ruff step CI runs",
-            "a lane green locally whose PR goes red on a format check only CI ran, costing a second full suite",
+            "a branch green locally whose PR goes red on a format check only CI ran, costing a second full suite",
         )
     )
     print(f"  ok    a landing runs CI's {len(steps)} ruff step(s)")
@@ -193,7 +195,7 @@ def pass_cache_case(module: ModuleType) -> None:
 
 
 def _tree_verdicts() -> dict[str, str | None]:
-    """tree_kept over a landed, clean, idle lane, then once per way removing it could destroy something."""
+    """tree_kept over a landed, clean, idle branch, then once per way removing it could destroy something."""
     import importlib
     import tempfile
 
@@ -211,13 +213,7 @@ def _tree_verdicts() -> dict[str, str | None]:
             ["commit", "-qm", "open"],
             ["checkout", "-q", "main"],
         ):
-            subprocess.run(
-                ["git", "-c", "user.name=t", "-c", "user.email=t@t", *argv],
-                cwd=repo,
-                check=True,
-                capture_output=True,
-                timeout=60,
-            )
+            _git_in(repo, *argv)
         lane, saved, branchstate._tree = str(Path(repo) / "lane"), branchstate._tree, lambda: Path(repo)
         try:
             got = {
@@ -234,16 +230,6 @@ def _tree_verdicts() -> dict[str, str | None]:
         finally:
             branchstate._tree = saved
     return got
-
-
-def _git_in(repo: str, *args: str) -> None:
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
-        cwd=repo,
-        capture_output=True,
-        timeout=60,
-        check=True,
-    )
 
 
 def oldest_lane_age_case() -> None:
@@ -288,7 +274,7 @@ def oldest_lane_age_case() -> None:
 
 
 def merged_base_count_case() -> None:
-    """A lane that merged the base holds only what no remote does, not the base's own commits."""
+    """A branch that merged the base holds only what no remote does, not the base's own commits."""
     import branchstate
 
     with tempfile.TemporaryDirectory() as repo:
@@ -332,7 +318,7 @@ def lane_tree_cases(module: ModuleType) -> None:
     merged_base_count_case()
     got = _tree_verdicts()
     if got["landed"] is not None or not all(got[k] for k in ("live", "blind", "unlanded", "dirty")):
-        raise SystemExit(f"FAIL tree_kept: a landed idle lane must go and every other must stay: {got}")
+        raise SystemExit(f"FAIL tree_kept: a landed idle branch must go and every other must stay: {got}")
     with module.mutated("scripts/branchstate.py", lambda t: t.replace("(any(c == root", "(False and any(c == root", 1)):
         planted = _tree_verdicts()
     _tree_verdicts()  # reload the restored module
@@ -344,11 +330,11 @@ def lane_tree_cases(module: ModuleType) -> None:
             "a forgotten tree kept forever, or a live session's checkout removed under it",
         )
     )
-    print("  ok    lane trees: landed+idle removed; live, blind, unlanded, dirty kept; a dropped live check caught")
+    print("  ok    branch trees: landed+idle removed; live, blind, unlanded, dirty kept; a dropped live check caught")
 
 
 def land_empty_cases(module: ModuleType, *, plant: bool = True) -> None:
-    """A lane at ahead=0 lands as FINISHED before any gate runs; a lane with a commit goes on to the gate."""
+    """A branch at ahead=0 lands as FINISHED before any gate runs; a branch with a commit goes on to the gate."""
     import tempfile
 
     import branchstate
@@ -438,7 +424,7 @@ def land_empty_cases(module: ModuleType, *, plant: bool = True) -> None:
     assert (unpushable, unpushable_why) == (65, {"reason": "push"}), (
         f"a remote that refuses the push must stop the land (rc {unpushable}, {unpushable_why})"
     )
-    assert ahead == 65, f"a lane with a commit must reach the gate (rc {ahead})"
+    assert ahead == 65, f"a branch with a commit must reach the gate (rc {ahead})"
     # the refusal names its cause for the field ledger; a planted refusal names no gate, so none is guessed
     assert ahead_why == {"reason": "gate", "gate": "unattributed"}, f"a gate refusal recorded {ahead_why}"
     assert diverged_why == {"reason": "diverged"}, f"a divergent remote recorded {diverged_why}"
@@ -446,11 +432,11 @@ def land_empty_cases(module: ModuleType, *, plant: bool = True) -> None:
         _land_force_push_plant(module)
     module.CASES.append(
         (
-            "land on an ahead=0 lane is FINISHED before the suite runs, a lane with work still meets the gate",
-            "a full suite, a failed PR create and a 'two writers' escalation over a lane with nothing in it",
+            "land on an ahead=0 branch is FINISHED before the suite runs, a branch with work still meets the gate",
+            "a full suite, a failed PR create and a 'two writers' escalation over a branch with nothing in it",
         )
     )
-    print("  ok    land finishes an empty lane without running its gate")
+    print("  ok    land finishes an empty branch without running its gate")
 
 
 def _land_force_push_plant(module: ModuleType) -> None:

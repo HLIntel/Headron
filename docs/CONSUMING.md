@@ -1,8 +1,7 @@
 # Consuming this atlas from somewhere else
 
-This repository is public so that any model, agent or machine can fetch a raw URL without a token.
-That is the whole reason it holds no secret. Here is how to use it from another repository, a
-knowledge vault, an agent runtime or a product of your own — and what not to do.
+The published repository can be fetched by raw URL without a token, so it holds no secret. Here is how to use it
+from another repository, a knowledge vault, an agent runtime or your own product, and what not to do.
 
 ## Build your own product
 
@@ -12,8 +11,7 @@ rebrand, embed, host, sublicense or sell software built from that surface, inclu
 closed-source products. Keep the required license notice; no HLIntel account or service is required.
 
 Keep product-specific configuration, credentials, customer data, deployment state and internal
-hostnames in your own private operational boundary. That separation protects users and operators;
-it does not limit the kinds of products you can build. Headron Workspace and other HLIntel-operated companions
+hostnames in your own private operational boundary. Headron Cloud and other HLIntel-operated companions
 are optional examples of products consuming the same public interfaces.
 
 ## Four ways in, cheapest first
@@ -49,7 +47,7 @@ shasum -a 256 -c "atlas-$TAG.tar.gz.sha256"
 ```
 
 The tarball is built with sorted entries, zeroed ownership and an epoch mtime, so the same commit
-produces the same bytes. That is what makes the attestation worth having.
+produces the same bytes.
 
 ## Do not vendor the whole tree
 
@@ -68,20 +66,24 @@ it is the stale one** — the failure this atlas is built to prevent. Instead:
 checks a change to each of its languages must pass, writes the agent wiring (an `AGENTS.md` block, a
 `CLAUDE.md` import of it, a `.mcp.json` server and a Codex `config.toml` server, each idempotent and leaving your own text
 alone) and runs those checks once on the code as it is. `--no-wiring` skips agent configuration and hooks;
-`--no-run` skips the initial checks. Use both to inspect the setup without wiring or running checks.
+`--no-run` skips the initial checks. Use both to only inspect the setup.
 
 For a local repository without an origin, choose the comparison commit explicitly:
 `headron verify --base HEAD` checks uncommitted changes against the current commit.
 Use an earlier base to include committed work. Commit an initial baseline first in
 a new repository. A missing or invalid base remains NOT RUN and names the remedy.
 Fast incremental loop: `headron verify --changed` (and `--change <class>`) speeds edit feedback.
+At commit time: [PRE-COMMIT.md](PRE-COMMIT.md).
+
+To hold your repository to its own architecture, declare `layers`, lowest first, in `.atlas.yaml`: `headron verify`
+then fails on a file in no layer or an import that goes up. Example: [layershape.py](../scripts/layershape.py).
 
 Verification executes the repository's declared tools. Those tools can write files
 or use the network; inspect the commands and use your host's isolation when needed.
 The read-only MCP interface refuses `verify` and process execution. It can discover
 the gates; execute them through the CLI with the permissions you intend.
 
-An installed command can use an explicit atlas root while working in another repository:
+To use an explicit atlas root from another repository:
 
 ```bash
 HEADRON_ROOT=/path/to/atlas headron gate src/main.go unit_tests
@@ -92,7 +94,7 @@ HEADRON_ROOT=/path/to/atlas headron route src/main.go --json
 accurate answer a model can be handed, at a tenth of the tokens of the whole pack. Its `--json`
 record is frozen in `tools/atlas-output.schema.json` with `route`, `plan` and `process`.
 
-It has **one runtime dependency, and that is the whole closure** — held to the hash lock by the
+Its **runtime dependencies are the whole closure** — held to the hash lock by the
 invariant `dependency_count_is_the_closure` ([DEPENDENCIES.md](DEPENDENCIES.md)). `python scripts/atlas.py
 doctor` says whether a machine can run each instrument and, for anything missing, **what stops
 working because of it**.
@@ -194,7 +196,7 @@ claude mcp add headron -e HEADRON_ROOT=/path/to/atlas -- headron-mcp   # read-on
 `headron completion bash|zsh|fish` prints a completion script: `eval "$(headron completion bash)"`.
 `headron resume --line` fits a prompt. `headron run -- <command>` records what changed while it ran.
 
-The server offers `headron {argv}` and seven typed pre-edit tools: `brief_file`, `route_context`,
+The server offers `headron {argv}` and typed pre-edit tools: `brief_file`, `route_context`,
 `get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`. Each returns
 `structuredContent` with `exit`, the `record` or `text`, and the `resolved` path. The two search tools
 refuse an unscoped read; scope it with `for` (a file) or `id`.
@@ -281,21 +283,17 @@ it is the property every consumption route above depends on. See [SECURITY.md](.
 
 ## Optional HLIntel services
 
-Headron Software is the core product of HLIntel (Headron Layer Intelligence):
+HLIntel (Headron Layer Intelligence) runs two commercial products beside this repository:
 
-- **Headron Workspace:** desktop app and local runtime.
-- **Headron Web:** browser interface.
-- **Headron Enterprise:** organizational offering across desktop and web.
-- **Headron MCP:** integration connecting agents and developer tools.
-- **HL.Verify:** shared verification capability.
-  - _Rules & Gates:_ File-targeted proof obligations and pre-commit enforcers.
-  - _Failure Ledger:_ Past agent failure catalog and regression seeds.
-- **Mind API:** shared orchestration interface.
+- **Headron Cloud:** the workspace, connected agents, orchestration and hosted services.
+- **Headron Mind:** context, reasoning and computation, through an API and MCP.
+
+[PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) says which side a part is on.
 
 <a id="headron-harness-preview-limits"></a>
 
-HLIntel's Headron Workspace desktop preview currently uses ad-hoc signing and manual updates. Of the Headron
-software plans only hosted Mind is on sale; Headron Workspace and Team are proposed and cannot be bought
-yet, and signed automatic distribution is not offered. These are availability
-notes for HLIntel's companion service, not restrictions on the public software or on downstream
-products. Optional host hints are advisory; required CI checks enforce merge policy when configured.
+HLIntel's desktop app is a preview: it uses ad-hoc signing and manual updates, and signed automatic distribution
+is not offered. What is on sale, and what each plan includes, is on the [pricing
+page](https://headron.tech/pricing). These are availability notes for HLIntel's companion service, not
+restrictions on the public software or on downstream products. Optional host hints are advisory; required CI
+checks enforce merge policy when configured.

@@ -28,6 +28,18 @@ def scrub_git_env() -> None:
         os.environ.pop(name, None)
 
 
+def scratch_git(where: Path | str, *args: str, check: bool = True) -> str:
+    """git in a planted repository, its output stripped: ONE runner, so no fixture forgets a rule another learned.
+
+    A fixed identity, so a commit works on a bare machine; no signing; and no GIT_DIR a hook exported, which git
+    obeys over `-C`. `check=False` returns a refused command's output: a planted conflict exits non-zero."""
+    own = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k.endswith("_DATE")}
+    named = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false")
+    command = ["git", "-C", str(where), *named, *args]
+    done = subprocess.run(command, capture_output=True, text=True, timeout=600, check=check, env=own)
+    return done.stdout.strip()
+
+
 def repo_settings() -> str:
     """What no fixture may reach: a stray core.bare stops every worktree, a stray user.* misattributes every commit."""
     return subprocess.run(
@@ -63,9 +75,13 @@ def run_group(module: Harness, name: str, run: Callable[[Harness], object]):
         return
     impact.enter()
     settings, began, ok = repo_settings(), time.perf_counter(), False
+    before = counted(module) if name in GUARD_PARTS else 0
     try:
         run(module)
         ok = True
+        if name in GUARD_PARTS and (ran := counted(module) - before) != GUARD_PARTS[name]:
+            ok = False
+            _group_failed(module, name, f'ran {ran} cases, {GUARD_PARTS[name]} pinned; if meant, set "{name}": {ran}')
     except SuiteTerminated:
         raise
     except (Exception, SystemExit) as exc:
@@ -126,12 +142,12 @@ def host_skipped(module: ModuleType, cases: int, why: str) -> None:
 def silent_skips(sources: dict[str, str]) -> list[str]:
     """`name:line` of each `if shutil.which(tool)` branch that returns, or branch that prints a skip, with no `host_skipped`.
 
-    SECOND SIGHTING, MADE A RULE: a host without `go` once ran 4 fewer cases; then cilocal_test's uv case
+    SECOND OCCURRENCE, MADE A RULE: a host without `go` once ran 4 fewer cases; then cilocal_test's uv case
     returned bare on a runner with no uv, and the hosted check read 315/316 as a moved split while every
     re-pin was measured on a Mac that had uv. A tool is covered when some branch keyed on it, anywhere in
     that module, calls `host_skipped`. `run_group` refuses such a group before it runs.
 
-    THIRD SIGHTING: gatetools_test keyed on the gate's NOT RUN verdict, not on `which`, and printed its own
+    THIRD OCCURRENCE: gatetools_test keyed on the gate's NOT RUN verdict, not on `which`, and printed its own
     SKIP line; a runner with no gitleaks ran 284 of 286 guards-0 cases and failed the 3.66.0 release. So a
     branch that prints a skip line is held to the same rule, whatever its condition.
     """
@@ -180,7 +196,28 @@ def silent_skips(sources: dict[str, str]) -> list[str]:
     return found
 
 
-def counted(module: ModuleType) -> int:
+Row = tuple[str, object, object]
+
+
+def judged(module: Harness, group: str, rules: tuple[tuple[Callable[[], list[Row]], str, str], ...]) -> None:
+    """One counted case per rule, over its (name, got, want) rows; every row that differs is printed with both sides."""
+    for rows_of, proves, catches in rules:
+        rows = rows_of()
+        wrong = [f"{name}: got {got!r}, want {want!r}" for name, got, want in rows if got != want]
+        if wrong or not rows:
+            raise SystemExit(f"FAIL {group}: " + ("; ".join(wrong) or f"no rows to judge: {proves}"))
+        module.CASES.append((f"{group}: {proves}", catches))
+        print(f"  ok    {group}: {proves}")
+
+
+def planted(module: ModuleType, plant: tuple[str, str, str, str, str, str]) -> None:
+    """One break written into atlas.yaml and refused by its enforcer: (old, new, name, kills, needle, enforcer)."""
+    old, new, name, kills, needle, enforcer = plant
+    with module.mutated("atlas.yaml", lambda text: text.replace(old, new, 1)):
+        module.case(name, kills, True, needle, by=enforcer)
+
+
+def counted(module: Harness) -> int:
     """Cases that passed plus cases this host named as not runnable: what the pins are compared with."""
     return len(module.CASES) + sum(n for n, _ in getattr(module, "HOST_SKIPS", []))
 
@@ -200,8 +237,7 @@ def pin_to_write(shard: str, off: int) -> str:
     if shard == "core":
         return f"CORE_CASES = {CORE_CASES + off}"
     if shard in ("guards-0", "guards-1"):
-        part = int(shard[-1])
-        return f"GUARD_PARTS = {tuple(n + off * (i == part) for i, n in enumerate(GUARD_PARTS))}"
+        return f'"{shard}": {GUARD_PARTS[shard] + off} in GUARD_PARTS, unless a group above names its own'
     return "the pin of the shard it runs in, measured alone: ATLAS_SHARD=core, guards-0 or guards-1"
 
 
@@ -228,12 +264,80 @@ def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = Non
 
 
 # THE PLANTED SUITE'S SHARDS. ATLAS_SHARD picks which half one process runs; CI runs each half as its own job on its
-# own checkout, so their plants never meet. CORE_CASES and each of GUARD_PARTS is measured by running that shard
-# alone, never intended or derived; only the sums are derived, so a new case moves exactly one literal.
+# own checkout, so their plants never meet. GUARD_PARTS holds what each planted group counts, one sorted row each, so
+# two branches adding cases to two groups change two lines, and a moved count names its group. `guards-0` and
+# `guards-1` are the cases atlas_guards_test runs itself in that half. Every number is measured, and the sums derive.
 SHARDS = ("all", "core", "guards", "guards-0", "guards-1")
-CORE_CASES = 193
-GUARD_PARTS = (309, 372)
-GUARDS_CASES = sum(GUARD_PARTS)
+CORE_CASES = 197
+GUARD_PARTS = {
+    "guards-0": 96,
+    "guards-1": 98,
+    "agentbench_test": 6,
+    "agents_test": 29,
+    "artifact_edges_test": 2,
+    "atomicfile_test": 0,
+    "bounds_test": 6,
+    "chiplet_test": 3,
+    "cilocal_test": 47,
+    "claims_test": 11,
+    "claude_hook_test": 2,
+    "clihelp_test": 8,
+    "consumer_test": 8,
+    "contentcache_test": 17,
+    "decide_test": 37,
+    "deps_test": 4,
+    "edit_version_test": 1,
+    "enforce_test": 6,
+    "exrun_test": 5,
+    "facts_test": 5,
+    "failurelog_test": 5,
+    "fetch_test": 4,
+    "floor_test": 1,
+    "gatetools_test": 20,
+    "ghaudit_test": 1,
+    "githubapp_test": 29,
+    "gitobject_test": 1,
+    "handoff_test": 13,
+    "help_protocol_test": 6,
+    "help_tests_test": 4,
+    "identity_test": 4,
+    "impact_test": 4,
+    "importgraph_test": 0,
+    "judge_test": 9,
+    "landregen_test": 1,
+    "localtools_test": 0,
+    "microprogram_test": 20,
+    "mind_action_test": 2,
+    "model_test": 6,
+    "own_checkout_test": 2,
+    "pinguard_test": 1,
+    "pipeline_test": 15,
+    "pointers_test": 4,
+    "propose_test": 1,
+    "readiness_test": 7,
+    "receipt_test": 25,
+    "receiptsign_test": 14,
+    "reflex_test": 13,
+    "refusal_test": 5,
+    "runtime_test": 4,
+    "schedtargets_test": 23,
+    "seats_test": 8,
+    "shebang_test": 3,
+    "shell_test": 6,
+    "signature_test": 3,
+    "slot_test": 0,
+    "symslice_test": 3,
+    "syntaxfacts_test": 4,
+    "syntaxtree_test": 5,
+    "taskimage_test": 6,
+    "timeout_test": 2,
+    "upstream_test": 6,
+    "vanish_test": 6,
+    "verifyrun_test": 14,
+    "weakening_test": 31,
+}
+PLANTED_GROUPS = tuple(name for name in GUARD_PARTS if name.endswith("_test"))
+GUARDS_CASES = sum(GUARD_PARTS.values())
 
 
 def shard_name() -> str:
@@ -243,13 +347,17 @@ def shard_name() -> str:
     return name
 
 
+def half_cases(part: int) -> int:
+    return sum(GUARD_PARTS[name] for name in (f"guards-{part}", *micro_shreds(PLANTED_GROUPS, part, 2)))
+
+
 def shard_pin(name: str, cross_checked: bool) -> int:
     base = {
         "all": CORE_CASES + GUARDS_CASES,
         "core": CORE_CASES,
         "guards": GUARDS_CASES,
-        "guards-0": GUARD_PARTS[0],
-        "guards-1": GUARD_PARTS[1],
+        "guards-0": half_cases(0),
+        "guards-1": half_cases(1),
     }[name]
     return base + int(cross_checked)
 
@@ -257,7 +365,7 @@ def shard_pin(name: str, cross_checked: bool) -> int:
 def micro_shreds(groups_list: tuple[str, ...] | list[str], slice_index: int, total_slices: int) -> list[str]:
     """Micro-shred a test group list into fine-grained partitions for parallel execution or targeted verification.
 
-    Permits shredding large test rosters (e.g. 36 planted groups) into micro-slices,
+    Permits shredding large test lists (e.g. 36 planted groups) into micro-slices,
     spreading execution across workers with deterministic assignment.
     """
     if total_slices < 1 or slice_index < 0 or slice_index >= total_slices:

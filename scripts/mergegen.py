@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merge generated text by regenerating it, never by hand.
 
-MEASURED ON 14 LANE MERGES: 22 file conflicts, 18 of them in generated text (README.md 7,
+MEASURED ON 14 BRANCH MERGES: 22 file conflicts, 18 of them in generated text (README.md 7,
 .agent/facts.json 5, docs/MODULES.md 2, four more one each), 3 in hand-set shard pins, 1 in real
 code. A conflict inside text a generator writes has one right answer, the generator's, and a hand
 resolution of it is a second way to be wrong. So git is told, through .gitattributes, which paths

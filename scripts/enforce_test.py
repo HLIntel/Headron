@@ -11,7 +11,9 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import Mock, patch
 
+import callshape
 import enforce
+from atlascore import git_run
 
 
 def _acquires(tree: Path, wait: float) -> bool:
@@ -101,7 +103,7 @@ def timeout_case(module: ModuleType) -> None:
             raise SystemExit(
                 f"FAIL timeout retry: {len(crowd)} timeouts ran {ran.call_count} times, past the gate's own limit"
             )
-    # THE TOOLS ARE PLANTED: with the machine's own, a runner without them skipped both rungs.
+    # THE TOOLS ARE PLANTED: with the machine's own, a runner without them skipped both steps.
     expired = enforce.subprocess.TimeoutExpired("x", enforce.TIMEOUT)
     planted = {
         "find_tool": lambda *_a, **_k: "planted-tool",
@@ -114,9 +116,9 @@ def timeout_case(module: ModuleType) -> None:
             state, detail = answer(Path(__file__)) or ("", "")
             reached += state == "FAIL"
             if state == "FAIL" and not isinstance(detail, enforce.TimedOut):
-                raise SystemExit(f"FAIL timeout retry: the {name} rung's timeout is not typed, so it never reruns")
-    if reached != 2:  # a rung that skipped never met its guard, and must not pass
-        raise SystemExit(f"FAIL timeout retry: {reached} of 2 rungs reached the runner, so the rest went untested")
+                raise SystemExit(f"FAIL timeout retry: the {name} step's timeout is not typed, so it never reruns")
+    if reached != 2:  # a step that skipped never met its guard, and must not pass
+        raise SystemExit(f"FAIL timeout retry: {reached} of 2 steps reached the runner, so the rest went untested")
     module.CASES.append(
         (
             "a check that hits the time limit in a full pool runs once more alone; a second timeout still refuses",
@@ -126,7 +128,82 @@ def timeout_case(module: ModuleType) -> None:
     print("  ok    a timed-out check reruns once alone and a decided failure never does")
 
 
+def node_test_case(module: ModuleType) -> None:
+    """A node:test file is never handed to vitest at commit, and a vitest suite still is."""
+    ran = Mock(return_value=Mock(returncode=1, stdout="No test suite found", stderr=""))
+    planted = {"find_tool": lambda *_a, **_k: "planted-tool", "run_process": ran}
+    with tempfile.TemporaryDirectory() as scratch, patch.multiple(enforce, **planted):
+        states = []
+        for runner in ("node:test", "vitest"):
+            path = Path(scratch) / f"{runner[:4]}.test.ts"
+            path.write_text(f'import {{ test }} from "{runner}";\n')
+            states.append((enforce.test_file(path) or ("", ""))[0])
+    if states != ["SKIP", "FAIL"] or ran.call_count != 1:
+        raise SystemExit(f"FAIL node:test at commit: {states}, the runner ran {ran.call_count} times")
+    module.CASES.append(
+        (
+            "a node:test file is not for vitest, at commit as in verify",
+            "own_enforcement refused a passing node:test file only on machines with a global vitest",
+        )
+    )
+    print("  ok    vitest never judges a node:test file, and still judges its own")
+
+
+def staged_names_case(module: ModuleType) -> None:
+    """The commit hook reads every staged file: a non-ASCII name, a space, and an edited rename included."""
+    accented = f"caf{chr(233)}.py"
+    with tempfile.TemporaryDirectory() as scratch, contextlib.chdir(scratch):
+        root = Path(scratch)
+        for args in (("init", "-q"), ("config", "user.name", "plant"), ("config", "user.email", "p@example.invalid")):
+            git_run(root, *args)
+        (root / "before.py").write_text("x = 1\n" * 20)
+        git_run(root, "add", "-A")
+        git_run(root, "-c", "commit.gpgsign=false", "commit", "-qm", "base")
+        git_run(root, "mv", "before.py", "after.py")
+        (root / "after.py").write_text("x = 1\n" * 20 + "y = 2\n")
+        for name in (accented, "a b.py"):
+            (root / name).write_text("z = 3\n")
+        git_run(root, "add", "-A")
+        seen = {str(path) for path in enforce.staged()}
+    if seen != {"after.py", "a b.py", accented}:
+        raise SystemExit(f"FAIL staged names: the hook would check {sorted(seen)}")
+    module.CASES.append(
+        (
+            "the commit hook checks a staged file with a non-ASCII name or a space, and an edited rename",
+            "git's quoted name read as a path that does not exist, or a rename left out, and passed unread",
+        )
+    )
+    print("  ok    every staged file reaches the hook, whatever its name")
+
+
+def quoted_names_case(module: ModuleType) -> None:
+    """One rule over every git call, in place of a planted file name per caller."""
+    plain = 'run("diff", "--name-' + 'only", "HEAD")'
+    listed = f'run(["git", {plain[4:-1]}])'
+    refused = [callshape.quoted_name_errors(source, "x.py") for source in (plain, listed)]
+    clean = [
+        callshape.quoted_name_errors(source, "x.py")
+        for source in (
+            plain.replace('"HEAD"', '"-z"'),
+            listed.replace('"HEAD"', '"-z"'),
+            'run("ls-tree", "--name-only")',
+        )
+    ]
+    if not all(refused) or any(clean):
+        raise SystemExit(f"FAIL quoted names: refused {refused}, clean {clean}")
+    module.CASES.append(
+        (
+            "a git call that lists file names without -z is refused, in either argv shape",
+            "a guard, a hook and a landing that each skipped a file whose name git had quoted",
+        )
+    )
+    print("  ok    a git call that lists names git would quote is refused")
+
+
 def run(module: ModuleType) -> None:
+    quoted_names_case(module)
+    staged_names_case(module)
     timeout_case(module)
+    node_test_case(module)
     tree_claim_case(module)
     index_store_case(module)

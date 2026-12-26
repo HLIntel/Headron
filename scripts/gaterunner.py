@@ -10,13 +10,20 @@ every child here sits in its own session, so the default action orphaned the who
 stop paths run; `run` wears it, and so does every entry point that holds children of its own.
 SIGINT already raises, but raised while `run` starts a child it orphaned that child the same way, so both
 signals wait until the child can be stopped (3.69.0).
+
+A PROCESS GROUP IS NOT CONTAINMENT: a child that calls setsid leaves it and outlives the check. `contain=True` runs
+the check in a process namespace of its own where the kernel gives one, so everything it started ends when it does.
+`containment()` says which of the two this machine gives, and a caller records it: it is never assumed.
 """
 
 from __future__ import annotations
 
 import contextlib
+import functools
+import hashlib
 import math
 import os
+import shutil
 import signal
 import subprocess
 import threading
@@ -26,6 +33,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
+# What a git hook exports to say which repository it runs in. Git obeys these over `-C` and the working directory, so a
+# check that inherited them would act on the committer's clone: a fixture's `git init` and commits have landed there.
+GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
+NAMESPACE, GROUP, PROCESS = "pid_namespace", "process_group", "process"
+# The check runs under a shell that is the namespace's first process: the kernel ends every other process there with
+# it, and a check that signals itself still behaves, which it would not as the first process.
+_INIT = ("sh", "-c", '"$@"; exit $?', "sh")
+
 
 @dataclass
 class Result:
@@ -33,24 +48,81 @@ class Result:
     stdout: str
     stderr: str
     output_bytes: int
+    output_sha256: tuple[str, ...] = ()  # of everything each stream wrote, the part not kept included
+    stopped: str = ""  # "time" or "output" when the runner ended it, whatever its exit code says
 
 
-def _drain(
-    pipe: IO[bytes], tail: bytearray, count: list[int], keep: int, ended: threading.Event, *, keep_head: bool = False
-) -> None:
-    try:
-        while chunk := pipe.read(65536):
-            count[0] += len(chunk)
-            if keep_head:
-                if len(tail) < keep:
-                    tail.extend(chunk[: keep - len(tail)])
-            else:
-                tail.extend(chunk)
-                if len(tail) > keep:
-                    del tail[:-keep]
-    finally:
-        pipe.close()
-        ended.set()
+class _Stream:
+    """One pipe of a child, read as it is written, so a limit stops the child and not the report about it."""
+
+    def __init__(self, pipe: IO[bytes], keep: int, keep_head: bool, wrote: Callable[[], bool]) -> None:
+        self.tail, self.count, self.ended, self._sha = bytearray(), 0, threading.Event(), hashlib.sha256()
+        self._pipe, self._keep, self._keep_head, self._wrote = pipe, keep, keep_head, wrote
+        threading.Thread(target=self._drain, daemon=True).start()
+
+    def _drain(self) -> None:
+        try:
+            while chunk := self._pipe.read(65536):
+                self.count += len(chunk)
+                self._sha.update(chunk)
+                if self._keep_head:
+                    self.tail.extend(chunk[: max(0, self._keep - len(self.tail))])
+                else:
+                    self.tail.extend(chunk)
+                    del self.tail[: -self._keep]
+                if not self._wrote():
+                    break
+        except ValueError:  # closed by `capture`, which stopped waiting for a process it could not reach
+            pass
+        finally:
+            self._pipe.close()
+            self.ended.set()
+
+    def text(self) -> str:
+        return bytes(self.tail).decode("utf-8", errors="replace")
+
+    def sha256(self) -> str:
+        return self._sha.copy().hexdigest()
+
+
+@functools.cache
+def _namespace() -> tuple[str, ...]:
+    """The command prefix that gives a check its own process namespace, or () where this machine refuses one."""
+    unshare = shutil.which("unshare")
+    if os.name != "posix" or not unshare or not shutil.which("sh"):
+        return ()
+    user = () if os.geteuid() == 0 else ("--user", "--map-current-user")
+    prefix = (unshare, *user, "--pid", "--fork", "--kill-child", "--mount-proc", "--", *_INIT)
+    try:  # asked by running it: a kernel, a container or a policy may each refuse, and only the answer counts
+        probe = subprocess.run(
+            [*prefix, "sh", "-c", "test $PPID = 1"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+            start_new_session=True,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ()
+    return prefix if probe.returncode == 0 else ()
+
+
+def containment() -> str:
+    """What holds a contained check here. Only NAMESPACE also ends a process that detached itself."""
+    if _namespace():
+        return NAMESPACE
+    return GROUP if os.name == "posix" else PROCESS
+
+
+def _contained(argv: Sequence[str], cwd: str | Path | None, env: Mapping[str, str]) -> list[str]:
+    """argv inside a namespace, or itself. A missing program raises here, as starting it directly would."""
+    prefix = _namespace()
+    if not prefix:
+        return list(argv)
+    program = argv[0]
+    where = str(Path(cwd or ".") / program) if os.path.dirname(program) else program
+    if not shutil.which(where, path=env.get("PATH", os.defpath)):
+        raise FileNotFoundError(2, os.strerror(2), program)
+    return [*prefix, *argv]
 
 
 _held: list[int] | None = None  # a list while `run` starts a child: a signal waits in it
@@ -117,15 +189,99 @@ def _signals_held() -> Iterator[Callable[[], None]]:
         release()  # no child started: the signal still ends this process
 
 
-def _stop(process: subprocess.Popen) -> None:
+def _kill(process: subprocess.Popen) -> None:
     try:
         if os.name == "posix":
             os.killpg(process.pid, signal.SIGKILL)
         else:
             process.kill()
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):  # macOS answers EPERM for a group of zombies
         pass
+
+
+def _stop(process: subprocess.Popen) -> None:
+    _kill(process)
     process.wait(timeout=5)
+
+
+def capture(
+    argv: Sequence[str],
+    *,
+    cwd: str | Path | None = None,
+    timeout: float,
+    env: Mapping[str, str] | None = None,
+    keep: int = 65536,
+    merge: bool = False,
+    keep_head: bool = False,
+    contain: bool = False,
+    max_output: int | None = None,
+) -> Result:
+    """The real exit code and bounded UTF-8 tails (or heads if keep_head). A command stopped at `timeout` seconds or
+    past `max_output` bytes is stopped while it runs and says so in `stopped`, with what it had written."""
+    if not math.isfinite(keep) or keep <= 0 or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("capture size and timeout must be finite and positive")
+    child_env = {k: v for k, v in (os.environ if env is None else env).items() if k not in GIT_ENV}
+    # Every caller uses this runner for a check. A check that creates .pyc beside
+    # source is a write, and enforcement must not manufacture its own refusal.
+    child_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    command = _contained(argv, cwd, child_env) if contain else argv
+    deadline = time.monotonic() + timeout
+    streams: list[_Stream] = []
+    over = threading.Event()
+    with (
+        stop_children_on_sigterm(),
+        _signals_held() as release,
+        subprocess.Popen(
+            command,
+            bufsize=0,  # a read returns what is there, and closing the pipe never waits for a reader
+            cwd=cwd,
+            env=child_env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT if merge else subprocess.PIPE,
+            start_new_session=os.name == "posix",
+        ) as process,
+    ):
+
+        def within() -> bool:
+            if max_output is None or sum(stream.count for stream in tuple(streams)) <= max_output:
+                return True
+            over.set()
+            if process.returncode is None:
+                _kill(process)
+            return False
+
+        stopped = ""
+        try:
+            release()
+            for pipe in (process.stdout, process.stderr):
+                if pipe is not None:
+                    streams.append(_Stream(pipe, keep, keep_head, within))
+            process.wait(timeout=max(0.001, deadline - time.monotonic()))
+            if contain:  # what it left behind in its group ends with it, as a namespace would end it
+                _kill(process)
+            for stream in streams:
+                if not stream.ended.wait(max(0, deadline - time.monotonic())):
+                    raise subprocess.TimeoutExpired(argv, timeout)
+        except BaseException as error:
+            _stop(process)
+            for stream in streams:
+                stream.ended.wait(1)
+            if not isinstance(error, subprocess.TimeoutExpired):
+                raise
+            stopped = "time"
+        # Counted again here: a stream can start writing before the one after it is in the list.
+        if over.is_set() or not within():
+            stopped = "output"
+        text = [stream.text() for stream in streams]
+        return Result(
+            process.returncode,
+            text[0],
+            "" if merge else text[1],
+            sum(stream.count for stream in streams),
+            tuple(stream.sha256() for stream in streams),
+            stopped,
+        )
 
 
 def run(
@@ -138,48 +294,8 @@ def run(
     merge: bool = False,
     keep_head: bool = False,
 ) -> Result:
-    """Return the real exit code and bounded UTF-8 tails (or heads if keep_head); timeout never means PASS."""
-    if not math.isfinite(keep) or keep <= 0 or not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError("capture size and timeout must be finite and positive")
-    child_env = dict(os.environ if env is None else env)
-    # Every caller uses this runner for a check. A check that creates .pyc beside
-    # source is a write, and enforcement must not manufacture its own refusal.
-    child_env["PYTHONDONTWRITEBYTECODE"] = "1"
-    deadline = time.monotonic() + timeout
-    with (
-        stop_children_on_sigterm(),
-        _signals_held() as release,
-        subprocess.Popen(
-            argv,
-            cwd=cwd,
-            env=child_env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT if merge else subprocess.PIPE,
-            start_new_session=os.name == "posix",
-        ) as process,
-    ):
-        tails, counts, events = [], [], []
-        try:
-            release()
-            for pipe in (process.stdout, process.stderr):
-                if pipe is None:
-                    continue
-                tail, count, ended = bytearray(), [0], threading.Event()
-                tails.append(tail)
-                counts.append(count)
-                events.append(ended)
-                threading.Thread(
-                    target=_drain, args=(pipe, tail, count, keep, ended), kwargs={"keep_head": keep_head}, daemon=True
-                ).start()
-            code = process.wait(timeout=max(0.001, deadline - time.monotonic()))
-            for ended in events:
-                if not ended.wait(max(0, deadline - time.monotonic())):
-                    raise subprocess.TimeoutExpired(argv, timeout)
-        except BaseException:
-            _stop(process)
-            for ended in events:
-                ended.wait(1)
-            raise
-        text = [tail.decode("utf-8", errors="replace") for tail in tails]
-        return Result(code, text[0], "" if merge else text[1], sum(count[0] for count in counts))
+    """`capture`, for a caller with nothing to do with a stopped command: the timeout raises, and never means PASS."""
+    done = capture(argv, cwd=cwd, timeout=timeout, env=env, keep=keep, merge=merge, keep_head=keep_head)
+    if done.stopped:
+        raise subprocess.TimeoutExpired(argv, timeout, done.stdout, done.stderr)
+    return done

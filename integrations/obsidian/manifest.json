@@ -1,0 +1,10 @@
+{
+  "id": "headron-receipts",
+  "name": "Headron Receipts",
+  "version": "0.1.0",
+  "minAppVersion": "1.15.1",
+  "description": "Verify Headron receipts and .ron bundles: see whether they are intact, what is proven and what is still open.",
+  "author": "HLIntel",
+  "authorUrl": "https://headron.tech",
+  "isDesktopOnly": false
+}

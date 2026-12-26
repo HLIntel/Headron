@@ -45,7 +45,6 @@ Security = "https://github.com/HLIntel/Headron/security/policy"
 "Receipt schema" = "https://raw.githubusercontent.com/HLIntel/Headron/main/tools/receipt.schema.json"
 
 [project.optional-dependencies]
-quality = ["ruff>=0.6"]
 crosscheck = ["jsonschema>=4"]       # optional: the reference validator atlas_test and doctor use when present
 
 # The launcher resolves the selected atlas instead of bundling a second copy of its policy content.

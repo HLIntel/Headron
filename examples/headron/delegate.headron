@@ -9,7 +9,7 @@
 # no token to bind is the approval control declared and never reached.
 
 task example-delegating-orchestrator {
-  objective "Split one bounded-async change into lanes and land them, without handing a lane more budget than this task holds."
+  objective "Split one bounded-async change into branches and land them, without handing a branch more budget than this task holds."
   target    examples/python/bounded_async.py
   route     python
   profile   autonomous_agent
@@ -28,6 +28,8 @@ task example-delegating-orchestrator {
 
   commands {
     allow python3
+    allow ruff
+    allow pytest
     allow claude
   }
 
@@ -64,6 +66,9 @@ task example-delegating-orchestrator {
     formatter
     compiler_or_typechecker
     unit_tests
+    diff_review
+    change.tests_keep_strength
+    change.callers_follow
   }
 
   accept {

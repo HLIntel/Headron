@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression cases for a walk over paths another session owns: a lane removed mid-walk is reported, never raised."""
+"""Regression cases for a walk over paths another session owns: a branch removed mid-walk is reported, never raised."""
 
 from __future__ import annotations
 
@@ -8,15 +8,18 @@ import io
 import tempfile
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import patch
+
+from testgroups import scratch_git
 
 
 def vanished_lane_cases(module: ModuleType) -> None:
-    """`worktree list` and the first `cwd=` call are two moments; a sibling may remove the lane between them (3.51.0)."""
+    """`worktree list` and the first `cwd=` call are two moments; a sibling may remove the branch between them (3.51.0)."""
     import staleness
 
     real_git = staleness._git
     with tempfile.TemporaryDirectory() as scratch:
-        gone = Path(scratch) / "clean"  # never created: the lane a sibling removed after the listing
+        gone = Path(scratch) / "clean"  # never created: the branch a sibling removed after the listing
 
     def listing(*args: str, cwd: Path = staleness.ROOT) -> str:
         if args[:2] == ("worktree", "list"):
@@ -29,19 +32,19 @@ def vanished_lane_cases(module: ModuleType) -> None:
         with contextlib.redirect_stdout(out):
             code = staleness.worktrees()
     except (FileNotFoundError, NotADirectoryError) as error:
-        raise SystemExit(f"FAIL vanished lane: a worktree removed mid-walk crashed the walk: {error!r}") from None
+        raise SystemExit(f"FAIL vanished branch: a worktree removed mid-walk crashed the walk: {error!r}") from None
     finally:
         staleness._git = real_git
     line = next((row for row in out.getvalue().splitlines() if str(gone) in row), "")
     if code != 0 or "PRUNABLE" not in line or "2 worktree(s); 1 need attention" not in out.getvalue():
-        raise SystemExit(f"FAIL vanished lane: want exit 0 and the lane PRUNABLE, got {code}: {out.getvalue()!r}")
+        raise SystemExit(f"FAIL vanished branch: want exit 0 and the branch PRUNABLE, got {code}: {out.getvalue()!r}")
     module.CASES.append(
         (
             "a worktree another session removes between `worktree list` and the walk reads PRUNABLE, exit 0",
-            "the planted suite died in staleness.worktrees on FileNotFoundError when a sibling removed its temp lane",
+            "the planted suite died in staleness.worktrees on FileNotFoundError when a sibling removed its temp branch",
         )
     )
-    print("  ok    a lane removed mid-walk is reported PRUNABLE, never raised")
+    print("  ok    a branch removed mid-walk is reported PRUNABLE, never raised")
 
 
 def dropped_reference_cases(module: ModuleType) -> None:
@@ -90,43 +93,35 @@ def shared_temp_cases(module: ModuleType) -> None:
 
 
 def unmerged_roster_cases(module: ModuleType) -> None:
-    """Mid-merge, an unmerged path is ONE roster row (3.54.0): git lists it once per stage, and a README
+    """Mid-merge, an unmerged path is ONE list row (3.54.0): git lists it once per stage, and a README
     regenerated then counted phantom documents and linked one file three times."""
-    import subprocess
 
     import atlascore
 
-    def git(repo: Path, *args: str):
-        subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=False, timeout=60)  # noqa: S607
-
     with tempfile.TemporaryDirectory(prefix="headron-unmerged-") as scratch:
         repo = Path(scratch)
-        git(repo, "init", "-q", "-b", "main")
-        git(repo, "config", "user.email", "t@t")
-        git(repo, "config", "user.name", "t")
+        scratch_git(repo, "init", "-q", "-b", "main")
         (repo / "doc.md").write_text("base\n")
-        git(repo, "add", ".")
-        git(repo, "commit", "-qm", "base")
-        git(repo, "checkout", "-qb", "side")
+        scratch_git(repo, "add", ".")
+        scratch_git(repo, "commit", "-qm", "base")
+        scratch_git(repo, "checkout", "-qb", "side")
         (repo / "doc.md").write_text("side\n")
-        git(repo, "commit", "-qam", "side")
-        git(repo, "checkout", "-q", "main")
+        scratch_git(repo, "commit", "-qam", "side")
+        scratch_git(repo, "checkout", "-q", "main")
         (repo / "doc.md").write_text("main\n")
-        git(repo, "commit", "-qam", "main")
-        git(repo, "merge", "-q", "side")
-        staged = subprocess.run(
-            ["git", "-C", str(repo), "ls-files", "-s"], capture_output=True, text=True, check=False, timeout=60
-        )  # noqa: S607
+        scratch_git(repo, "commit", "-qam", "main")
+        scratch_git(repo, "merge", "-q", "side", check=False)
+        staged = scratch_git(repo, "ls-files", "-s")
         rows = atlascore.ls_files(repo)
-    if staged.stdout.count("doc.md") < 2 or rows != ["doc.md"]:
-        raise SystemExit(f"FAIL unmerged roster: stages {staged.stdout!r} -> rows {rows}")
+    if staged.count("doc.md") < 2 or rows != ["doc.md"]:
+        raise SystemExit(f"FAIL unmerged list: stages {staged!r} -> rows {rows}")
     module.CASES.append(
         (
-            "mid-merge, an unmerged path is one roster row, never one per stage",
+            "mid-merge, an unmerged path is one list row, never one per stage",
             "a README regenerated mid-conflict counted phantom documents and linked one file three times",
         )
     )
-    print("  ok    an unmerged path is one roster row mid-merge")
+    print("  ok    an unmerged path is one list row mid-merge")
 
 
 def executed_path_cases(module: ModuleType) -> None:
@@ -154,8 +149,44 @@ def executed_path_cases(module: ModuleType) -> None:
     print("  ok    a workflow executing a moved path is refused; present and runtime paths pass")
 
 
+def undecodable_diff_case(module: ModuleType) -> None:
+    """A diff carries the bytes of the files it compares, and a tracked file need not be UTF-8."""
+
+    import edges
+    import mdshape
+    import staleness
+    from atlascore import git_run
+
+    with tempfile.TemporaryDirectory() as scratch:
+        tree = Path(scratch)
+        for args in (("init", "-q"), ("config", "user.name", "plant"), ("config", "user.email", "p@example.invalid")):
+            git_run(tree, *args)
+        (tree / "a.md").write_bytes(b"caf\xe9\n")
+        git_run(tree, "add", "-A")
+        git_run(tree, "-c", "commit.gpgsign=false", "commit", "-qm", "base")
+        (tree / "a.md").write_bytes(b"caf\xe9 two\n")
+        try:
+            read = "caf" in staleness._git("diff", "-U0", cwd=tree, errors="replace")
+            with patch.object(edges, "ROOT", tree):
+                touched = edges._touched_lines("a.md")
+            mdshape.preservation_errors(tree, {}, "HEAD")
+            missing = mdshape.preservation_errors(tree, {}, "no-such-ref")
+        except UnicodeDecodeError as error:
+            raise SystemExit(f"FAIL undecodable diff: {error!r}") from None
+    if not read or touched != {1} or not missing:
+        raise SystemExit(f"FAIL undecodable diff: read {read}, lines {touched}, a missing base gave {missing}")
+    module.CASES.append(
+        (
+            "a diff holding a byte that is not UTF-8 is read, and a base git cannot resolve is refused",
+            "a UnicodeDecodeError in drift review, or a record check passing on a diff git never made",
+        )
+    )
+    print("  ok    a diff that is not UTF-8 is read; an unresolvable base is refused")
+
+
 def run(module: ModuleType) -> None:
     for cases in (
+        undecodable_diff_case,
         vanished_lane_cases,
         dropped_reference_cases,
         shared_temp_cases,

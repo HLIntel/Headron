@@ -100,7 +100,7 @@ def refusal(command: str, root: Path) -> str | None:
             continue
         sub, args = _subcommand(words[k:])
         if sub == "commit" and ("--no-verify" in args or "-n" in args):
-            return "commit --no-verify skips the fast rungs in .githooks/pre-commit; that bypass is the owner's call."
+            return "commit --no-verify skips the fast steps in .githooks/pre-commit; that bypass is the owner's call."
         if sub == "push":
             if "--no-verify" in args:
                 return "push --no-verify skips .githooks/pre-push; land with python scripts/branchstate.py --land."

@@ -102,7 +102,7 @@ def _record(
 
 
 def _first_seen(path: Path, now: float) -> float:
-    """The earlier record's first sighting; an unreadable one restarts the session's clock."""
+    """The earlier record's first occurrence; an unreadable one restarts the session's clock."""
     try:
         first = json.loads(path.read_text(encoding="utf-8")).get("first_seen")
     except (OSError, ValueError, AttributeError):
@@ -228,11 +228,11 @@ def record_verify(
     )
 
 
-LANE_SECONDS = 5  # a ledger never holds up the command that reports to it, so a slow git means no lane
+LANE_SECONDS = 5  # a ledger never holds up the command that reports to it, so a slow git means no branch
 
 
 def _task_salt() -> bytes:
-    """This machine's random salt for lane ids. Without it, a branch name could be guessed back from its hash."""
+    """This machine's random salt for branch ids. Without it, a branch name could be guessed back from its hash."""
     path = registry().parent / "field" / "task.salt"
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -252,11 +252,11 @@ def _task_salt() -> bytes:
 
 
 def lane_task(cwd: Path | None = None) -> str | None:
-    """The caller's lane as a task: its repository and branch, salted. None on a default branch or detached HEAD.
+    """The caller's branch as a task: its repository and branch, salted. None on a default branch or detached HEAD.
 
     NOBODY SET THE VARIABLE: with HEADRON_TASK_ID the only source, a month of events named no task at all. One
     topic is one branch is one landing, so the branch is the task unless the caller declares a finer one. A landing
-    replays its lane in a detached worktree, so it hands the id down in HEADRON_LANE_TASK."""
+    replays its branch in a detached worktree, so it hands the id down in HEADRON_LANE_TASK."""
     if handed := os.environ.get("HEADRON_LANE_TASK"):
         return handed
     asked = ("rev-parse", "--path-format=absolute", "--git-common-dir", "--symbolic-full-name", "HEAD")
@@ -318,6 +318,11 @@ def context_path() -> Path:
     return ctx_dir
 
 
+def _context_file(session_id: str) -> Path:
+    """One session's record, named by digest: a session id is the caller's text, and `../x` left this directory."""
+    return context_path() / f"{hashlib.sha256(session_id.encode()).hexdigest()[:24]}.json"
+
+
 def record_token_usage(session_id: str, tokens_used: int, context_window: int | None = None) -> dict | None:
     """Record token consumption for a session to enable context lifecycle management.
 
@@ -336,8 +341,7 @@ def record_token_usage(session_id: str, tokens_used: int, context_window: int | 
         "should_compact": usage_ratio >= CONTEXT_COMPACT_THRESHOLD,
         "ts": round(time.time(), 3),
     }
-    ctx_file = context_path() / f"{session_id}.json"
-    ctx_file.write_text(json.dumps(status, indent=1), encoding="utf-8")
+    atomicfile.write_text(_context_file(session_id), json.dumps(status, indent=1))
     if status["should_compact"]:
         field(
             "field_compaction",
@@ -346,24 +350,12 @@ def record_token_usage(session_id: str, tokens_used: int, context_window: int | 
     return status
 
 
-def should_compact(session_id: str) -> bool:
-    """Check if a session should compact its context based on token usage."""
-    ctx_file = context_path() / f"{session_id}.json"
-    if not ctx_file.exists():
-        return False
-    try:
-        status = json.loads(ctx_file.read_text(encoding="utf-8"))
-        return status.get("should_compact", False)
-    except (json.JSONDecodeError, OSError):
-        return False
-
-
 def compact_context(session_id: str) -> dict | None:
     """Mark a session's context as compacted, resetting the token usage counter.
 
     Called after the agent compacts its context (summarizes history, removes stale information).
     """
-    ctx_file = context_path() / f"{session_id}.json"
+    ctx_file = _context_file(session_id)
     if not ctx_file.exists():
         return None
     try:
@@ -375,7 +367,7 @@ def compact_context(session_id: str) -> dict | None:
         status["tokens_used"] = max(1, status.get("tokens_used", 0) // 2)
         status["usage_ratio"] = round(status["tokens_used"] / status.get("context_window", DEFAULT_CONTEXT_WINDOW), 3)
         status["ts"] = compacted_at
-        ctx_file.write_text(json.dumps(status, indent=1), encoding="utf-8")
+        atomicfile.write_text(ctx_file, json.dumps(status, indent=1))
         field(
             "field_compaction", {"phase": "done", "session": session_id, "compaction_count": status["compaction_count"]}
         )
@@ -387,7 +379,7 @@ def compact_context(session_id: str) -> dict | None:
 def context_summary(session_id: str | None = None) -> dict:
     """Get context usage summary for a session or all sessions."""
     if session_id:
-        ctx_file = context_path() / f"{session_id}.json"
+        ctx_file = _context_file(session_id)
         if not ctx_file.exists():
             return {"session_id": session_id, "tokens_used": 0, "context_window": DEFAULT_CONTEXT_WINDOW}
         try:

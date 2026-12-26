@@ -33,14 +33,19 @@ from typing import IO, Any
 
 import atomicfile
 import impact
+import layershape
+import preflight
 import receipt
 import refusal
 import resilience
 import verifyinputs
-from atlascore import ROOT, atlas, changed_paths, diff_names, text_of
+from atlascore import ROOT, atlas, changed_paths, diff_names, git_run, text_of
+from contentcache import FRESH, Snapshot
+from dirscope import layer_gates
 from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import appended_gates, finish_verify_receipt, policy_of
+from preflight import hooks_row
 from presentation import clear_progress, colors, heading, print_row, row_sink
 from shardtree import aggregate, fan_out, pinned
 from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
@@ -98,10 +103,11 @@ def gate_inputs(gate: dict) -> list[str] | None:
     return None
 
 
-def proof_scope(gate: dict, tree: str, root: Path = ROOT, scoped: bool = True) -> str:
+def proof_scope(gate: dict, tree: str, root: Path = ROOT, scoped: bool = True, seen: Snapshot | None = None) -> str:
     """What a PASS of this gate is a fact about: its declared inputs, else the whole tree.
 
     `scoped=False` is the strict whole-tree proof a landing reads, so an input list never weakens it.
+    `seen` is one look at the tree shared by gates judged at the same moment; never one taken before a gate ran.
     """
     patterns = gate_inputs(gate) if scoped else None
     if patterns is None:
@@ -111,7 +117,7 @@ def proof_scope(gate: dict, tree: str, root: Path = ROOT, scoped: bool = True) -
         for n in _input_names(root)
         if any(fnmatch.fnmatchcase(n.decode("utf-8", "surrogateescape"), p) for p in patterns)
     ]
-    return f"inputs:{_digest(root, names)}"
+    return f"inputs:{_digest(root, names, seen)}"
 
 
 def gate_key(gate: dict, root: Path = ROOT) -> str | None:
@@ -171,6 +177,7 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
     keys = {key: g for g in gates if (key := gate_key(g, root))}
     if not isinstance(rows, dict):
         return {}
+    seen = Snapshot(root)
     return {
         k: r
         for k, r in rows.items()
@@ -179,7 +186,7 @@ def reuse_evidence(gates: list[dict], tree: str, root: Path = ROOT, scoped: bool
         and r.get("verdict") == "PASS"
         and r.get("argv") == keys[k].get("argv")
         and (
-            r.get("scope") == proof_scope(keys[k], tree, root, scoped)
+            r.get("scope") == proof_scope(keys[k], tree, root, scoped, seen)
             or (not scoped and r.get("measured_tree") == tree)
         )
     }
@@ -443,6 +450,8 @@ def changed_gates(change_class: str = "source_change") -> list[dict]:
     if lint and py:  # the done set's own linter, narrowed from the tree to the changed files
         # --force-exclude: named files would otherwise bypass the configured excludes the tree-wide run honours
         rows.append({"id": "lint:changed", "argv": [*lint[:-1], "--force-exclude", *py], "mutates": False})
+    quick = set(layer_gates(files))  # what a change in these layers can break, in seconds: atlas.yaml/layers/*/gates
+    rows += [gate for gate in policy.get("done_set") or [] if gate["id"] in quick]
     seen: set[tuple[str, ...]] = set()  # a file and its own test both changed: that test runs once
     for path in files:
         for gate in (g for g in required_gates({"change_class": change_class}) if g in (policy.get("fast_loop") or [])):
@@ -481,8 +490,8 @@ def record(rows: list[dict], tally: dict, code: int) -> dict:
 
 
 def unpushed_row() -> dict:
-    """THE SESSION-END GATE HOLDS THE LANE BOUND (3.47.0). branchstate printed every breach and exited 1,
-    and nothing that ends a session read that exit: fifteen lanes held unpushed work, several past forty
+    """THE SESSION-END GATE HOLDS THE BRANCH BOUND (3.47.0). branchstate printed every breach and exited 1,
+    and nothing that ends a session read that exit: fifteen branches held unpushed work, several past forty
     hours against a two-hour bound. `verify` IS the done hook, so a breach is a FAIL row here, never a print.
     Machine dependent by nature: it reads this clone's refs, which no other machine has."""
     from branchstate import unpushed_errors  # noqa: PLC0415
@@ -499,43 +508,9 @@ def unpushed_row() -> dict:
     }
 
 
-def hooks_row(root: Path | None = None) -> dict:
-    """THE HOOKS ARE ACTIVE OR THIS ROW SAYS SO. `.githooks/pre-push` refuses a bare lane push and
-    the tracked pre-commit runs the fast rungs, but git reads them only when core.hooksPath names that
-    directory. Unset, a bare push passes silently in this clone. A missing hook or a non-executable one is
-    the same silence, so both are FAIL. Machine dependent: the setting is per clone, shared by its worktrees."""
-    root = root or Path.cwd()
-    configured = subprocess.run(
-        ["git", "-C", str(root), "config", "--get", "core.hooksPath"],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    ).stdout.strip()
-    problems = [] if configured == ".githooks" else [f"core.hooksPath is {configured or 'unset'}, not .githooks"]
-    problems += [
-        f"{name} is missing or not executable"
-        for name in ("pre-push", "pre-commit")
-        if not (root / ".githooks" / name).is_file() or not os.access(root / ".githooks" / name, os.X_OK)
-    ]
-    return {
-        "id": "hooks_active",
-        "argv": ["git", "config", "--get", "core.hooksPath"],
-        "mutates": False,
-        "machine_dependent": True,
-        "verdict": "FAIL" if problems else "PASS",
-        "calls": 1,
-        "why": (
-            (" ; ".join(problems) + " — activate with: git config core.hooksPath .githooks")
-            if problems
-            else "core.hooksPath is .githooks; pre-push and pre-commit are executable"
-        )[:160],
-    }
-
-
 def upstream_row() -> dict:
-    """THE UPSTREAM COUNT (3.53.0): the lane bound's other direction, commits on the default branch this
-    lane lacks. No origin ref is NOT RUN; the count read is printed on every verdict, a pass included."""
+    """THE UPSTREAM COUNT (3.53.0): the branch bound's other direction, commits on the default branch this
+    branch lacks. No origin ref is NOT RUN; the count read is printed on every verdict, a pass included."""
     from atlascore import atlas as _atlas  # noqa: PLC0415
     from upstream import upstream_errors  # noqa: PLC0415
 
@@ -682,7 +657,7 @@ def _receipt_path(argv: list[str]) -> Path | None:
 
 
 def _git_text(tree: Path, *args: str) -> str | None:
-    done = subprocess.run(["git", *args], cwd=tree, capture_output=True, text=True, check=False, timeout=600)
+    done = git_run(tree, *args)
     return done.stdout if done.returncode == 0 else None
 
 
@@ -782,6 +757,7 @@ def main(argv: list[str]) -> int:
     if not is_atlas_checkout(tree_root):
         tree = input_digest(tree_root)
         rows = consumer_rows(tree_root, _parse_base(argv), change_class, on_row)
+        rows += filter(None, [layershape.row(tree_root)])
         pin = consumer_pin(tree_root, argv) if need_receipt else None
         rows += [pin["row"]] if pin else []
         if input_digest(tree_root) != tree:
@@ -814,6 +790,8 @@ def main(argv: list[str]) -> int:
         print(f"verify: invalid done_set dependency graph: {error}")
         return 1
     tree = input_digest(tree_root)  # the graded tree, which is not this file's when a trusted verifier judges a head
+    if "--fresh" in argv:
+        os.environ[FRESH] = "1"  # every gate it starts reads the tree, not what an earlier run kept
     saved = {} if "--fresh" in argv else reuse_evidence(gates, tree)
     keys = [gate_key(g) for g in gates]
     reused = {
@@ -823,9 +801,11 @@ def main(argv: list[str]) -> int:
         if key is not None and key in saved
     }
     jobs = _jobs(argv)
+    reused |= preflight.rows([g for g in gates if str(g["id"]) not in reused], tree_root)
     rows: list[dict[str, Any]] = run_declared_gates(gates, tree_root, jobs, reused, on_row=on_row)
+    after = Snapshot(ROOT)  # taken once the gates have run: what each PASS is a fact about is read then, not before
     proven = {
-        k: g | r | {"scope": proof_scope(g, tree), "measured_tree": tree}
+        k: g | r | {"scope": proof_scope(g, tree, ROOT, True, after), "measured_tree": tree}
         for k, g, r in zip(keys, gates, rows, strict=True)
         if r["verdict"] == "PASS"
     }
@@ -948,9 +928,9 @@ def report(
         "speedup": round(ran_seconds / wall_seconds, 2) if wall_seconds else None,
         "jobs": jobs,
     }
-    # THE LAST VERDICT OUTLIVES THE PROCESS (3.19.0): `headron resume` reads it, so an agent picking up a lane
+    # THE LAST VERDICT OUTLIVES THE PROCESS (3.19.0): `headron resume` reads it, so an agent picking up a branch
     # knows which gate failed without re-running everything. A runtime store inside .git, never tracked.
-    if not os.environ.get("HEADRON_READ_ONLY"):  # an MCP verify's exit 2 overwrote the lane's real PASS
+    if not os.environ.get("HEADRON_READ_ONLY"):  # an MCP verify's exit 2 overwrote the branch's real PASS
         with atomicfile.optional(marker):
             marker.parent.mkdir(parents=True, exist_ok=True)
             verdict = {"exit": code, "rows": rows, "measured": measured, "telemetry": telemetry} | (binding or {})

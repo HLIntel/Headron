@@ -2,7 +2,7 @@
 """`headron ci`: run THIS checkout's CI, the jobs its own scripts/cipipeline.py declares.
 
 A TRAMPOLINE, NOT A RUNNER: an installed `headron` runs its own root's scripts, so a runner here would judge a
-lane by the jobs main declares. This finds the checkout the caller stands in and hands every argument to that
+branch by the jobs main declares. This finds the checkout the caller stands in and hands every argument to that
 tree's .github/ci-local.sh, which runs the tree's own scripts/cilocal.py over the tree's own declaration.
 
 proves: `headron ci` runs the CI the current checkout declares, or refuses with what to do; it never runs another tree's

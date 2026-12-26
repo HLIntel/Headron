@@ -26,10 +26,10 @@ stays correct. What it refuses is the silent case: a path nobody has opened and 
 from __future__ import annotations
 
 import re
-import subprocess
 import sys
 
-from atlascore import ROOT, atlas, ls_files, read
+import preflight
+from atlascore import ROOT, atlas, git_run, ls_files, read
 
 VERSION_RE = re.compile(r"\s*v?(\d+)\.(\d+)\.(\d+)\s*")  # the whole declaration, anchored by _parts
 
@@ -51,21 +51,8 @@ def last_contract(path: str) -> tuple[str, str]:
     from the commit subject until a coverage line showed most subjects carry none, so most paths
     went unjudged without a word. A commit with no VERSION file reports unknown, never a guess.
     """
-    sha, _, subject = (
-        subprocess.run(
-            ["git", "log", "-1", "--format=%H %s", "--", path],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=600,
-        )
-        .stdout.strip()
-        .partition(" ")
-    )
-    at = subprocess.run(
-        ["git", "show", f"{sha}:VERSION"], cwd=ROOT, capture_output=True, text=True, check=False, timeout=120
-    )
+    sha, _, subject = git_run(ROOT, "log", "-1", "--format=%H %s", "--", path).stdout.strip().partition(" ")
+    at = git_run(ROOT, "show", f"{sha}:VERSION", timeout=120)
     found = _parts(at.stdout) if sha and at.returncode == 0 else None
     return (".".join(str(n) for n in found) if found else "unknown", subject[:70])
 
@@ -139,7 +126,7 @@ def _row_error(row: dict, cap: int, current: tuple[int, int, int]) -> str | None
 def freshness_errors() -> list[str]:
     """A path past the horizon must be looked at, or exempted WITH a reason.
 
-    The exemption is the load-bearing half. Without it the horizon becomes a list everyone learns
+    The exemption is the essential half. Without it the horizon becomes a list everyone learns
     to scroll past, which is a silenced guard wearing a number.
     """
     limits = horizon()
@@ -183,15 +170,7 @@ def freshness_errors() -> list[str]:
 
 
 def _shallow() -> bool:
-    done = subprocess.run(
-        ["git", "rev-parse", "--is-shallow-repository"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    return done.stdout.strip() != "false"
+    return preflight.shallow(ROOT)
 
 
 def main(argv: list[str] | None = None) -> int:

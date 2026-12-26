@@ -95,7 +95,7 @@ def _cases(top: Path) -> list[tuple[str, str, bool, object]]:
     with mock.patch.object(agentrun, "execute_contract", return_value=(_record(contract, first), 1)) as runner:
         run_image(EXAMPLE, False, resume=True, repo=repo)
         runner_args = runner.call_args.args
-    rows = agentrun.run_gates(contract, top / "audit.jsonl", False, {})
+    rows = agentrun.run_gates(contract, top / "audit.jsonl", False, agentrun.Budget(contract))
     every = [{**r, "ran": False, "reused": True, "exit_code": 0} for r in rows]
     verdicts = (agentrun.run_status(rows, []), agentrun.run_status(every, []), agentrun.run_status([], []))
     after, _ = taskimage.inspect(task, repo)
@@ -143,7 +143,7 @@ def _cases(top: Path) -> list[tuple[str, str, bool, object]]:
     leak = _refused(lambda: taskimage.compile_image(leaky, repo))
     leak_head = _git(repo, "rev-parse", taskimage.PREFIX + task)
     token = top / "token.headron"
-    token.write_text(EXAMPLE.read_text().replace('objective "', 'objective "' + "gh" + "p_" + "A" * 36 + " ", 1))
+    token.write_text(EXAMPLE.read_text().replace('objective "', "".join(('objective "gh', "p_", "A" * 36, " ")), 1))
     secret = _refused(lambda: taskimage.compile_image(token, repo))
 
     # Another writer's checkpoint is not overwritten: a write expecting an older commit is refused.

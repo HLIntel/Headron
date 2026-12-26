@@ -108,6 +108,8 @@ def run(module: ModuleType) -> None:
         ("lean", "error: no default toolchain configured. run elan default stable", "SKIP"),
         ("lean", "error: invalid theorem", "FAIL"),
         ("other", "error: no default toolchain configured.", "FAIL"),
+        ("clang", "ld: cannot find /lib/clang/18/lib/linux/libclang_rt.asan-x86_64.a: No such file", "SKIP"),
+        ("clang", "ld: cannot find -lheadron", "FAIL"),
     ):
         result = subprocess.CompletedProcess([command], 1, "", error)
         with (
@@ -119,7 +121,7 @@ def run(module: ModuleType) -> None:
             raise SystemExit(f"example launcher: {command} {error!r} -> {verdict}, expected {expected}")
     module.CASES.append(
         (
-            "an unconfigured Lean launcher skips while a compiler failure is refused",
+            "an unconfigured Lean launcher or a missing sanitizer runtime skips while a compiler failure is refused",
             "a launcher mistaken for a compiler",
         )
     )

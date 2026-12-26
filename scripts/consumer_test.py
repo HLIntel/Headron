@@ -13,15 +13,7 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
-
-def _git(cwd: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-        timeout=600,
-    )
+from testgroups import scratch_git as _git
 
 
 def _env(module: ModuleType, **extra: str) -> dict:
@@ -329,7 +321,8 @@ def consumer_verify_case(module: ModuleType) -> None:
         ):
             raise SystemExit("FAIL a deleted consumer file vanished from gate discovery")
     with (
-        patch.object(branchstate, "_git", side_effect=["abc", "missing.xyz"]),
+        patch.object(branchstate, "_git", side_effect=["abc"]),
+        patch.object(branchstate, "diff_names", return_value=["missing.xyz"]),
         patch.object(branchstate, "_is_atlas", return_value=False),
         patch.object(branchstate, "consumer_gates", return_value=([], ["missing.xyz: no gate"])),
         patch.object(branchstate, "_passed", return_value=True),
@@ -338,7 +331,8 @@ def consumer_verify_case(module: ModuleType) -> None:
         if "NOT RUN" not in (branchstate.clean_checkout_errors(head="abc") or ""):
             raise SystemExit("FAIL a cached consumer landing passed unresolved gates")
     with (
-        patch.object(branchstate, "_git", side_effect=["abc", "missing.xyz"]),
+        patch.object(branchstate, "_git", side_effect=["abc"]),
+        patch.object(branchstate, "diff_names", return_value=["missing.xyz"]),
         patch.object(branchstate, "_is_atlas", return_value=False),
         patch.object(branchstate, "consumer_gates", return_value=([], [])),
         patch.object(branchstate, "_passed", return_value=True),
@@ -353,6 +347,64 @@ def consumer_verify_case(module: ModuleType) -> None:
         )
     )
     print("  ok    verify in a consumer proves the consumer's change and writes its marker there")
+
+
+LAYERS = """layers:
+  core: {paths: ['^core/', '^web/lib/']}
+  app: {paths: ['^app/', '^web/app/', '^tool\\.go$']}
+  docs: {suffixes: [.md, .yaml], imports: false}
+"""
+
+
+def own_layers_case(module: ModuleType) -> None:
+    """A repository's own layers are held in its verify; a planted break of each kind is named (layershape.py)."""
+    import layershape
+
+    good = {
+        ".atlas.yaml": LAYERS,
+        "README.md": "x\n",
+        "core/__init__.py": "",
+        "core/base.py": "import os\n",
+        "app/main.py": "from core import base\n",
+        "web/lib/a.ts": "export const a = 1\n",
+        "web/app/b.ts": "import { a } from '../lib/a'\n",
+        "tool.go": "package main\n",
+    }
+    debt = LAYERS + "layer_debt: ['core/base.py>app/main.py']\n"
+    plants = {
+        "": {},
+        "core/base.py>app/main.py: core imports app": {"core/base.py": "import app.main\n"},
+        "web/lib/a.ts>web/app/b.ts: core imports app": {"web/lib/a.ts": "import '../app/b'\n"},
+        "core/base.py>app/main.py: core": {"core/base.py": "def f():\n    from ..app import main\n"},
+        "stray.py is in no layer": {"stray.py": ""},
+        "layer_debt names core/base.py>app/main.py, which is gone": {".atlas.yaml": debt},
+        "layers/core needs paths or suffixes": {".atlas.yaml": "layers:\n  core: {path: x}\n"},
+        "is not a regular expression": {".atlas.yaml": "layers:\n  core: {paths: ['(']}\n"},
+        "layer_debt must be a list": {".atlas.yaml": LAYERS + "layer_debt: x\n"},
+    }
+    for finding, changed in plants.items():
+        with tempfile.TemporaryDirectory() as scratch:
+            tree = Path(scratch).resolve()
+            for name, text in {**good, **changed}.items():
+                (tree / name).parent.mkdir(parents=True, exist_ok=True)
+                (tree / name).write_text(text)
+            _git(tree, "init", "-q")
+            _git(tree, "add", ".")
+            row = layershape.row(tree) or {}
+            if row.get("verdict") != ("FAIL" if finding else "PASS") or finding not in row["why"]:
+                raise SystemExit(f"FAIL own layers: wanted {finding or 'a pass'!r}, got {row}")
+            if not finding and "not read in 1" not in row["why"]:
+                raise SystemExit(f"FAIL own layers: the Go file it did not read is not said: {row}")
+            (tree / ".atlas.yaml").write_text("atlas:\n  ref: v1\n")
+            if layershape.row(tree) is not None:
+                raise SystemExit("FAIL own layers: a repository that declares none got a row")
+    module.CASES.append(
+        (
+            "another repository's own layers are held in its verify, each planted break named",
+            "a layer order written down where nothing refuses the import that breaks it",
+        )
+    )
+    print("  ok    a repository's own layers are enforced: upward import, stray file, stale debt, bad declaration")
 
 
 def ignored_directory_case(module: ModuleType) -> None:
@@ -477,6 +529,7 @@ def run(module: ModuleType) -> None:
         ci_base_case,
         consumer_verify_case,
         ignored_directory_case,
+        own_layers_case,
         documented_install_cases,
         plain_install_case,
     ):

@@ -58,6 +58,37 @@
               "string",
               "null"
             ]
+          },
+          "capability": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Permanent ID of the operation's capability; null in a file older than the registry."
+          }
+        }
+      }
+    },
+    "pathways": {
+      "type": "array",
+      "description": "Each chip pathway and the operations it reaches.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "operations"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

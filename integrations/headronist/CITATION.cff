@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use Headronist Design, please cite it as below."
+type: software
+title: "Headronist Design — open design benefits for AI agents and models"
+abstract: >-
+  Versioned design contracts, tokens, composition rules, anti-patterns and offline advisory
+  checks that AI agents and models read directly to design interfaces, presentations, visual
+  assets, documentation and data experiences. Not a package: nothing to install or import.
+authors:
+  - name: "HLIntel LLC"
+repository-code: "https://github.com/HLIntel/Headron"
+license: MIT
+keywords:
+  - design-system
+  - design-contracts
+  - design-tokens
+  - ai-agents
+  - mcp

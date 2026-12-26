@@ -33,7 +33,7 @@ in code, policy, hooks, CI, or sandboxing.
 
 Read `headron://core/inventory` over stdio or run `headron commands --inventory --json`.
 The [inventory schema](../tools/headron-core-inventory.schema.json) identifies the Core version
-and the digest of the installed policy. Its command roster lists CLI entry points, and its
+and the digest of the installed policy. Its command list names CLI entry points, and its
 microprogram catalog declares their effects. Numeric capability definitions describe protocol
 semantics. Use `tools/list` on the connected server to discover calls that client can make.
 A client whose verb grant excludes `commands` cannot read the inventory resource.

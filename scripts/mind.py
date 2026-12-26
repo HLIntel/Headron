@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Any
 
 import adaptive as _adaptive
 from atlascore import atlas
+from dirscope import layer_gates, layer_of, layers_of, shard_of, tier_of
 from mind_diagnostics import Escalation as Escalation
 from mind_diagnostics import Failure as Failure
 from mind_diagnostics import RecoveryAction as RecoveryAction
@@ -157,6 +158,9 @@ class Route:
     system_mode: str = "deliberate"
     blast_radius: int = 1
     invariants: tuple[str, ...] = ()
+    layer: str = "base"
+    layers: tuple[str, ...] = ()
+    checks: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
         return {
@@ -170,6 +174,9 @@ class Route:
             "system_mode": self.system_mode,
             "blast_radius": self.blast_radius,
             "invariants": list(self.invariants),
+            "layer": self.layer,
+            "layers": list(self.layers),
+            "checks": list(self.checks),
         }
 
 
@@ -345,38 +352,16 @@ def plan(classification: Classification, process: str | None = None) -> Plan:
 
 def _resolve_tier(file_list: tuple[str, ...]) -> str:
     """The first declared stack tier among the files (dirscope.tier_of over atlas stack_tiers)."""
-    from dirscope import tier_of  # noqa: PLC0415
-
     return next((t for t in map(tier_of, file_list) if t != "none"), "none")
 
 
-def _resolve_shard(file_list: tuple[str, ...]) -> str:
-    if not file_list:
-        return "core"
-    try:
-        from sweep import shard_of  # noqa: PLC0415
-
-        return shard_of(file_list[0])
-    except Exception:
-        first = file_list[0].lower()
-        for kw, s in (
-            ("test", "verification"),
-            ("verify", "verification"),
-            ("mind", "mind"),
-            ("reflex", "mind"),
-            ("decide", "mind"),
-            ("graph", "graph"),
-        ):
-            if kw in first:
-                return s
-        return "core"
-
-
 def _resolve_edges(shard: str, category: str, file_list: tuple[str, ...]) -> tuple[str, ...]:
-    edges = [f"depends_on:{category}", f"enables:{shard}"]
+    """The first file's area comes first, as it always has; every other file's area follows it."""
+    shards = tuple(dict.fromkeys((shard, *map(shard_of, file_list))))
+    edges = [f"depends_on:{category}", *(f"enables:{name}" for name in shards)]
     if any("receipt" in f for f in file_list):
         edges.append("references:receipt")
-    if shard in ("verification", "mind"):
+    if {"verification", "mind"} & set(shards):
         edges.append("fast_tracks:telemetry")
     try:
         from pathlib import Path  # noqa: PLC0415
@@ -393,8 +378,8 @@ def _resolve_edges(shard: str, category: str, file_list: tuple[str, ...]) -> tup
             stem = path.stem.lower()
             if stem in g.nodes and g.nodes[stem].type is graph.NodeType.GATE:
                 files.add(stem)
-        sources = {category.lower(), shard.lower()} | files
-        sources |= {f"mind.{k}" for k in (category.lower(), shard.lower())}
+        sources = {category.lower(), *shards} | files
+        sources |= {f"mind.{k}" for k in (category.lower(), *shards)}
         related = [
             f"{edge_type.value}:{target}" for k in sorted(sources) for target, edge_type in g._adjacency.get(k, [])
         ]
@@ -422,7 +407,8 @@ def route(
 ) -> Route:
     """Select an authorized agent or tool for the classified change with deep routing.
 
-    Connects stack tier, architectural shard, graph edges, and hard invariants.
+    Connects stack tier, architectural shard, repository layer, graph edges, and hard invariants.
+    Every layer the files touch is named, lowest first, with the quick gates a change there can break.
     Computes route depth: `reflex` (fast track) or `deliberate`. Both are deterministic; neither
     calls a model, so neither is System 1 or System 2 in docs/EPU-VPU.md's sense.
 
@@ -436,7 +422,7 @@ def route(
     category = classification.category
     target_files = tuple(files) if files is not None else classification.files
 
-    shard = _resolve_shard(target_files)
+    shard = shard_of(target_files[0]) if target_files else "core"
     tier = _resolve_tier(target_files)
     edges = _resolve_edges(shard, category, target_files)
     invariants = _resolve_invariants(risk)
@@ -502,6 +488,9 @@ def route(
         system_mode=system_mode,
         blast_radius=blast_radius,
         invariants=invariants,
+        layer=layer_of(target_files[0]) if target_files else "base",
+        layers=layers_of(target_files),
+        checks=layer_gates(target_files),
     )
 
 
@@ -555,9 +544,6 @@ def policy(classification: Classification) -> Policy:
     )
 
 
-_search_cache: dict[tuple, list[dict]] = {}
-
-
 def search(
     query: str,
     limit: int = 5,
@@ -567,6 +553,7 @@ def search(
     exclude: str | None = None,
     exact_only: bool = False,
     with_snippet: bool = False,
+    layer: str | None = None,
 ) -> list[dict]:
     """Fast hybrid search across Headron using local index with query cache.
 
@@ -578,10 +565,12 @@ def search(
     import atlasindex  # noqa: PLC0415
 
     _cache_lookups += 1
-    cache_key = (query, limit, path_filter, tier, shard, exclude, exact_only, with_snippet)
-    if cache_key in _search_cache:
+    # The answers hang on the index they came from, so an edited file takes them with it.
+    answers = atlasindex.current().answers
+    cache_key = (query, limit, path_filter, tier, shard, layer, exclude, exact_only, with_snippet)
+    if cache_key in answers:
         _cache_hits += 1
-        return list(_search_cache[cache_key])
+        return list(answers[cache_key])
 
     hits = atlasindex.search(
         query=query,
@@ -589,14 +578,15 @@ def search(
         path_filter=path_filter,
         tier=tier,
         shard=shard,
+        layer=layer,
         exclude=exclude,
         exact_only=exact_only,
         with_snippet=with_snippet,
     )
-    if len(_search_cache) >= 500:
-        _search_cache.clear()
+    if len(answers) >= 500:
+        answers.clear()
         _stale_entries += 1
-    _search_cache[cache_key] = hits
+    answers[cache_key] = hits
     return hits
 
 
@@ -798,7 +788,9 @@ def _cli_direct(files: list[str], as_json: bool) -> int:
     else:
         print(f"Mind Directive: {directive.summary}")
         print(f"  Category: {directive.classification.category} (Risk {directive.classification.risk})")
-        print(f"  Agent: {directive.route.agent_id} (Tier {directive.route.tier}, Shard {directive.route.shard})")
+        print(
+            f"  Agent: {directive.route.agent_id} (Tier {directive.route.tier}, Shard {directive.route.shard}, Layer {directive.route.layer})"
+        )
         print(f"  Gates: {', '.join(directive.plan.gates_to_run)}")
         print(f"  Required Checks: {', '.join(directive.policy.required_checks)}")
         if directive.search_hits:
@@ -881,7 +873,7 @@ def _cli_pipeline(args: argparse.Namespace, files: list[str], as_json: bool) -> 
             print(f"Agent: {r.agent_id}")
             print(f"Capabilities: {', '.join(r.capabilities)}")
             print(f"Mode: {r.system_mode}")
-            print(f"Tier: {r.tier} | Shard: {r.shard}")
+            print(f"Tier: {r.tier} | Shard: {r.shard} | Layer: {r.layer}")
             print(f"Blast radius: {r.blast_radius} | Edges: {', '.join(r.edges)}")
     return 0
 
@@ -938,6 +930,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.health and not args.direct:
         return _cli_health(as_json)
     if not (args.classify or args.plan or args.route or args.direct):
+        if as_json or args.files:
+            parser.error(
+                "name what to do: --classify, --plan, --route, --direct, --search, --micro, --health or --receipts"
+            )
         parser.print_help()
         return 0
     try:

@@ -3,13 +3,13 @@
 
 Split out of atlasinv.py at 3.31.0, which reached its line cap — a cap is never raised to fit new code.
 
-TWO MEASUREMENTS EARNED THIS FILE. The roster's denominator was `scripts/*.py`, an enumeration BY
+TWO MEASUREMENTS EARNED THIS FILE. The list's denominator was `scripts/*.py`, an enumeration BY
 SUFFIX, and a declared `.mjs` instrument sat OUTSIDE its own completeness check, so a
 second non-Python script needed no row and nothing would have fired. And five instruments were
 reachable by no gate and no invariant while not one of them said so anywhere — an unshipped arm reads
-as covered, which is the shape this repository refuses in every other roster.
+as covered, which is the shape this repository refuses in every other list.
 
-BOTH ROSTERS ARE DERIVED, NOT TYPED. The scripts come from the directory by exclusion, so a new script
+BOTH LISTS ARE DERIVED, NOT TYPED. The scripts come from the directory by exclusion, so a new script
 of any language is counted and fails loudly until declared. The reachable set is the transitive import
 closure of the gates themselves plus every script a workflow names, so it cannot narrow by hand.
 
@@ -22,11 +22,13 @@ from __future__ import annotations
 
 import functools
 import sys
+from pathlib import Path
 
 import cipipeline
-from atlascore import ROOT, atlas, nodes_of, parsed_python, rel, text_of
+import orphans
+from atlascore import ROOT, atlas, rel, text_of
 from cidrift import workflow_files
-from importgraph import imported_names
+from syntaxfacts import facts, imported
 
 
 def instrument_scripts() -> list:
@@ -40,17 +42,31 @@ def instrument_scripts() -> list:
     """
     import dirscope  # noqa: PLC0415
 
+    claimed = {
+        str(spec.get("script")) for spec in (atlas().get("instruments") or {}).values() if isinstance(spec, dict)
+    }
     excluded = set((atlas().get("instrument_roster") or {}).get("not_a_script") or {})
     # A GENERATED PER-DIRECTORY READ IS NOT AN UNDECLARED SCRIPT. Excluded by DERIVATION from
     # directory_scopes rather than by a typed row: a hand-written exclusion here would be a second
-    # declaration of that roster, and this file exists because the first version of this denominator
+    # declaration of that list, and this file exists because the first version of this denominator
     # enumerated by suffix and stopped looking.
     generated = {ref.split("/", 1)[1] for ref in dirscope.generated_references() if ref.startswith("scripts/")}
     return sorted(
         p
         for p in (ROOT / "scripts").iterdir()
-        if p.is_file() and not p.name.startswith(".") and p.name not in excluded and p.name not in generated
+        if p.is_file()
+        and not p.name.startswith(".")
+        and p.name not in excluded
+        and p.name not in generated
+        and (rel(p) in claimed or not _held_elsewhere(p))
     )
+
+
+def _held_elsewhere(path: Path) -> bool:
+    """A test, a planted-fault table or a module nobody runs: orphans.py, mutants.py and the layers hold those."""
+    if path.name.endswith(("_test.py", "_mutants.tsv")):
+        return True
+    return path.suffix == ".py" and "if __name__ ==" not in text_of(path)
 
 
 def instrument_roster_errors() -> tuple[list[str], int, int]:
@@ -67,7 +83,7 @@ def instrument_roster_errors() -> tuple[list[str], int, int]:
             if not str(spec.get(field) or "").strip():
                 errors.append(
                     f"instrument '{name}' leaves '{field}' empty — a limit with no owner "
-                    "is the blind spot this roster exists to make unrepresentable"
+                    "is the blind spot this list exists to make unrepresentable"
                 )
     present = instrument_scripts()
     for path in present:
@@ -86,32 +102,18 @@ def instrument_roster_errors() -> tuple[list[str], int, int]:
 
 
 @functools.lru_cache(maxsize=512)
-def _import_candidates(text: str, where: str) -> frozenset[str]:
+def _import_candidates(text: str) -> frozenset[str]:
     """Every name one module could reach: static imports, and any string constant naming a file or stem.
     Cached by the module's TEXT, so a planted edit is a different key and can never read a stale answer."""
-    import ast as _ast
-
-    tree = parsed_python(text, where)
-    if tree is None:
-        return frozenset()
-    found = {name.split(".")[0] for name in imported_names(tree)}
-    for node in nodes_of(tree, _ast.Constant):
-        if isinstance(node.value, str):
-            # A SUBPROCESS NAMES ITS SCRIPT AS A STRING: a path built from parts, a bare module stem, or a
-            # path prefixed by a checkout directory. Any constant naming a stem under scripts/ counts — this
-            # errs toward REACHED, the safe direction: under-counting would fire on correct code.
-            name = node.value.strip()
-            if "/" in name or " " in name:
-                name = name.rsplit("/", 1)[-1]
-            stem = name.rsplit(".", 1)[0] if name.endswith((".py", ".mjs")) else name
-            if stem and " " not in stem:
-                found.add(stem)
-    return frozenset(found)
+    # A SUBPROCESS NAMES ITS SCRIPT AS A STRING: a path built from parts, a bare module stem, or a path prefixed by a
+    # checkout directory. Any constant naming a stem under scripts/ counts — this errs toward REACHED, the safe
+    # direction: under-counting would fire on correct code.
+    return frozenset({name.split(".")[0] for name in imported(text)}.union(facts(text).get("stems", ())))
 
 
 def _import_closure(seeds: set[str]) -> set[str]:
     """Every module stem reachable from `seeds` by a static import, plus by a subprocess that names a
-    script path. Derived from the syntax tree, never from a hand-written list, because a roster of
+    script path. Derived from the syntax tree, never from a hand-written list, because a list of
     reachable modules narrows the moment one is added beside it. The scripts/ listing is read once."""
     scripts = ROOT / "scripts"
     present = {p.stem for p in scripts.glob("*.py")} | {p.stem for p in scripts.glob("*.mjs")}
@@ -120,7 +122,7 @@ def _import_closure(seeds: set[str]) -> set[str]:
         source = scripts / f"{frontier.pop()}.py"
         if not source.is_file():
             continue
-        for name in (_import_candidates(text_of(source), str(source)) & present) - reached:
+        for name in (_import_candidates(text_of(source)) & present) - reached:
             reached.add(name)
             frontier.append(name)
     return reached
@@ -131,7 +133,7 @@ def instrument_reach_errors() -> list[str]:
 
     MEASURED at 3.31.0: four of the declared instruments were reachable by neither, and not one of
     them said so anywhere — an unshipped arm reads as covered, which is the shape this repository
-    refuses in every other roster. The seeds are the gates themselves plus the scripts named in a
+    refuses in every other list. The seeds are the gates themselves plus the scripts named in a
     workflow or a native CI step (scripts/cipipeline.py), so the closure is derived and cannot narrow by hand.
     """
     errors: list[str] = []
@@ -140,6 +142,8 @@ def instrument_reach_errors() -> list[str]:
     for gate in policy.get("done_set") or []:
         for token in (gate or {}).get("argv") or []:
             text = str(token)
+            if text == orphans.RUN_REST:
+                seeds.update(orphans.tests_left())
             if text.startswith("scripts/"):
                 seeds.add(text.rsplit("/", 1)[-1].rsplit(".", 1)[0])
     native = [step.run for job in cipipeline.JOBS for step in job.steps]

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-hd-theme="light" data-hd-accent="teal">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operations dashboard — Headronist example</title>
+<link rel="stylesheet" href="../foundations/tokens.css"><link rel="stylesheet" href="../components/primitives/dashboard.css"><link rel="stylesheet" href="../components/primitives/blocks.css">
+<script src="../components/primitives/dashboard-filter.js" defer></script>
+</head>
+<body class="hd-dashboard">
+<header class="hd-dashboard__header"><nav class="hd-dashboard__wrap hd-dashboard__nav" aria-label="Primary"><a class="hd-dashboard__brand" href="#overview">Headronist / Operations</a><a href="#activity">View activity</a></nav></header>
+<main class="hd-dashboard__wrap hd-dashboard__main" id="overview">
+<div class="hd-dashboard__heading"><div><p class="hd-dashboard__eyebrow">Example workspace</p><h1>Operations overview</h1><p>Illustrative sample data · Replace with your own source.</p></div><a href="#activity">Review activity →</a></div>
+<section aria-labelledby="metrics-title"><h2 id="metrics-title">At a glance</h2><div class="hd-kpi-row">
+<article class="hd-kpi"><p class="hd-kpi__label">Completed tasks</p><strong class="hd-kpi__value">24</strong><p class="hd-kpi__meta">Sample period · Target 20 · <span class="hd-kpi__delta">4 above target</span></p></article>
+<article class="hd-kpi"><p class="hd-kpi__label">In progress</p><strong class="hd-kpi__value">8</strong><p class="hd-kpi__meta">Sample period · Prior period 11 · <span class="hd-kpi__delta">3 fewer open</span></p></article>
+<article class="hd-kpi"><p class="hd-kpi__label">Needs attention</p><strong class="hd-kpi__value">2</strong><p class="hd-kpi__meta">Sample period · Prior period 5 · <span class="hd-kpi__delta">3 fewer flagged</span></p></article>
+</div></section>
+<div class="hd-dashboard__columns"><section class="hd-report-panel" id="activity" aria-labelledby="activity-title"><div class="hd-report-panel__header"><h2 class="hd-report-panel__title" id="activity-title">Recent activity</h2><p class="hd-report-panel__meta">Sample period · 3 rows</p></div><p>Filter the illustrative rows by status.</p>
+<label class="hd-dashboard__filter" for="status-filter" hidden>Status<select id="status-filter" data-hd-filter="activity-rows" data-hd-result="filter-result"><option value="all">All statuses</option><option value="complete">Complete</option><option value="in-progress">In progress</option><option value="attention">Needs attention</option></select></label>
+<p id="filter-result" role="status" aria-live="polite"></p><div class="hd-dashboard__table-wrap" tabindex="0" role="region" aria-label="Activity table, scroll horizontally if needed"><table><thead><tr><th scope="col">Task</th><th scope="col">Owner</th><th scope="col">Status</th></tr></thead><tbody id="activity-rows">
+<tr data-hd-status="complete"><td>Update documentation</td><td>Alex</td><td>Complete</td></tr><tr data-hd-status="in-progress"><td>Review release</td><td>Jordan</td><td>In progress</td></tr><tr data-hd-status="attention"><td>Resolve feedback</td><td>Sam</td><td>Needs attention</td></tr></tbody></table></div></section>
+<section class="hd-chart-card" aria-labelledby="distribution-title"><h2 class="hd-chart-card__title" id="distribution-title">Work by status</h2><p class="hd-chart-card__meta">Bar chart · Tasks per status · Sample period · Source: sample data below</p>
+<div class="hd-chart-card__chart">
+<div class="hd-dashboard__bar"><span>Complete</span><span class="hd-dashboard__track" aria-hidden="true"><span class="hd-dashboard__fill" style="display:block;width:100%"></span></span><strong>24</strong></div>
+<div class="hd-dashboard__bar"><span>In progress</span><span class="hd-dashboard__track" aria-hidden="true"><span class="hd-dashboard__fill" style="display:block;width:33.3%"></span></span><strong>8</strong></div>
+<div class="hd-dashboard__bar"><span>Attention</span><span class="hd-dashboard__track" aria-hidden="true"><span class="hd-dashboard__fill" style="display:block;width:8.3%"></span></span><strong>2</strong></div>
+<p>Counts are shown as text; bars share a zero baseline and scale to the largest count.</p></div>
+<details class="hd-chart-card__fallback"><summary>Data table: work by status</summary><table><thead><tr><th scope="col">Status</th><th scope="col">Tasks</th></tr></thead><tbody>
+<tr><td>Complete</td><td>24</td></tr><tr><td>In progress</td><td>8</td></tr><tr><td>Needs attention</td><td>2</td></tr></tbody></table></details></section></div>
+<section aria-labelledby="comparison-title"><h2 id="comparison-title">Period comparison</h2><div class="hd-comparison-table" tabindex="0" role="region" aria-label="Period comparison table, scroll horizontally if needed"><table><thead><tr><th scope="col">Measure</th><th scope="col">Sample period</th><th scope="col">Prior period</th></tr></thead><tbody>
+<tr><td>Completed tasks</td><td data-hd-best>24</td><td>19</td></tr>
+<tr><td>Tasks in progress</td><td data-hd-best>8</td><td>11</td></tr>
+<tr><td>Tasks needing attention</td><td data-hd-best>2</td><td>5</td></tr>
+</tbody></table></div><p>Best marks the period with the better outcome for each measure; it is stated in text, never by color alone.</p></section>
+</main>
+<script type="application/json" id="dashboard-data">
+{
+  "note": "Illustrative sample data. The rendered markup above is generated from this block; styling lives only in tokens and primitives.",
+  "metrics": [
+    {"label": "Completed tasks", "value": 24, "period": "Sample period", "target": 20},
+    {"label": "In progress", "value": 8, "period": "Sample period", "prior": 11},
+    {"label": "Needs attention", "value": 2, "period": "Sample period", "prior": 5}
+  ],
+  "activity": [
+    {"task": "Update documentation", "owner": "Alex", "status": "complete"},
+    {"task": "Review release", "owner": "Jordan", "status": "in-progress"},
+    {"task": "Resolve feedback", "owner": "Sam", "status": "attention"}
+  ],
+  "distribution": {"chartType": "bar", "unit": "tasks", "rows": [
+    {"status": "Complete", "tasks": 24},
+    {"status": "In progress", "tasks": 8},
+    {"status": "Needs attention", "tasks": 2}
+  ]},
+  "comparison": {"columns": ["Sample period", "Prior period"], "rows": [
+    {"measure": "Completed tasks", "values": [24, 19], "best": 0},
+    {"measure": "Tasks in progress", "values": [8, 11], "best": 0},
+    {"measure": "Tasks needing attention", "values": [2, 5], "best": 0}
+  ]}
+}
+</script>
+</body></html>

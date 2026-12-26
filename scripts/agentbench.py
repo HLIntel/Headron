@@ -227,8 +227,8 @@ EXTERNAL_RECORDS = "benchmarks/freebench-*.json"  # cross-model runs made outsid
 
 def record_errors(doc: dict[str, Any]) -> list[str]:
     """What an external cross-model record must hold before any of its numbers is read (the first freebench run):
-    a declared error policy wherever a lane errored, the served model for a router-chain lane, no score
-    for a lane the source could not score, and no winner, since one run per lane does not order a tie."""
+    a declared error policy wherever a model errored, the served model for a router chain, no score
+    for a model the source could not score, and no winner, since one run per model does not order a tie."""
     errors: list[str] = []
     if doc.get("obtained_by") != "reported_external" or not doc.get("raw_records"):
         errors.append("an external record declares obtained_by: reported_external and where its raw records are")
@@ -239,20 +239,20 @@ def record_errors(doc: dict[str, Any]) -> list[str]:
     blob = json.dumps(doc).lower()
     for word in ("winner", "champion"):
         if f'"{word}' in blob:
-            errors.append(f"a key names a {word}: one run per lane does not order lanes inside its noise")
+            errors.append(f"a key names a {word}: one run per model does not order models inside its noise")
     for rnd, row in (doc.get("rounds") or {}).items():
         tasks = row.get("tasks")
         for lane, got in (row.get("lanes") or {}).items():
             where = f"{rnd}/{lane}"
             score, records, errs = got.get("score"), got.get("records"), got.get("errors")
             if not isinstance(score, (int, float)) or not 0 <= score <= 1:
-                errors.append(f"{where}: no score in [0, 1]; a lane the source could not score belongs in `excluded`")
+                errors.append(f"{where}: no score in [0, 1]; a model the source could not score belongs in `excluded`")
             if not (isinstance(records, int) and isinstance(errs, int) and 0 <= errs <= records == tasks):
                 errors.append(f"{where}: records {records} and errors {errs} must be counted over all {tasks} tasks")
             elif errs and not doc.get("error_policy"):
                 errors.append(f"{where}: {errs} errored records and no error_policy, so a 0 may be a non-answer")
             if lane.startswith("freeroute-") and not got.get("resolved_model"):
-                errors.append(f"{where}: a router-chain lane names no resolved_model, so its score has no model")
+                errors.append(f"{where}: a router chain names no resolved_model, so its score has no model")
     return errors
 
 
@@ -323,7 +323,7 @@ SCREEN_RECORDS = "benchmarks/screen-*.json"  # cross-model screens measured here
 
 def screen_record_errors(doc: dict[str, Any]) -> list[str]:
     """What a measured screen record must hold before any of its numbers is read (the universal census screen):
-    every lane it scores ANSWERED (a lane with no answer sits in `excluded` with its cause, never as 0% or N/A),
+    every model it scores ANSWERED (a model with no answer sits in `excluded` with its cause, never as 0% or N/A),
     each rate carries its interval, tokens are counted or "unmeasured" (never a 0 standing for no usage), the
     error samples hold no account id, request hash or date, and nothing is crowned inside one run's noise."""
     errors: list[str] = []
@@ -334,7 +334,7 @@ def screen_record_errors(doc: dict[str, Any]) -> list[str]:
     blob = json.dumps(doc)
     for word in ("winner", "champion"):
         if f'"{word}' in blob.lower():
-            errors.append(f"a key names a {word}: one run per lane does not order lanes inside its noise")
+            errors.append(f"a key names a {word}: one run per model does not order models inside its noise")
     if (
         re.search(r"[0-9a-f]{32,}", blob)
         or re.search(r"\d{4}-\d{2}-\d{2}", blob)
@@ -343,13 +343,13 @@ def screen_record_errors(doc: dict[str, Any]) -> list[str]:
         errors.append("a vendor body kept a request hash, an account id or a date: the public record carries none")
     lanes, excluded = doc.get("lanes") or {}, doc.get("excluded") or {}
     if not lanes:
-        errors.append("a screen record scores no lane: it would prove nothing")
+        errors.append("a screen record scores no model: it would prove nothing")
     for lane, got in lanes.items():
         if lane in excluded:
             errors.append(f"{lane}: both scored and excluded")
         arms = got.get("arms") or {}
         if not arms:
-            errors.append(f"{lane}: no answered arm; a lane with no answer belongs in `excluded`")
+            errors.append(f"{lane}: no answered arm; a model with no answer belongs in `excluded`")
         for arm, a in arms.items():
             where, n, c, ci = f"{lane}/{arm}", a.get("answered"), a.get("correct"), a.get("ci95")
             if not (isinstance(n, int) and isinstance(c, int) and 0 <= c <= n and n > 0):
@@ -370,10 +370,10 @@ def screen_record_errors(doc: dict[str, Any]) -> list[str]:
     total = doc.get("paired") or {}
     for k in ("n", "blind", "headron"):
         if total.get(k) != sum((g.get("paired") or {}).get(k, 0) for g in lanes.values()):
-            errors.append(f"paired {k} is not the sum of its lanes: the headline pair is counted, never typed")
+            errors.append(f"paired {k} is not the sum of its models: the headline pair is counted, never typed")
     for lane, why in excluded.items():
         if not (isinstance(why, dict) and why.get("reason")) or {"score", "correct", "ci95"} & set(why):
-            errors.append(f"{lane}: an excluded lane names its reason and carries no number")
+            errors.append(f"{lane}: an excluded model names its reason and carries no number")
     return errors
 
 

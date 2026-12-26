@@ -32,6 +32,7 @@ import tempfile
 from pathlib import Path
 
 from atlascore import ls_files, text_of
+from gaterunner import GIT_ENV
 
 SCRIPTS = Path(__file__).resolve().parent
 TIMEOUT_S = 60
@@ -86,7 +87,7 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
 
 
 def _run(top: Path, test: str, timeout: int = TIMEOUT_S) -> str:
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *_GIT_ENV)}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *GIT_ENV)}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         done = subprocess.run(
@@ -117,21 +118,18 @@ def classify(test: str, code: int, record: object) -> str:
     return "SURVIVED" if code == 0 and record[1] == "PASS" else "ERROR"
 
 
-_GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
-
-
 def _tree_files(root: Path) -> list[str] | None:
     """The checkout's tracked and unignored files, or None when `root` is not a Headron checkout."""
     if not (root / "atlas.yaml").is_file():
         return None
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
     try:
         return ls_files(root, flags=("--cached", "--others", "--exclude-standard"), env=env)
     except SystemExit:
         return None
 
 
-def _baseline(root: Path, names: list[str], into: Path) -> None:
+def commit_copy(root: Path, names: list[str], into: Path) -> None:
     """Copy the checkout's files into `into` and commit them, so a test that reads atlas.yaml, ../.githooks or
     git state sees the tree it was written against. THE FLAT COPY FAILED SIX CONTROLS (3.67.0): gitobject_test
     runs ../.githooks/pre-push, atomicfile_test reads atlas.yaml, claude_hook_test asks git for the branch."""
@@ -140,7 +138,7 @@ def _baseline(root: Path, names: list[str], into: Path) -> None:
         if source.is_file() and not source.is_symlink():
             (into / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, into / name)
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
     git = [
         "git",
         "-C",
@@ -168,7 +166,7 @@ def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str,
         base = Path(base_dir) / "tree"
         if names is not None:
             base.mkdir()
-            _baseline(scripts.parent, names, base)
+            commit_copy(scripts.parent, names, base)
         return _score(base if names is not None else None, scripts.name, sources, target, test, original, rows)
 
 

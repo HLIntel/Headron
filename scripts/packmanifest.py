@@ -4,7 +4,7 @@
 WHY THIS IS ITS OWN MODULE (1.3.0). Three things need to understand a manifest: the contract
 harness (does it conform?), packprobe (what can PATH answer for?), and PACK-TOOLS-SPEC.md (what
 must an author write?). Before this file they would have needed three copies of the same
-required-field rosters and the same entry grammar, and two copies of a roster agree only until one
+required-field lists and the same entry grammar, and two copies of a list agree only until one
 of them is edited. The schema declares it once; this module is the only code that reads the
 schema, and everything else reads this module.
 
@@ -22,11 +22,12 @@ from __future__ import annotations
 import json
 import re
 from functools import lru_cache
+from pathlib import Path
 
 import yaml
 
 # The same resolution as atlascore: repository, frozen bundle, or a caller-declared root.
-from atlascore import ROOT, strict_yaml, text_of
+from atlascore import ROOT, strict_yaml, text_of, tracked
 
 MANIFEST_SCHEMA = "tools/tools.schema.json"
 
@@ -313,3 +314,18 @@ def manifest_errors(language: str) -> list[str]:
     # this validator does not implement is reported as a failure of the harness.
     out += [f"manifest {problem.lstrip('.')}: {name}" for problem in _check(data, schema, schema, "")]
     return sorted(dict.fromkeys(out))
+
+
+NOT_RUN_ALONE = {".json", ".md", ".txt", ".lock", ".mod", ".sum"}
+
+
+def examples() -> list[Path]:
+    """Every tracked example file a runner can start: exrun.py runs them, graph.py links them to their route."""
+    return sorted(
+        p
+        for p in tracked()
+        if p.relative_to(ROOT).parts[:1] == ("examples",)  # the tree, not the disk
+        and p.is_file()
+        and p.suffix.lower() not in NOT_RUN_ALONE
+        and not p.name.endswith(".d.ts")
+    )

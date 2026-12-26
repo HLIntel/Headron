@@ -267,7 +267,7 @@ def rekick_plan(runs: list[dict]) -> tuple[list[int], bool, list[str]]:
 
 
 def rekick(branch: str, tree: Path) -> int:
-    """Restart the checks an outage stranded on this lane's head; refuse when any check really failed."""
+    """Restart the checks an outage stranded on this branch's head; refuse when any check really failed."""
     import os
 
     def git(*args: str) -> str:
@@ -275,7 +275,7 @@ def rekick(branch: str, tree: Path) -> int:
 
     head = git("rev-parse", "HEAD")
     if git("status", "--porcelain") or head != git("rev-parse", f"origin/{branch}"):
-        print("rekick: the lane is not exactly its pushed head — REFUSING; land it first")
+        print("rekick: the branch is not exactly its pushed head — REFUSING; land it first")
         return 1
 
     def forge(path: str) -> dict:
@@ -445,7 +445,7 @@ def main(argv: list[str]) -> int:
 
     bypass = detail.get("bypass_actors") or []
     if "bypass_actors" in want_rules:
-        # A BYPASS RE-ADDED THROUGH THE UI IS A SILENT RETURN TO ADVISORY RULES, so the roster is
+        # A BYPASS RE-ADDED THROUGH THE UI IS A SILENT RETURN TO ADVISORY RULES, so the list is
         # compared rather than merely printed.
         rows.append(("ruleset bypass actors", len(want_rules["bypass_actors"]), len(bypass)))
     differences = [(label, want, got) for label, want, got in rows if want != got]
@@ -497,7 +497,7 @@ def main(argv: list[str]) -> int:
     if differences:
         print(f"\n{len(differences)} DIFF row(s): a control declared here that the platform does not")
         print("have. Fix it at the platform, or change the declaration and say why — leaving the two")
-        print("apart is how a control ends up on the roster and stops nothing.")
+        print("apart is how a control ends up on the list and stops nothing.")
     return 1 if differences else 0
 
 

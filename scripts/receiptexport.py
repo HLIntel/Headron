@@ -23,24 +23,18 @@ closed_by: receiptexport_test.py, which plants a tampered receipt, a computation
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import re
 import sys
-import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import quote
 
-import receiptsign
-from receipt import KIND, MAX_RECEIPT_BYTES, canonical, read_receipt, verify_bytes
+import attest
+from attest import MAX_ENVELOPE_BYTES, STATEMENT_TYPE
+from receipt import KIND, canonical, read_receipt, verify_bytes
 
-MAX_ENVELOPE_BYTES = 4 * ((MAX_RECEIPT_BYTES + 2) // 3) + 65536
-STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
 PREDICATE_TYPE = "https://github.com/HLIntel/Headron/blob/main/docs/SPEC.md"
-DSSE_PAYLOAD_TYPE = "application/vnd.in-toto+json"
-ATTESTATION_NAMESPACE = "headron-attestation"
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 LEVELS = {"FAIL": "error", "NOT RUN": "warning", "SKIP": "note"}
 USAGE = (
@@ -114,58 +108,18 @@ def _location(check_id: str, why: str = "", fallback_paths: tuple[str, ...] = ()
     return [loc for raw in fallback_paths[:5] if (loc := _safe_physical_location(raw))]
 
 
-def _dsse_pae(payload_type: str, payload: bytes) -> bytes:
-    return f"DSSEv1 {len(payload_type)} {payload_type} {len(payload)} ".encode("ascii") + payload
-
-
 def signed_envelope(data: bytes, key: Path) -> tuple[dict[str, Any] | None, list[str]]:
     """Wrap a verified in-toto Statement in a DSSE envelope signed with an SSH key."""
     stmt, findings = statement(data)
-    if stmt is None:
-        return None, findings
-
-    payload = canonical(stmt)
-    pae = _dsse_pae(DSSE_PAYLOAD_TYPE, payload)
-    sig, reason = receiptsign._ssh_keygen(["sign", "-f", str(key)], pae, ATTESTATION_NAMESPACE)
-    if sig is None:
-        return None, [f"not signed: {reason}"]
-    # SSHSIG v1 carries the signing public key as its first length-prefixed string.
-    wire = base64.b64decode(b"".join(sig.splitlines()[1:-1]), validate=True)
-    size = int.from_bytes(wire[10:14], "big")
-    if not wire.startswith(b"SSHSIG\x00\x00\x00\x01") or not 0 < size <= len(wire) - 14:
-        return None, ["invalid SSH signature"]
-    keyid = hashlib.sha256(wire[14 : 14 + size]).hexdigest()
-    return {
-        "payloadType": DSSE_PAYLOAD_TYPE,
-        "payload": base64.b64encode(payload).decode("ascii"),
-        "signatures": [{"keyid": keyid, "sig": base64.b64encode(sig).decode("ascii")}],
-    }, []
+    return attest.seal(stmt, key) if stmt else (None, findings)
 
 
 def verify_envelope(envelope_bytes: bytes, signed_by: str, trust: Path, revoked: Path | None = None) -> list[str]:
     """Verify a signed DSSE envelope and the execution receipt inside its Statement predicate."""
-    try:
-        if len(envelope_bytes) > MAX_ENVELOPE_BYTES:
-            return ["DSSE envelope exceeds size limit"]
-        envelope = json.loads(envelope_bytes)
-        payload = base64.b64decode(envelope["payload"], validate=True)
-        sigs = envelope["signatures"]
-        if envelope.get("payloadType") != DSSE_PAYLOAD_TYPE or not isinstance(sigs, list) or len(sigs) != 1:
-            return ["invalid DSSE envelope shape"]
-        sig = base64.b64decode(sigs[0]["sig"], validate=True)
-    except (KeyError, TypeError, ValueError, RecursionError):
-        return ["malformed DSSE envelope"]
-
-    with tempfile.TemporaryDirectory() as folder:
-        signature = Path(folder) / "statement.sig"
-        signature.write_bytes(sig)
-        findings = receiptsign.verify_detached(
-            _dsse_pae(DSSE_PAYLOAD_TYPE, payload), signature, signed_by, trust, revoked, ATTESTATION_NAMESPACE
-        )
+    stmt, _, findings = attest.unseal(envelope_bytes, signed_by, trust, revoked)
     if findings:
         return findings
     try:
-        stmt = json.loads(payload)
         if (
             not isinstance(stmt, dict)
             or stmt.get("_type") != STATEMENT_TYPE

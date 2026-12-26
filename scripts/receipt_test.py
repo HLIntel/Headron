@@ -22,10 +22,12 @@ from unittest.mock import patch
 
 import goverify_conformance_test
 import mind_verifier
+import obsidian_conformance_test
 import receipt_conformance_test
 import receiptexport_test
 import receiptvectors
 import ron_conformance_test
+from testgroups import scratch_git as _git
 
 ROOT = Path(__file__).resolve().parent.parent
 PASS_ROWS = [{"id": "contract", "verdict": "PASS"}, {"id": "lint", "verdict": "PASS"}]
@@ -204,18 +206,6 @@ def _evidence_case(receipt: ModuleType, refused: Callable[[object], bool]) -> tu
         ok,
         got,
     )
-
-
-def _git(cwd: Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=600,
-    )
-    return done.stdout.strip()
 
 
 def _pin_verdict(verify: ModuleType, repo: Path, base: str) -> str:
@@ -686,10 +676,9 @@ def run(module: ModuleType) -> None:
             raise SystemExit(f"FAIL {name}\n  got: {got!r}\n  kills: {kills}")
         module.CASES.append((name, kills))
         print(f"  ok    {name}")
-    receipt_conformance_test.run_cases()
-    ron_conformance_test.run_cases()
-    goverify_conformance_test.run_cases()
-    receiptexport_test.run_cases()
+    conformance = (receipt_conformance_test, ron_conformance_test, goverify_conformance_test, obsidian_conformance_test)
+    for part in (*conformance, receiptexport_test):
+        part.run_cases()
 
 
 if __name__ == "__main__":

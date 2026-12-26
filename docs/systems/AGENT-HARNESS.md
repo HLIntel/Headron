@@ -75,12 +75,12 @@ syntax/typecheck
 
 Use cheap failure localization before expensive verification.
 
-## Judgment rungs
+## Judgment steps
 
 A typed judgment climbs from **rules** (the caller's answer, decided by declared facts) to **teacher** (a keyed
 model) to **student** (a verified micro pack answered in-process, keyless). A promotion retires the key the
-manifest names, so the harness stays keyless at install. `headron model` reports the rung per judgment; `headron judge`
-names the rung on every answer and falls back when the student is NOT RUN on a bad sha or a stale contract.
+manifest names, so the harness stays keyless at install. `headron model` reports the step per judgment; `headron judge`
+names the step on every answer and falls back when the student is NOT RUN on a bad sha or a stale contract.
 A golden fixture in `scripts/fixtures/model/` checks the loader against reference answers.
 
 ## Anti-degradation

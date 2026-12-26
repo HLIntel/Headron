@@ -13,16 +13,10 @@ Headron はコーディングエージェント向けのルールとビルド検
 - `intake [<prompt>]`: a prompt as a task: file, role, change class, gates, next; or the questions it lacks
 - `resume`: where interrupted work stands, and the one next action
 - `port [<target>]`: route, tier, gates, lessons, next commands for a file or tree
-- `find <query>`: search: embeddings, prefixes, pointers
-- `route <path>`: pack, card, manifest, lane and the rule that resolved a path
+- `find <query>`: find a file, command, rule or doc by what it does
 - `gate <path> [<gate>]`: the one command a gate runs for a file
-- `plan <path>`: the gates a task and change class need for a path
-- `steps <path>`: ordered plan for one runtime, entry to return
-- `pipeline <path>`: one file end to end: ingest, classify, verify, exit
-- `shell [<cmd>]`: refuse shell whose verdict or effect differs from what its writer reads
 - `failures [<id>]`: mistakes agents made here, each with its guard
-- `landed <branch>`: is every branch change in the base? Ask before deleting
-- `check`: the whole contract
-- `verify`: every done gate once: PASS, FAIL or NOT RUN, by exit code
+- `check`: every rule this repository must keep
+- `verify`: run each required check once: PASS, FAIL or NOT RUN, by exit code
 - `doctor`: local prerequisites; packprobe checks language tools
 - `commands`: every command and instrument, as text or JSON

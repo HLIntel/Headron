@@ -6,12 +6,17 @@ invalidation and a citation rule, and nothing here implemented any of it — a d
 artifact, the shape a capability declared and never shipped takes. This builds
 it, with the same standard-library-only constraint as the rest of the harness.
 
-WHAT "DENSE" MEANS HERE, STATED PRECISELY BECAUSE THE WORD IS USUALLY BORROWED. This uses TF-IDF
-cosine over token vectors. It is a real vector method and it is NOT a neural embedding: it matches
-VOCABULARY OVERLAP, not meaning, so a true paraphrase sharing no terms with the query is missed.
-That gap is named rather than papered over — a consumer who needs semantic recall brings a model
-and swaps the scorer, and `retrieval_policy/search` still requires two methods because the sparse
-arm finds exact symbols the cosine arm buries and vice versa.
+TWO RANKED ARMS AND ONE EXACT ONE. BM25 over words, where an identifier also counts as the words it is made of, so
+"command verdict" finds `command_verdict`. BM25 over STRUCTURE, the shape syntaxtree.py reads from each declared part (a
+Python or Go definition, a `.headron` task), asked only when the query is code or names a shape (a call to `run`, an
+async function). And symbol, prefix, acronym and pointer matches, which outrank both. None of it is a neural embedding:
+it matches VOCABULARY and SHAPE, not meaning, so a paraphrase sharing no terms is missed. A consumer who needs semantic
+recall brings a model and swaps the scorer.
+
+INCREMENTAL BY CONTENT. Chunks and posting lists live in immutable segments, each keyed (contentcache) by the bytes of
+the files in it and by the code that chunked them. A changed file is chunked into a small new segment and its old rows
+stop counting; the rest is untouched. BM25's corpus figures are counted from live postings when asked, never stored,
+so an index updated a file at a time ranks exactly as one built from nothing. sweep_test.py holds the two equal.
 
 EVERY RESULT CARRIES ITS PATH, ITS LINE RANGE AND THE CHECKSUM IT WAS READ AT. An answer whose
 source cannot be opened is an answer that cannot be checked, and a chunk whose file has since
@@ -23,309 +28,407 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
-import math
 import re
 import shutil
 import sys
 import threading
-from collections import Counter
-from itertools import chain
+from array import array
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import atomicfile
-from atlascore import ROOT, atlas, parsed_python, resolved_once, route_for, text_of, tracked
-from dirscope import stack_tiers, tier_of
+import bm25
+import contentcache
+from atlascore import ROOT, atlas, ls_files, parsed_python, resolved_once, route_for, tracked, walked
+from contentcache import Snapshot, Store, code_identity, identity
+from dirscope import SHARDS, layer_of, shard_of, stack_tiers, tier_of
+from syntaxtree import READERS, parts_of, shape_of
 
-STORE = ".agent/index"
-RELEASE_MARKER = ".headron-release.sha256"  # atlas_cli.MARKER; fetch_test fails if the two part
+STORE, RELEASE_MARKER = contentcache.STORE, contentcache.RELEASE_MARKER
 # The suffixes with a declared chunk boundary. build() indexes exactly these and verify() expects exactly
 # these, so the store and its freshness check can never disagree about what belongs in it.
-INDEXED_SUFFIXES = frozenset({".py", ".md", ".yaml", ".yml", ".json", ".txt", ".toml", ".sh"})
-TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]{1,}")
-# ZIPF-AWARE WEIGHTING (3.60.0). Code tokens follow Zipf's distribution: f(r) ∝ 1/r^α.
-# High-frequency syntax tokens (def, class, import, return, if, for, while, etc.) carry near-zero
-# semantic information. Rare tokens (domain-specific function names, custom types) carry
-# disproportionately high semantic weight. This set of stop tokens is down-weighted by the Zipf factor.
-ZIPF_STOP = frozenset(
-    "def class import from return if else elif for while try except finally with as in not and or is "
-    "True False None self NoneType pass break continue yield lambda global nonlocal assert raise del "
-    "print len range str int float list dict set tuple type isinstance issubclass property staticmethod "
-    "classmethod super __init__ __name__ __main__ __file__ __doc__ __all__ __import__ __future__ "
-    "abstractmethod abstractmethod abc os sys re json pathlib math time typing cast Any Optional Union "
-    "List Dict Tuple Set FrozenSet Callable Iterator Iterable Sequence Mapping MutableMapping "
-    "AbstractSet Collection".split()
+INDEXED_SUFFIXES = frozenset({".py", ".md", ".yaml", ".yml", ".json", ".txt", ".toml", ".sh"}) | READERS.keys()
+WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]+")
+PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")  # HTTPServer_v2 -> HTTP, Server, v, 2
+STOP = frozenset(
+    "the a an and or of to in is it its that this for with on by as be are was not no from at which one so what when "
+    "how".split()
 )
-# The Zipf penalty: high-frequency tokens get this weight multiplier (0.1 = 10% of normal weight)
-ZIPF_PENALTY = 0.1
-# CONTEXTUAL CHUNKING (3.60.0). Anthropic technique: include surrounding context lines before each
-# chunk so the embedding captures the semantic environment, not just the isolated function.
-CONTEXT_LINES = 3
+SHAPE = re.compile(r"(?:ast|sig|call|from)_[a-z0-9_]+")
+SYMBOL_WEIGHT = 2  # a chunk's own name counts this many times more than one mention in its body
+MAX_TAIL_SEGMENTS = 8  # past this the small segments are merged into one
+MAX_DEAD_SHARE = 0.25  # past this share of rows nobody can reach, everything is merged
 
 
 def policy() -> dict:
     return atlas().get("retrieval_policy") or {}
 
 
-def _checksum(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+@lru_cache(maxsize=65536)
+def _parts(word: str) -> tuple[str, ...]:
+    """A word and, for a compound identifier, the words it is made of; plural and singular are one term."""
+    found = [word.lower()]
+    pieces = [piece.lower() for piece in PART.findall(word)]
+    if len(pieces) > 1:
+        found += [piece for piece in pieces if len(piece) > 1]
+    return tuple(
+        term[:-1] if len(term) > 3 and term.endswith("s") and not term.endswith("ss") else term
+        for term in found
+        if term not in STOP
+    )
 
 
-def python_units(source: str) -> list[tuple[int, int, str]]:
-    """(start, end, symbol) per top-level definition — the AST's boundaries, never a length.
-
-    A module's imports and constants are one unit too: dropping them would make the index unable
-    to answer "where is this configured", which is most of what anyone asks a codebase.
-    """
-    if (tree := parsed_python(source, "<index>")) is None:
-        return []
-    units: list[tuple[int, int, str]] = []
-    preamble_end = 0
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            units.append((node.lineno, node.end_lineno or node.lineno, node.name))
-        else:
-            preamble_end = max(preamble_end, node.end_lineno or 0)
-    if preamble_end:
-        units.insert(0, (1, preamble_end, "<module preamble>"))
-    return units
-
-
-def markdown_units(source: str) -> list[tuple[int, int, str]]:
-    """One unit per heading. A heading IS the declared boundary of a document's unit of thought."""
-    lines = source.splitlines()
-    starts = [(i + 1, line.lstrip("# ").strip()) for i, line in enumerate(lines) if line.startswith("#")]
-    if not starts:
-        return [(1, len(lines), "<document>")] if lines else []
-    units = []
-    for index, (line_no, title) in enumerate(starts):
-        end = starts[index + 1][0] - 1 if index + 1 < len(starts) else len(lines)
-        units.append((line_no, end, title))
-    return units
-
-
-def units_for(path: Path, source: str) -> tuple[list[tuple[int, int, str]], str]:
-    """The declared boundaries for one file, and WHICH rule produced them.
-
-    A suffix with no declared splitter yields ONE unit for the whole file — never a length-based
-    split, which is what `retrieval_policy/never_chunk_by` forbids. A whole file is a truthful
-    unit; half a function is not.
-    """
-    if path.suffix == ".py":
-        return python_units(source), "ast_boundaries/python"
-    if path.suffix.lower() == ".md":
-        return markdown_units(source), "ast_boundaries/markdown_headings"
-    return ([(1, len(source.splitlines()) or 1, path.name)], "whole_file")
-
-
-def structural_fingerprint(tree: ast.AST) -> list[str]:
-    """Emit normalized structural micro-code tokens for joint embedding retrieval."""
-    tokens: list[str] = []
-
-    def walk(node: ast.AST) -> None:
-        tokens.append(f"ast_{type(node).__name__.lower()}")
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            tokens.append(f"sig_args_{len(node.args.args)}")
-            if node.returns:
-                tokens.append("sig_typed")
-            if isinstance(node, ast.AsyncFunctionDef):
-                tokens.append("sig_async")
-        elif isinstance(node, ast.Call):
-            if isinstance(node.func, ast.Name):
-                tokens.append(f"call_{node.func.id.lower()}")
-            elif isinstance(node.func, ast.Attribute):
-                tokens.append(f"call_{node.func.attr.lower()}")
-        for child in ast.iter_child_nodes(node):
-            walk(child)
-
-    walk(tree)
-    return tokens
+def terms_of(text: str) -> Counter[str]:
+    """How often each term occurs in a text."""
+    counts: Counter[str] = Counter()
+    for word, times in Counter(WORD.findall(text)).items():
+        for term in _parts(word):
+            counts[term] += times
+    return counts
 
 
 def store_dir() -> Path:
-    """Where the index lives: in a checkout, or beside a downloaded release, whose own files are checksummed.
+    return contentcache.store_dir(ROOT)
 
-    Written inside the release, it read as a file added after download and refused every later command (3.69.0)."""
-    if (ROOT / RELEASE_MARKER).is_file():
-        return ROOT.with_name(f"{ROOT.name}.index")
-    return ROOT / STORE
+
+class Row(NamedTuple):
+    """One chunk as a segment lists it; its position there is the number its postings use."""
+
+    path: str
+    start: int
+    end: int
+    symbol: str
+    rule: str
+    words: int
+    shapes: int
+
+
+def _made_by() -> str:
+    """The code whose change makes every stored segment unusable: the chunker, the parser it calls, and this format."""
+    return identity("atlasindex", code_identity(terms_of, parts_of, parsed_python), sys.byteorder)
+
+
+MADE_BY = _made_by()  # as this module loaded: a process that outlives an edit still runs the old chunker
+
+
+def _segment_key(made_by: str, files: dict[str, str]) -> str:
+    return identity("segment", made_by, json.dumps(sorted(files.items())))
+
+
+def _chunk(path: Path, rel_path: str) -> tuple[str, list[tuple[Row, Counter[str]]]]:
+    """One file's checksum and chunks, both from ONE read: a checksum of other bytes would call a stale chunk current."""
+    raw = path.read_bytes()
+    source = raw.decode("utf-8", errors="replace")
+    lines = source.splitlines()
+    parts, rule = parts_of(rel_path, source)
+    named = terms_of(rel_path)
+    rows = []
+    for part in parts:
+        words = terms_of("\n".join(lines[part.first - 1 : part.last]))
+        for term, times in terms_of(part.name).items():
+            words[term] += SYMBOL_WEIGHT * times
+        words.update(named)
+        shape = Counter(part.shape)
+        row = Row(rel_path, part.first, part.last, part.name, rule, words.total(), shape.total())
+        rows.append((row, words + Counter({f"~{token}": times for token, times in shape.items()})))
+    return hashlib.sha256(raw).hexdigest(), rows
+
+
+class Segment:
+    """An immutable set of files, their chunks and their posting lists. Bytes: a JSON header line, then the postings.
+
+    A posting list is (row, count) pairs of unsigned ints found through the header's offsets, so a query decodes the
+    lists it asks for and no others."""
+
+    def __init__(self, key: str, body: bytes) -> None:
+        cut = body.index(b"\n")
+        header = json.loads(body[:cut])
+        self.key, self.body, self.base = key, body, cut + 1
+        self.files: dict[str, str] = dict(zip(header["files"], header["contents"], strict=True))
+        self.rows = [Row(*row) for row in header["rows"]]
+        self.terms: dict[str, list[int]] = header["terms"]
+
+    @classmethod
+    def of(cls, made_by: str, files: dict[str, str], rows: list[Row], lists: dict[str, array]) -> Segment:
+        offsets, blob = {}, bytearray()
+        for term, pairs in lists.items():
+            offsets[term] = [len(blob), len(pairs) * pairs.itemsize]
+            blob += pairs.tobytes()
+        # NAMES AND DIGESTS APART. `"tokens.json":"<64 hex>"` is what a secret scanner looks for, and it cannot know
+        # this one is a checksum: a scan of a consumer's tree would refuse on Headron's own index.
+        kept = {"files": list(files), "contents": list(files.values()), "rows": rows, "terms": offsets}
+        header = json.dumps(kept, separators=(",", ":")).encode()
+        return cls(_segment_key(made_by, files), header + b"\n" + bytes(blob))
+
+    def pairs(self, term: str) -> array:
+        found = array("I")
+        if at := self.terms.get(term):
+            found.frombytes(self.body[self.base + at[0] : self.base + at[0] + at[1]])
+        return found
+
+
+class Index:
+    """The segments and, for each path, the one segment that answers for it."""
+
+    def __init__(self, made_by: str, segments: Iterable[Segment], owner: dict[str, str]) -> None:
+        self.made_by, self.owner = made_by, owner
+        # What callers derived from this corpus. It hangs here so that it is gone with the corpus: no key to forget.
+        self.tiers: dict | None = None
+        self.places: dict[str, tuple[str, str, str]] = {}
+        self.answers: dict[tuple, list[dict]] = {}
+        used = set(owner.values())
+        self.segments = [s for s in segments if s.key in used]
+        self.checksums = {rel: s.files[rel] for s in self.segments for rel in s.files if owner.get(rel) == s.key}
+        # Per segment, the rows that count, or None when they all do.
+        self.live: list[set[int] | None] = []
+        self.count = self.words = self.shapes = self.dead = 0
+        for segment in self.segments:
+            rows = {at for at, row in enumerate(segment.rows) if owner.get(row.path) == segment.key}
+            self.dead += len(segment.rows) - len(rows)
+            self.live.append(None if len(rows) == len(segment.rows) else rows)
+            self.count += len(rows)
+            self.words += sum(segment.rows[at].words for at in rows)
+            self.shapes += sum(segment.rows[at].shapes for at in rows)
+
+    @property
+    def id(self) -> str:
+        """The corpus this index answers from: equal ids are equal files under equal chunking."""
+        return _segment_key(self.made_by, self.checksums)
+
+    def rows(self) -> list[tuple[int, int, Row]]:
+        return [
+            (at, number, row)
+            for at, (segment, live) in enumerate(zip(self.segments, self.live, strict=True))
+            for number, row in enumerate(segment.rows)
+            if live is None or number in live
+        ]
+
+    def postings(self, term: str) -> list[tuple[tuple[int, int], int]]:
+        """((segment, row), count) for each live chunk holding a term."""
+        found = []
+        for at, (segment, live) in enumerate(zip(self.segments, self.live, strict=True)):
+            pairs = segment.pairs(term)
+            found += [
+                ((at, number), times)
+                for number, times in zip(pairs[::2], pairs[1::2], strict=True)
+                if live is None or number in live
+            ]
+        return found
+
+    def ranked(self, terms: Iterable[str], field: str) -> dict[tuple[int, int], float]:
+        """Every live chunk holding any of these terms, scored. `field` is "words" or "shapes": each has its own lengths."""
+        average = (getattr(self, field) / self.count if self.count else 0) or 1.0
+        scores: dict[tuple[int, int], float] = defaultdict(float)
+        for term in sorted(set(terms)):  # a fixed order, so float addition gives one total however the index was built
+            found = self.postings(term)
+            rare = bm25.rarity(self.count, len(found))
+            for (at, number), times in found:
+                length = getattr(self.segments[at].rows[number], field)
+                scores[(at, number)] += bm25.weight(rare, times, length, average)
+        return scores
+
+
+def _merged(made_by: str, segments: list[Segment], owner: dict[str, str]) -> Segment:
+    """One segment holding what is still live in several. No file is chunked again."""
+    files: dict[str, str] = {}
+    rows: list[Row] = []
+    lists: dict[str, array] = defaultdict(lambda: array("I"))
+    for segment in segments:
+        files |= {rel: checksum for rel, checksum in segment.files.items() if owner.get(rel) == segment.key}
+        moved = {}
+        for number, row in enumerate(segment.rows):
+            if owner.get(row.path) == segment.key:
+                moved[number] = len(rows)
+                rows.append(row)
+        for term in segment.terms:
+            pairs = segment.pairs(term)
+            kept = [
+                n
+                for old, times in zip(pairs[::2], pairs[1::2], strict=True)
+                if old in moved
+                for n in (moved[old], times)
+            ]
+            if kept:
+                lists[term].extend(kept)
+    return Segment.of(made_by, files, rows, lists)
+
+
+def _updated(index: Index, live: dict[str, str], root: Path) -> Index:
+    """The index of `live`, chunking only the paths whose bytes it does not already hold."""
+    owner = {rel: index.owner[rel] for rel, checksum in live.items() if index.checksums.get(rel) == checksum}
+    segments = [s for s in index.segments if s.key in set(owner.values())]
+    files: dict[str, str] = {}
+    rows: list[Row] = []
+    lists: dict[str, array] = defaultdict(lambda: array("I"))
+    for rel_path in sorted(live.keys() - owner.keys()):
+        try:
+            files[rel_path], chunks = _chunk(root / rel_path, rel_path)
+        except FileNotFoundError:  # deleted since it was listed: the next read lists again
+            continue
+        for row, counts in chunks:
+            for term, times in counts.items():
+                lists[term].extend((len(rows), times))
+            rows.append(row)
+    if files:
+        segments.append(Segment.of(index.made_by, files, rows, lists))
+        owner |= dict.fromkeys(files, segments[-1].key)
+    made = Index(index.made_by, segments, owner)
+    merge = segments if made.dead > MAX_DEAD_SHARE * max(made.count, 1) else segments[1:]
+    if len(merge) > MAX_TAIL_SEGMENTS or (merge is segments and segments):
+        one = _merged(index.made_by, merge, owner)
+        owner |= dict.fromkeys(one.files, one.key)
+        made = Index(index.made_by, [*(s for s in segments if s not in merge), one], owner)
+    return made
+
+
+def _load(folder: Path | None = None) -> Index:
+    """The index on disk; whatever of it is absent, damaged or made by other code is left out, so it is chunked again."""
+    made_by, folder = MADE_BY, folder or store_dir()
+    store = Store(folder, "segment")
+    try:
+        manifest = json.loads((folder / "manifest.json").read_bytes())
+        current = manifest["made_by"] == made_by
+        owner = {rel: key for key, files in manifest["segments"] for rel in files} if current else {}
+        kept = {key: body for key in set(owner.values()) if (body := store.get(key)) is not None}
+        segments = {key: Segment(key, body) for key, body in kept.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return Index(made_by, [], {})
+    owner = {rel: key for rel, key in owner.items() if key in segments and rel in segments[key].files}
+    # Largest first, so the segments a merge gathers are the small ones; the key settles a tie.
+    return Index(made_by, sorted(segments.values(), key=lambda s: (-len(s.rows), s.key)), owner)
+
+
+def _save(index: Index, folder: Path | None = None) -> None:
+    """Segments first, then the manifest that names them, so a reader never sees a name with nothing behind it.
+
+    Under a lock: a neighbour's sweep could otherwise remove a segment between this process's two writes."""
+    folder = folder or store_dir()
+    store = Store(folder, "segment")
+    with atomicfile.optional(folder / "manifest.json"):
+        folder.mkdir(parents=True, exist_ok=True)
+        with atomicfile.locked(folder / "lock", timeout=120):
+            for segment in index.segments:
+                if store.get(segment.key) is None:  # absent, or damaged: a file merely being there proves nothing
+                    store.put(segment.key, segment.body)
+            owned = [[s.key, sorted(rel for rel, key in index.owner.items() if key == s.key)] for s in index.segments]
+            manifest = {"made_by": index.made_by, "segments": owned}
+            atomicfile.write_text(folder / "manifest.json", json.dumps(manifest, separators=(",", ":")))
+            store.keep([segment.key for segment in index.segments])
+            (folder / "chunks.jsonl").unlink(missing_ok=True)  # the store before segments, 10 MB nothing reads now
+        if folder.parent == ROOT.parent:  # beside a release: drop the indexes of releases already pruned
+            for old in folder.parent.glob("atlas-*.index"):
+                if not old.with_suffix("").exists():
+                    shutil.rmtree(old, ignore_errors=True)
+
+
+def _live(root: Path | None = None) -> dict[str, str]:
+    """Each indexable path and the checksum of its bytes, read now."""
+    now, found = Snapshot(root or ROOT), {}
+    for rel_path in _indexable([root / name for name in ls_files(root)] if root else tracked(), root or ROOT):
+        if checksum := now.content(rel_path):
+            found[rel_path] = checksum
+    return found
+
+
+_INDEX: Index | None = None
+_CACHE_LOCK = threading.RLock()
+
+
+def current() -> Index:
+    """The index of the tree as it is now: every indexed file's bytes are read and compared before it answers.
+
+    A missing store is a fresh checkout, not a repo with no matches, and a stale one answers worse than a cold one, so
+    both are brought up to date here. By content, never by modification time."""
+    global _INDEX
+    with _CACHE_LOCK:
+        live = _live()
+        for held in (lambda: _INDEX, _load):  # another process may have updated the store since this one read it
+            index = held()
+            if index is not None and index.checksums == live and index.made_by == MADE_BY:
+                _INDEX = index
+                return index
+        _INDEX = _updated(index or _load(), live, ROOT)
+        _save(_INDEX)
+        return _INDEX
 
 
 def build() -> dict:
-    """Chunk every tracked text file on a declared boundary and write one sidecar per chunk."""
-    global _RECORDS_CACHE
-    fields = [str(f) for f in policy().get("sidecar_fields") or []]
-    version = str(atlas().get("version"))
-    records: list[dict] = []
+    """Bring the store up to date, and say what it covers and what it does not."""
+    index = current()
+    if not (store_dir() / "manifest.json").exists():  # the process holds it and the store was removed
+        _save(index)
     # WHAT IT DID NOT INDEX, BY SUFFIX. The first version skipped every suffix it could not chunk
     # and said nothing, so `1156 chunks` read as coverage of the tree when it covered eight
-    # suffixes. A roster that narrows silently is the shape this repository refuses everywhere
-    # else, and an index is a roster of what a reader can be told about.
-    skipped: dict[str, int] = {}
-    for path in tracked():
-        if path.is_symlink() or not path.is_file():
-            continue
-        if path.suffix.lower() not in INDEXED_SUFFIXES:
-            skipped[path.suffix.lower() or "(no suffix)"] = skipped.get(path.suffix.lower() or "(no suffix)", 0) + 1
-            continue
-        source = text_of(path, errors="replace")
-        digest = _checksum(source)
-        lines = source.splitlines()
-        units, rule = units_for(path, source)
-        rel_path = _rel(path)
-        for start, end, symbol in units:
-            body = "\n".join(lines[start - 1 : end])
-            # CONTEXTUAL CHUNKING: include surrounding context lines so the index captures
-            # the semantic environment, not just the isolated function. This reduces failed
-            # retrievals by giving each chunk explanatory context (Anthropic technique).
-            ctx_start = max(1, start - CONTEXT_LINES)
-            ctx_end = min(len(lines), end + CONTEXT_LINES)
-            ctx_body = "\n".join(lines[ctx_start - 1 : ctx_end])
-            # DUAL STRUCTURAL + SEMANTIC EMBEDDINGS: fuse lexical tokens with AST shape fingerprint
-            struct_tokens: list[str] = []
-            if path.suffix == ".py" and (tree_chunk := parsed_python(body, "<chunk>")) is not None:
-                struct_tokens = structural_fingerprint(tree_chunk)
-            # Tokens include chunk body, contextual envelope, and AST structural embeddings
-            all_tokens = TOKEN.findall(body) + TOKEN.findall(ctx_body) + struct_tokens
-            records.append(
-                {
-                    "path": rel_path,
-                    "checksum": digest,
-                    "symbols": [symbol],
-                    "route": route_for(rel_path),
-                    "class": "unstructured",
-                    "last_verified_contract": version,
-                    "lines": [start, end],
-                    "boundary_rule": rule,
-                    "tokens": Counter(t.lower() for t in all_tokens),
-                }
-            )
-    # The norm needs the whole corpus, so it is settled here once and never by a reader.
-    idf = _idf([r["tokens"] for r in records])
-    for r in records:
-        r["norm"] = math.sqrt(sum((idf[t] * c) ** 2 for t, c in r["tokens"].items())) or 1.0
-    missing = [f for f in fields if records and f not in records[0]]
-    store = store_dir()
-    store.mkdir(parents=True, exist_ok=True)
-    if store.parent == ROOT.parent:  # beside a release: drop the indexes of releases already pruned
-        for old in store.parent.glob("atlas-*.index"):
-            if not old.with_suffix("").exists():
-                shutil.rmtree(old, ignore_errors=True)
-    with _CACHE_LOCK:
-        # ATOMIC REPLACE. A stale warm store now rebuilds on read, so concurrent CLI and MCP processes
-        # can build at once; _CACHE_LOCK is per process, and an in-place write let a reader in another
-        # process load a half-written store.
-        atomicfile.write_text(
-            store / "chunks.jsonl", "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in records)
-        )
-        _RECORDS_CACHE = None
+    # suffixes. A list that narrows silently is the shape this repository refuses everywhere
+    # else, and an index is a list of what a reader can be told about.
+    outside = [p for p in tracked() if p.suffix.lower() not in INDEXED_SUFFIXES and not p.is_symlink() and p.is_file()]
+    fields = [str(f) for f in policy().get("sidecar_fields") or []]
+    sample = next((_record(index, row) for _, _, row in index.rows()), None)
     return {
-        "chunks": len(records),
-        "files": len({r["path"] for r in records}),
-        "missing_sidecar_fields": missing,
-        "skipped_by_suffix": dict(sorted(skipped.items())),
+        "chunks": index.count,
+        "files": len(index.checksums),
+        "missing_sidecar_fields": [f for f in fields if sample is not None and f not in sample],
+        "skipped_by_suffix": dict(sorted(Counter(p.suffix.lower() or "(no suffix)" for p in outside).items())),
     }
 
 
-def _rel(path: Path) -> str:
-    return path.resolve().relative_to(resolved_once(ROOT)).as_posix()
+def _rel(path: Path, root: Path) -> str:
+    """A tracked path from the root. `tracked` joins names to ROOT, so the walk `resolve` makes is for any other."""
+    text, top = str(path), f"{root}/"
+    return text[len(top) :] if text.startswith(top) else path.resolve().relative_to(resolved_once(root)).as_posix()
 
 
-def _indexable() -> list[Path]:
-    """The tracked files build() chunks: regular files with a declared boundary rule."""
-    return [p for p in tracked() if not p.is_symlink() and p.is_file() and p.suffix.lower() in INDEXED_SUFFIXES]
+def _indexable(paths: Iterable[Path], root: Path) -> list[str]:
+    """The tracked files that are chunked: regular files with a declared boundary rule."""
+    return [_rel(p, root) for p in paths if p.suffix.lower() in INDEXED_SUFFIXES and p.is_file() and not p.is_symlink()]
+
+
+def _record(index: Index, row: Row) -> dict:
+    """A chunk as a citation carries it. Its contract is the one now in force: its bytes were compared under it."""
+    return {
+        "path": row.path,
+        "lines": [row.start, row.end],
+        "symbols": [row.symbol],
+        "checksum": index.checksums[row.path],
+        "route": route_for(row.path),
+        "class": "unstructured",
+        "last_verified_contract": str(atlas().get("version")),
+        "boundary_rule": row.rule,
+    }
 
 
 def load() -> list[dict]:
-    path = store_dir() / "chunks.jsonl"
-    if not path.exists():
-        return []
-    return [json.loads(line) for line in text_of(path).splitlines() if line.strip()]
+    """Every chunk the store on disk holds, in path and line order."""
+    index = _load()
+    return sorted((_record(index, row) for _, _, row in index.rows()), key=lambda r: (r["path"], r["lines"]))
 
 
-def _idf(counts: list[dict[str, int]], terms: set[str] | None = None) -> dict[str, float]:
-    """TF-IDF with Zipf-aware weighting: high-frequency syntax tokens get penalized.
-
-    Code tokens follow Zipf's distribution (f(r) ∝ 1/r^α). A token that appears in nearly every
-    chunk (def, class, import, return) has low discriminative power. The Zipf penalty multiplies
-    its IDF score down, so rare domain-specific tokens dominate the ranking.
-
-    `terms` limits the answer to those a query asks about: weighing every token in the corpus to
-    read a handful was a tenth of a cold search. A term no chunk holds is left out, never weighted.
-    """
-    if terms is None:
-        seen = Counter(chain.from_iterable(counts))
-    else:
-        seen = {t: n for t in terms if (n := sum(t in c for c in counts))}
-    total = len(counts) or 1
-    idf_base = {term: math.log(total / (1 + count)) + 1.0 for term, count in seen.items()}
-    # Apply Zipf penalty: tokens in ZIPF_STOP get reduced weight
-    return {term: weight * ZIPF_PENALTY if term in ZIPF_STOP else weight for term, weight in idf_base.items()}
-
-
-def _identifiers() -> set[str]:
-    a = atlas()
-    return {
-        str(k).lower()
-        for block in ("gate_tools", "agent_failure_modes", "processes", "task_profiles")
-        for k in (a.get(block) or {})
-    }
-
-
-_RECORDS_CACHE: list[dict] | None = None
-_CACHE_LOCK = threading.RLock()  # reentrant: a cold cache builds the store, and build() takes this lock too
-_TIERS: list[dict] = []
-_TIER_CACHE: dict[str, str] = {}
-_SHARD_CACHE: dict[str, str] = {}
-
-
-def _place(path: str) -> tuple[str, str]:
-    """A path's (tier, shard). The tiers are read once: `tier_of` alone asks git for the worktree at every call."""
-    import sweep  # noqa: PLC0415
-
-    if path not in _TIER_CACHE:
-        if not _TIERS:
-            _TIERS.append(stack_tiers())
-        _TIER_CACHE[path] = tier_of(path, _TIERS[0])
-        _SHARD_CACHE[path] = sweep.shard_of(path)
-    return _TIER_CACHE[path], _SHARD_CACHE[path]
-
-
-def _get_cached_records() -> list[dict]:
-    global _RECORDS_CACHE
-    with _CACHE_LOCK:
-        rebuilt = _RECORDS_CACHE is not None and bool(verify(_RECORDS_CACHE) if _RECORDS_CACHE else _indexable())
-        if rebuilt:
-            build()
-            _RECORDS_CACHE = None
-        if _RECORDS_CACHE is None:
-            records = load()
-            missing = not records and not (store_dir() / "chunks.jsonl").exists()
-            # A missing store is a fresh checkout, not a repo with no matches: build it rather than
-            # answer every query with silence. An empty store that exists is left to verify() to name.
-            # A STALE store rebuilds too: measured at 3.63.0, a long-lived checkout at a fresh clone's
-            # SHA cited changed files and had never indexed 7 tracked ones, so warm answered worse
-            # than cold. verify() is by content (20 ms measured over 544 files), never by modification time.
-            if not rebuilt and (missing or (records and verify(records))):
-                build()
-                records = load()
-            _RECORDS_CACHE = records
-        return _RECORDS_CACHE
+def _place(index: Index, path: str) -> tuple[str, str, str]:
+    """A path's (tier, shard, layer). The tiers are read once per index: `tier_of` alone asks git at every call."""
+    if index.tiers is None:
+        index.tiers = stack_tiers()
+    if path not in index.places:
+        index.places[path] = (tier_of(path, index.tiers), shard_of(path), layer_of(path))
+    return index.places[path]
 
 
 def source_status(record: dict, with_snippet: bool = False) -> dict:
     """Compare cited content with the live file before displaying its lines."""
     path = ROOT / record["path"]
     try:
-        source = text_of(path, errors="replace")
+        raw = path.read_bytes()
     except FileNotFoundError:
         return {"freshness": "missing"}
     except OSError:
         return {"freshness": "unreadable"}
-    if _checksum(source) != record["checksum"]:
+    if hashlib.sha256(raw).hexdigest() != record["checksum"]:
         return {"freshness": "stale"}
     result = {"freshness": "current"}
     if with_snippet:
-        content = source.splitlines()
+        content = raw.decode("utf-8", errors="replace").splitlines()
         lines = record.get("lines") or [1, 1]
         start = max(1, lines[0])
         end = min(len(content), lines[1], start + 2)
@@ -333,6 +436,12 @@ def source_status(record: dict, with_snippet: bool = False) -> dict:
     return result
 
 
+@lru_cache(maxsize=65536)
+def _stem(path: str) -> str:
+    return Path(path).stem.lower()
+
+
+@lru_cache(maxsize=65536)
 def _acronym(symbol: str) -> str:
     """Generate acronym for snake_case or camelCase symbol."""
     if "_" in symbol:
@@ -344,7 +453,7 @@ def _acronym(symbol: str) -> str:
 def _symbol_match_score(query: str, symbols: list[str], path: str) -> tuple[float, str]:
     """Score symbol overlap: exact, pointer, prefix, acronym, or single-letter match."""
     q = query.lower()
-    fname = Path(path).stem.lower()
+    fname = _stem(path)
     if any(q == s.lower() for s in symbols) or q == fname:
         return 3.0, "symbol_exact"
     if q.startswith("[[") and q.endswith("]]"):
@@ -370,12 +479,12 @@ def _symbol_match_score(query: str, symbols: list[str], path: str) -> tuple[floa
     return 0.0, "none"
 
 
-def _enrich_hit(record: dict, with_snippet: bool = False) -> dict:
-    """Enrich a search hit with stack tier, shard, and knowledge graph edges/tunnels."""
+def _enrich_hit(index: Index, record: dict, with_snippet: bool = False) -> dict:
+    """Enrich a search hit with stack tier, shard, layer, and knowledge graph edges/tunnels."""
     import graph  # noqa: PLC0415
 
     path = record["path"]
-    tier, shard = _place(path)
+    tier, shard, layer = _place(index, path)
     symbols = record.get("symbols") or []
     fname = Path(path).stem
     g = graph.get_graph()
@@ -388,12 +497,22 @@ def _enrich_hit(record: dict, with_snippet: bool = False) -> dict:
     res = {
         "tier": tier,
         "shard": shard,
+        "layer": layer,
         "pointers": sorted(set(pointers)),
         "edges": sorted(set(edges)),
         "tunnels": sorted(set(tunnels)),
     }
     res.update(source_status(record, with_snippet))
     return res
+
+
+def _shape_terms(query: str) -> list[str]:
+    """The structural terms a query asks for: shapes it names, or the shape of the code it is. Plain words ask for none."""
+    named = SHAPE.findall(query.lower())
+    tree = None if named else parsed_python(query, "<query>")
+    if tree is not None and any(isinstance(n, (ast.Call, ast.FunctionDef, ast.AsyncFunctionDef)) for n in walked(tree)):
+        named = [token for token in shape_of(tree) if token not in ("ast_module", "ast_expr")]
+    return [f"~{token}" for token in named]
 
 
 def search(
@@ -405,129 +524,81 @@ def search(
     exclude: str | None = None,
     exact_only: bool = False,
     with_snippet: bool = False,
+    layer: str | None = None,
 ) -> list[dict]:
-    """Hybrid instant search: TF-IDF cosine, exact symbol, prefix, acronym, pointers and tunnels.
+    """Hybrid search: BM25 over words, BM25 over syntax shape, and exact, prefix, acronym and pointer symbol matches.
 
-    Combines dense TF-IDF vocabulary overlap with instant symbol/prefix/acronym matching, and
-    enriches top candidates with architectural shards, stack tiers, and knowledge graph tunnels.
+    Only the posting lists of the query's own terms are read. Top candidates are enriched with their repository
+    layer, stack tier and knowledge-graph tunnels.
     """
-    records = _get_cached_records()
-    if not records:
-        return []
+    index = current()
+    shape = _shape_terms(query)
+    asked = query.split() if not shape else [w for w in query.split() if w != "->"]  # an arrow in code excludes nothing
+    negatives = [w[1:].lower() for w in asked if w.startswith("-") and len(w) > 1] + (
+        [exclude.lower()] if exclude else []
+    )
+    text = " ".join(w for w in asked if not w.startswith("-"))
+    words = index.ranked(terms_of(text), "words")
+    shapes = index.ranked(shape, "shapes")
 
-    raw_terms = query.strip().split()
-    negatives = [w[1:].lower() for w in raw_terms if w.startswith("-") and len(w) > 1]
-    if exclude:
-        negatives.append(exclude.lower())
-    pos_terms = [w for w in raw_terms if not w.startswith("-")]
-    cleaned_query = " ".join(pos_terms)
-
-    terms = [t.lower() for t in TOKEN.findall(cleaned_query)]
-    named = {n for t in set(terms) if len(t) > 3 for n in _identifiers() if t in n} - set(terms)
-    idf = _idf([record["tokens"] for record in records], named.union(terms))
-    q_weights = {t: idf.get(t, 0.0) for t in set(terms)} | {n: 0.5 * idf.get(n, 0.0) for n in named}
-    q_norm = math.sqrt(sum(w * w for w in q_weights.values())) or 1.0
-
-    scored: list[tuple[float, str, dict]] = []
-    q_stripped = cleaned_query.strip()
-    for record in records:
-        counts, norm = record["tokens"], record["norm"]
-        rec_path = record["path"]
-        rec_symbols = record.get("symbols") or []
-
-        if negatives and any(
-            neg in rec_path.lower() or any(neg in s.lower() for s in rec_symbols) for neg in negatives
-        ):
+    scored: list[tuple[float, str, Row]] = []
+    for at, number, row in index.rows():
+        lexical, alike = words.get((at, number), 0.0), shapes.get((at, number), 0.0)
+        symbol, found = _symbol_match_score(text, [row.symbol], row.path) if text else (0.0, "none")
+        if not (lexical or alike or symbol) or (exact_only and found not in ("symbol_exact", "pointer_exact")):
             continue
-        if path_filter and path_filter.lower() not in rec_path.lower():
+        place = row.path.lower()
+        if any(word in place or word in row.symbol.lower() for word in negatives):
             continue
-
-        sym_score, sym_found = _symbol_match_score(q_stripped, rec_symbols, rec_path)
-        if exact_only and sym_found not in ("symbol_exact", "pointer_exact"):
+        if path_filter and path_filter.lower() not in place:
             continue
-
-        dot = sum(q_weights.get(t, 0.0) * idf.get(t, 0.0) * counts.get(t, 0) for t in q_weights)
-        cosine = (dot / (q_norm * norm)) if (q_norm and norm) else 0.0
-        exact = sum(1 for t in set(terms) if t in {s.lower() for s in rec_symbols})
-
-        prominence = 1.0 if rec_symbols and rec_symbols[0] not in ("<module preamble>", "<document>") else 0.7
-        path_terms = set(re.findall(r"[a-z0-9]+", rec_path.lower()))
-        matched_path = {t for t in terms if len(t) > 1 and t in path_terms}
-        path_score = 0.5 * len(matched_path) / len(set(terms)) if terms else 0.0
-        total_score = round((cosine + exact + sym_score + path_score) * prominence, 6)
-        if total_score <= 0:
-            continue
-
-        if tier or shard:
-            rec_tier, rec_shard = _place(rec_path)
-            if (tier and rec_tier != tier) or (shard and rec_shard != shard):
-                continue
-
-        found_by = (
-            f"{sym_found}+cosine"
-            if sym_score > 0 and cosine > 0
-            else sym_found
-            if sym_score > 0
-            else "symbol+cosine"
-            if exact and cosine > 0
-            else "symbol"
-            if exact
-            else "cosine"
-        )
-        if path_score:
-            found_by = f"{found_by}+path" if found_by != "cosine" or cosine else "path"
-        scored.append((total_score, found_by, record))
-
-    scored.sort(key=lambda item: (-item[0], item[2]["path"], item[2]["lines"][0]))
-    top_candidates = scored[:limit]
+        # Each ranked arm is squeezed below 1, order kept, so a symbol match (1.5 and up) outranks any topical one.
+        score = symbol + lexical / (lexical + 10) + 0.5 * alike / (alike + 10)
+        arms = [found] * bool(symbol) + ["bm25"] * bool(lexical) + ["structure"] * bool(alike)
+        scored.append((round(score, 6), "+".join(arms), row))
+    scored.sort(key=lambda item: (-item[0], item[2].path, item[2].start))
 
     results = []
-    for score_val, found_by_str, rec in top_candidates:
-        enrichment = _enrich_hit(rec, with_snippet=with_snippet)
+    for score, found_by, row in scored:
+        if len(results) >= limit:
+            break
+        wanted = (tier, shard, layer)
+        if any(wanted) and any(w and w != got for w, got in zip(wanted, _place(index, row.path), strict=True)):
+            continue
+        record = _record(index, row)
         results.append(
             {
-                **{k: rec[k] for k in ("path", "lines", "symbols", "checksum", "route", "last_verified_contract")},
-                **enrichment,
-                "score": score_val,
-                "found_by": found_by_str,
+                **{k: record[k] for k in ("path", "lines", "symbols", "checksum", "route", "last_verified_contract")},
+                **_enrich_hit(index, record, with_snippet=with_snippet),
+                "score": score,
+                "found_by": found_by,
             }
         )
     return results
 
 
-def _checksums_by_path(records: list[dict]) -> dict[str, set[str]]:
-    by_path: dict[str, set[str]] = {}
-    for record in records:
-        by_path.setdefault(str(record["path"]), set()).add(str(record["checksum"]))
-    return by_path
-
-
-def verify(records: list[dict] | None = None) -> list[str]:
+def verify() -> list[str]:
     """Invalidation by CONTENT. A chunk whose file no longer hashes the same is STALE, not current.
 
     Modification time is refused by `retrieval_policy/never_invalidate_by` for a measured reason: a
     checkout, a clone and a format-on-save all move it without changing a byte.
     """
-    problems: list[str] = []
-    records = load() if records is None else records
-    if not records:
+    stored = _load().checksums
+    if not stored:
         return [
             "the index is empty — `atlas index build` first; an empty index answers every "
             "question with silence, which reads exactly like a question with no answer"
         ]
-    indexed = _checksums_by_path(records)
-    indexable = set(map(_rel, _indexable()))
-    # One check per indexed FILE, not per chunk: a file's chunks share its checksum.
-    for rel, checksums in indexed.items():
-        path = ROOT / rel
-        if rel not in indexable:
-            problems.append(f"{rel} is indexed and no longer a tracked indexable file")
-        elif checksums != {_checksum(text_of(path, errors="replace"))}:
-            problems.append(f"{rel} changed since it was indexed (STALE, not current)")
-    # The other direction: a tracked file the store never chunked is invisible to every query, and
-    # the record-by-record check above cannot see an absence.
-    problems.extend(f"{rel} is tracked and not indexed (STALE, not current)" for rel in indexable if rel not in indexed)
-    return sorted(set(problems))
+    live = _live()
+    problems = [f"{rel} is indexed and no longer a tracked indexable file" for rel in stored.keys() - live.keys()]
+    # The other direction: a tracked file the store never chunked is invisible to every query.
+    problems += [f"{rel} is tracked and not indexed (STALE, not current)" for rel in live.keys() - stored.keys()]
+    problems += [
+        f"{rel} changed since it was indexed (STALE, not current)"
+        for rel in live.keys() & stored.keys()
+        if live[rel] != stored[rel]
+    ]
+    return sorted(problems)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -566,7 +637,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1 if problems else 0
     for hit in search(" ".join(args.query), args.limit):
-        extra = f" ({hit.get('shard')}/{hit.get('tier')})" if hit.get("shard") else ""
+        extra = f" ({hit.get('layer')}/{hit.get('tier')})" if hit.get("layer") else ""
         print(
             f"{hit['score']:>8.4f} [{hit['found_by']:<16}] {hit['path']}:"
             f"{hit['lines'][0]}-{hit['lines'][1]}  {', '.join(hit['symbols'])}{extra}"
@@ -595,12 +666,8 @@ def find_main(argv: list[str] | None = None) -> int:
         choices=("frontend", "middle-frontend", "middle", "middle-backend", "backend", "database"),
         help="filter by stack tier",
     )
-    parser.add_argument(
-        "--shard",
-        default=None,
-        choices=("core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs"),
-        help="filter by architectural shard",
-    )
+    parser.add_argument("--shard", default=None, choices=SHARDS, help="filter by architectural shard")
+    parser.add_argument("--layer", default=None, choices=tuple(atlas()["layers"]), help="filter by repository layer")
     parser.add_argument("--path", default=None, help="filter by path substring")
     parser.add_argument("--exclude", default=None, help="exclude paths or symbols matching term")
     parser.add_argument("--exact", action="store_true", help="match exact symbols only")
@@ -616,11 +683,12 @@ def find_main(argv: list[str] | None = None) -> int:
         path_filter=args.path,
         tier=args.tier,
         shard=args.shard,
+        layer=args.layer,
         exclude=args.exclude,
         exact_only=args.exact,
         with_snippet=args.snippet,
     )
-    if not hits and not _get_cached_records():  # asked only on no answer: each read verifies the whole store
+    if not hits and not current().count:  # asked only on no answer: each read verifies the whole store
         print("search index is empty; run `python scripts/atlasindex.py build` first", file=sys.stderr)
         return 1
     if args.json:
@@ -631,11 +699,11 @@ def find_main(argv: list[str] | None = None) -> int:
         for h in hits:
             syms = ",".join(h.get("symbols") or [])
             print(
-                f"{h['path']}:{h['lines'][0]}-{h['lines'][1]} [{h.get('shard')}/{h.get('tier')}] score={h['score']:.4f} symbols={syms} cite={h['checksum'][:12]} freshness={h['freshness']}"
+                f"{h['path']}:{h['lines'][0]}-{h['lines'][1]} [{h.get('shard')}/{h.get('tier')}] score={h['score']:.4f} symbols={syms} cite={h['checksum'][:12]} freshness={h['freshness']} layer={h.get('layer')}"
             )
         return 0
     for hit in hits:
-        extra = f" [{hit.get('shard')}/{hit.get('tier')}]" if hit.get("shard") else ""
+        extra = f" [{hit.get('layer')}/{hit.get('tier')}]" if hit.get("layer") else ""
         print(
             f"{hit['score']:>8.4f} [{hit['found_by']:<16}] {hit['path']}:"
             f"{hit['lines'][0]}-{hit['lines'][1]}  {', '.join(hit['symbols'])}{extra}"

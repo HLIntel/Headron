@@ -15,7 +15,7 @@ other model can follow. The ledger is `atlas.yaml/agent_failure_modes` in Headro
 `headron failures --for <file-or-task>` returns the few recorded shapes that share words with what you are
 about to change, each with its tell and the move that replaces it (`do:`). Make that move; `headron successes
 --for <task>` lists moves directly, each with when it applies and how to verify it was made. For broad
-discovery, `headron find <query>` provides instant search, and `headron sweep` maps architectural tiers and shards.
+discovery, `headron find <query>` provides instant search, and `headron sweep` maps architectural tiers and layers.
 
 ## When to run it — people, agents and models alike
 
@@ -33,7 +33,7 @@ Run it the moment any of these happens, in the same turn, before moving on:
    mechanism, never the file it happened in.
 2. **Draft it:** `python scripts/atlas.py failures <id> --draft '<what happened>'` prints a recorded
    id's bump, or the nearest shapes and an entry line. Same mechanism: bump `sightings`, sharpen
-   `tell`, go to 5. A second sighting means a guard is now owed.
+   `tell`, go to 5. A second occurrence means a guard is now owed.
 3. **New shape, six lines or fewer:** `shape` (the mechanism), `looks_like` (how it reads from outside,
    usually as success), `tell` (the one observable that separates it from its neighbours),
    `sightings: 1`, `prevented_by`, and EITHER `enforced_by: [module.function]` OR `unenforceable` plus
@@ -59,7 +59,7 @@ One ledger entry exists, on a branch, naming a SHAPE:
   PR is named in the output. headron is the PUBLIC repo: no secret and no private path, ever.
 - It names the SHAPE, not the instance, and states **the one observable that separates it** from
   correct behaviour. An entry a guard cannot be written against is prose.
-- It carries the instance COUNT. A second sighting is a rule; a third means the evidence was there
+- It carries the instance COUNT. A second occurrence is a rule; a third means the evidence was there
   twice and nothing was built.
 - A run that describes the failure in chat and lands no entry has failed, however good the
   description was.

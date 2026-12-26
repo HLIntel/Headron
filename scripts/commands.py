@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""What Headron answers, in one place: the parser, the roster, and dispatch to declared instruments.
+"""What Headron answers, in one place: the parser, the list, and dispatch to declared instruments.
 
 WHY ITS OWN MODULE (3.7.0). The CLI, the MCP server and any future front end must agree on what
-Headron can do. Kept inside atlas.py, the roster was reachable only by parsing help text; here each
+Headron can do. Kept inside atlas.py, the list was reachable only by parsing help text; here each
 reader imports the same parser and the same instrument list, so none of them keeps a copy.
 
   build_parser()           the argparse tree `headron` answers
@@ -21,6 +21,7 @@ import functools
 import json
 import re
 
+import extension
 from atlascore import ROOT, atlas, parsed_python, text_of, tracked
 from presentation import MODES, closest
 
@@ -145,7 +146,7 @@ ARGPARSE_PRIVATE = re.compile(r"\._(?:choices_actions|actions|option_string_acti
 
 
 def argparse_reader_errors(paths: list | None = None) -> list[str]:
-    """Second sighting is a rule: the privates were copied into four modules before command_table."""
+    """Second occurrence is a rule: the privates were copied into four modules before command_table."""
     files = paths if paths is not None else [p for p in tracked() if p.suffix == ".py"]
     errors = []
     for path in files:
@@ -163,7 +164,7 @@ def argparse_reader_errors(paths: list | None = None) -> list[str]:
 def command_roster() -> dict:
     """Every command this entry point answers, with the sentence that says what it is for.
 
-    THE ROSTER A HARNESS, AN MCP SERVER OR A FRONT END READS (3.7.0), so none of them keeps its own
+    THE LIST A HARNESS, AN MCP SERVER OR A FRONT END READS (3.7.0), so none of them keeps its own
     list of what Headron can do. Records are frozen in tools/headron-commands.schema.json.
     """
     table = command_table()
@@ -224,51 +225,6 @@ def cli_errors(parser: argparse.ArgumentParser | None = None) -> list[str]:
     )
 
 
-OUTPUT_SCHEMA = "tools/atlas-output.schema.json"
-
-
-def output_schema_errors(parser: argparse.ArgumentParser | None = None, schema: dict | None = None) -> list[str]:
-    """Every `--json` command has its record frozen in OUTPUT_SCHEMA, and every record id is declared.
-
-    EARNED BY A REVIEW (3.47.0): the documents said every `--json` record was frozen here, and the schema
-    held only a minority of the commands that take `--json`; `port`, the command the entry file tells an
-    agent to run first, emitted `headron-port/1` against no declaration. Two halves, because an id can ship two
-    ways: a command that takes `--json` needs a `$defs/<command>` entry, offered at the top level, that
-    pins its id; and a literal `headron-<name>/<n>` id written in an instrument must be the `const` of some
-    schema under tools/, so a record emitted outside the command roster is declared somewhere too.
-    """
-    import re  # noqa: PLC0415
-
-    parser = parser or build_parser()[0]
-    tools: dict[str, dict] = {p.name: json.loads(text_of(p)) for p in sorted((ROOT / "tools").glob("*.schema.json"))}
-    schema = schema if schema is not None else tools.get(OUTPUT_SCHEMA.rsplit("/", 1)[1], {})
-    defs, offered = schema.get("$defs") or {}, {str(r.get("$ref")) for r in schema.get("oneOf") or []}
-    roster_ids = {str(((s.get("properties") or {}).get("schema") or {}).get("const")) for s in tools.values()}
-    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))  # noqa: SLF001
-    errors = []
-    for name, cmd in sub.choices.items():
-        if not any("--json" in a.option_strings for a in cmd._actions) or f"headron-{name}/1" in roster_ids:  # noqa: SLF001
-            continue
-        props = (defs.get(name) or {}).get("properties") or {}
-        pinned = (props.get("command") or {}).get("const") == name or re.fullmatch(
-            rf"headron-{re.escape(name)}/\d+", str((props.get("schema") or {}).get("const"))
-        )
-        if f"#/$defs/{name}" not in offered or not pinned:
-            errors.append(
-                f"`headron {name} --json` emits a record {OUTPUT_SCHEMA} does not freeze — add $defs/{name} "
-                "pinning its id and offer it in the top-level oneOf"
-            )
-    declared = {
-        str(c) for s in tools.values() for c in re.findall(r'"const":\s*"(headron-[a-z-]+/\d+)"', json.dumps(s))
-    }
-    for path in sorted((ROOT / "scripts").glob("*.py")):
-        if path.name.endswith("_test.py"):
-            continue
-        for rid in sorted(set(re.findall(r"[\"'](headron-[a-z-]+/\d+)[\"']", text_of(path))) - declared):
-            errors.append(f"scripts/{path.name} emits record id {rid} that no tools/*.schema.json declares")
-    return errors
-
-
 def _arg(*flags: str, **kw: object) -> tuple[tuple[str, ...], dict]:
     return flags, kw
 
@@ -279,6 +235,9 @@ def forwarded_argv(args: argparse.Namespace, name: str) -> list[str]:
     argv = ["--json"] if getattr(args, "json", False) else []
     for flags, _ in next(row[3] for row in COMMAND_ROWS if row[0] == name):
         value = getattr(args, flags[0].lstrip("-").replace("-", "_"), None)
+        if not flags[0].startswith("-"):  # a positional is its value alone
+            argv += [str(value)] if value else []
+            continue
         argv += [flags[0]] if value is True else [flags[0], str(value)] if value not in (None, False) else []
     return argv
 
@@ -293,7 +252,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     (
         "commands",
         "every command and instrument, as text or JSON",
-        "emit the roster as a JSON record",
+        "emit the list as a JSON record",
         (_arg("--inventory", **_ON, help="emit the installed Core discovery contract as JSON"),),
     ),
     (
@@ -304,26 +263,26 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "check",
-        "the whole contract",
+        "every rule this repository must keep",
         "emit every finding with its severity as a record",
         (
             _arg(
                 "--fix",
                 **_ON,
-                help="repair what is MECHANICAL — regenerate drifted blocks, tighten a ratchet to what "
+                help="repair what is MECHANICAL — regenerate drifted blocks, tighten a one-way limit to what "
                 "the tree costs — then re-check. It never raises a bound and never repairs a decision",
             ),
         ),
     ),
     (
         "slot",
-        "run a heavy suite in the one machine-wide slot: BUSY (75) names the holder; `headron slot -- <command>`",
+        "run a heavy test suite only when no other runs here: `headron slot -- <command>`; exit 75 names the one that does",
         "not offered: the command's own output is the record",
         (),
     ),
     (
         "verify",
-        "every done gate once: PASS, FAIL or NOT RUN, by exit code",
+        "run each required check once: PASS, FAIL or NOT RUN, by exit code",
         "emit the verdicts as a record",
         (
             *_DISPLAY,
@@ -409,13 +368,14 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "find",
-        "search: embeddings, prefixes, pointers",
+        "find a file, command, rule or doc by what it does",
         "emit hits as JSON",
         (
             _arg("query", nargs="+", help="search query, symbol, acronym, or single letter"),
             _arg("--limit", type=int, default=5, help="max hits to return"),
             _arg("--tier", default=None, help="filter by stack tier (frontend, middle, backend, database)"),
             _arg("--shard", default=None, help="filter by architectural shard"),
+            _arg("--layer", default=None, help="filter by repository layer"),
             _arg("--path", default=None, help="filter by path substring"),
             _arg("--exclude", default=None, help="exclude paths or symbols matching term"),
             _arg("--exact", **_ON, help="only match exact symbols"),
@@ -435,7 +395,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "pick",
-        "choose a language along a declared axis",
+        "choose a language by what matters most, such as speed or safety",
         "it prints atlas.yaml/language_selection, which is already the structured form",
         (_arg("axis", nargs="?", default=None, help="a key of atlas.yaml/language_selection"),),
     ),
@@ -465,7 +425,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "judge",
-        "a closed question answered with p: act above the declared bar, else ask",
+        "answer a yes-or-no style question with a probability: act above the declared bar, else ask",
         "it reads docs/systems/judgments.yaml, which is already the structured form",
         (
             _arg("id", nargs="?", default=None, help="a key of docs/systems/judgments.yaml"),
@@ -473,13 +433,13 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
             _arg("p", nargs="?", default=None, help="the probability of that answer, 0..1"),
             _arg("--fact", action="append", default=[], help="a declared fact; it forces its answer"),
             _arg("--calibrate", default=None, metavar="TSV", help="score every bar against id/answer/p/pass|fail rows"),
-            _arg("--state", default=None, help="the state the student rung answers from; - reads stdin"),
+            _arg("--state", default=None, help="the state the student step answers from; - reads stdin"),
             _arg("--to", default=None, help="where the student bundle is: home | repo | DIR"),
         ),
     ),
     (
         "revise",
-        "what rests on a claim, transitively; exit 1 while a refuted claim still carries dependents",
+        "everything that relies on a claim; exit 1 while something still relies on a refuted one",
         "emit the schema 1 record of the claim, its standing and every dependent to revise",
         (
             _arg("claim", nargs="?", default=None, help="a key of docs/systems/claims.yaml; none checks them all"),
@@ -488,7 +448,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "propose",
-        "draft a revision for every refuted claim with dependents, outside the tree; it never lands one",
+        "draft a correction for each refuted claim still relied on; written outside the repository, never applied",
         "emit the schema 1 record of the drafts written, or of the errors a draft still carries (--check)",
         (_arg("--check", default=None, metavar="DRAFT", help="hold one draft to the adaptation proof fields"),),
     ),
@@ -500,7 +460,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "model",
-        "which rung answers each judgment, read from the attached student bundle; NOT RUN on a bad sha",
+        "which model answers each kind of question; NOT RUN when its file does not match its hash",
         "emit the schema 1 record Headron Desktop's Model page parses",
         (
             _arg(
@@ -524,7 +484,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     # `cmd`, NOT `command`: argparse would overwrite the subcommand name the dispatcher reads (3.27.0).
     (
         "shell",
-        "refuse shell whose verdict or effect differs from what its writer reads",
+        "refuse a shell command that does something other than what it appears to",
         "emit the verdict as a record",
         (
             _arg("cmd", nargs="*", help="the shell string, exactly as it would run"),
@@ -549,13 +509,13 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "cadence",
-        "the time-boxed session as a clock: phases, reserve, expiry rule",
+        "a timed work session: its phases, the time kept in reserve and when it ends",
         "emit the schedule as JSON",
         (_arg("--minutes", type=float, default=None, help="scale the declared box to this many minutes"),),
     ),
     (
         "schedtargets",
-        "every active scheduled job's target exists on this host",
+        "check that each scheduled job here starts something that exists",
         "one FAIL or WARN line per job; the exit code is the verdict",
         (
             _arg("--root", default=None, help="a fixture home to sweep instead of the real one"),
@@ -595,7 +555,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "bridge",
-        "keyless public sources: discover a provider, retrieve one answer with evidence, read it in pages",
+        "public sources that need no key: find one, get an answer with its evidence, read it in pages",
         "emit the bridge record as JSON",
         (
             _arg("--discover", **_ON, help="rank providers against --query and --category; offline"),
@@ -614,6 +574,16 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         ),
     ),
     (
+        "design",
+        "the design module: routes, intake, briefs, page and contrast checks; bare lists its tools",
+        "emit the design record as JSON",
+        (
+            _arg("tool", nargs="?", default=None, help="a tool the bare command lists, such as discover or inspect"),
+            _arg("--args", default=None, help="the tool's arguments as one JSON object"),
+            _arg("--verify", **_ON, help="run the module's static checks; exit 1 on a FAIL"),
+        ),
+    ),
+    (
         "ask",
         "answer a plain question deterministically from policy, evidence and capabilities",
         "emit the help dispatch record as JSON",
@@ -626,7 +596,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "sweep",
-        "fast semantic sweep of repository tiers, shards, pointers and tunnels",
+        "in one fast pass, the files, modules and docs a question touches",
         "emit the sweep record as JSON",
         (
             _arg("target", nargs="?", default=".", help="target path or directory; defaults to repo root"),
@@ -698,6 +668,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
                 metavar="TEXT",
                 help="an error text: the shapes whose declared signature it matches (exit 1 when none does)",
             ),
+            _arg("--open", action="store_true", help="only the shapes no check stops yet, and what would close each"),
             _arg(
                 "--draft", default=None, help="what just happened: prepares the ledger entry for <id>, writes nothing"
             ),
@@ -728,7 +699,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "md",
-        "Markdown by class: living capped and reachable, records append-only, generated left alone",
+        "check Markdown: living pages short and linked, records only added to, generated pages left alone",
         "one finding per line; the exit code is the verdict",
         (
             _arg("repo", nargs="?", default=None, help="a repository; the caller's own when omitted"),
@@ -802,7 +773,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
             ),
             _arg("--runtime", default=None, help="a runtime_entry id, for --frame agent"),
             *_DISPLAY,
-            _arg("--sweep", **_ON, help="perform a fast semantic sweep: tiers, shards, pointers, tunnels"),
+            _arg("--sweep", **_ON, help="also list the files, modules and docs this path touches"),
             _arg("--hook", **_ON, help="read a PostToolUse record on stdin; answer the edited file's plug"),
             _arg(
                 "--guard", **_ON, help="read a PreToolUse record on stdin; ask before a hand edit to a generated file"
@@ -827,7 +798,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
     ),
     (
         "route",
-        "pack, card, manifest, lane and the rule that resolved a path",
+        "pack, card, manifest, branch and the rule that resolved a path",
         "emit the route as a JSON record",
         (_arg("path"),),
     ),
@@ -843,6 +814,7 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
                 help="add where each element is decided, the labels it carries and the place it works in",
             ),
             _arg("--labels", **_ON, help="print only the labels this program files under, one per line"),
+            _arg("--plan", **_ON, help="print the execution plan: the contract, its refusals and each gate's argv"),
         ),
     ),
     (
@@ -886,7 +858,7 @@ ROSTER = "Instruments (run by name): "
 def build_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:
     """The argparse tree, built once per content (3.50.0). MEASURED: one contract run rebuilt it for every
     reader, a few dozen times; every reader only parses or lists it. Keyed on the one value it is built FROM,
-    the version; the instrument roster is read when help is asked for (_Parser), never to route a file."""
+    the version; the instrument list is read when help is asked for (_Parser), never to route a file."""
     key = (atlas().get("version"),)
     if key not in _PARSERS:
         _PARSERS.clear()
@@ -917,10 +889,15 @@ def parsed(parser: argparse.ArgumentParser, argv: list[str]) -> argparse.Namespa
 
 class _Parser(argparse.ArgumentParser):
     """`headron --help` names every instrument. MEASURED: finding them reads every instrument's source, 10 ms of a
-    150 ms call that prints no help, so the roster is read when help is written, and is never stale."""
+    150 ms call that prints no help, so the list is read when help is written, and is never stale."""
 
     def format_help(self) -> str:
         return f"{super().format_help()}\n{ROSTER}{', '.join(sorted(instruments_on_path()))}\n"
+
+
+def rows() -> tuple[tuple[str, str, str, tuple], ...]:
+    """Every command: the open ones, and those an optional part brings (extension.py)."""
+    return COMMAND_ROWS + getattr(extension.load("parts"), "ROWS", ())
 
 
 def _built_parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:
@@ -938,8 +915,10 @@ Run headron commands for the full inventory or headron COMMAND --help.""",
     )
     parser.add_argument("-V", "--version", action="version", version=f"headron {atlas().get('version')}")
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND", parser_class=argparse.ArgumentParser)
-    for name, help_line, json_cell, args in COMMAND_ROWS:
+    for name, help_line, json_cell, args in rows():
         command = sub.add_parser(name, help=help_line)
         for flags, kw in args + ((_arg("--json", **_ON, help=json_cell),) if name not in NO_JSON else ()):
             command.add_argument(*flags, **kw)
+    for name, (flags, kw) in getattr(extension.load("parts"), "OPTIONS", ()):
+        sub.choices[name].add_argument(*flags, **kw)
     return parser, sub

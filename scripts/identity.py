@@ -56,7 +56,7 @@ def sightings(owner: str) -> list[tuple[str, int, str]]:
     """(file, line number, the line) for every literal use of `owner` outside the allowed set.
 
     atlas.yaml is excluded because it is the DECLARATION: the one place the name is supposed to
-    be written, and counting it would make the roster refuse its own source of truth.
+    be written, and counting it would make the list refuse its own source of truth.
     """
     found: list[tuple[str, int, str]] = []
     # A GENERATED FILE IS THE DECLARATION RENDERED, not an independent mention of it. The staged

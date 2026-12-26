@@ -14,9 +14,9 @@ def dated_claim_errors() -> tuple[list[str], int, int]:
     a URL, or it is an external project's own version that happens to be date shaped (MCP versions
     its specification that way), declared once in atlas.yaml.
 
-    EXTRACTED BECAUSE THE RATCHET FIRED for the fourth time, on the line that wired the agent
+    EXTRACTED BECAUSE THE ONE-WAY LIMIT FIRED for the fourth time, on the line that wired the agent
     controls into check(). The cap falls with each split; raising it to fit the function it
-    measures would make the ratchet a record of whatever happened last.
+    measures would make the one-way limit a record of whatever happened last.
     """
     errors: list[str] = []
     external = {str(v) for v in (atlas().get("external_versions") or {}).values()}
