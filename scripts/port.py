@@ -35,15 +35,20 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import changerules
 import contextcost
 from atlascore import ROOT, atlas, ls_files, resolved_once, route_for, text_of, worktree
-from dirscope import stack_tiers, tier_of
+from dirscope import layer_gates, layer_label, layer_of, layers, stack_tiers, tier_of
 from gateplace import gate_record, plan_record
+from importgraph import reach
 from localtools import find_tool, local_bin_dirs
 from presentation import MODES, colors, heading, paint
 
 LENSES = ("narrow", "code", "codebase")
 FRAMES = ("codebase", "chat", "tree", "model", "agent")
+
+
+REACH_MARKS = {"imports": "↓", "used_by": "↑", "tests": "tests "}  # what a module needs, what needs it
 
 
 def spec() -> dict:
@@ -91,8 +96,20 @@ def narrow(tree: Path, rel: str) -> dict:
         "labels": labels,
         "gates": gates,
         "lessons": knowledge.lessons_for(rel),
-        "traps": edit_traps(tree, rel) if tree == resolved_once(ROOT) else [],
+        "traps": [
+            *(edit_traps(tree, rel) if tree == resolved_once(ROOT) else []),
+            *filter(None, [changerules.keeps(rel)]),
+        ],
+        **_pointers(tree, rel),
     }
+
+
+def _pointers(tree: Path, rel: str) -> dict:
+    """Where to go next from one of this repository's scripts: the code it touches, its tests and its layer's checks."""
+    if tree != resolved_once(ROOT):
+        return {}
+    near = reach(Path(rel).stem) if rel.startswith("scripts/") and rel.endswith(".py") else None
+    return {**({"reach": near} if near else {}), "checks": list(layer_gates([rel]))}
 
 
 def edit_traps(tree: Path, rel: str) -> list[str]:
@@ -194,6 +211,7 @@ def record(
         "lens": lens,
         "frame": frame,
         "tier": tier_of(rel, stack_tiers(tree)) if lens == "narrow" else None,
+        "layer": layer_of(rel, layers(tree)) if lens == "narrow" and layers(tree) else None,
         **body,
         "next": list((spec().get("menus") or {}).get(lens) or []),
     }
@@ -207,7 +225,7 @@ def record(
         }
     elif frame == "agent":
         out["plug"] = plug(runtime)
-        if lens == "codebase":  # the lane, not a file: how far the default branch moved under it (3.53.0)
+        if lens == "codebase":  # the branch, not a file: how far the default branch moved under it (3.53.0)
             out["upstream"] = upstream(tree)
     if sweep or (frame == "agent" and lens == "codebase"):
         import sweep as sw  # noqa: PLC0415
@@ -238,6 +256,8 @@ def line(rec: dict, color: bool) -> str:
     if rec.get("tier"):
         tier = rec["tier"]
         parts.append(paint(f"{(g.get('tier') or {}).get(tier, '·')}{tier}", colours.get(tier), color))
+    if rec.get("layer"):
+        parts.append(layer_label(rec["layer"]))
     if rec.get("tiers"):
         parts.append(
             " ".join(
@@ -249,6 +269,8 @@ def line(rec: dict, color: bool) -> str:
     parts += [x for x in (rec.get("route"), rec.get("place") and f"{g.get('place', '⌂')}{rec['place']}") if x]
     if rec.get("gates"):
         parts.append(paint(f"{g.get('gate', 'req:')}{len(rec['gates'])}", colours.get("gate"), color))
+    if near := rec.get("reach"):
+        parts.append(" ".join(f"{mark}{len(near[key])}" for key, mark in REACH_MARKS.items()))
     if rec.get("lessons"):
         parts.append(paint(f"{g.get('lesson', '⚠')}{len(rec['lessons'])}", colours.get("lesson"), color))
     if up := rec.get("upstream"):
@@ -276,6 +298,12 @@ def _gate_lesson_lines(rec: dict, verbose: bool) -> list[str]:
 
 def _extra_lines(rec: dict, verbose: bool) -> list[str]:
     out: list[str] = []
+    for key in REACH_MARKS:
+        if names := (rec.get("reach") or {}).get(key):
+            more = f" +{len(names) - 12}" if len(names) > 12 else ""
+            out.append(f"  {key.replace('_', ' ')}: {' '.join(names[:12])}{more}")
+    if rec.get("checks"):
+        out.append(f"  checks: {' '.join(rec['checks'])}  (python scripts/verify.py --changed)")
     if rec.get("plug"):
         p = rec["plug"]
         out.append(f"  plug {p['runtime'] or '<--runtime>'}: loads {p['loads']} · adapter {p['adapter']}")
@@ -301,7 +329,13 @@ def _extra_lines(rec: dict, verbose: bool) -> list[str]:
 
 def text(rec: dict, color: bool, verbose: bool = False) -> str:
     out = [f"{heading('PORT', color)}  v{rec['atlas_version']}", rec["target"]]
-    for key, label in (("route", "Language"), ("tier", "Layer"), ("place", "Scope"), ("lens", "View")):
+    for key, label in (
+        ("route", "Language"),
+        ("tier", "Tier"),
+        ("layer", "Layer"),
+        ("place", "Scope"),
+        ("lens", "View"),
+    ):
         if rec.get(key):
             out.append(f"  {label:<18}{rec[key]}")
     for key, label in (("gates", "Required checks"), ("lessons", "Relevant lessons")):

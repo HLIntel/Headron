@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Headronist task handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "task",
+    "target"
+  ],
+  "properties": {
+    "version": {
+      "const": "1",
+      "description": "Intake contract version."
+    },
+    "task": {
+      "enum": [
+        "landing",
+        "web",
+        "mobile",
+        "presentation",
+        "slides",
+        "pdf",
+        "document",
+        "diagram",
+        "graph",
+        "chart",
+        "logo",
+        "website",
+        "landing_page",
+        "dashboard_quick_create",
+        "dashboard",
+        "visual_asset",
+        "docs",
+        "motion",
+        "reference",
+        "visual_review",
+        "repair",
+        "design_memory",
+        "asset_sourcing",
+        "mcp_server",
+        "design_system"
+      ],
+      "description": "Design task or artifact to route."
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "description": "Name of the surface or deliverable."
+    },
+    "intent": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Desired outcome for the design."
+    },
+    "content": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "string",
+        "maxLength": 1200
+      },
+      "description": "Copy or content the design must accommodate."
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "viewport": {
+          "enum": [
+            "auto",
+            "mobile",
+            "tablet",
+            "desktop",
+            "split"
+          ]
+        },
+        "theme": {
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ]
+        },
+        "motion": {
+          "enum": [
+            "off",
+            "subtle",
+            "enhanced"
+          ]
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "noExternalAssets": {
+          "type": "boolean"
+        }
+      },
+      "description": "Platform, appearance and asset requirements."
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "maxLength": 256
+      },
+      "description": "Existing evidence references supplied by the caller."
+    }
+  }
+}

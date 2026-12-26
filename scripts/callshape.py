@@ -3,7 +3,7 @@
 
 WHY (3.31.0). Three guards in this tree were the same guard: the bare-sleep and YAML-bypass guards
 measured 0.859 similar after AST normalisation, with the subprocess-timeout guard
-at 0.67 (measured at 3.31.0, by difflib over normalised syntax trees). Each walked a roster of Python sources, skipped an owner file, and matched
+at 0.67 (measured at 3.31.0, by difflib over normalised syntax trees). Each walked a list of Python sources, skipped an owner file, and matched
 `Call -> Attribute` on a `Name` in an alias set with `attr` in a name set. `allowed_duplicate_structures: 0`
 missed all three because it requires AST IDENTITY, and these differed only in their literals.
 
@@ -24,12 +24,12 @@ the reason travels with the rule instead of ageing in code nobody reads.
 
 from __future__ import annotations
 
-import ast
 import re
 import sys
 from pathlib import Path
 
-from atlascore import ROOT, atlas, nodes_of, parsed_python, text_of, walked
+from atlascore import ROOT, atlas, text_of
+from syntaxfacts import facts
 
 
 def rules() -> dict:
@@ -57,7 +57,7 @@ def _row(rule: dict) -> tuple:
 
 
 def covers(rule: dict, path: str) -> bool:
-    """Whether a row judges this tree-relative path: a Python file directly in a roster directory, not exempted,
+    """Whether a row judges this tree-relative path: a Python file directly in a list directory, not exempted,
     and one of `only_files` when the row names them.
     The call walk below and `reflex` both ask here, so a diff and a scan cannot disagree about one file."""
     where = Path(path)
@@ -102,25 +102,21 @@ def findings(rules_by_name: dict) -> dict[str, list[tuple[str, int]]]:
             text = text_of(source)
         except (OSError, UnicodeDecodeError):
             continue
-        tree = parsed_python(text, path)
-        if tree is None:
-            continue  # a file that does not parse is the parse check's finding, never this one's
+        # A file that does not parse calls nothing here: that is the parse check's finding, never this one's.
         active = [(n, *prepared[n]) for n in names]
-        for node in nodes_of(tree, ast.Call):
-            function = node.func
-            if not isinstance(function, ast.Attribute):
+        for line, receiver, attr, positional, keywords in facts(text).get("calls", ()):
+            if receiver is None:
                 continue
-            receiver = function.value.id if isinstance(function.value, ast.Name) else ""
             for name, aliases, attrs, needs, arity, anywhere in active:
                 # `any_receiver_positional`: `path.replace(other)` names no module, so the shape is the identity.
                 # str.replace takes two, so one positional and no keyword is never a string edit.
                 # `any_receiver`: the method name alone is the identity, so `spec.read_text()` is caught whatever the name.
-                by_shape = anywhere or (arity and len(node.args) == arity and not node.keywords)
-                if function.attr not in attrs or not (receiver in aliases or by_shape):
+                by_shape = anywhere or (arity and positional == arity and not keywords)
+                if attr not in attrs or not (receiver in aliases or by_shape):
                     continue
-                if needs and any(k.arg == needs for k in node.keywords):
+                if needs and needs in keywords:
                     continue  # the row forbids the call only when it OMITS this keyword
-                out[name].append((str(source.relative_to(ROOT)), node.lineno))
+                out[name].append((str(source.relative_to(ROOT)), line))
     return out
 
 
@@ -132,7 +128,7 @@ OID_LITERAL_GLOBS = ("scripts/*.py", "fuzz/*.py", ".githooks/*", "tools/*.json")
 
 
 def oid_literal_errors() -> list[str]:
-    """object_ids_are_format_agnostic: five sites assumed SHA-1, and one refused every new lane under SHA-256 for the
+    """object_ids_are_format_agnostic: five sites assumed SHA-1, and one refused every new branch under SHA-256 for the
     wrong reason. `gitobject.is_oid` and `absent` own the shape; shell, which cannot import them, tests for all zeros."""
     errors = []
     for pattern in OID_LITERAL_GLOBS:
@@ -152,9 +148,28 @@ def oid_literal_errors() -> list[str]:
     return errors
 
 
+LISTS_NAMES = {"--name-only", "--name-status"}
+
+
+def quoted_name_errors(source: str, where: str) -> list[str]:
+    """A git argv that lists file names asks for them as they are: `-z`, or core.quotePath off.
+
+    FOUND FOUR TIMES in one tree: git quotes a name with a non-ASCII letter, so the guard on deleted tests, the commit
+    hook and a landing's gate list each read a path that does not exist, and passed. `ls-tree` is left out: every
+    call here asks about one declared path."""
+    return [
+        f"{where}:{line} lists file names as git quotes them — pass -z and split on NUL"
+        for line, given in facts(source).get("argv", ())
+        if LISTS_NAMES & set(given) and not {"-z", "core.quotePath=off", "ls-tree"} & set(given)
+    ]
+
+
 def forbidden_call_errors() -> list[str]:
-    """forbidden_calls_are_refused — every declared row, over the roster the row itself names."""
+    """forbidden_calls_are_refused — every declared row, over the list the row itself names."""
     errors: list[str] = []
+    for path in sorted((ROOT / "scripts").glob("*.py")):
+        if not path.name.endswith("_test.py"):
+            errors += quoted_name_errors(text_of(path), str(path.relative_to(ROOT)))
     declared = rules()
     hits = findings(declared) if declared else {}
     if not declared:
@@ -165,7 +180,7 @@ def forbidden_call_errors() -> list[str]:
     for name, rule in sorted(declared.items()):
         if not (rule.get("aliases") and rule.get("attrs") and rule.get("roster")):
             errors.append(
-                f"forbidden_calls/{name} must name aliases, attrs and a roster; a row "
+                f"forbidden_calls/{name} must name aliases, attrs and a list; a row "
                 f"missing any of them matches nothing and reads as enforcement"
             )
             continue
@@ -181,7 +196,7 @@ def forbidden_call_errors() -> list[str]:
         ]
         if missing:
             errors.append(
-                f"forbidden_calls/{name} names only_files {missing} that no roster directory holds — "
+                f"forbidden_calls/{name} names only_files {missing} that no list directory holds — "
                 f"a row narrowed to a file that is not there covers nothing and reads as enforcement"
             )
         errors += [
@@ -191,59 +206,21 @@ def forbidden_call_errors() -> list[str]:
     return errors
 
 
-_ABSENCE_PREDICATES = {"exists", "is_file", "is_dir"}
-
-
-def _tests_absence(test: ast.expr) -> bool:
-    """`not <path>.exists()` (or is_file / is_dir) — the branch taken when the input is not there."""
-    return (
-        isinstance(test, ast.UnaryOp)
-        and isinstance(test.op, ast.Not)
-        and isinstance(test.operand, ast.Call)
-        and isinstance(test.operand.func, ast.Attribute)
-        and test.operand.func.attr in _ABSENCE_PREDICATES
-    )
-
-
-def _reports_nothing(stmt: ast.stmt) -> bool:
-    """`continue`, or a return of nothing: None, 0, False, an empty string or an empty container."""
-    if isinstance(stmt, ast.Continue):
-        return True
-    if not isinstance(stmt, ast.Return):
-        return False
-    value = stmt.value
-    if value is None or (isinstance(value, ast.Constant) and value.value in (None, 0, "", False)):
-        return True
-    return (
-        isinstance(value, (ast.List, ast.Tuple, ast.Set))
-        and not value.elts
-        or isinstance(value, ast.Dict)
-        and not value.keys
-    )
-
-
 def blind_skips() -> list[tuple[str, str, int]]:
     """(file, function, line) for every guard that answers a MISSING input with a clean result.
 
-    A guard is a hard-invariant check (`_inv_*`) or an error roster (`*_errors`). Test harnesses are out
+    A guard is a hard-invariant check (`_inv_*`) or an error list (`*_errors`). Test harnesses are out
     of scope: a plant that skips is plantcheck's finding, and a harness skip is not a verdict.
     """
     found: list[tuple[str, str, int]] = []
     for source in _sources(["scripts"]):
         if source.name.endswith("_test.py"):
             continue
-        tree = parsed_python(text_of(source), str(source))
-        for function in nodes_of(tree, ast.FunctionDef) if tree else ():
-            if not (function.name.startswith("_inv_") or function.name.endswith("_errors")):
-                continue
-            found += [
-                (source.name, function.name, node.lineno)
-                for node in walked(function)
-                if isinstance(node, ast.If)
-                and _tests_absence(node.test)
-                and len(node.body) == 1
-                and _reports_nothing(node.body[0])
-            ]
+        found += [
+            (source.name, name, line)
+            for name, line in facts(text_of(source)).get("skips", ())
+            if name.startswith("_inv_") or name.endswith("_errors")
+        ]
     return sorted(found)
 
 
@@ -281,7 +258,7 @@ def blind_skip_errors() -> list[str]:
 
 
 def coverage() -> str:
-    """The roster size beside the refusal count: 0 of 0 and 0 of many print the same 0."""
+    """The list size beside the refusal count: 0 of 0 and 0 of many print the same 0."""
     declared = rules()
     swept = {
         s

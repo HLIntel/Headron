@@ -23,7 +23,7 @@ from pathlib import Path
 from unittest import mock
 
 import crosscache
-from localtools_test import _git
+from testgroups import scratch_git as _git
 
 
 def test_crosscache_node_key() -> None:

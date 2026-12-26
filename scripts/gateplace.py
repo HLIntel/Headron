@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 from pathlib import Path
 
 from agentpolicy import gate_resolution, required_gates
@@ -26,14 +27,14 @@ def shebang_gate_argv(path_value: str, gate: str) -> list[str] | None:
     return [str(a) for a in argv] if isinstance(argv, list) and argv else None
 
 
-# A test file's own name, per runner family: the pattern enforce's per-file rung and placement both read.
+# A test file's own name, per runner family: the pattern enforce's per-file step and placement both read.
 TEST_NAME = r"(^test_.*\.py$|_test\.py$|\.test\.[jt]sx?$|\.spec\.[jt]sx?$|\.bats$)"
 
 
 def own_test(path_value: str) -> str | None:
     """The one test file that answers for `path_value`: itself when it is a test, else a sibling named for it.
 
-    THE SMALL-CHANGE RUNG. A per-file runner given no operand ran the WHOLE suite, so `verify --changed`
+    THE SMALL-CHANGE STEP. A per-file runner given no operand ran the WHOLE suite, so `verify --changed`
     dropped the row as a full-verify job and a one-line edit got no unit test at all. Naming the sibling
     (stem_test, test_stem, stem.test, stem.spec beside it) runs the file's own proof in seconds;
     the whole suite stays the full verify's. No sibling, no narrowing: None.
@@ -134,7 +135,19 @@ def _json_with_comments(text: str) -> bool:
 # A BuildKit heredoc on an instruction: `RUN <<EOF`, `COPY <<-"END" /x`; a `<<<` here-string is not one.
 _HEREDOC = re.compile(r"(?mi)^\s*(?:RUN|COPY|ADD)\b[^\n]*(?<!<)<<(?!<)-?\s*[\"']?[A-Za-z_]\w*")
 
-DIALECTS = {"json_with_comments": _json_with_comments, "dockerfile_heredoc": lambda t: bool(_HEREDOC.search(t))}
+_IMPORTS = r"""(?m)^[^/*\n]*(?:\bfrom\s*|\bimport\s*|\brequire\s*\(\s*)["']%s["']"""
+
+
+def _node_test(text: str) -> bool:
+    """A file written for `node --test`: it imports node:test and not vitest, so vitest finds no suite in it."""
+    return bool(re.search(_IMPORTS % "node:test", text)) and not re.search(_IMPORTS % "vitest", text)
+
+
+DIALECTS = {
+    "json_with_comments": _json_with_comments,
+    "dockerfile_heredoc": lambda t: bool(_HEREDOC.search(t)),
+    "node_test": _node_test,
+}
 
 
 def misread(path: Path, tool: str, spec: dict) -> str | None:
@@ -197,14 +210,19 @@ def placement(path_value: str, gate: str, argv: list[str] | None) -> dict:
     if not argv:
         return {"argv": argv, "home": None}
     path = _anchored(path_value)
-    if why := unadopted(path, argv[0], spec) or misread(path, argv[0], spec):
+    if why := unadopted(path, argv[0], spec):
         return {"why": why}
-    if gate == "unit_tests" and argv == ["vitest", "run"] and (declared := javascript_test(path)):
+    own = gate in ("unit_tests", "focused_tests")
+    if own and argv == ["vitest", "run"] and (declared := javascript_test(path)):
         return declared
+    if why := misread(path, argv[0], spec):  # after the project's own script, which picks its own runner
+        return {"why": why}
     if marker := (spec.get("per_directory") or {}).get(verb):
         home = project_home(path, str(marker))
         if not home:
             return {"why": f"{verb} runs per project and no {marker} is above this file"}
+        if why := uninstalled(home, argv[0], spec):
+            return {"why": why}
         return {"argv": argv, "home": home, "cwd": os.path.relpath(home)}
     owner = (spec.get("project_owned") or {}).get(verb)
     if owner and project_home(path, str(owner)):
@@ -212,14 +230,14 @@ def placement(path_value: str, gate: str, argv: list[str] | None) -> dict:
             "why": f"a member of the {owner} project above it, which its project build compiles; "
             f"`{verb}` alone cannot resolve its crate imports"
         }
-    if why := built_by(path, argv[0], spec):
+    if why := built_by(path, argv[0], spec) or unbuilt(path, argv[0], spec):
         return {"why": why}
     operand = spec.get("needs_operand") or {}
     if verb in operand:
         if not operand[verb] or not re.search(str(operand[verb]), path.name):
             return {"why": f"{verb} runs one test file and this file is not one it reads"}
         return {"argv": [*argv, path_value], "home": None}
-    per_file = gate == "unit_tests" and len(argv) == 1 and argv[0] in (spec.get("per_file_runners") or [])
+    per_file = own and len(argv) == 1 and argv[0] in (spec.get("per_file_runners") or [])
     if per_file and (target := own_test(path_value)):
         no_cache = ["-p", "no:cacheprovider"] if argv[0] == "pytest" else []  # A CHECK MUST NOT WRITE
         return {
@@ -297,6 +315,48 @@ def built_by(path: Path, tool: str, spec: dict) -> str | None:
         if (folder / ".git").exists():
             return None
     return None
+
+
+def unbuilt(path: Path, tool: str, spec: dict) -> str | None:
+    """Why `tool` cannot judge this config yet: the entry file it names is a build output nobody has built here.
+
+    Both halves are required: the entry is missing AND git ignores it. A mistyped entry is missing but not
+    ignored, so the tool still runs and its FAIL stands."""
+    key = (spec.get("needs_built") or {}).get(tool)
+    if not key:
+        return None
+    try:
+        config = parse_jsonc(text_of(path, errors="replace"))
+        entry = config.get(key) if isinstance(config, dict) else None
+        if not isinstance(entry, str) or not entry or (path.parent / entry).exists():
+            return None
+        asked = ["git", "check-ignore", "-q", "--", entry]
+        done = subprocess.run(asked, cwd=path.resolve().parent, timeout=60, capture_output=True, check=False)  # noqa: S603
+    except (OSError, ValueError, RecursionError, subprocess.TimeoutExpired):
+        return None
+    return f"{key} {entry} is a git-ignored build output not built here" if done.returncode == 0 else None
+
+
+def uninstalled(home: Path, tool: str, spec: dict) -> str | None:
+    """Why `tool` cannot judge this project yet: its own manifest declares packages and none are installed here.
+
+    Any node_modules from the project up to its repository root counts as installed (a workspace hoists there), so
+    one package missing from an installed tree still runs and still FAILs."""
+    manifest = (spec.get("needs_installed") or {}).get(tool)
+    if not manifest or not (home / manifest).is_file():
+        return None
+    try:
+        package = json.loads(text_of(home / manifest))
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(package, dict) or not (package.get("dependencies") or package.get("devDependencies")):
+        return None
+    for folder in (home.resolve(), *home.resolve().parents):
+        if (folder / "node_modules").is_dir():
+            return None
+        if (folder / ".git").exists():
+            break
+    return f"{manifest} declares packages that are not installed here, so {tool} cannot resolve their types"
 
 
 def plan_record(path_value: str, language: str, task: str, change: str | None, modifiers: list[str] | None) -> dict:

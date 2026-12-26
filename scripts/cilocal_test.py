@@ -46,7 +46,7 @@ rm "mine-$HEADRON_CI_SHARD"
 echo "$HEADRON_CI_SHARD" > "$HEADRON_CI_ARTIFACTS/edge-$HEADRON_CI_SHARD"
 echo "end $HEADRON_CI_SHARD"
 """, 20),), needs=("first",), shards=("a", "b")),
-    Job("join", "atlas", 30, (Step("union", 'cat "$HEADRON_CI_ARTIFACTS"/edge-* > "$SHARED/union"', 20),), needs=("pair",)),
+    Job("join", "atlas", 30, (Step("union", '[ "${PLANT:-}" != join ] || exit 75; cat "$HEADRON_CI_ARTIFACTS"/edge-* > "$SHARED/union"', 20),), needs=("pair",)),
     Job("slow", "extra", 5, (Step("hang", "sleep 30", 1),)),
     Job("toolless", "extra", 10, (Step("need a tool", "touch \\"$SHARED/ran\\"", 5, tools=("no-such-tool-zq",)),)),
     Job("hosted", "extra", 10, (Step("attest", "touch \\"$SHARED/ran\\"", 5, unavailable="a hosted runner's OIDC token"),)),
@@ -92,6 +92,8 @@ def _ci(repo: Path, shared: Path, *argv: str, **env: str) -> subprocess.Complete
             "HEADRON_SLOT_LOCK": str(shared / "suite.lock"),
             "HEADRON_SLOT_HELD": "",
             "HEADRON_SLOTS": "1",
+            # A unit running this suite names its own folder; inherited, every planted run would share it.
+            "HEADRON_CI_ARTIFACTS": "",
             **env,
         },
         capture_output=True,
@@ -453,11 +455,96 @@ def run_cases(module: ModuleType, base: Path) -> None:
     _case(
         module,
         "`headron ci` runs the checkout's own CI, and refuses outside a checkout or in one that declares none",
-        "an installed headron judging a lane by main's jobs, or a blind run that exits 0",
+        "an installed headron judging a branch by main's jobs, or a blind run that exits 0",
         isinstance(ci.shim(repo), Path)
         and "not inside a git checkout" in str(ci.shim(outside))
         and "declares no native CI" in str(ci.shim(base / "bare"))
         and bare.returncode == 0,
+    )
+
+
+def resume_cases(module: ModuleType, base: Path) -> None:
+    """A landing that could not finish is run again: only what never answered ok starts, on the same commit and base."""
+    repo, shared = _repo(base, "resume")
+
+    def git(*args: str) -> str:
+        who = ("-c", "user.name=t", "-c", "user.email=t@t")
+        return subprocess.run(
+            ["git", *who, *args], cwd=repo, capture_output=True, text=True, check=True, timeout=60
+        ).stdout.strip()
+
+    def started(plant: str = "", key: str | None = None) -> tuple[int, list[str]]:
+        (shared / "union").unlink(missing_ok=True)
+        key = cilocal.resume_key(repo, git("rev-parse", "HEAD")) if key is None else key
+        # Its own scratch every time, as `.github/ci-local.sh` makes one for every run.
+        temp = tempfile.mkdtemp(prefix="rt.", dir=shared)
+        ran = _ci(repo, shared, "--runner-temp", temp, PLANT=plant, **{cilocal.RESUME: key})
+        return ran.returncode, sorted(line[12:] for line in ran.stdout.splitlines() if line.startswith("::: started "))
+
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    every = ["first", "join", "pair:a", "pair:b"]
+    stalled, again = started("join"), started()
+    union = (shared / "union").read_text(encoding="utf-8").split()
+    _case(
+        module,
+        "a landing whose last unit never finished starts only that unit again, over the shards' kept artifacts",
+        "25 minutes of passed suites re-run, and the load that timed the last one out put back, after one timeout",
+        stalled == (2, every) and again == (0, ["join"]) and union == ["a", "b"],
+    )
+    _case(
+        module,
+        "a run nobody named as a landing runs every unit, whatever a landing kept",
+        "`headron ci` by hand answering from a week-old pass",
+        started(key="") == (0, every),
+    )
+    store = cilocal.cievents.log_path(repo)
+    units = store.parent / "units" if store else base
+    held = units / cilocal.resume_key(repo, git("rev-parse", "HEAD"))
+    (held / "pair-a" / "edge-a").write_text("forged\n", encoding="utf-8")
+    (held / "pair-b" / "edge-b").unlink()
+    _case(
+        module,
+        "a kept shard whose artifact was changed or lost runs again, and the union that read it with it",
+        "the union judged over a ledger the shard never wrote, or over one shard fewer",
+        started() == (0, ["join", "pair:a", "pair:b"])
+        and (shared / "union").read_text(encoding="utf-8").split() == ["a", "b"],
+    )
+    stale = cilocal.resume_key(repo, git("rev-parse", "HEAD"))
+    git("update-ref", "refs/remotes/origin/main", git("commit-tree", "-m", "moved", "HEAD^{tree}"))
+    _case(
+        module,
+        "a pass is of one base: once origin/main moves, neither the old name nor the new one finds it",
+        "a diff judged against a base it no longer lands on",
+        started(key=stale) == (0, every) and started() == (0, every),
+    )
+    git("commit", "-q", "--allow-empty", "-m", "next")
+    refused, retried = started("first"), started("first")
+    _case(
+        module,
+        "a new commit starts from nothing, and a refused unit is never kept",
+        "a pass carried to a commit it never ran on, or a refusal that reads as a pass on the retry",
+        refused == retried == (1, ["first"]) and not list(units.glob(f"{git('rev-parse', 'HEAD')}-*/*")),
+    )
+    was, answers = dict(cilocal.REPLAY), {}
+    try:
+        for name, state in {
+            "1": {"exit": "1"},
+            "2": {"exit": "2"},
+            "-9": {"exit": "-9"},
+            "none": {"not_run": "x"},
+        }.items():
+            cilocal.REPLAY.clear()
+            cilocal.REPLAY.update(state)
+            answers[name] = cilocal.replay_refusal()
+    finally:
+        cilocal.REPLAY.clear()
+        cilocal.REPLAY.update(was)
+        cilocal.refusal.clear()
+    _case(
+        module,
+        "only a refused replay is the commit's (65); one that timed out, was killed or never ran is NOT RUN (75)",
+        "a timeout on a loaded machine reported as a failing commit that needs a hand",
+        answers == {"1": 65, "2": 75, "-9": 75, "none": 75},
     )
 
 
@@ -506,7 +593,13 @@ def alert_cases(module: ModuleType, base: Path) -> None:
     killed = subprocess.Popen(
         [sys.executable, str(ROOT / "scripts" / "cilocal.py"), "--runner-temp", str(shared / "rt2")],
         cwd=repo,
-        env={**os.environ, "CI_LOCAL_JOBS": "", "SHARED": str(shared), "CI_LOCAL_WORKERS": "1"},
+        env={
+            **os.environ,
+            "CI_LOCAL_JOBS": "",
+            "SHARED": str(shared),
+            "CI_LOCAL_WORKERS": "1",
+            "HEADRON_CI_ARTIFACTS": "",
+        },
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -681,7 +774,7 @@ def rescue_tag_cases(module: ModuleType, base: Path) -> None:
     )
     _case(
         module,
-        "a merged landing drops that lane's rescue tags and no other tag",
+        "a merged landing drops that branch's rescue tags and no other tag",
         "rescue tags left standing after the merge, each reading as work still to review",
         cilocal.close_landing("fix/lane", "merged", git) == 0
         and set(git("tag", "--list").split()) == {"lane/fix-lane-2/sibling", "v1.0.0"},
@@ -734,6 +827,7 @@ def run(module: ModuleType) -> None:
         drift_cases(module)
         install_cases(module, base)
         run_cases(module, base)
+        resume_cases(module, base)
         alert_cases(module, base)
         rescue_tag_cases(module, base)
         hook_cases(module, base)

@@ -261,7 +261,18 @@ def proof_case(repo: Path, env: dict, headron: list[str]) -> None:
 
 
 def _clean_env(home: Path) -> dict:
-    keep = ("PATH", "LANG", "TMPDIR", "SYSTEMROOT")
+    # How this machine reaches the network. Dropped, uv trusted no proxy certificate, and the README case passed
+    # only while uv's index cache was minutes old: a verdict that moved with the clock, not with the tree.
+    network = (
+        "HTTPS_PROXY",
+        "https_proxy",
+        "NO_PROXY",
+        "no_proxy",
+        "SSL_CERT_FILE",
+        "UV_NATIVE_TLS",
+        "UV_SYSTEM_CERTS",
+    )
+    keep = ("PATH", "LANG", "TMPDIR", "SYSTEMROOT", *network)
     # MEASURED at 3.69.0: without the bytecode setting, init wrote scripts/__pycache__ in a fresh checkout while
     # own_enforcement checked bridge_test.py beside it, and that check was blamed for the files.
     fixed = {"HOME": str(home), "GIT_CONFIG_NOSYSTEM": "1", "PYTHONDONTWRITEBYTECODE": "1"}

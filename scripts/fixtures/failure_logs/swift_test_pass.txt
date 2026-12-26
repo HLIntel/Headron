@@ -1,0 +1,20 @@
+Building for debugging...
+[2 / 6] Kit
+[9 / 12] Kit
+[10 / 11] KitTests-product
+Build complete! (0.56 sec)
+Test Suite 'All tests' started at <date> 02:17:54.943.
+Test Suite 'KitTests.xctest' started at <date> 02:17:54.944.
+Test Suite 'KitTests' started at <date> 02:17:54.944.
+Test Case '-[KitTests.KitTests testArea]' started.
+Test Case '-[KitTests.KitTests testArea]' passed (0.000 seconds).
+Test Suite 'KitTests' passed at <date> 02:17:54.944.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'KitTests.xctest' passed at <date> 02:17:54.944.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'All tests' passed at <date> 02:17:54.944.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

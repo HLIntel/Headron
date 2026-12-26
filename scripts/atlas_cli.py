@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve WHICH atlas, then run the contract's CLI against it.
 
-A SEPARATE MODULE (2.11.0): `atlascore` fixes the root at IMPORT; this exports it.
+A SEPARATE MODULE: `atlascore` fixes the root at IMPORT; this exports it.
 IT PRINTS THE RULE THAT DECIDED THE ROOT. A CONSUMER PINS A REF, NEVER `main`, in `.atlas.yaml`.
 WITH NO ROOT AND NO CHECKOUT (3.53.0) it fetches its own version's release, sha256-checked; else refuses.
 THAT TREE IS LOCKED (3.54.0): read-only, re-hashed on every run; an edit refuses.
@@ -34,9 +34,12 @@ FLAG = "--atlas-root"
 RELEASES = "https://github.com/HLIntel/Headron/releases/download"
 INSTALLED_FROM = "the checkout this entry point was installed from"
 MARKER = ".headron-release.sha256"  # written last: an unmarked cache is never used
-MAX_DOWNLOAD = 64 * 1024 * 1024  # a release is about 2 MB
+MAX_DOWNLOAD = 64 * 1024 * 1024
 # REFUSE RATHER THAN INVENT (3.47.0): a key not known by name is refused at its file:line.
-SECTIONS, PIN = ("atlas", "stack_tiers", "markdown_policy"), ("ref", "root", "task", "change_class", "process")
+SECTIONS, PIN = (
+    ("atlas", "stack_tiers", "markdown_policy", "layers", "layer_debt"),
+    ("ref", "root", "task", "change_class", "process"),
+)
 
 
 class ConfigError(ValueError):

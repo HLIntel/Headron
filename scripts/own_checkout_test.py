@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Planted case: a lane of this atlas landed through the installed runtime runs its own landing, never a consumer's."""
+"""Planted case: a branch of this atlas landed through the installed runtime runs its own landing, never a consumer's."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def own_checkout_case(module: ModuleType | None) -> None:
             os.chdir(repo)
             (Path(repo) / "atlas.yaml").write_text(f"identity:\n  repository: {mine}\n")
             if branchstate._own_checkout() != Path(repo).resolve():
-                raise SystemExit("FAIL a lane of this atlas landed through the runtime is judged as a consumer")
+                raise SystemExit("FAIL a branch of this atlas landed through the runtime is judged as a consumer")
             (Path(repo) / "atlas.yaml").write_text("identity:\n  repository: someone-else\n")
             if branchstate._own_checkout() is not None:
                 raise SystemExit("FAIL a consumer with its own branchstate.py is re-executed as this atlas")
@@ -36,17 +36,17 @@ def own_checkout_case(module: ModuleType | None) -> None:
     if module is not None:
         module.CASES.append(
             (
-                "a lane of this atlas landed through the installed runtime runs its own landing",
-                "a release lane judged as a consumer: the json pack's bare ajv refuses a land the atlas gates pass",
+                "a branch of this atlas landed through the installed runtime runs its own landing",
+                "a release branch judged as a consumer: the json pack's bare ajv refuses a land the atlas gates pass",
             )
         )
-    print("  ok    a lane of this atlas landed through the installed runtime runs its own landing")
+    print("  ok    a branch of this atlas landed through the installed runtime runs its own landing")
 
 
 def lane_is_its_own_atlas_case(module: ModuleType | None) -> None:
     """Both hand-offs, entered the way the installed CLI enters them: HEADRON_ROOT names the installed tree."""
     mine = branchstate.atlas()["identity"]["repository"]
-    stub = "import os, sys\nprint('lane', os.environ.get('HEADRON_ROOT'), sys.argv[1:])\nsys.exit(7)\n"
+    stub = "import os, sys\nprint('branch', os.environ.get('HEADRON_ROOT'), sys.argv[1:])\nsys.exit(7)\n"
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"HEADRON_ROOT": str(branchstate.ROOT)}
     with tempfile.TemporaryDirectory() as repo:
         subprocess.run(["git", "init", "-q", repo], check=True, timeout=600, env=env)
@@ -65,16 +65,18 @@ def lane_is_its_own_atlas_case(module: ModuleType | None) -> None:
                 timeout=120,
                 check=False,
             )
-            if done.returncode != 7 or f"lane None ['{flag}']" not in done.stdout:
-                raise SystemExit(f"FAIL {script} from a lane kept the installed root: {done.stdout}{done.stderr}"[:600])
+            if done.returncode != 7 or f"branch None ['{flag}']" not in done.stdout:
+                raise SystemExit(
+                    f"FAIL {script} from a branch kept the installed root: {done.stdout}{done.stderr}"[:600]
+                )
     if module is not None:
         module.CASES.append(
             (
-                "a lane entered through the installed CLI is its own atlas",
-                "a lane's gates read the installed tree: verify raised ValueError on a path outside the lane",
+                "a branch entered through the installed CLI is its own atlas",
+                "a branch's gates read the installed tree: verify raised ValueError on a path outside the branch",
             )
         )
-    print("  ok    a lane entered through the installed CLI is its own atlas")
+    print("  ok    a branch entered through the installed CLI is its own atlas")
 
 
 def run(module: ModuleType | None) -> None:

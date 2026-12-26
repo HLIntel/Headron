@@ -115,10 +115,10 @@ def classify_change(change_class: str, files: list[str], diff_metadata: dict[str
 
 
 def forbidden_path_touched(file_path: str) -> bool:
-    """Check if a file path is in a forbidden call roster.
+    """Check if a file path is in a forbidden call list.
 
-    proves: a file path is checked against forbidden_calls rosters
-    does_not_prove: that the file should be excluded — only that it is in a roster
+    proves: a file path is checked against forbidden_calls lists
+    does_not_prove: that the file should be excluded — only that it is in a list
     closed_by: reflex_test.py, which plants a forbidden path touch
     """
     return bool(rules_covering(file_path))

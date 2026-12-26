@@ -14,6 +14,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
+import capability_catalog as cat
 import headron_mcp
 import mcp_tools
 import packmanifest
@@ -249,6 +250,34 @@ def test_capabilities_answer_is_one_compact_record_of_the_file():
     assert refused.getvalue().startswith("REFUSED:")
 
 
+def test_registry_binds_every_operation_once_and_refuses_each_planted_defect():
+    ids = [op["id"] for op in operations()["operations"]]
+    assert not cat.registry_errors(ids)
+    assert all(op["capability"] in {c.capability for c in cat.all_capabilities()} for op in operations()["operations"])
+    planted = {
+        "an operation bound to nothing": (ids + ["planted-verb"], {}),
+        "an operation bound twice": (ids, {130: cat._b("domains", "port", "route", "verify")}),
+        "a pathway the chip lacks": (ids, {130: cat._b("cockpit", "port", "route")}),
+        "a verification that is no gate": (ids, {130: cat._b("domains", "port", "route", verification="planted")}),
+        "a capability with no binding": (ids, {130: None}),
+    }
+    for case, (held, change) in planted.items():
+        bindings = {k: v for k, v in {**cat.BINDINGS, **change}.items() if v is not None}
+        with patch.object(cat, "BINDINGS", bindings):
+            assert cat.registry_errors(held), f"the registry must refuse {case}"
+
+
+def test_registry_schema_refuses_an_undeclared_fact_read_as_none():
+    held = json.loads((ROOT / "tools" / "operations.json").read_bytes())
+    for field, planted in (("permissions", "none"), ("budget", "unbounded"), ("entitlement", "free")):
+        bad = deepcopy(held)
+        bad["capabilities"][0][field] = planted
+        assert _violations(bad, "operations.schema.json"), f"the schema must refuse {field}={planted!r}"
+    bad = deepcopy(held)
+    del bad["operations"][0]["capability"]
+    assert _violations(bad, "operations.schema.json"), "every operation must name its capability"
+
+
 def main() -> int:
     cases = (
         test_capability_catalog_completeness,
@@ -267,6 +296,8 @@ def main() -> int:
         test_operations_freshness_refuses_a_hand_edit_and_a_moved_source,
         test_operations_bytes_do_not_depend_on_hash_seed_or_directory,
         test_capabilities_answer_is_one_compact_record_of_the_file,
+        test_registry_binds_every_operation_once_and_refuses_each_planted_defect,
+        test_registry_schema_refuses_an_undeclared_fact_read_as_none,
     )
     for fn in cases:
         fn()

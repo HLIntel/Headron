@@ -27,7 +27,6 @@ import io
 import json
 import shlex
 import shutil
-import subprocess
 import time
 import tomllib
 from collections import Counter
@@ -35,7 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import atomicfile
-from atlascore import atlas, ls_files
+from atlascore import atlas, git_run, ls_files
 from entryglance import INIT_FILES
 from localtools import find_tool
 from textguard import valid_sections
@@ -62,7 +61,7 @@ SKIP_DIRS = ("node_modules/", "vendor/", "dist/", "build/", "third_party/")
 
 
 def _git(tree: Path, *args: str) -> tuple[int, str]:
-    done = subprocess.run(["git", *args], cwd=tree, capture_output=True, text=True, check=False, timeout=600)
+    done = git_run(tree, *args)
     return done.returncode, done.stdout
 
 

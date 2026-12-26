@@ -27,7 +27,7 @@
 #     detectable while workflow YAML (configuration) does not.
 #
 # `atlas.py check` asserts that every file in atlas.yaml/generated_files is marked generated here,
-# so the two rosters cannot drift.
+# so the two lists cannot drift.
 #
 # PROJECTED at contract v2.18.0 by scripts/langbar.py, which computes it from the tree rather than
 # predicting it: Python 70.1%, YAML 25.4%, then Go, Shell, TypeScript, Rust, C++, SQL and C.
@@ -61,6 +61,7 @@ translations/llms-ja.txt linguist-generated=true
 translations/llms-ko.txt linguist-generated=true
 .agent/bootstrap.json linguist-generated=true
 .agent/facts.json linguist-generated=true
+.agent/modules.json linguist-generated=true
 tools/mcp-tools.json linguist-generated=true
 tools/operations.json linguist-generated=true
 Brewfile linguist-generated=true
@@ -77,11 +78,12 @@ examples/swift/** linguist-detectable=false
 *.swift linguist-detectable=false
 
 # GENERATED TEXT MERGES BY REGENERATION (scripts/mergegen.py). 18 of 22 conflicts measured on 14
-# lane merges were in text a generator writes. These paths must equal the generator's registries:
+# branch merges were in text a generator writes. These paths must equal the generator's registries:
 # `atlas.py check` refuses a path missing here or listed here and generated nowhere.
 # Drivers are defined per clone by `python scripts/mergegen.py install` (the hooks run it).
 /.agent/bootstrap.json merge=headron-generated
 /.agent/facts.json merge=headron-generated
+/.agent/modules.json merge=headron-generated
 /tools/mcp-tools.json merge=headron-generated
 /tools/operations.json merge=headron-generated
 /AGENTS.md merge=headron-generated

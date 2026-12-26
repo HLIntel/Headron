@@ -331,7 +331,7 @@ def _lock_problems(atlas_cli: ModuleType, version: str, files: dict[str, bytes],
         """The index build `headron find` runs, against the fetched tree."""
         import atlasindex
 
-        held = {"_RECORDS_CACHE": None, "ROOT": tree}
+        held = {"_INDEX": None, "ROOT": tree}
         with (
             mock.patch.multiple(atlasindex, **held),
             mock.patch.object(atlasindex, "tracked", lambda: [tree / "atlas.yaml"]),
@@ -441,11 +441,7 @@ def _pinned_root_problems() -> list[str]:
     from unittest import mock
 
     import atlas_cli
-
-    def git(where: Path, *args: str) -> str:
-        cmd = ["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        cmd += ["-c", "commit.gpgsign=false", *args]
-        return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=60).stdout.strip()
+    from testgroups import scratch_git as git
 
     def verdict(project: Path, pin: str, env: dict[str, str]) -> str:
         (project / ".atlas.yaml").write_text(f"atlas:\n{pin}", encoding="utf-8")

@@ -52,7 +52,7 @@ artifact / issue
 | policy and contracts | repository files, in Git | reviewed like code, and `atlas.py check` fails when a document drifts from `atlas.yaml` |
 | platform state | GitHub itself, declared in [config/github-controls.json](../../config/github-controls.json) | compared by `ghaudit.py`; prose cannot be compared by a machine, so it rots quietly |
 | navigation | this wiki, in-tree | the GitHub-hosted wiki is disabled on purpose — a second, unversioned wiki is a duplicate surface where one copy goes stale and no reader can tell which is live |
-| counts and rosters | generated blocks and `llms.txt` | a number typed into prose is stale the moment the tree moves |
+| counts and lists | generated blocks and `llms.txt` | a number typed into prose is stale the moment the tree moves |
 
 **This page routes; it never restates.** If a row here disagrees with the file it points at, the
 file wins and the row is the defect.

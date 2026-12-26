@@ -68,9 +68,9 @@ def run(module: ModuleType) -> None:
         )
         shutil.rmtree(home / ".config")
         if schedtargets.main(["--root", str(home), "--platform", "linux"]) != 1:
-            raise SystemExit("FAIL an empty roster passed")
-        module.CASES.append(("an empty scheduler roster FAILS", "a clean pass over nothing"))
-        print("  ok    a timer-armed unit with a missing program FAILS; an empty roster FAILS")
+            raise SystemExit("FAIL an empty list passed")
+        module.CASES.append(("an empty scheduler list FAILS", "a clean pass over nothing"))
+        print("  ok    a timer-armed unit with a missing program FAILS; an empty list FAILS")
     finally:
         shutil.rmtree(home, ignore_errors=True)
     host_shape_cases(module)
@@ -128,8 +128,8 @@ def host_shape_cases(module: ModuleType) -> None:
             "against a budget",
         ),
         (
-            "a declared window over the lane's, or an unread lane limit, is refused",
-            "a compaction threshold sized to a window the lane never serves",
+            "a declared window over the model's, or an unread model limit, is refused",
+            "a compaction threshold sized to a window the model never serves",
             hs.window_errors(
                 {"harnesses": {"h": {"declared_window": 400000, "lane_window": 128000, "compact_at": 0.8}}}
             )
@@ -176,7 +176,7 @@ def host_shape_cases(module: ModuleType) -> None:
             "only version",
         ),
         (
-            "lanes past the unpushed bound fail the session-end verify",
+            "branches past the unpushed bound fail the session-end verify",
             "a breach printed and never gated",
             [_lane_row(verify)["verdict"]],
             [],
@@ -251,9 +251,9 @@ def host_shape_cases(module: ModuleType) -> None:
 
 
 def _lane_row(verify: ModuleType) -> dict:
-    """A throwaway clone whose one lane holds more unpushed commits than the bound allows."""
+    """A throwaway clone whose one branch holds more unpushed commits than the bound allows."""
     import branchstate
-    from atlas_rules_test import _git_in
+    from testgroups import scratch_git as _git_in
 
     with tempfile.TemporaryDirectory() as repo:
         _git_in(repo, "init", "-q", "-b", "main")

@@ -402,7 +402,7 @@ def verification_row() -> str:
 
 
 def task_rows() -> list[str]:
-    """One README row per task record, each read on its own terms: a sum across records with different
+    """One results row per task record, each read on its own terms: a sum across records with different
     contracts and task sets is a figure no run measured, so none is formed here."""
     rows: list[str] = []
     path = ROOT / "benchmarks" / "tasks-latest.json"
@@ -420,7 +420,7 @@ def task_rows() -> list[str]:
         doc = json.loads(text_of(path))
         p = doc["paired"]
         rows.append(
-            f"| {doc.get('label', 'Free-model screen')}, {len(doc['lanes'])} lanes (contract {doc['ingested_at']}, "
+            f"| {doc.get('label', 'Free-model screen')}, {len(doc['lanes'])} model runs (contract {doc['ingested_at']}, "
             f"{doc['tasks']} tasks) | Headron {p['headron']}/{p['n']}; "
             f"blind {p['blind']}/{p['n']} |"
         )
@@ -473,9 +473,9 @@ def model_details() -> str:
     for path in sorted(ROOT.glob(SCREEN_RECORDS)):
         screen = json.loads(text_of(path))
         out += [
-            f"{screen.get('label', 'Free-model screen')} (paired tasks only; tokens are the lane's whole run):",
+            f"{screen.get('label', 'Free-model screen')} (paired tasks only; tokens are the model's whole run):",
             "",
-            "| Lane | Paired | Blind | With Headron | Tokens blind / Headron |",
+            "| Model | Paired | Blind | With Headron | Tokens blind / Headron |",
             "| :--- | :--- | :--- | :--- | :--- |",
         ]
         for name in sorted(screen["lanes"]):
@@ -519,12 +519,16 @@ def external_lines() -> list[str]:
 
 
 def measured_block() -> str:
+    """The landing page's results: the tests Headron does not score, then where its own tests are."""
+    more = "Headron's own tests, per model results and run history: [recorded results](docs/RESULTS.md)."
+    return "\n".join([*external_lines(), "", more])
+
+
+def own_tests_block() -> str:
     """Render recorded measurements with their scope, without treating samples as guarantees."""
     f = measured_figures()
     lines = [
-        *external_lines(),
-        "",
-        "**Headron's own tests**, each on its own contract. Bench and screen rows measure delivery, not skill:",
+        "Each row is on its own contract. Bench and screen rows measure delivery, not skill:",
         "this repo declares the answers, and only tasks both arms answered count.",
         "",
         "<!-- prettier-ignore -->",
@@ -534,7 +538,7 @@ def measured_block() -> str:
         f"| Routing experiment | {f['tok_fewer']}% fewer prompt tokens than whole-tree; {f['tok_blind']}% fewer than unassisted |",
         *task_rows(),
         "",
-        f"Entry context: ~{f['pre_tokens']:,} tokens. [Records](benchmarks/) · [per model and run history](docs/RESULTS.md).",
+        f"Entry context: ~{f['pre_tokens']:,} tokens. [Records](../benchmarks/).",
     ]
     return "\n".join(lines)
 
@@ -559,7 +563,7 @@ def field_history_block() -> str:
 
 
 def measured_figures() -> dict:
-    """EVERY FIGURE measured_block prints, as data (3.54.0): the README renders from this dict and
+    """EVERY FIGURE own_tests_block prints, as data (3.54.0): docs/RESULTS.md renders from this dict and
     `.agent/facts.json` is this dict, so a site or dashboard reads keys, never a regex over prose."""
     from atlascore import atlas as _atlas  # noqa: PLC0415
     from contextcost import footprint, lazy_bytes, measure, tokens
@@ -657,7 +661,7 @@ def measured_figures() -> dict:
 
 
 def ledger_figures() -> dict:
-    """The failure ledger, counted from atlas.yaml: a sighting is typed once, as its row's own number."""
+    """The failure ledger, counted from atlas.yaml: an occurrence is typed once, as its row's own number."""
     from atlascore import atlas as _atlas  # noqa: PLC0415
 
     rows = list((_atlas().get("agent_failure_modes") or {}).values())

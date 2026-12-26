@@ -53,6 +53,13 @@ jobs:
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$HOME/.local/bin" gitleaks
 
+      # own_enforcement checks this package's own files with its own tools; without them it is NOT RUN and the job refuses.
+      - name: Install the Obsidian package's tools
+        env:
+          npm_config_ignore_scripts: 'true'
+        run: |
+          if [ -f integrations/obsidian/package-lock.json ]; then npm ci --prefix integrations/obsidian; fi
+
       - name: Verify gates and generate receipt
         id: verify
         env:
@@ -64,7 +71,7 @@ jobs:
           python3 scripts/verify.py --fresh --base "$HEADRON_BASE" --receipt "$receipt_dir/verify.json"
 
       - name: Upload receipt artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.verify.outputs.receipt != ''
         with:
           name: headron-receipt-${{ github.event.pull_request.head.sha || github.sha }}

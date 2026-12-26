@@ -46,7 +46,7 @@ PLAN_CASES = {
 }
 
 KINDS: list[str] = ["diagnose", "plan", "hygiene"]
-_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")  # the same pattern atlas.dated_claim_errors applies
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")  # the same pattern atlascheck.dated_claim_errors applies
 
 
 def _date_parts() -> tuple[str, str]:

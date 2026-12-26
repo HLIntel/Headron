@@ -6,7 +6,7 @@ package that was never installed, so it could not run at all, and nothing notice
 nobody executes is a skeleton — the exact thing this repository refuses in language packs, sitting
 in the directory a reader copies from.
 
-It holds NO roster of its own. Every file under examples/ is routed with this repository's own
+It holds NO list of its own. Every file under examples/ is routed with this repository's own
 router, and the recipe is looked up by route in atlas.yaml/example_runners. A file that does not
 route, or whose route declares no runner, is REPORTED as unexercised rather than quietly passed
 over: those two look identical in a summary and mean opposite things.
@@ -41,22 +41,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import atomicfile  # noqa: E402
 import resilience  # noqa: E402
-from atlascore import ROOT, atlas, rel, route_for, tracked  # noqa: E402
+from atlascore import ROOT, atlas, rel, route_for  # noqa: E402
+from packmanifest import examples  # noqa: E402
 
 STEP_TIMEOUT = 120
 FETCH_TIMEOUT = 300
-SKIP_SUFFIXES = {".json", ".md", ".txt", ".lock", ".mod", ".sum"}
-
-
-def examples() -> list[Path]:
-    return sorted(
-        p
-        for p in tracked()
-        if p.relative_to(ROOT).parts[:1] == ("examples",)  # the tree, not the disk
-        and p.is_file()
-        and p.suffix.lower() not in SKIP_SUFFIXES
-        and not p.name.endswith(".d.ts")
-    )
 
 
 def run_one(path: Path, steps: list[list[str]]) -> tuple[str, str]:
@@ -97,6 +86,8 @@ def run_one(path: Path, steps: list[list[str]]) -> tuple[str, str]:
             if done.returncode != 0:
                 if argv[0] == "lean" and done.stderr.startswith("error: no default toolchain configured."):
                     return "SKIP", "Lean launcher has no default toolchain — absent is not wrong"
+                if "cannot find" in done.stderr and "libclang_rt." in done.stderr:
+                    return "SKIP", "clang has no sanitizer runtime here (libclang-rt) — absent is not wrong"
                 tail = (done.stderr or done.stdout).strip().splitlines()
                 return "FAIL", f"exit {done.returncode} from {argv[0]}: {tail[-1][:120] if tail else 'no output'}"
         said = (done.stdout or "").strip().splitlines()

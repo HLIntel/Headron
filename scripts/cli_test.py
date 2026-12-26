@@ -18,6 +18,9 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
+import atlascheck
+import extension
+
 ROOT = CASES = case = mutated = atlas = cast(Any, None)  # bound by run() from the running atlas_test module
 
 
@@ -53,7 +56,12 @@ def network_import_cases() -> None:
     lib = "soc" + "ket"  # assembled, so this harness itself carries no network import
     with mutated("scripts/doctor.py", lambda s: s + f"\n\nimport {lib}  # planted\n"):
         refused = [e for e in leaks.leak_errors() if e.startswith("scripts/doctor.py imports")]
-    with mutated("atlas.yaml", lambda s: s.replace("/resilience.py]", "/resilience.py, scripts/doctor.py]", 1)):
+    with mutated(
+        "atlas.yaml",
+        lambda s: s.replace(
+            "/resilience.py, scripts/secretscan.py]", "/resilience.py, scripts/secretscan.py, scripts/doctor.py]", 1
+        ),
+    ):
         stale = [e for e in leaks.leak_errors() if "doctor.py, which imports no" in e]
     declared = [e for e in leaks.leak_errors() if " imports " in e]
     if not refused or len(stale) != 1 or declared:
@@ -197,7 +205,7 @@ def install_cases() -> None:
     A checkout has every module, so an install-only break is invisible here. At 3.6 this case ran route, plan and
     process — and `check` and `doctor` died in a real install ("No module named 'identity'", a pyproject read beside
     site-packages): a window smaller than the defect. It now runs the contract itself, the environment report, the
-    roster and a dispatched instrument, from a directory that is not the atlas, with nothing importable but what ships.
+    list and a dispatched instrument, from a directory that is not the atlas, with nothing importable but what ships.
     """
     import re as _re
     import shutil as _shutil
@@ -508,7 +516,7 @@ def _mcp_problems() -> list[str]:
 
 
 def cli_and_mcp_cases() -> None:
-    """One CLI, one roster, one MCP route over it — each property planted and refused (3.7.0)."""
+    """One CLI, one list, one MCP route over it — each property planted and refused (3.7.0)."""
     import commands as _commands
     from packmanifest import validate
 
@@ -578,13 +586,13 @@ def cli_and_mcp_cases() -> None:
         or "--json" not in gate_row["arguments"]
     ):
         raise SystemExit(
-            "FAIL the command roster does not satisfy headron-commands/1, a command row lacks its arguments, "
+            "FAIL the command list does not satisfy headron-commands/1, a command row lacks its arguments, "
             "or the schema accepts a row with no summary"
         )
     CASES.append(
         (
-            f"the {len(record['commands'])}-row command roster satisfies headron-commands/1; a row missing its summary is refused",
-            "a roster a front end or MCP server parses that is whatever the producer printed today",
+            f"the {len(record['commands'])}-row command list satisfies headron-commands/1; a row missing its summary is refused",
+            "a list a front end or MCP server parses that is whatever the producer printed today",
         )
     )
     print(f"  ok    headron commands --json: {len(record['commands'])} rows validate; a planted bad row is refused")
@@ -756,6 +764,8 @@ def cli_record_cases() -> None:
         "propose": [["propose", "--json"], ["propose", "--check", "no-such-draft.json", "--json"]],
         "polyglot": [["polyglot", "--json"], ["polyglot", "--capabilities", "--json"]],
         "bridge": [["bridge", "--check", "--json"], ["bridge", "--discover", "--query", "vulnerability", "--json"]],
+        **(cases.json_cases(tmp) if (cases := extension.load("cases")) else {}),
+        "design": [["design", "--json"], ["design", "--verify", "--json"], ["design", "none", "--json"]],
         "ask": [["ask", "what does this repo do", "--json"]],
     }  # swept above, by producer
     takes_json = {
@@ -766,7 +776,7 @@ def cli_record_cases() -> None:
     from unittest import mock
 
     records = []
-    with mock.patch.object(atlas, "_repair", lambda: print("repaired")):  # --fix narrates; it never writes here
+    with mock.patch.object(atlascheck, "_repair", lambda: print("repaired")):  # --fix narrates; it never writes here
         for argv in (a for rows in samples.values() for a in rows):
             records.append(json.loads(emitted(argv)))
     index = next(r for r in records if r.get("command") == "process_index")
@@ -815,7 +825,7 @@ def cli_record_cases() -> None:
             "a record consumers are told is frozen and no schema declares",
             True,
             "`headron port --json` emits a record",
-            by="commands.output_schema_errors",
+            by="agreement.output_schema_errors",
         )
     with mutated(
         "tools/atlas-output.schema.json",
@@ -826,7 +836,7 @@ def cli_record_cases() -> None:
             "an id the producer prints that no consumer can pin",
             True,
             "emits record id headron-port/1",
-            by="commands.output_schema_errors",
+            by="agreement.output_schema_errors",
         )
 
 
@@ -884,7 +894,7 @@ def file_mech_cases() -> None:
     else:
         raise SystemExit("FAIL a duplicate JSON key parsed: the earlier value is silently dropped")
     with mutated("integrations/API-CONTRACTS.md", lambda s: s.replace("\n## Endpoints\n", "\n## Routes\n", 1)):
-        broken = atlas.link_errors()[0]
+        broken = atlascheck.link_errors()[0]
     if not any("broken anchor: docs/ABOUT.md -> ../integrations/API-CONTRACTS.md#endpoints" in e for e in broken):
         raise SystemExit(f"FAIL a renamed heading left its #anchor link passing: {broken}")
     import mdshape

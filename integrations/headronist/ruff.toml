@@ -1,0 +1,7 @@
+# The repository's own rules, on this package too. The public repository's review bot comments on what they
+# refuse, and one open comment holds the merge while every required check passes.
+extend = "../../pyproject.toml"
+include = ["**/*.py"]
+
+[lint]
+extend-select = ["SIM117"]

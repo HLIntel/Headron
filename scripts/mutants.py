@@ -32,12 +32,16 @@ import tempfile
 from pathlib import Path
 
 from atlascore import ls_files, text_of
+from gaterunner import GIT_ENV
 
 SCRIPTS = Path(__file__).resolve().parent
 TIMEOUT_S = 60
 # The unweakened control only has to PASS, so a slow machine must not read as a weakened gate:
-# receipt_test took 52s of the 60 under load 20. A row keeps TIMEOUT_S; its timeout is never a kill.
+# receipt_test took 52s of the 60 under load 20. A row that ran out of TIMEOUT_S gets this limit once, alone:
+# MEASURED 2026-12, one row of five timed out at load 65 and refused a landing whose rows all die in 94s at load 13.
+# A timeout is never a kill: out of time twice is ERROR.
 CONTROL_TIMEOUT_S = 240
+TIMED_OUT = "ERROR: timed out"
 # Ignore stdout entirely. Only an assertion or explicit FAIL originating in the named
 # test module is a kill. The subprocess writes one small record after unwinding.
 _RUNNER = """
@@ -86,7 +90,7 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
 
 
 def _run(top: Path, test: str, timeout: int = TIMEOUT_S) -> str:
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *_GIT_ENV)}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *GIT_ENV)}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         done = subprocess.run(
@@ -104,7 +108,9 @@ def _run(top: Path, test: str, timeout: int = TIMEOUT_S) -> str:
         if len(data) > 1024:
             return "ERROR"
         record = json.loads(data)
-    except (subprocess.TimeoutExpired, OSError, ValueError):
+    except subprocess.TimeoutExpired:
+        return TIMED_OUT
+    except (OSError, ValueError):
         return "ERROR"
     return classify(test, done.returncode, record)
 
@@ -117,21 +123,18 @@ def classify(test: str, code: int, record: object) -> str:
     return "SURVIVED" if code == 0 and record[1] == "PASS" else "ERROR"
 
 
-_GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
-
-
 def _tree_files(root: Path) -> list[str] | None:
     """The checkout's tracked and unignored files, or None when `root` is not a Headron checkout."""
     if not (root / "atlas.yaml").is_file():
         return None
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
     try:
         return ls_files(root, flags=("--cached", "--others", "--exclude-standard"), env=env)
     except SystemExit:
         return None
 
 
-def _baseline(root: Path, names: list[str], into: Path) -> None:
+def commit_copy(root: Path, names: list[str], into: Path) -> None:
     """Copy the checkout's files into `into` and commit them, so a test that reads atlas.yaml, ../.githooks or
     git state sees the tree it was written against. THE FLAT COPY FAILED SIX CONTROLS (3.67.0): gitobject_test
     runs ../.githooks/pre-push, atomicfile_test reads atlas.yaml, claude_hook_test asks git for the branch."""
@@ -140,7 +143,7 @@ def _baseline(root: Path, names: list[str], into: Path) -> None:
         if source.is_file() and not source.is_symlink():
             (into / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, into / name)
-    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in GIT_ENV}
     git = [
         "git",
         "-C",
@@ -168,7 +171,7 @@ def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str,
         base = Path(base_dir) / "tree"
         if names is not None:
             base.mkdir()
-            _baseline(scripts.parent, names, base)
+            commit_copy(scripts.parent, names, base)
         return _score(base if names is not None else None, scripts.name, sources, target, test, original, rows)
 
 
@@ -190,7 +193,7 @@ def _score(
             return _run(top, test, timeout)
 
     # The control is retried once: a land replay refused on a control that "failed" in 0 s under load
-    # average 22 and passed alone. Rows are never retried; a control red twice is the tree, not the load.
+    # average 22 and passed alone. A control red twice is the tree, not the load; a row is retried only on a timeout.
     if trial(original, CONTROL_TIMEOUT_S) != "SURVIVED" and trial(original, CONTROL_TIMEOUT_S) != "SURVIVED":
         return False, [("control", f"ERROR: {test} does not pass unweakened here (twice)")]
     results = []
@@ -198,7 +201,9 @@ def _score(
         if old == new or original.count(old) != 1:
             results.append((name, f"ERROR: expected one effective replacement in {target}"))
             continue
-        results.append((name, trial(original.replace(old, new))))
+        weakened = original.replace(old, new)
+        verdict = trial(weakened)
+        results.append((name, trial(weakened, CONTROL_TIMEOUT_S) if verdict == TIMED_OUT else verdict))
     return True, results
 
 

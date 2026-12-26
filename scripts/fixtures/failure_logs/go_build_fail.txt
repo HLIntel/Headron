@@ -1,0 +1,4 @@
+# kit [kit.test]
+./kit.go:3:38: undefined: c
+FAIL	kit [build failed]
+FAIL

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The hard invariants: one function per promise, and the roster that refuses an unowned one.
+"""The hard invariants: one function per promise, and the list that refuses an unowned one.
 
 WHY THIS IS SEPARATE (2.9.0). scripts/atlas.py crossed MAX_CODE_LINES — its own guard, on its own
 file — the moment the agent controls were wired in. The answer to a file hitting its cap is to
@@ -10,19 +10,20 @@ The concern is clean: atlas.yaml DECLARES the invariants, this module DECIDES ea
 atlas.py runs the contract and owns the CLI. The arrows point one way — nothing here imports
 atlas.py.
 
-The split also repaired the instrument roster, which claimed `atlas.py invariants` was
+The split also repaired the instrument list, which claimed `atlas.py invariants` was
 scripts/atlasgen.py: true only in the sense that both were files nobody had re-read. The generator
 now carries its own entry and this module carries the one named after what it does.
 """
 from __future__ import annotations
 
-import ast
 import re
 from collections.abc import Callable
 from pathlib import Path
 
 import cacheinv
 import closureinv
+import extension
+import intakeinv
 import schemainv
 import toolchaininv
 import yaml
@@ -37,7 +38,6 @@ from agentpolicy import (
 from atlascore import (
     ROOT,
     atlas,
-    nodes_of,
     parsed_python,
     read,
     read_jsonc,
@@ -61,6 +61,7 @@ from packmanifest import MANIFEST_SCHEMA
 from plantcheck import plant_anchor_errors
 from roster import instrument_reach_errors
 from scoreboard import floor_errors
+from syntaxfacts import facts
 from treeformat import editorconfig_errors
 from yamlshape import yaml_shape_errors
 
@@ -156,7 +157,7 @@ MAX_DEFAULT_TOOLS = 8
 def _inv_workflows_run_the_contract() -> str | None:
     """ci_enforces_contract — CI runs every gate `verify` runs, plus the instruments only CI runs.
 
-    THE DONE SET IS THE ROSTER (3.10.0): this list was typed here, so a gate added to done_set could be
+    THE DONE SET IS THE LIST (3.10.0): this list was typed here, so a gate added to done_set could be
     run by `verify` locally and by nothing on a pull request. Every done_set command must appear in a
     workflow; the extras stay because CI also runs what no local done step does.
     """
@@ -366,11 +367,9 @@ def _inv_explicit_deadlines() -> str | None:
         if "timeout" not in call:
             return f"{NATIVE_CI} runs a step that calls {call} with no timeout"
     for source in (p for p in tracked() if p.suffix == ".py" and p.is_file()):
-        tree = parsed_python(text_of(source, errors="replace"), rel(source))
-        for call in nodes_of(tree, ast.Call) if tree else ():
-            name = getattr(call.func, "attr", getattr(call.func, "id", ""))
-            if name == "urlopen" and not any(k.arg == "timeout" for k in call.keywords) and len(call.args) < 3:
-                return f"{rel(source)}:{call.lineno} calls urlopen with no timeout"
+        for line, _, name, positional, keywords in facts(text_of(source, errors="replace")).get("calls", ()):
+            if name == "urlopen" and "timeout" not in keywords and positional < 3:
+                return f"{rel(source)}:{line} calls urlopen with no timeout"
     return None
 
 
@@ -495,7 +494,7 @@ def _every_row_declares(section: str, fields: tuple[str, ...], absent: str) -> s
 
     ONE FUNCTION, TWO CALLERS, and the shape gate is why. Written separately, the parser table and
     the staleness table produced byte-for-byte identical ASTs — `astshape.py` refused the second
-    copy, which is what it is for. Two rosters checked by two identical functions agree only until
+    copy, which is what it is for. Two lists checked by two identical functions agree only until
     somebody fixes one of them.
     """
     rows = atlas().get(section) or {}
@@ -536,9 +535,7 @@ def _script_refs(text: str) -> list[str]:
 
 def _defined(ref: str) -> bool:
     module, _, name = ref.partition(".")
-    tree = parsed_python(text_of(ROOT / "scripts" / f"{module}.py"), ref)
-    return tree is not None and any(getattr(node, "name", None) == name or name in {getattr(t, "id", None) for t in getattr(node, "targets", [])}
-               for node in tree.body)
+    return name in facts(text_of(ROOT / "scripts" / f"{module}.py")).get("binds", ())
 
 
 def _inv_readings_name_their_cache() -> str | None:
@@ -557,7 +554,7 @@ def _inv_failure_modes_name_their_refusal() -> str | None:
     """failure_modes_name_their_refusal — every recorded mistake names what refuses it now.
 
     A failure mode with no refusal is a warning, and a warning is a thing you read once. The
-    sightings count is the load-bearing field: one is a bug, two is a missing rule and writing
+    occurrences count is the essential field: one is a bug, two is a missing rule and writing
     that rule is part of the fix, three means the evidence was there twice and nothing was done.
     """
     missing = _every_row_declares(
@@ -609,7 +606,7 @@ def failure_mode_enforcer_errors() -> list[str]:
 
 
 def _sighting_errors(name: str, spec: dict) -> list[str]:
-    """THE SIGHTINGS COUNT IS THE LOAD-BEARING FIELD, SO IT IS READ AS ONE (3.47.0).
+    """THE OCCURRENCES COUNT IS THE ESSENTIAL FIELD, SO IT IS READ AS ONE (3.47.0).
 
     A missing, zero or non-numeric count sorts a shape out of every summary built on it, and intake is
     a FIRST-sighting grace: a shape seen twice is a missing rule, so it carries a guard or a standing
@@ -620,7 +617,7 @@ def _sighting_errors(name: str, spec: dict) -> list[str]:
         return [f"agent_failure_modes/{name} carries sightings {sightings!r} — a count of at least 1 "
                 "is what ranks a shape; anything else drops it from every summary silently"]
     if sightings >= 2 and spec.get("intake"):
-        return [f"agent_failure_modes/{name} is in intake at {sightings} sightings — the second sighting "
+        return [f"agent_failure_modes/{name} is in intake at {sightings} occurrences — the second occurrence "
                 "is a rule: guard it, or drop `intake` and keep the reason as a standing verdict"]
     # A SECOND SHAPE INSIDE A PARAGRAPH HAS NO ID (3.55.0). merged_sighting buried a different mechanism
     # under the entry it was pasted onto, so nothing could link, match or enforce it.
@@ -692,6 +689,9 @@ INVARIANT_CHECKS = {
     "production_boundaries_are_contracts": _inv_production_boundaries,
     "code_blobs_are_bounded": _inv_code_blobs_are_bounded,
     "schemas_share_one_verdict": schemainv._inv_schemas_share_one_verdict,
+    **getattr(extension.load("parts"), "INVARIANTS", {}),
+    **getattr(extension.load("boundary"), "INVARIANTS", {}),
+    "github_intake_is_routable": intakeinv._inv_github_intake_is_routable,
     "tool_surfaces_are_bounded": _inv_tool_surfaces_are_bounded,
     "goal_acceptance_is_explicit": _inv_goal_acceptance_is_explicit,
     "ci_enforces_contract": _inv_workflows_run_the_contract,
@@ -775,20 +775,16 @@ def duplicate_definition_errors() -> list[str]:
 
     MEASURED at 2.27.0: an edit rebuilt a module from slices with the end before the start and
     duplicated 150 lines; Python keeps the LAST definition, so every test passed over two copies. The
-    byte ratchet caught it by luck. ruff's F811 does not, because the first copy was referenced.
+    byte one-way limit caught it by luck. ruff's F811 does not, because the first copy was referenced.
     """
-    import ast as _ast
     errors: list[str] = []
     for source in sorted([*(ROOT / "scripts").glob("*.py"), *(ROOT / "fuzz").glob("*.py")]):
-        if (tree := parsed_python(text_of(source), str(source))) is None:
-            continue  # parse failure (or a null byte) is the parse check's finding
-        seen: dict[str, int] = {}
-        for node in tree.body:
-            if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef)):
-                if node.name in seen:
-                    errors.append(f"{source.relative_to(ROOT)}:{node.lineno} defines {node.name} again "
-                                  f"(first at line {seen[node.name]}) — the later one silently wins")
-                seen.setdefault(node.name, node.lineno)
+        seen: dict[str, int] = {}  # a file that does not parse defines nothing: that is the parse check's finding
+        for name, line, *_ in facts(text_of(source)).get("defines", ()):
+            if name in seen:
+                errors.append(f"{source.relative_to(ROOT)}:{line} defines {name} again "
+                              f"(first at line {seen[name]}) — the later one silently wins")
+            seen.setdefault(name, line)
     return errors
 
 
@@ -804,7 +800,7 @@ def mechanism_doc_errors() -> list[str]:
     them — advice that outlived its own implementation, which reads as guidance and is actually a
     map of where the enforcement used to be missing.
 
-    The roster is derived from atlas.yaml/instruments rather than typed, so an instrument added
+    The list is derived from atlas.yaml/instruments rather than typed, so an instrument added
     beside these documents widens what counts automatically. `docs/PATTERNS.md` and the mechanism pages
     under `docs/systems/` are in scope; an index page is not, because a page whose job is to link
     elsewhere has no mechanism of its own.
@@ -841,7 +837,7 @@ def duplicate_prose_errors() -> list[str]:
 
     MEASURED at 2.28.0: the verification-gates table was generated into README.md AND MODEL.md, both
     on the human entry path, so every reader paid for it twice; and MODEL.md carried a hand-written
-    runtime roster beside the generated one. The file list is DERIVED from context_policy/entry_paths,
+    runtime list beside the generated one. The file list is DERIVED from context_policy/entry_paths,
     so a new entry file is covered the moment it is declared.
     """
     import re as _re
@@ -929,11 +925,11 @@ def decision_record_errors() -> list[str]:
     return errors
 
 
-# --- ratchet tightening: rewrites THIS repository's declared bounds ---------------------------
+# --- one-way limit tightening: rewrites THIS repository's declared bounds ---------------------------
 # Moved from shipped contextcost at 2.27.0 to pay for `atlas gate`: only a checkout ever
-# tightens its own ratchets, and `check --fix` already reached it through _selfcheck().
+# tightens its own one-way limits, and `check --fix` already reached it through _selfcheck().
 def tighten_ratchets(write: bool) -> list[str]:
-    """Lower every ratchet to what the tree now costs. It can only make a gate STRICTER.
+    """Lower every one-way limit to what the tree now costs. It can only make a gate STRICTER.
 
     WHY THIS DIRECTION IS SAFE AND THE OTHER IS NOT. Lowering a budget to the measured value
     cannot let anything through that was passing before — the worst case of getting it wrong is a
@@ -942,7 +938,7 @@ def tighten_ratchets(write: bool) -> list[str]:
     what earned it. So this never raises, and `--fix` cannot silence a gate.
 
     It exists because tightening was the single most repeated manual edit in the session that
-    built these ratchets: measure, subtract, retype the number, re-run. That is toil, and toil
+    built these one-way limits: measure, subtract, retype the number, re-run. That is toil, and toil
     next to a gate is what gets the gate removed.
     """
     declared = (atlas().get("context_policy") or {})

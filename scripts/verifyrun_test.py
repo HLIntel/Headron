@@ -389,7 +389,7 @@ def history_never_decides_case(module: ModuleType | SimpleNamespace) -> None:
         rows = [{"id": "a", "verdict": "PASS"}, {"id": "b", "verdict": "FAIL", "why": "seen before"}]
         frozen, before = str(rows), verify.verdict_code(rows)
         try:
-            for _ in range(3):  # the third sighting is a recurring cause: still advice, never a verdict
+            for _ in range(3):  # the third occurrence is a recurring cause: still advice, never a verdict
                 verify.learn(rows)
         finally:
             safeedit._git_path = real_git_path
@@ -594,7 +594,8 @@ def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> 
         mock.patch.object(verifyinputs, "__file__", str(Path(scratch, "scripts", "verifyinputs.py"))),
     ):
         Path(scratch, "scripts").mkdir()
-        graders = [Path(scratch, name) for name in ("VERSION", "scripts/verify.py", "scripts/verifyinputs.py")]
+        names = ("VERSION", "scripts/verify.py", "scripts/verifyinputs.py", "scripts/contentcache.py")
+        graders = [Path(scratch, name) for name in names]
         for grader in graders:
             grader.write_text("one")
         seen = [verifyinputs.verifier_identity.__wrapped__()]
@@ -603,7 +604,7 @@ def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> 
             seen.append(verifyinputs.verifier_identity.__wrapped__())
         with mock.patch.object(verifyinputs, "verifier_identity", lambda: "another release"):
             upgraded = verify.gate_key(gate)
-        if len(set(seen)) != 4 or upgraded == verify.gate_key(gate):
+        if len(set(seen)) != 5 or upgraded == verify.gate_key(gate):
             raise SystemExit("FAIL gate_key: another Headron's verifier reuses a PASS this one never gave")
     module.CASES.append(
         ("the key names the interpreter and the verifier", "a PASS from another venv or an older Headron reused here")
@@ -645,8 +646,8 @@ def input_stability_case(module: ModuleType | SimpleNamespace) -> None:
 
 def input_identity_case(module: ModuleType | SimpleNamespace) -> None:
     """Ambiguous byte boundaries, modes and symlink targets must not reuse evidence."""
+    import contentcache
     import verify
-    import verifyinputs
 
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
@@ -669,12 +670,12 @@ def input_identity_case(module: ModuleType | SimpleNamespace) -> None:
         large = root / "large"
         large.write_bytes(b"0123456789abcdef" * 10000)
         whole_large = verify._digest(root, [b"large"])
-        saved_chunk = verifyinputs.CHUNK_BYTES
-        verifyinputs.CHUNK_BYTES = 1024
+        saved_chunk = contentcache.CHUNK_BYTES
+        contentcache.CHUNK_BYTES = 1024
         try:
             chunked_large = verify._digest(root, [b"large"])
         finally:
-            verifyinputs.CHUNK_BYTES = saved_chunk
+            contentcache.CHUNK_BYTES = saved_chunk
     if joined == split or ordinary == executable or link == regular or whole_large != chunked_large:
         raise SystemExit("FAIL distinct repository states shared a verification input identity")
     module.CASES.append(("input identity binds boundaries, modes and symlinks", "different trees share cached proof"))

@@ -1,0 +1,617 @@
+{
+  "version": "1",
+  "description": "Compact route discovery metadata; registry remains canonical for paths and implementation status",
+  "routes": {
+    "designIntent": {
+      "label": "Design intent and decision evidence",
+      "group": "automation",
+      "priority": 30,
+      "tags": ["brief", "decisions", "references", "evidence"],
+      "outputs": ["json"]
+    },
+    "landing": {
+      "label": "Landing pages",
+      "group": "experience",
+      "priority": 10,
+      "tags": [
+        "web",
+        "hero",
+        "editorial"
+      ],
+      "outputs": [
+        "html",
+        "css"
+      ]
+    },
+    "web": {
+      "label": "Web interfaces",
+      "group": "experience",
+      "priority": 20,
+      "tags": [
+        "responsive",
+        "components",
+        "web-development"
+      ],
+      "outputs": [
+        "html",
+        "css",
+        "js"
+      ]
+    },
+    "responsive": {
+      "label": "Responsive layouts",
+      "group": "foundations",
+      "priority": 30,
+      "tags": [
+        "mobile",
+        "desktop",
+        "tablet",
+        "ipad",
+        "mobile-ui",
+        "phone",
+        "touch",
+        "keyboard",
+        "safe-area",
+        "viewport"
+      ],
+      "outputs": [
+        "css"
+      ]
+    },
+    "composition": {
+      "label": "Composition quality",
+      "group": "quality",
+      "priority": 10,
+      "tags": [
+        "hierarchy",
+        "cards",
+        "typography"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "visualQuality": {
+      "label": "Visual quality",
+      "group": "quality",
+      "priority": 20,
+      "tags": [
+        "accessibility",
+        "viewport"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "intake": {
+      "label": "Agent task intake",
+      "group": "automation",
+      "priority": 10,
+      "tags": [
+        "chat",
+        "agent",
+        "handoff"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "agent": {
+      "label": "Agent integration",
+      "group": "automation",
+      "priority": 20,
+      "tags": [
+        "routing",
+        "model"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "motion": {
+      "label": "Motion design",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "transition",
+        "shine",
+        "parallax",
+        "page-transition",
+        "view-transition"
+      ],
+      "outputs": [
+        "css",
+        "js"
+      ]
+    },
+    "platforms": {
+      "label": "Platform adaptation",
+      "group": "foundations",
+      "priority": 40,
+      "tags": [
+        "apple",
+        "google",
+        "github"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "typography": {
+      "label": "Typography",
+      "group": "foundations",
+      "priority": 10,
+      "tags": [
+        "font",
+        "type"
+      ],
+      "outputs": [
+        "css"
+      ]
+    },
+    "tokens": {
+      "label": "Design tokens",
+      "group": "foundations",
+      "priority": 20,
+      "tags": [
+        "color",
+        "spacing",
+        "design-system",
+        "design-development",
+        "dark-mode",
+        "light-mode"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "navigation": {
+      "label": "Navigation",
+      "group": "experience",
+      "priority": 40,
+      "tags": [
+        "menu",
+        "links"
+      ],
+      "outputs": [
+        "js",
+        "css"
+      ]
+    },
+    "dashboard": {
+      "label": "Dashboards",
+      "group": "experience",
+      "priority": 50,
+      "tags": [
+        "data",
+        "charts"
+      ],
+      "outputs": [
+        "css"
+      ]
+    },
+    "universal": {
+      "label": "Universal workflows",
+      "group": "automation",
+      "priority": 30,
+      "tags": [
+        "cross-platform",
+        "workflow"
+      ],
+      "outputs": [
+        "markdown"
+      ]
+    },
+    "expertise": {
+      "label": "Expert review lenses",
+      "group": "quality",
+      "priority": 30,
+      "tags": [
+        "design",
+        "engineering",
+        "review"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "depth": {
+      "label": "Contrast and depth",
+      "group": "foundations",
+      "priority": 25,
+      "tags": [
+        "contrast",
+        "surface",
+        "elevation"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "qualityGate": {
+      "label": "Static anti-drift checks",
+      "group": "quality",
+      "priority": 5,
+      "tags": [
+        "validation",
+        "registry",
+        "contrast"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "mcp": {
+      "label": "MCP agent tools",
+      "group": "automation",
+      "priority": 35,
+      "tags": [
+        "agent",
+        "stdio",
+        "tools",
+        "mcp-server-development",
+        "tool-schema",
+        "json-rpc"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "cloud": {
+      "label": "Cloud HTTP adapter",
+      "group": "automation",
+      "priority": 40,
+      "tags": [
+        "remote",
+        "http",
+        "gateway"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "discovery": {
+      "label": "Search design routes",
+      "group": "automation",
+      "priority": 5,
+      "tags": [
+        "search",
+        "catalog",
+        "metadata"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "localApi": {
+      "label": "Local discovery API",
+      "group": "automation",
+      "priority": 45,
+      "tags": [
+        "http",
+        "local"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "referenceProfile": {
+      "label": "Reference intelligence profiles",
+      "group": "foundations",
+      "priority": 15,
+      "tags": [
+        "references",
+        "brand",
+        "evidence",
+        "design-profile"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "compositionLibrary": {
+      "label": "Composition pattern intelligence",
+      "group": "experience",
+      "priority": 15,
+      "tags": [
+        "composition",
+        "layout",
+        "hierarchy",
+        "patterns"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "antiPatterns": {
+      "label": "Design anti-pattern review",
+      "group": "quality",
+      "priority": 15,
+      "tags": [
+        "anti-patterns",
+        "consistency",
+        "visual-review"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "visualInspection": {
+      "label": "Rendered visual inspection workflow",
+      "group": "quality",
+      "priority": 12,
+      "tags": [
+        "playwright",
+        "screenshots",
+        "responsive",
+        "evidence"
+      ],
+      "outputs": [
+        "json",
+        "markdown"
+      ]
+    },
+    "repair": {
+      "label": "Evidence-driven repair handoff",
+      "group": "automation",
+      "priority": 15,
+      "tags": [
+        "repair",
+        "feedback-loop",
+        "agent-handoff",
+        "reinspection"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "designMemory": {
+      "label": "Local versioned design memory",
+      "group": "foundations",
+      "priority": 14,
+      "tags": [
+        "memory",
+        "brand-profile",
+        "versioning",
+        "local"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "assetSourcing": {
+      "label": "Context-aware asset sourcing",
+      "group": "foundations",
+      "priority": 16,
+      "tags": [
+        "images",
+        "svg",
+        "illustration",
+        "photography",
+        "licensing",
+        "offline",
+        "background",
+        "backgrounds"
+      ],
+      "outputs": [
+        "json",
+        "svg"
+      ]
+    },
+    "visualGeneration": {
+      "label": "Visual generation and asset workflows",
+      "group": "foundations",
+      "priority": 17,
+      "tags": [
+        "image-generation",
+        "prompt-engineering",
+        "brand-context",
+        "asset-library",
+        "provenance",
+        "responsive-images"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "graphIntelligence": {
+      "label": "Chart and graph selection",
+      "group": "experience",
+      "priority": 55,
+      "tags": [
+        "charts",
+        "graphs",
+        "data-visualization",
+        "accessibility",
+        "analytics",
+        "sankey",
+        "network"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "docs": {
+      "label": "Documentation and navigation",
+      "group": "documentation",
+      "priority": 5,
+      "tags": [
+        "documentation",
+        "guides",
+        "navigation",
+        "reference",
+        "agent-context"
+      ],
+      "outputs": [
+        "markdown"
+      ]
+    },
+    "auth": {
+      "label": "Authentication guidance",
+      "group": "automation",
+      "priority": 60,
+      "tags": [
+        "authentication",
+        "security",
+        "login"
+      ],
+      "outputs": [
+        "markdown"
+      ]
+    },
+    "compat": {
+      "label": "Compatibility policy",
+      "group": "documentation",
+      "priority": 60,
+      "tags": [
+        "compatibility",
+        "migration",
+        "versions"
+      ],
+      "outputs": [
+        "markdown"
+      ]
+    },
+    "finish": {
+      "label": "Visual finish",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "glass",
+        "effects",
+        "surface"
+      ],
+      "outputs": [
+        "css"
+      ]
+    },
+    "gallery": {
+      "label": "Gallery patterns",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "gallery",
+        "images",
+        "layout"
+      ],
+      "outputs": [
+        "css"
+      ]
+    },
+    "image": {
+      "label": "Image prompt guidance",
+      "group": "foundations",
+      "priority": 60,
+      "tags": [
+        "image",
+        "visual",
+        "prompt"
+      ],
+      "outputs": [
+        "json"
+      ]
+    },
+    "interaction": {
+      "label": "Interaction state machine",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "interaction",
+        "state",
+        "controls"
+      ],
+      "outputs": [
+        "js"
+      ]
+    },
+    "links": {
+      "label": "Link behavior",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "links",
+        "navigation"
+      ],
+      "outputs": [
+        "js"
+      ]
+    },
+    "palette": {
+      "label": "Color palettes and themes",
+      "group": "foundations",
+      "priority": 60,
+      "tags": [
+        "color",
+        "palette",
+        "accent",
+        "background"
+      ],
+      "outputs": [
+        "css",
+        "json"
+      ]
+    },
+    "social": {
+      "label": "Social link patterns",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "social",
+        "links"
+      ],
+      "outputs": [
+        "js"
+      ]
+    },
+    "stream": {
+      "label": "Streaming interface guidance",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "stream",
+        "chat",
+        "interface"
+      ],
+      "outputs": [
+        "markdown"
+      ]
+    },
+    "tabs": {
+      "label": "Tab navigation",
+      "group": "experience",
+      "priority": 60,
+      "tags": [
+        "tabs",
+        "navigation"
+      ],
+      "outputs": [
+        "js",
+        "css"
+      ]
+    },
+    "multiview": {
+      "label": "Multi-view workbench and drawer",
+      "group": "experience",
+      "priority": 25,
+      "tags": [
+        "multiview",
+        "workbench",
+        "views",
+        "drawer",
+        "states"
+      ],
+      "outputs": [
+        "html",
+        "css",
+        "js"
+      ]
+    }
+  },
+  "groups": {
+    "foundations": "Reusable design foundations",
+    "experience": "Experience and interface patterns",
+    "quality": "Review and evaluation",
+    "automation": "Agent and workflow interfaces",
+    "documentation": "Guides and reference"
+  }
+}

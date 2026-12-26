@@ -9,7 +9,7 @@ dependency. A group that passed is stored with the sha256 of each dependency's b
 
 SELECTION. A group runs when any dependency's bytes differ from the passing record, or when it has no
 record. Keyed on bytes, never on a diff, so a record from any worktree of this clone is valid for the
-same bytes: the map lives in the COMMON git dir, and a fresh lane inherits it. No map is NOT RUN.
+same bytes: the map lives in the COMMON git dir, and a fresh branch inherits it. No map is NOT RUN.
 
 LIMIT. A value read through a cache filled before the group began, or a child process's dynamic import,
 is not seen. The fast loop is the quick answer; the full planted suite in the done set stays the verdict.
@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import json
 import math
 import os
@@ -31,10 +30,11 @@ import sys
 import zlib
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from types import CodeType
+from types import CodeType, ModuleType
 from typing import Any
 
 import atomicfile
+from contentcache import Snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 STORE = "headron-impact.json"
@@ -164,8 +164,8 @@ def leave(name: str, ok: bool, secs: float) -> None:
 
 
 def digest(rel: str) -> str | None:
-    path = ROOT / rel
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    """One file's bytes as they are now. A caller asking about many files takes one Snapshot and asks that."""
+    return Snapshot(ROOT).content(rel)
 
 
 def load(store: Path | None = None) -> dict | None:
@@ -231,11 +231,12 @@ def save(store: Path | None = None) -> int:
 
         known = set(ls_files(ROOT, flags=("-co", "--exclude-standard")))  # tracked or addable: never .git or bytecode
         live = set(groups())  # only keep groups that still exist in PLANTED_GROUPS
+        now = Snapshot(ROOT)  # the groups share most of their files, so each is hashed once, not once per group
         for name, rec in _RECORDS.items():
             if rec is None:
                 data["groups"].pop(name, None)
             else:
-                deps = {p: digest(p) for p in rec["deps"] if p in known}
+                deps = {p: now.content(p) for p in rec["deps"] if p in known}
                 data["groups"][name] = {"deps": deps, "secs": rec["secs"]}
         # A damaged record cannot be packed or justify skipping a future run.
         for name, rec in list(data["groups"].items()):
@@ -255,16 +256,21 @@ def save(store: Path | None = None) -> int:
     return count
 
 
+def _suite() -> ModuleType:
+    import testgroups  # noqa: PLC0415 — it imports this module
+
+    return testgroups
+
+
 def groups() -> tuple[str, ...]:
     """The one planted-group list the full suite runs."""
-    from atlas_guards_test import PLANTED_GROUPS  # noqa: PLC0415
-
-    return PLANTED_GROUPS
+    return _suite().PLANTED_GROUPS
 
 
 def select(names: tuple[str, ...], data: dict) -> dict[str, list[str]]:
     """Each selected group -> why: the dependencies whose bytes moved, or ["no passing record"]."""
     chosen: dict[str, list[str]] = {}
+    now = Snapshot(ROOT)
     for name in names:
         rec = (data.get("groups") or {}).get(name)
         if rec is None:
@@ -273,7 +279,7 @@ def select(names: tuple[str, ...], data: dict) -> dict[str, list[str]]:
         if not valid_record(rec):
             chosen[name] = ["invalid passing record"]
             continue
-        moved = [p for p, h in rec["deps"].items() if digest(p) != h]
+        moved = [p for p, h in rec["deps"].items() if now.content(p) != h]
         if moved:
             chosen[name] = moved
     return chosen
@@ -328,13 +334,12 @@ def run(names: list[str]) -> int:
         raise SystemExit("HEADRON_READ_ONLY is set: planted groups PLANT defects in tracked files — refused")
     unknown = sorted(set(names) - set(groups()))
     if unknown:
-        raise SystemExit(f"impact: not a planted group: {unknown}; the groups are atlas_guards_test.PLANTED_GROUPS")
+        raise SystemExit(f"impact: not a planted group: {unknown}; the groups are testgroups.PLANTED_GROUPS")
     import signal  # noqa: PLC0415
     import time  # noqa: PLC0415
 
     import atlas_test  # noqa: PLC0415
     import safeedit  # noqa: PLC0415
-    from testgroups import run_group  # noqa: PLC0415
 
     _locks = (atlas_test.host_lock(), atlas_test.suite_lock())  # noqa: F841 — held to exit, as the suite holds them
     os.environ["HEADRON_SUITE_PID"] = str(os.getpid())
@@ -344,7 +349,7 @@ def run(names: list[str]) -> int:
     start()
     began = time.perf_counter()
     for name in names:
-        run_group(atlas_test, name, __import__(name).run)
+        _suite().run_group(atlas_test, name, __import__(name).run)
     save()
     failures = getattr(atlas_test, "SUITE_ERRORS", [])
     print("\n".join(f"FAIL {f}" for f in failures))

@@ -42,7 +42,7 @@ def run(module: ModuleType) -> None:
         _case(
             module,
             "an absent state lists every declared seat detached",
-            "an empty state mistaken for a partial roster",
+            "an empty state mistaken for a partial list",
             clean,
         )
 
@@ -59,7 +59,7 @@ def run(module: ModuleType) -> None:
         _case(
             module,
             "attach is idempotent and writes only an attachment timestamp",
-            "a second attach changing state or storing roster data",
+            "a second attach changing state or storing list data",
             idem,
         )
 
@@ -68,7 +68,7 @@ def run(module: ModuleType) -> None:
         found = next(row for row in recorded["seats"] if row["id"] == "claude")
         _case(
             module,
-            "a recorded attachment is reflected in the derived roster",
+            "a recorded attachment is reflected in the derived list",
             "a state file ignored by the listing",
             listed.returncode == 0 and recorded["state"] == "recorded" and found == first,
         )

@@ -1,4 +1,4 @@
-"""A diff that adds or removes a counted case must move a shard pin in the same lane.
+"""A diff that adds or removes a counted case must move a shard pin in the same branch.
 
 MEASURED twice: a new case landed without its CORE_CASES / GUARD_PARTS bump and the land refused
 late with CASE COUNT MOVED, after a full rebase and suite run. `branchstate --land` asks this before
@@ -14,15 +14,14 @@ import subprocess
 import sys
 
 PINS = "scripts/testgroups.py"
-PIN_LINE = re.compile(r"^[+-](CORE_CASES|GUARD_PARTS) = ")
+PIN_LINE = re.compile(r"""^[+-](CORE_CASES = |    "(guards-[01]|\w+_test)": \d)""")
 SIGNALS = (
     re.compile(r"^[+-]\s*def \w+_case\("),
     re.compile(r"^[+-]\s*\w+_cases\(\)\s*$"),
     re.compile(r"^[+-].*\bCASES\.append\("),
     re.compile(r"^[+-]\s*case\("),
-    re.compile(r"^[+-]PLANTED_GROUPS = "),
 )
-MEASURE = "ATLAS_SHARD=<core|guards-0|guards-1> uv run python scripts/atlas_test.py"
+MEASURE = "python scripts/impact.py run <group>, or ATLAS_SHARD=core python scripts/atlas_test.py"
 
 
 def verdict(diff: str) -> str | None:
@@ -41,8 +40,8 @@ def verdict(diff: str) -> str | None:
     if signal and not moved:
         return (
             f"pinguard: REFUSED — the diff changes a counted case but no shard pin in {PINS}\n"
-            f"  first: {signal}\n  measure the shard it runs in: {MEASURE}\n"
-            "  then set CORE_CASES / GUARD_PARTS to the measured count in this commit"
+            f"  first: {signal}\n  measure it: {MEASURE}\n"
+            "  then set CORE_CASES, or the group's row in GUARD_PARTS, to the measured count in this commit"
             " (a move that keeps every count: HEADRON_PINS_HELD=1)"
         )
     return None
@@ -58,7 +57,12 @@ def main(argv: list[str]) -> int:
         print("usage: pinguard.py --staged", file=sys.stderr)
         return 2
     diff = subprocess.run(
-        ["git", "diff", "--cached", "-U0", "--", "scripts/"], capture_output=True, text=True, check=True, timeout=60
+        ["git", "diff", "--cached", "-U0", "--", "scripts/"],
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=True,
+        timeout=60,
     ).stdout
     refusal = verdict(diff)
     if refusal:

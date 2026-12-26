@@ -12,11 +12,11 @@ from verifyinputs import is_atlas_checkout, target_tree
 
 
 def enter_lane(lane: Path, script: str, argv: list[str]) -> NoReturn:
-    """Hand this command to a lane's own copy of `script`, with that copy as its own atlas.
+    """Hand this command to a branch's own copy of `script`, with that copy as its own atlas.
 
-    SIGHTED (3.63.0): the installed CLI exports HEADRON_ROOT, so a lane's gates read the installed tree while running
-    in the lane, and `headron verify` raised ValueError on a path outside it. Inherited, the root also never equals
-    the lane, so the hand-off would repeat forever."""
+    SIGHTED (3.63.0): the installed CLI exports HEADRON_ROOT, so a branch's gates read the installed tree while running
+    in the branch, and `headron verify` raised ValueError on a path outside it. Inherited, the root also never equals
+    the branch, so the hand-off would repeat forever."""
     for name in ("HEADRON_ROOT", "CODE_DEVELOPMENT_ROOT"):
         os.environ.pop(name, None)
     os.chdir(lane)
@@ -107,14 +107,14 @@ def check_record(version: object, rc: int, errors: list[str], warnings: list[str
 
 
 def consumer_check(fix: bool, as_json: bool) -> int | None:
-    """`headron check` in a CONSUMER's tree: what it answers there, or None in an atlas checkout (a lane included).
+    """`headron check` in a CONSUMER's tree: what it answers there, or None in an atlas checkout (a branch included).
 
     SIGHTED (polyglot benchmark): run in eight consumer checkouts, `check` proved Headron's own contract against
     the installed tool's environment and exited 1 in every one on `dependency_count_is_the_closure`, a lock the
     consumer never had. Headron's contract and its locked dependencies are checked in Headron's repository; a
     consumer's change is proven by `headron verify`. `--fix` rewrites Headron's generated files, so it is refused.
     SIGHTED (3.69.0): outside any repository the target falls back to the installed copy, which has no .git, so
-    bare `headron` on a new machine exited 1 on `git ls-files`. A lane's .git is a file, so it still counts."""
+    bare `headron` on a new machine exited 1 on `git ls-files`. A branch's .git is a file, so it still counts."""
     tree = target_tree()
     installed = is_atlas_checkout(tree) and not (tree / ".git").exists()
     if is_atlas_checkout(tree) and not installed:

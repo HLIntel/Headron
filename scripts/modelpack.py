@@ -1,4 +1,4 @@
-"""modelpack — the student rung's loader: read a verified micro-pack bundle and answer from it. PURE STDLIB.
+"""modelpack — the student step's loader: read a verified micro-pack bundle and answer from it. PURE STDLIB.
 
 The read side implements features, contract hashes, verification, decisions and status. A golden fixture in
 scripts/fixtures/model/ checks that changes preserve reference answers within the declared tolerance.
@@ -306,12 +306,12 @@ def _heldout(entry: dict) -> dict | None:
 
 def model_record(st: dict) -> dict:
     """The `headron model --json` record, schema 1, the shape Headron Desktop's Model page parses:
-    {schema, command, judgments_sha, judgments: {id: {rung, key, pack_sha, contract_sha, heldout}}}. Headron Desktop
+    `{schema, command, judgments_sha, judgments: {id: {rung, key, pack_sha, contract_sha, heldout}}}`. Headron Desktop
     flags STALE when pack_sha is not the current judgments sha, so pack_sha is the current judgments sha while the
     pack's own contract still matches its judgment's record, and the judgments.yaml the bundle was built from once
     it does not (that differs whenever a contract did): one edited judgment shows STALE alone, a comment edit none.
     contract_sha (added field, schema 1 kept) is the per-judgment sha the pack was trained on. The table is empty when
-    no bundle verifies. key names the env var the teacher needs, so it is null on the rules and student rungs."""
+    no bundle verifies. key names the env var the teacher needs, so it is null on the rules and student steps."""
     manifest = st["manifest"] or {}
     table = {}
     for jid, e in sorted((manifest.get("packs") or {}).items()):

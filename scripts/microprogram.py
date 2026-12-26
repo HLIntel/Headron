@@ -37,6 +37,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Protocol
 
+import chiplet
 import effects
 import resilience
 from microresult import ACTIONABLE, STATUSES, MicroResult
@@ -282,58 +283,6 @@ class MemoryValidate:
         )
 
 
-class RonVerify:
-    """Whether a .ron bundle (scripts/ronbundle.py) proves its task done: intact, then every obligation in its
-    contract proven on the tree read. context: {"bundle": path} (or the CLI's first arg), optional "tree" to read
-    against; the default is the tree the bundle was packed on.
-
-    refused when the bundle has an integrity finding or an obligation is still open, naming the first; unknown
-    when every obligation is proven but on another tree; ok only when intact and all proven on this tree. The
-    signature is not read here: authorship is `python scripts/ronbundle.py verify --signed-by`.
-    """
-
-    name = "ron.verify"
-    version = "1"
-    declared = effects.Declared({"read"})
-    timeout_s = 30.0  # one directory walk and a digest per file
-
-    def run(self, context: Mapping[str, Any]) -> MicroResult:
-        import ronbundle  # noqa: PLC0415
-
-        bundle = str(context.get("bundle") or next(iter(context.get("args") or ()), "")).strip()
-        if not bundle:
-            return MicroResult(
-                self.name, self.version, "refused", evidence_refs=("no bundle named",), next="pass a .ron path"
-            )
-        findings, contract = ronbundle.verify(Path(bundle))
-        if contract is None:  # verify returns no contract whenever it has a finding
-            return MicroResult(
-                self.name,
-                self.version,
-                "refused",
-                evidence_refs=tuple(findings) or ("no contract read",),
-                next="repack it from the ledger; a bundle with a finding proves nothing",
-            )
-        rows = contract["obligations"]
-        now = str(context.get("tree") or contract["tree"])
-        unbound = ronbundle.evidence_problems(Path(bundle), rows)
-        proven, first_open = ronbundle.standing(rows, now, unbound)
-        refs = (f"task {contract['task']}", f"{proven}/{len(rows)} proven on {now}")
-        if not first_open:
-            output = {"task": contract["task"], "tree": now, "proven": proven}
-            return MicroResult(self.name, self.version, "ok", output, evidence_refs=refs)
-        unproven = next((row["id"] for row in rows if row["state"] != "proven" or row["id"] in unbound), "")
-        status = "refused" if unproven else "unknown"
-        next_step = (
-            f"prove {unproven} with evidence the bundle holds ({unbound[unproven]}), then pack a new bundle"
-            if unproven in unbound
-            else f"prove {unproven}, close it, then pack a new bundle"
-            if unproven
-            else f"every obligation is proven, but not on {now}: re-prove them there, then pack a new bundle"
-        )
-        return MicroResult(self.name, self.version, status, evidence_refs=(*refs, f"open {first_open}"), next=next_step)
-
-
 class PolyglotMicro:
     """Project language fingerprint, capability catalog, and boundary discovery."""
 
@@ -383,12 +332,18 @@ class PolyglotMicro:
 
 
 import polyglot as polyglot_mod  # noqa: E402
+from answercheck import AnswerCheck  # noqa: E402
+from changefaults import ChangeFaults  # noqa: E402
+from changeproof import INVARIANTS, ChangeInvariant, ChangeVerify  # noqa: E402
 from computation_contract import ComputationContract  # noqa: E402
 from compute_compose import Compose  # noqa: E402
 from domain_reconcile import Reconcile  # noqa: E402
+from extension import load as extension  # noqa: E402
+from failurelog import Diagnose  # noqa: E402
 from finance import Finance  # noqa: E402
 from polyglot_boundary import discover_boundaries  # noqa: E402
 from polyglot_plan import negotiate_capability  # noqa: E402
+from ronprogram import RonVerify  # noqa: E402
 
 REGISTRY: dict[str, MicroProgram] = {
     program.name: program
@@ -405,6 +360,12 @@ REGISTRY: dict[str, MicroProgram] = {
         Compose(),
         ComputationContract(),
         PolyglotMicro(),
+        Diagnose(),
+        AnswerCheck(),
+        *getattr(extension("programs"), "PROGRAMS", ()),
+        ChangeVerify(),
+        ChangeFaults(),
+        *map(ChangeInvariant, INVARIANTS),
     )
 }
 
@@ -805,6 +766,20 @@ def run(name: str, context: Mapping[str, Any] | None = None) -> MicroResult:
     return stamped
 
 
+def computation(ref: str) -> chiplet.Unit | None:
+    """The chiplet unit `program:<name>` names: a registered program with no effects, its answer usable only when ok."""
+    program = REGISTRY.get(ref.removeprefix("program:")) if ref.startswith("program:") else None
+    if program is None or effects.declared_of(program) != effects.PURE:
+        return None
+
+    def answer(given: dict[str, Any], _seconds: float) -> chiplet.Answer:
+        result = run(program.name, given["request"])
+        why = "; ".join(result.evidence_refs[:2]) or result.status
+        return chiplet.Answer(result.status == ACTIONABLE, {"answer": result.to_dict()["output"]}, why)
+
+    return chiplet.Unit({"request": "record"}, {"answer": "any"}, answer, timeout_s=program.timeout_s)
+
+
 def registry_rows() -> list[dict[str, Any]]:
     """Discover registered programs and their effects without invoking them."""
     return [
@@ -825,7 +800,7 @@ def cli(name: str, args: list[str], as_json: bool) -> int:
         return 0
     context: Mapping[str, Any] = {"files": args, "query": " ".join(args), "args": args}
     invalid_json = False
-    if name in ("finance.evaluate", "data.reconcile", "compute.compose", "compute.contract"):
+    if name in ("finance.evaluate", "data.reconcile", "compute.compose", "compute.contract", "answer.check"):
         try:
             if not args and name == "compute.contract":
                 parsed = {}

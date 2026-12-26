@@ -1,7 +1,7 @@
 # Headron Index
 
 <!-- BEGIN generated: glance (python scripts/atlas.py index --write) -->
-**40** languages · **60** extensions · **64** gates · **20** runtimes · **144** failure shapes · **56** success moves · **54** invariants · **96** instruments · **402** agreement edges · **1** dependency
+**40** languages · **60** extensions · **64** gates · **20** runtimes · **156** failure shapes · **58** success moves · **55** invariants · **96** instruments · **420** agreement edges · **1** dependency
 <!-- END generated: glance -->
 
 ## Use it
@@ -71,7 +71,7 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 | encoding and compression | [ENCODING.md](ENCODING.md) |
 | Git/worktrees | [GIT-WORKTREES.md](GIT-WORKTREES.md) |
 | symlinks/paths | [SYMLINKS-PATHS.md](SYMLINKS-PATHS.md) |
-| entry and landing | [ENTRY-PLAN.md](ENTRY-PLAN.md) |
+| entry and merge | [ENTRY-PLAN.md](ENTRY-PLAN.md) |
 | GitHub backend | [GITHUB-BACKEND.md](GITHUB-BACKEND.md) · [GITHUB-FINALIZATION.md](GITHUB-FINALIZATION.md) · [App implementation](../scripts/githubapp.py) · [offline tests](../scripts/githubapp_test.py); hosting is separate |
 | OpenSSF Scorecard | [SCORECARD-IMPROVEMENT.md](SCORECARD-IMPROVEMENT.md) |
 | product strategy | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |

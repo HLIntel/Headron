@@ -1,0 +1,43 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Kit-Package -destination platform=macOS -derivedDataPath /work/dd build
+
+Resolve Package Graph
+<date> 02:18:16.257 xcodebuild[15901:166149538] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+
+
+Resolved source packages:
+  Kit: /work/sw
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:macOS, arch:arm64, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:x86_64, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:arm64, variant:Mac Catalyst, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:x86_64, variant:Mac Catalyst, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+{ platform:macOS, arch:arm64, variant:DriverKit, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+[lines trimmed]
+    cd /work/sw/.swiftpm/xcode
+    builtin-SwiftPerFileCompile Kit.swift
+
+/work/sw/Sources/Kit/Kit.swift:1:47: error: cannot convert return expression of type 'String' to return type 'Int'
+1 | public func area(_ w: Int, _ h: Int) -> Int { "x" }
+  |                                               `- error: cannot convert return expression of type 'String' to return type 'Int'
+2 |
+Failed frontend command:
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /work/sw/Sources/Kit/Kit.swift -emit-dependencies-path /work/dd/Build/Intermediates.noindex/Kit.build/Debug/Kit-t.build/Objects-normal/arm64/Kit.d -emit-const-values-path /work/dd/Build/Intermediates.noindex/Kit.build/Debug/Kit-t.build/Objects-normal/arm64/Kit.swiftconst
+SwiftDriverJobDiscovery normal arm64 Emitting module for Kit (in target 'Kit' from project 'Kit')
+
+SwiftDriver\ Compilation\ Requirements Kit normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Kit' from project 'Kit')
+    cd /work/sw/.swiftpm/xcode
+[lines trimmed]
+PruneExplicitPrecompiledModules /work/dd/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /work/dd/SDKExplicitPrecompiledModules
+
+** BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 /work/sw/Sources/Kit/Kit.swift (in target 'Kit' from project 'Kit')
+	SwiftCompile normal arm64 Compiling\ Kit.swift /work/sw/Sources/Kit/Kit.swift (in target 'Kit' from project 'Kit')
+	Building workspace Kit with scheme Kit-Package
+(3 failures)

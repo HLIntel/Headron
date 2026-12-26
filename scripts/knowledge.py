@@ -10,8 +10,12 @@ a retrieval system that ignores it is caught by the retrieval_change gate, and b
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from typing import TYPE_CHECKING
 
+import bm25
+import changerules
+import contentcache
 from atlascore import ROOT, atlas, route_targets, strict_yaml, text_of, tracked
 from boundedinput import one_of
 
@@ -132,7 +136,7 @@ def asymmetry_errors() -> list[str]:
 def selection_errors() -> list[str]:
     """Every pack is reachable by a NEED, and every axis says when not to reach for it.
 
-    A roster answers "what is supported" and never "what should I use", so a pack reachable only by already knowing its
+    A list answers "what is supported" and never "what should I use", so a pack reachable only by already knowing its
     name is a pack nobody selects. An axis naming a pack that does not exist is a row in atlas.yaml/pointers.
     """
     errors: list[str] = []
@@ -204,10 +208,10 @@ def baseline_errors() -> list[str]:
 
 def governance_errors() -> list[str]:
     """Every tier says what it means, how to test membership, and what happens at its edge — and
-    every RATCHET in this tree is named by the bounded tier.
+    every ONE-WAY LIMIT in this tree is named by the bounded tier.
 
     The cross-check is the part that matters. A tier table nobody's bounds point at is a nice
-    diagram; asserting that each declared ratchet appears in `bounded/here` is what makes the
+    diagram; asserting that each declared one-way limit appears in `bounded/here` is what makes the
     middle tier real, and it is what stopped a wall being worked around for a third time.
     """
     errors: list[str] = []
@@ -234,7 +238,7 @@ def governance_errors() -> list[str]:
     ratchets += ["code_shape"] if atlas().get("code_shape") else []
     for name in ratchets:
         if name not in bounded:
-            errors.append(f"'{name}' is a ratchet and governance_tiers/bounded does not name it — "
+            errors.append(f"'{name}' is a one-way limit and governance_tiers/bounded does not name it — "
                           "an untiered bound is one every reader gets to classify generously")
     return errors
 
@@ -359,8 +363,8 @@ def _emit(command: str, **fields: object) -> None:
 def relevant(kind: str, query: str, limit: int = 3) -> list[tuple[str, int]]:
     """The entries of one side of the ledger most relevant to a file or task — `failures` or `successes`.
 
-    Reading the whole ledger teaches everything at once and so, in practice, nothing. Ranked by shared
-    words (an id word counts double), then by the ledger's weight; an entry sharing nothing is never
+    Reading the whole ledger teaches everything at once and so, in practice, nothing. Ranked by how rare the
+    shared words are (an id word counts double), then by the ledger's weight; an entry sharing nothing is never
     returned, so a miss says `none` rather than padding."""
     name, fields, weight = LEDGERS[kind]
     return _ranked(atlas().get(name) or {}, fields, weight, query, limit)
@@ -372,7 +376,7 @@ def moves_for(failure: str) -> list[tuple[str, dict]]:
             if failure in ((spec or {}).get("pairs") or [])]
 
 
-RECURRING = 2  # the second sighting is a rule (doctrine), so it names the move that replaces it
+RECURRING = 2  # the second occurrence is a rule (doctrine), so it names the move that replaces it
 
 
 def success_kind_errors(failures: dict, successes: dict) -> list[str]:
@@ -409,7 +413,11 @@ def lessons_for(query: str, limit: int = 2) -> list[dict]:
     # A SHAPE WHOSE GUARD LIVES IN THIS FILE IS ITS LESSON; one shared word is noise, two is a match.
     stem = str(query).rsplit("/", 1)[-1].split(".", 1)[0] if "/" in str(query) or "." in str(query) else ""
     owned = [k for k, s in ledger.items() if stem and any(str(r).split(".", 1)[0] == stem for r in (s or {}).get("enforced_by") or [])]
-    picked = list(dict.fromkeys([*owned, *(k for k, score in relevant("failures", query, limit * 3) if score >= 2)]))[:limit]
+    alike = [k for k, score in relevant("failures", query, limit * 3) if score >= 2]
+    # Then what a change to this path is judged by: a stylesheet shares no word with the shape that breaks it.
+    judged = set(changerules.judged_by(str(query)))
+    risked = [k for k, s in ledger.items() if judged & {str(r).rsplit(".", 1)[-1] for r in (s or {}).get("enforced_by") or []}]
+    picked = list(dict.fromkeys([*owned, *alike, *risked]))[:limit]
     return [{"failure": key, "tell": _flat((ledger.get(key) or {}).get("tell")),
              "do": next((_flat(m.get("move")) for _, m in moves_for(key)), None)}
             for key in picked]
@@ -421,8 +429,19 @@ def print_lessons(query: str, limit: int = 2) -> None:
         print(f"lesson {lesson['failure']}: {lesson['tell']}" + (f"\n  do: {lesson['do']}" if lesson["do"] else ""))
 
 
+@contentcache.by_value
+def _ledger_words(ledger_and_fields: tuple[dict, tuple]) -> tuple[dict[str, tuple[set[str], set[str]]], dict[str, float], float]:
+    """Each entry's id words and body words, how rare each word is among the entries, and an entry's average length."""
+    ledger, fields = ledger_and_fields
+    words = {key: (_words(key), _words(" ".join(str((spec or {}).get(f) or "") for f in fields))) for key, spec in ledger.items()}
+    held = Counter(word for named, body in words.values() for word in named | body)
+    average = sum(len(named | body) for named, body in words.values()) / max(len(words), 1)
+    return words, {word: bm25.rarity(len(words), count) for word, count in held.items()}, average
+
+
 def _ranked(ledger: dict, fields: tuple, weight: str, query: str, limit: int) -> list[tuple[str, int]]:
-    """Ledger entries sharing words with a query, most shared first (an id word counts double), then by weight."""
+    """Ledger entries sharing words with a query, best first by BM25, then by weight, each with HOW MANY words it shares
+    (an id word counts double): the order says which fits best, the count says whether it fits at all."""
     # A PATH'S LEADING DIRECTORIES ARE WHERE IT LIVES, NOT WHAT IT IS: a home or checkout prefix shares words with
     # nothing it teaches. Only the last two components carry meaning; a task has no slash and is kept whole.
     q = _words("/".join(str(query).split("/")[-2:]) if "/" in str(query) else query)
@@ -430,15 +449,15 @@ def _ranked(ledger: dict, fields: tuple, weight: str, query: str, limit: int) ->
     route = (atlas().get("artifact_routes") or {}).get(suffix)
     if route:
         q |= _words(route)
+    words, rare, average = _ledger_words((ledger, fields))
     scored = []
-    for key, spec in ledger.items():
-        spec = spec or {}
-        body = _words(" ".join(str(spec.get(f) or "") for f in fields))
-        score = 2 * len(q & _words(key)) + len(q & body)
-        if score:
-            scored.append((key, score, int(spec.get(weight) or 0)))
-    scored.sort(key=lambda t: (-t[1], -t[2], t[0]))
-    return [(k, sc) for k, sc, _ in scored[:max(1, limit)]]
+    for key, (named, body) in words.items():
+        times = {word: 2 * (word in named) + (word in body) for word in q & (named | body)}
+        if times:
+            fit = sum(bm25.weight(rare[word], times[word], len(named | body), average) for word in sorted(times))
+            scored.append((key, sum(times.values()), fit, int((ledger[key] or {}).get(weight) or 0)))
+    scored.sort(key=lambda t: (-t[2], -t[3], t[0]))
+    return [(key, shared) for key, shared, _, _ in scored[:max(1, limit)]]
 
 
 def failure_ids(text: str) -> list[str]:
@@ -467,6 +486,28 @@ def failures_matching(text: str, as_json: bool) -> int:
     return 0 if hits else 1
 
 
+def unprevented(as_json: bool) -> int:
+    """`headron failures --open`: the shapes no check stops yet, most seen first, each with what would close it."""
+    ledger = atlas().get("agent_failure_modes") or {}
+    held = {}
+    for key, spec in sorted(ledger.items(), key=lambda kv: (-int(kv[1].get("sightings") or 0), kv[0])):
+        closer = _flat(spec.get("closed_by") or "")
+        why = spec.get("gap") or spec.get("unenforceable") or (closer if closer.startswith("still open") else "")
+        if why:
+            guard = "part" if spec.get("enforced_by") else "none"
+            held[key] = {"sightings": spec.get("sightings"), "guard": guard, "why": _flat(why), "closed_by": closer}
+    if as_json:
+        _emit("failures", open=True, failures=held)
+        return 0
+    for key, row in held.items():
+        print(f"{row['sightings']:>3}x  {key} ({row['guard']} of it is checked)\n       why:   {row['why']}")
+        if row["closed_by"] != row["why"]:
+            print(f"       needs: {row['closed_by']}")
+    none = sum(row["guard"] == "none" for row in held.values())
+    print(f"{len(held)} of {len(ledger)} shapes can still happen: {none} with no check, {len(held) - none} checked in part")
+    return 0
+
+
 def ledger_scope(asked: str | None) -> dict[str, str]:
     """What a bare `failures` / `successes` argument names: an `id`, a file (`for_`), or an error text (`match`).
 
@@ -482,7 +523,7 @@ def failures(name: str | None, as_json: bool, for_: str | None = None, limit: in
     """`headron failures [<id>]` — the ledger an agent learns from, without reading atlas.yaml (3.13.0).
 
     A reviewer called it the most original artifact here and found no way to see it but grepping YAML.
-    Listing: every shape with its sightings and whether a program enforces it; an id prints the record."""
+    Listing: every shape with its occurrences and whether a program enforces it; an id prints the record."""
     ledger = atlas().get("agent_failure_modes") or {}
     if for_:
         picked = [(lesson["failure"], 0) for lesson in lessons_for(for_, limit)]
@@ -548,7 +589,7 @@ def draft(name: str, what: str, as_json: bool) -> int:
         print(f"{name} is recorded ({seen}x): bump `sightings: {seen}` to {seen + 1} in atlas.yaml")
         print(f"  tell:    {_flat((known or {}).get('tell'))}")
         if seen + 1 >= 2 and not (known or {}).get("enforced_by"):
-            print("  second sighting is a rule: name its guard in `enforced_by`, with a planted defect")
+            print("  second occurrence is a rule: name its guard in `enforced_by`, with a planted defect")
         return 0
     for key in nearest:
         print(f"nearest: {key} — `headron failures {key} --draft ...` if this is that shape again")
@@ -594,7 +635,7 @@ def proof_flow_block() -> str:
     NO RUNTIME NAMES: any agent, chat or model reaches the core through the same doors.
     """
     return ('<p align="center">\n'
-            '  <img src="docs/media/headron-proof-flow.png" width="900"\n'
+            '  <img src="docs/media/headron-proof-flow.svg" width="900"\n'
             '       alt="Contract, named check outcomes, weakening guard, then a receipt you re-verify.">\n'
             '</p>')
 

@@ -271,7 +271,7 @@
     "terminal": 9
    },
    "error_samples": {
-    "terminal": "groq returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-ba26640f-f89c-4364-aaa0-e7645507e261', 'object':"
+    "terminal": "groq returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object':"
    }
   },
   "groq:openai/gpt-oss-20b": {
@@ -306,7 +306,7 @@
     "terminal": 24
    },
    "error_samples": {
-    "terminal": "groq returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-0580c6a9-1beb-4cdc-ad94-3503952d9c49', 'object':"
+    "terminal": "groq returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object':"
    }
   },
   "groq:openai/gpt-oss-safeguard-20b": {
@@ -332,7 +332,7 @@
     "breaker_open": 38
    },
    "error_samples": {
-    "terminal": "groq returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-67a6ba68-80da-4366-bd2f-c4b30324b829', 'object':",
+    "terminal": "groq returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object':",
     "breaker_open": "breaker open: refused without calling"
    }
   },
@@ -369,7 +369,7 @@
     "breaker_open": 38
    },
    "error_samples": {
-    "transient": "HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_01knsmq5kye5ybajd9mfrksdsc` service tier",
+    "transient": "HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_<redacted>` service tier",
     "breaker_open": "breaker open: refused without calling"
    }
   },

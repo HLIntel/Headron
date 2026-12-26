@@ -1,4 +1,4 @@
-# Each row weakens ronbundle.py in one way; ron_conformance_test.py must fail on every one.
+# Each row weakens ronformat.py in one way; ron_conformance_test.py must fail on every one.
 path_not_normalised	 rel != PurePosixPath(rel).as_posix() or n	 n
 path_segments_free	) or not all(SEGMENT.fullmatch(part) for part in parts)	)
 segment_prefix_match	SEGMENT.fullmatch(part)	SEGMENT.match(part)

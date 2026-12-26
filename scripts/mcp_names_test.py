@@ -12,6 +12,38 @@ from types import ModuleType
 from typing import Any
 from unittest import mock
 
+import extension
+
+TOOL_CALLS: dict[str, dict] = getattr(extension.load("cases"), "TOOL_CALLS", {})
+EXPECTED_TOOL_NAMES: list[str] = [
+    "headron",
+    *TOOL_CALLS,
+    *(
+        "brief_file route_context get_file_gate plan_file_steps search_failures search_practices "
+        "list_file_gates classify_changed_files plan_changed_files recommend_agent get_health list_receipts "
+        "search_code search_sources fetch_source read_source"
+    ).split(),
+]
+
+TOOL_TEST_CALLS = {
+    "headron": {"argv": ["route", "scripts/headron_mcp.py", "--json"]},
+    **TOOL_CALLS,
+    "brief_file": {"target": "scripts/headron_mcp.py"},
+    "route_context": {"path": "scripts/headron_mcp.py"},
+    "get_file_gate": {"path": "scripts/headron_mcp.py", "gate": "formatter"},
+    "plan_file_steps": {"path": "scripts/headron_mcp.py", "runtime": "claude"},
+    "search_failures": {"for": "scripts/headron_mcp.py", "limit": 2},
+    "search_practices": {"id": "gate_on_the_unpiped_exit_code"},
+    "list_file_gates": {"path": "scripts/headron_mcp.py"},
+    "classify_changed_files": {"files": ["scripts/headron_mcp.py"]},
+    "plan_changed_files": {"files": ["scripts/headron_mcp.py"]},
+    "recommend_agent": {"files": ["scripts/headron_mcp.py"]},
+    "get_health": {},
+    "list_receipts": {"limit": 5},
+    "search_code": {"query": "classify_change"},
+    "search_sources": {"query": "vulnerability", "category": "vulnerabilities"},
+}
+
 # A description points at a tool after `use`/`call`/`by`, or names any typed or renamed tool outright.
 _TOOL_REF = re.compile(r"\b(?:use|call|by) ([a-z]+(?:_[a-z]+)+)\b|\b([a-z]+(?:_[a-z]+)+)\b")
 
@@ -49,7 +81,6 @@ def _alias_parity(headron_mcp: Any, calls: dict[str, dict]) -> None:
 
 def run(module: ModuleType) -> None:
     import headron_mcp
-    from mcp_test import TOOL_TEST_CALLS
 
     tools = headron_mcp.tools()
     names = [t["name"] for t in tools]

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import extension
 from atlascore import ROOT, atlas, git_run, route_targets, text_of, worktree
 from boundedinput import one_of, read_stdin
 from knowledge import (
@@ -24,6 +25,7 @@ from knowledge import (
     settings_block,
     success_kind_errors,
     successes,
+    unprevented,
 )
 from linkcheck import edited_link_errors
 from receipt import read_marker
@@ -117,7 +119,7 @@ def _edges() -> int:
     ON THE LANDING PAGE BECAUSE IT IS THE ONE FIGURE THAT SAYS WHETHER THE REST ARE BACKED. 42
     invariants and 63 instruments are claims; an edge is a claim with a file behind it. The number
     is GENERATED, and `agreement_errors` fails the build when any declaration resolves to none — so
-    an edge count that stops rising beside a roster that keeps growing is visible rather than quiet.
+    an edge count that stops rising beside a list that keeps growing is visible rather than quiet.
     """
     from agreement import index  # noqa: PLC0415
 
@@ -207,7 +209,7 @@ def steps(path_value: str, runtime: str, change: str, as_json: bool, tier: str =
 def resume(as_json: bool, line: bool = False) -> int:
     """`headron resume` — where interrupted work stands and the one next action, rebuilt from state, never memory.
 
-    A role switch, a killed session or a new agent picking up a lane all start here: the lane (ahead,
+    A role switch, a killed session or a new agent picking up a branch all start here: the branch (ahead,
     behind, uncommitted), a plant a killed run left, the last audit event, and the last verify record. THE
     CALLER'S REPOSITORY is what it reports: read from ROOT, a consumer was told this atlas's own branch."""
     import json as _json
@@ -292,6 +294,8 @@ def resume(as_json: bool, line: bool = False) -> int:
 def _failures(a: argparse.Namespace) -> int:
     scope = {"id": a.id} if a.for_ or a.match else ledger_scope(a.id)
     match = a.match or scope.get("match")
+    if a.open:
+        return unprevented(a.json)
     if match:
         return failures_matching(match, a.json)
     return failures(scope.get("id"), a.json, a.for_ or scope.get("for_"), a.limit)
@@ -304,6 +308,7 @@ def _successes(a: argparse.Namespace) -> int:
 
 
 COMMANDS = {
+    **getattr(extension.load("parts"), "COMMANDS", {}),
     "steps": lambda a: steps(a.path, a.runtime, a.change, a.json, a.tier),
     "failures": lambda a: (
         draft(a.id or "", a.draft, a.json)
@@ -337,6 +342,11 @@ COMMANDS = {
     "run": lambda a: __import__("observedrun").cli(a.cmd, a.json),
     "completion": lambda a: __import__("terminal").completion(a.shell),
     "shell": lambda a: shell_hook(read_stdin()) if a.hook else shell_check(" ".join(a.cmd), a.json),
+    "check": lambda a: __import__("atlascheck").check_command(a),
+    "invariants": lambda _: __import__("atlascheck").invariants_command(),
+    "index": lambda a: __import__("atlascheck").index_command(a),
+    "doctor": lambda a: __import__("doctor").main(["--json"] if a.json else []),
+    "index-search": lambda a: __import__("atlasindex").main(["search", *a.query, "--limit", str(a.limit)]),
     "brainstorm": lambda a: __import__("brainstorm").main(
         [*(["--new"] if a.new else []), *a.record, *(["--json"] if a.json else [])]
     ),
@@ -402,6 +412,7 @@ COMMANDS = {
             *(["--json"] if a.json else []),
             *([f"--tier={a.tier}"] if a.tier else []),
             *([f"--shard={a.shard}"] if a.shard else []),
+            *([f"--layer={a.layer}"] if a.layer else []),
             *([f"--path={a.path}"] if a.path else []),
             *([f"--exclude={a.exclude}"] if a.exclude else []),
             *a.query,
@@ -412,6 +423,7 @@ COMMANDS = {
         [*(["--line"] if a.line else []), *(["--json"] if a.json else []), *([a.target] if a.target else [])]
     ),
     "bridge": lambda a: __import__("bridge").main(__import__("commands").forwarded_argv(a, "bridge")),
+    "design": lambda a: __import__("design").main(__import__("commands").forwarded_argv(a, "design")),
     "polyglot": lambda a: __import__("polyglot").main(
         [
             *([a.path] if getattr(a, "path", None) else []),

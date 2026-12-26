@@ -21,7 +21,7 @@ from enum import Enum
 from typing import Any, Callable
 
 from atlascore import ROOT, atlas, rel, route_for, route_targets
-from exrun import examples
+from packmanifest import examples
 
 
 class NodeType(Enum):

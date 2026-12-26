@@ -20,7 +20,7 @@ The tier with the highest hit rate: two items named defects still present when i
 | **Encapsulation tunnels** | Each wrapper is the only door to its agent: it owns the environment, preflights the binary, then `exec`s. Nothing else launches an agent directly. |
 | **Scoped execution contexts** | Working directory is passed **explicitly** to every delegated task, never inherited — which is why a task can be pointed at another project without changing global state. |
 | **Secure tunneling** | **NOT APPLICABLE** — everything is local stdio or loopback. Recorded so its absence is a decision. |
-| **Graceful fallbacks** | The `$0`-first ladder is a fallback chain read in the honest direction: the cheapest rung is the *default*, and a higher rung must be justified rather than merely available. |
+| **Graceful fallbacks** | The `$0`-first ladder is a fallback chain read in the honest direction: the cheapest step is the *default*, and a higher step must be justified rather than merely available. |
 
 ---
 
@@ -41,9 +41,9 @@ Everything above compresses to these. Each line was earned by a specific defect,
 8. **A generator is judged on its diff**, not its logic. Write only when content actually changed.
 
 **While testing**
-9. **When a test passes first try, check that it could have failed.** Three tests passed and were wrong in one day: a window smaller than the defect, a threshold below the seeded value, a target outside the roster.
+9. **When a test passes first try, check that it could have failed.** Three tests passed and were wrong in one day: a window smaller than the defect, a threshold below the seeded value, a target outside the list.
 10. **Mutation-test for sensitivity AND specificity.** A check that fires on correct input gets switched off, and a switched-off check catches nothing. Declare which way the bias runs.
-11. **Assert the roster is not empty.** A clean pass and an empty pass must never print the same thing.
+11. **Assert the list is not empty.** A clean pass and an empty pass must never print the same thing.
 
 **While operating**
 12. **Mark the transition, not the repetition.** `NEW FAIL` / `still failing` / `RECOVERED` / nothing.

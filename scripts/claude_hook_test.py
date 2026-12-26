@@ -18,13 +18,13 @@ def run(module: ModuleType | None) -> None:
     cases = getattr(module, "CASES", [])
     table = [
         ("git push origin feat/x", True),  # the bare push
-        ("git push --force origin feat/x", True),  # a force is a lane push, refused the same way
+        ("git push --force origin feat/x", True),  # a force is a branch push, refused the same way
         ("git push --force-with-lease origin feat/x", True),
         ("git push --no-verify origin feat/x", True),  # skips the hook itself
-        ("git commit --no-verify -m wip", True),  # skips the fast rungs
+        ("git commit --no-verify -m wip", True),  # skips the fast steps
         ("ATLAS_LANDING=1 git push origin feat/x", True),  # a hand-set landing is not a landing
         ("ls -la && git push -u origin feat/x", True),  # refused inside a chain
-        ("python scripts/branchstate.py --land", False),  # the only lane path
+        ("python scripts/branchstate.py --land", False),  # the only branch path
         ("git push --dry-run origin feat/x", False),
         ("git status && ls -la", False),
     ]
@@ -35,7 +35,7 @@ def run(module: ModuleType | None) -> None:
         (
             f"claude hook: {sum(r for _, r in table)} bypasses and bare pushes refused, "
             f"{sum(not r for _, r in table)} legitimate commands admitted",
-            "an agent runtime that pushes a lane bare or skips the hook with --no-verify",
+            "an agent runtime that pushes a branch bare or skips the hook with --no-verify",
         )
     )
     print("  ok    claude hook: bare, forced, --no-verify and hand-set landings refused; --land admitted")

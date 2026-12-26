@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Planted upstream-count cases (3.53.0): a lane behind its default branch past the bound is refused; and the
+"""Planted upstream-count cases (3.53.0): a branch behind its default branch past the bound is refused; and the
 port says the gate failures an edit can cause before the edit."""
 
 from __future__ import annotations
@@ -30,10 +30,10 @@ def run(module: ModuleType) -> None:
     from upstream import upstream_errors
 
     for name, kills, behind, policy, origin, needle in (
-        ("a lane at the bound passes", "", 2, POLICY, True, ""),
+        ("a branch at the bound passes", "", 2, POLICY, True, ""),
         (
-            "a lane past the upstream bound is refused",
-            "a lane that lands by hand-rebasing a default branch that moved under it",
+            "a branch past the upstream bound is refused",
+            "a branch that lands by hand-rebasing a default branch that moved under it",
             3,
             POLICY,
             True,
@@ -48,7 +48,7 @@ def run(module: ModuleType) -> None:
             "upstream_bound is not declared",
         ),
         (
-            "a lane with no origin ref is NOT RUN, never a pass",
+            "a branch with no origin ref is NOT RUN, never a pass",
             "a blind count of zero printed as clean",
             0,
             POLICY,
@@ -72,7 +72,7 @@ def run(module: ModuleType) -> None:
         rec = {"lens": "codebase", "target": ".", "upstream": {"count": count, "base": "main", "bound": 5}}
         if want not in port.line(rec, color=False):
             raise SystemExit(f"FAIL {name}: want {want!r} in {port.line(rec, color=False)!r}")
-        module.CASES.append((name, "an agent that starts on a lane blind to how far the default branch moved"))
+        module.CASES.append((name, "an agent that starts on a branch blind to how far the default branch moved"))
     edit_trap_cases(module, port)
 
 
@@ -85,7 +85,7 @@ def edit_trap_cases(module: ModuleType, port: ModuleType) -> None:
     if (
         not any("entry path" in t and "B (" in t for t in entry)
         or not any("ships in every install" in t and " left)" in t for t in shipped)
-        or not any("may import 0 sibling" in t for t in core)
+        or not any("may import 2 sibling" in t for t in core)
         or plain
         or not any("index --write" in t for t in fresh)
     ):

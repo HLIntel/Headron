@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+import failurelog
+
 if TYPE_CHECKING:
     from mind import Classification
 
@@ -111,6 +113,11 @@ def diagnose(execution_result: dict[str, Any]) -> Failure:
 
     failure_type, retryable, requires_agent, primary = _runner_failure(exit_code, timed_out, stderr, stdout)
     evidence = [primary]
+
+    # The log names where it failed: the first located failures, and the narrowest command that shows one again
+    read = failurelog.diagnose(f"{stdout}\n{stderr}", exit_code)
+    evidence += [f"{row['file']}:{row['line']}: {row['message']}" for row in read["failures"][:3] if row["file"]]
+    evidence += [f"rerun: {read['rerun']}"] if read["rerun"] else []
 
     # Check declared ledger failure signatures (knowledge.failure_ids)
     try:

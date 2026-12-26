@@ -11,7 +11,7 @@
 | **Colocation** | **PARTIAL.** Each check carries its rationale, its blind spot and its failure history in its own docblock, so the reasoning travels with the code. But its mutation tests live in commit history, not beside it — a real gap. |
 | **Barrel exports / index sanitization** | Generated folder indexes act as the public face of a directory; the generator refuses to rewrite one whose content has not changed, so the index never churns. |
 | **AST indexing** | Semantic search over an indexed corpus is reached for **before** any text search. Text search is the fallback, not the default — regex over source is how you miss a symbol. |
-| **Software archeology** | Churn is the map: `git log --name-only` over one day named the hot spots exactly — the guard roster (9 edits), the ACP probe (6), the dispatcher (5). **What changes most is what needs the best docblock.** |
+| **Software archeology** | Churn is the map: `git log --name-only` over one day named the hot spots exactly — the guard list (9 edits), the ACP probe (6), the dispatcher (5). **What changes most is what needs the best docblock.** |
 | **Shift-left verification** | Checks moved from manual → wired into an existing 4-hourly job → cheap enough to run per-change. The next shift left is edit-time checking, and it is not done: the edit hook (`.agent/bootstrap.json` hooks.edit) only routes the agent to the gates that apply — it runs none. |
 | **Sub-tool orchestration (meta-tools)** | One dispatcher fronting every agent, with a per-agent lock, a run ledger and an exit-code contract — so a caller composes one door instead of N. |
 | **Custom key-namespace** | A cache keyed on `path + mtime + size`: the key IS the correctness argument, because any edit must change it. Verified by editing a cached file and confirming the re-scan. |
@@ -26,7 +26,7 @@
 
 | concept | mechanism |
 |---|---|
-| **Memoization / dynamic programming** | The prose check caches per file on `path + mtime + size`. It did not merely speed up the old job — it made the roster affordable to **triple**, from 814 files to 2,504, which immediately surfaced findings that had been invisible. **A cache's real payoff is often a bigger job, not a faster one.** *(measured at v1.1.0)* |
+| **Memoization / dynamic programming** | The prose check caches per file on `path + mtime + size`. It did not merely speed up the old job — it made the list affordable to **triple**, from 814 files to 2,504, which immediately surfaced findings that had been invisible. **A cache's real payoff is often a bigger job, not a faster one.** *(measured at v1.1.0)* |
 | **Closed-form expression** | Prefer one pass with an alternation over N passes per pattern: 44 patterns × 811 files was ~35,000 processes and blew a timeout; one alternation gave the same answer in seconds. *(measured at v1.1.0)* |
 | **Algorithmic parsimony** | Choose the threshold the defect demands, not the strictest one available. A duplicate-line check at 9 characters flagged status logs; at 60 characters it flags duplicated prose and nothing else. |
 | **Vectorization (SIMD)** | **NOT APPLICABLE** — no numeric hot loop here. Recorded so its absence is a decision. |
@@ -41,14 +41,14 @@
 | concept | mechanism |
 |---|---|
 | **AOT (ahead-of-time) pre-linking — kill cold starts** | Packages are **installed and pinned**, never `npx -y`-ed per launch. That removed a cache that grew 328 MB per invocation *and* made every agent start faster. Cold-start cost and cache growth were the same defect. *(measured at v1.1.0)* |
-| **Zero-latency invocation** | Local first, always: a `$0` local router and a local model before any hosted call. The rung below must be proven unable before the next one is used. |
+| **Zero-latency invocation** | Local first, always: a `$0` local router and a local model before any hosted call. The step below must be proven unable before the next one is used. |
 | **JIT (just-in-time) compilation** | **NOT APPLICABLE** — nothing here compiles at runtime. |
 | **A2A interoperability** | ACP over JSON-RPC is the protocol; agents are addressed by a declared **agent id**, and a registry is validated against reality in both directions so an id cannot exist in only one place. |
 | **In-memory event bus (pub/sub)** | **GAP.** State is passed through files and a run ledger — durable and inspectable, but polled. Nothing subscribes. |
 | **Semantic linkage (code-graph)** | The **AST indexing** row in IX: semantic search first for any symbol question, text search as the fallback. |
-| **Inlining** | Applied to prose, not code: a pointer beats a copy. The same explanation lived in three files and the next correction had to land in each. |
+| **Inlining** | Applied to prose, not code: a pointer beats a copy. The same explanation lived in three files and the next correction had to be made in each. |
 | **Symbolic references** | Paths are globbed or derived, never pinned: a registry-cached binary is found by `sort -V | tail -1`, and a lazily-loaded skill resolves its versioned directory at call time. A pinned version is a future break. |
-| **Macros / metaprogramming** | Generators, not templates: indexes, rosters and project state are produced from the tree, so they cannot disagree with it. |
+| **Macros / metaprogramming** | Generators, not templates: indexes, lists and project state are produced from the tree, so they cannot disagree with it. |
 
 ## XII. Verification methods not yet used
 
@@ -56,12 +56,12 @@ Recorded because naming a method you are **not** using is more honest than imply
 
 | concept | status here |
 |---|---|
-| **Property-based testing** | **PARTIAL.** Every check is still mutation-tested against *hand-seeded* defects, which were wrong three times in one session (a window smaller than the defect; a threshold below the seeded value; a file outside the roster). Generators now cover part of the surface: a seeded property sweep over the router and the entry grammar (`scripts/atlas_test.py`), property tests over the policy core (`scripts/agent_properties_test.py`), and coverage-guided fuzzing (`fuzz/`, `FuzzPool`). The other checks have no generator. |
+| **Property-based testing** | **PARTIAL.** Every check is still mutation-tested against *hand-seeded* defects, which were wrong three times in one session (a window smaller than the defect; a threshold below the seeded value; a file outside the list). Generators now cover part of the surface: a seeded property sweep over the router and the entry grammar (`scripts/atlas_test.py`), property tests over the policy core (`scripts/agent_properties_test.py`), and coverage-guided fuzzing (`fuzz/`, `FuzzPool`). The other checks have no generator. |
 | **Symbolic execution** | **NOT USED.** Shell and small scripts; the cost would exceed the benefit. |
 | **Time-travel debugging** | **PARTIALLY COVERED** by append-only ledgers — guard verdicts, agent runs, heal actions — which reconstruct what happened, though not variable state. |
 | **Continuous AST linting** | **NOT REACHED.** Checks run on demand and on a schedule; the edit hook (`.agent/bootstrap.json` hooks.edit) only routes the agent to the gates that apply — it runs none. Edit-time checking is the next shift left and is not done. |
 | **Correctness-by-construction** | **ASPIRATION.** The nearest real instance: a config is never edited in place — a candidate is applied through a gate that reads the app's own loader verdict and reverts. |
-| **Static invariant verification** | **PARTIAL.** Invariants are asserted at runtime and printed (counts, roster sizes, blind spots) rather than proven statically. |
+| **Static invariant verification** | **PARTIAL.** Invariants are asserted at runtime and printed (counts, list sizes, blind spots) rather than proven statically. |
 | **Linear / affine types** | **NOT AVAILABLE** in shell. The substitute is a lock with an owner PID plus an `EXIT` trap — resource discipline by convention, enforced by a check rather than a compiler. |
 
 ## XIII. Interface, output and governance
@@ -75,7 +75,7 @@ Recorded because naming a method you are **not** using is more honest than imply
 | **Dynamic dispatch** | One dispatcher resolves an agent id to a wrapper at call time. Adding an agent is a registry row, not a code change. |
 | **Content-addressable routing** | The cache key is content-derived (`mtime + size`); an edit cannot hit a stale entry. |
 | **Stateless monads** | **NOT APPLICABLE** in shell. The intent survives as: a check reads, computes, prints and exits — it never mutates what it inspects. `selfheal` is the one writer, and it refuses judgement faults. |
-| **Progressive disclosure** | The load-bearing token discipline: a lazy body costs nothing until invoked, a description is paid every request. One router replaced fifteen always-on descriptions — ~595 tokens per request down to ~42. *(measured at v1.1.0)* |
+| **Progressive disclosure** | The token discipline that matters most: a lazy body costs nothing until invoked, a description is paid every request. One router replaced fifteen always-on descriptions — ~595 tokens per request down to ~42. *(measured at v1.1.0)* |
 | **Affordance-driven design** | One key prefix for the whole agent surface, numbered 1–9, because a keystroke the OS silently swallows is worse than none. |
 | **Optimistic UI / micro-frontend** | **NOT APPLICABLE** — no UI is authored here. |
 | **Syntactic sanitization** | Config candidates are parsed before they are applied, and a comment-tolerant parse is used where the format allows comments — a strict parser that rejects legal input is a check that gets switched off. |

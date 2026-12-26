@@ -12,16 +12,16 @@ import inspect
 import json
 import os
 import re
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
-import atlas
+import atlascheck
 import atomicfile
 import impact
 import packmanifest
+from atlascore import ROOT, atlas, git_run, ls_files
 
 LEDGER = "headron-edges.json"  # the last full suite's EDGES, in this clone's COMMON git dir
 EDGES: dict[str, list[str]] = {}  # case name -> every enforcer it declared and tripped
@@ -38,18 +38,18 @@ def stages() -> dict:
     import roster
 
     named = {
-        (f.__name__ if f.__module__ in ("atlas", "__main__") else f"{f.__module__}.{f.__name__}"): f
-        for f in atlas.composed()
+        (f.__name__ if f.__module__ in ("atlascheck", "__main__") else f"{f.__module__}.{f.__name__}"): f
+        for f in atlascheck.composed()
     }
-    targets = sorted(p.parent.name for p in (atlas.ROOT / "languages").glob("*/tools.yaml"))
+    targets = sorted(p.parent.name for p in (ROOT / "languages").glob("*/tools.yaml"))
     named |= {
         "parse_errors": list,  # preflight runs it for every stage; naming it runs nothing more
         "manifest_errors": lambda: [e for t in targets for e in packmanifest.manifest_errors(t)],
-        "dated_claim_errors": lambda: atlas.dated_claim_errors()[0],
-        "declaration_errors": lambda: atlas.declaration_errors()[0],
-        "generated_errors": lambda: atlas.generated_errors(atlasgen)[0],
-        "tracked_file_errors": lambda: atlas.tracked_file_errors()[0],
-        "link_errors": lambda: atlas.link_errors()[0],
+        "dated_claim_errors": lambda: atlascheck.dated_claim_errors()[0],
+        "declaration_errors": lambda: atlascheck.declaration_errors()[0],
+        "generated_errors": lambda: atlascheck.generated_errors(atlasgen)[0],
+        "tracked_file_errors": lambda: atlascheck.tracked_file_errors()[0],
+        "link_errors": lambda: atlascheck.link_errors()[0],
         "roster.instrument_roster_errors": lambda: roster.instrument_roster_errors()[0],
     }
     return named | {f"inv:{n}": (lambda n=n: atlasinv.invariant_violations(n)) for n in atlasinv.INVARIANT_CHECKS}
@@ -58,11 +58,11 @@ def stages() -> dict:
 def stage_errors(name: str) -> list[str]:
     """Preflight, then ONE named enforcer. A KeyError on an unknown name is the refusal: never a guess."""
     enforcer = stages()[name]
-    atlas.atlas.cache_clear()
+    atlas.cache_clear()
     packmanifest.reset_caches()
-    errors = atlas.parse_errors() + atlas.plant_leftover_errors()
+    errors = atlascheck.parse_errors() + atlascheck.plant_leftover_errors()
     try:
-        atlas.atlas()
+        atlas()
     except ValueError as exc:  # the fatal check() reports; no enforcer reads a declaration that is not there
         return [*errors, f"atlas.yaml does not parse: {exc}"]
     return errors + enforcer()
@@ -72,7 +72,7 @@ def _staged(by: str) -> tuple[int, str]:
     try:
         found = stage_errors(by)
     except KeyError:
-        raise SystemExit(f"FAIL by={by!r} names no enforcer; edges.stages() is the roster") from None
+        raise SystemExit(f"FAIL by={by!r} names no enforcer; edges.stages() is the list") from None
     return (1 if found else 0), "\n".join(f"- {e}" for e in sorted(set(found)))
 
 
@@ -181,7 +181,7 @@ def absorb(ledger: Path, rows: dict, replace: bool = False) -> None:
 
 
 def merge_coverage(paths: list[str]) -> None:
-    """CI's edge-coverage job: the union of every shard's ledger, judged against the whole roster."""
+    """CI's edge-coverage job: the union of every shard's ledger, judged against the whole list."""
     if not paths:
         raise SystemExit("usage: python scripts/edges.py --merge LEDGER.json [LEDGER.json ...]")
     merged: dict[str, list[str]] = {}
@@ -242,7 +242,7 @@ def refusal_cases(module: ModuleType) -> None:
 
 def _enforcer_body(name: str):
     """The function a stage name resolves to, for its source span; None for a preflight or a composed lambda."""
-    import atlas as module  # noqa: PLC0415
+    module: ModuleType = atlascheck
 
     if name.startswith("inv:"):
         import atlasinv  # noqa: PLC0415
@@ -257,20 +257,11 @@ def _enforcer_body(name: str):
 
 def _touched_lines(path: str) -> set[int] | None:
     """Lines the working tree changed in `path`; None = every line (untracked, or no HEAD to diff against)."""
-    done = subprocess.run(
-        ["git", "diff", "-U0", "HEAD", "--", path],
-        cwd=atlas.ROOT,
-        capture_output=True,  # noqa: S607
-        text=True,
-        check=False,
-        timeout=60,
-    )
+    done = git_run(ROOT, "diff", "-U0", "HEAD", "--", path, errors="replace", timeout=60)
     if done.returncode:
         return None
     if not done.stdout:  # an empty diff is NO line for a tracked file, and every line for a new one
-        from atlascore import ls_files  # noqa: PLC0415
-
-        return set() if ls_files(atlas.ROOT, path) else None
+        return set() if ls_files(ROOT, path) else None
     lines = set()
     for start, count in re.findall(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", done.stdout, re.M):
         lines.update(range(int(start), int(start) + int(count or 1)))
@@ -296,7 +287,7 @@ def changed_row(
     for name in stages():
         body: Any = _enforcer_body(name)
         source = body and Path(cast(str, inspect.getsourcefile(body))).resolve()
-        rel = source and source.is_relative_to(atlas.ROOT) and str(source.relative_to(atlas.ROOT))
+        rel = source and source.is_relative_to(ROOT) and str(source.relative_to(ROOT))
         if rel not in py:
             continue
         span, first = inspect.getsourcelines(body)

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "brand": {
+    "label": "Headronist",
+    "href": "#overview"
+  },
+  "items": [
+    {
+      "id": "overview",
+      "label": "System overview",
+      "href": "#overview"
+    },
+    {
+      "id": "patterns",
+      "label": "Design patterns",
+      "href": "#patterns"
+    },
+    {
+      "id": "assets",
+      "label": "Visual mechanisms",
+      "href": "#assets"
+    },
+    {
+      "id": "quality",
+      "label": "Quality standards",
+      "href": "#quality"
+    }
+  ],
+  "action": {
+    "label": "View source",
+    "href": "https://github.com/HLIntel/Headron/tree/main/integrations/headronist"
+  }
+}

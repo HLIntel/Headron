@@ -10,7 +10,7 @@ draft to the adaptation contract in docs/systems/adaptations.yaml and names ever
 Drafts live outside the tree. A drafts directory that resolves inside the atlas or the worktree is
 refused and nothing is written, so a draft cannot reach a commit by being in the checkout. The loop
 cannot land either: forbidden_calls/propose_never_lands refuses any process call in this file, so a
-commit, a push or a deploy is a lane a person starts, as the adaptations header says. Under
+commit, a push or a deploy is a branch a person starts, as the adaptations header says. Under
 HEADRON_READ_ONLY (the MCP route) a draft is refused, because writing one is a write; --check still reads.
 
 proves: every refuted claim that still carries dependents gets one draft, the drafts land under

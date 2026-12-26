@@ -145,7 +145,7 @@ when it cannot reach the API. Three facts that are easy to get wrong from prose 
   path; one added through the UI and recorded nowhere is a finding here, not a feature.
 - **Review requirements are a recorded NON-control.** `required_approving_review_count` is 0 and
   `require_code_owner_review` is false, because a solo maintainer cannot approve their own pull
-  request — making it required would make the bypass load-bearing instead of optional.
+  request — making it required would make the merge depend on the bypass.
   [docs/CERTIFICATION.md](../docs/CERTIFICATION.md) records that as structural, with what it costs
   on the Scorecard branch-protection check.
 

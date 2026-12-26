@@ -14,10 +14,10 @@ named where it bites is a trap that gets read; a list of every trap in the repos
 
 NOTHING HERE IS NEW PROSE. `proves` names gates `verification_policy/done_set` already declares,
 `never` names paths, and `traps` names keys of `agent_failure_modes` — each resolved against its own
-roster, so a scope that drifts from the tree fails the build rather than rotting quietly. Only `is`
+list, so a scope that drifts from the tree fails the build rather than rotting quietly. Only `is`
 is free text, and it is one sentence.
 
-IT IS LOAD-BEARING, NOT DOCUMENTATION. `contract_scope_errors` refuses a task contract whose
+IT IS ESSENTIAL, NOT DOCUMENTATION. `contract_scope_errors` refuses a task contract whose
 `allowed_paths` reach a scoped directory without carrying that scope's proofs and its forbidden
 paths, and `headronlang.program_from_plan` fills both in — so a declared scope changes what a program
 is allowed to be, which is the difference between a control and a README.
@@ -33,13 +33,19 @@ import functools
 import posixpath
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 from atlascore import ROOT, atlas, known_labels, strict_yaml, text_of, tracked, worktree
 
+# Precedence rules this ROUTER resolves. atlas.yaml declares six; four are resolved by the caller (an override, a
+# project manifest, an issue label, the generic fallback) and naming them here keeps the difference legible instead of
+# implied. atlascheck asserts this is a subset of the declared list, so a typo cannot invent a precedence level.
+PRECEDENCE_IMPLEMENTED = ("shebang_interpreter", "artifact_extension", "project_manifest", "language_directory")
+
 
 def scopes() -> dict:
-    """atlas.yaml/directory_scopes — the one roster of what a place is."""
+    """atlas.yaml/directory_scopes — the one list of what a place is."""
     return atlas().get("directory_scopes") or {}
 
 
@@ -117,7 +123,7 @@ def scope_record(path_value: str) -> dict | None:
 def declaration_errors() -> list[str]:
     """Every scope says what its place is, and every directory in the tree has a scope.
 
-    A roster that does not measure itself against the tree narrows silently the moment a directory is
+    A list that does not measure itself against the tree narrows silently the moment a directory is
     added beside it (code-quality §8). A row pointing at nothing is refused by atlas.yaml/pointers.
     """
     errors: list[str] = []
@@ -225,7 +231,7 @@ def reference(name: str) -> str:
     """The generated per-directory read — the whole point being that it is GENERATED.
 
     A hand-written README per directory is N documents no gate can tell are wrong, which is why the
-    obvious version of this idea is refused here. Every line below is composed from rosters that
+    obvious version of this idea is refused here. Every line below is composed from lists that
     already exist, so drift is a failed build rather than a stale page.
     """
     row = scopes().get(name) or {}
@@ -279,7 +285,7 @@ def read_here(name: str) -> list[str]:
 def places_block() -> str:
     """Every place, linked. This exists so the per-directory reads are REACHED rather than exempted:
     an orphan rule answered with an exemption list is a rule answered by switching it off, and the
-    exemption would itself be a derived roster written out by hand."""
+    exemption would itself be a derived list written out by hand."""
     rows = ["| place | label | proves | traps |", "|---|---|---|---|"]
     for name, row in sorted(scopes().items()):
         row = row or {}
@@ -302,14 +308,17 @@ def consumer_pin() -> str | None:
     return None
 
 
+def own(tree: Path | None) -> dict:
+    """What another repository declares in its own `.atlas.yaml`; {} here, where that file is only the example."""
+    path = (tree or worktree()) / ".atlas.yaml"
+    if path.is_file() and path.resolve() != (ROOT / ".atlas.yaml").resolve():
+        return strict_yaml(text_of(path), ".atlas.yaml") or {}
+    return {}
+
+
 def stack_tiers(tree: Path | None = None) -> dict:
     """atlas.yaml/stack_tiers, REPLACED by the tree's own `.atlas.yaml/stack_tiers` when it declares one."""
-    own = (tree or worktree()) / ".atlas.yaml"
-    if own.is_file() and own.resolve() != (ROOT / ".atlas.yaml").resolve():
-        local = (strict_yaml(text_of(own), ".atlas.yaml") or {}).get("stack_tiers")
-        if local:
-            return dict(local)
-    return dict(atlas().get("stack_tiers") or {})
+    return dict(own(tree).get("stack_tiers") or atlas().get("stack_tiers") or {})
 
 
 def tier_of(rel: str, tiers: dict | None = None) -> str:
@@ -320,6 +329,97 @@ def tier_of(rel: str, tiers: dict | None = None) -> str:
             return name
     suffix = Path(rel).suffix
     return next((n for n, t in tiers.items() if suffix and suffix in ((t or {}).get("suffixes") or [])), "none")
+
+
+SHARD_RULES = (
+    ("core", ("atlas.yaml", "scripts/atlascore.py", "scripts/atlas.py", "scripts/agreement.py", "scripts/slot.py")),
+    (
+        "mind",
+        ("scripts/mind.py", "scripts/mind_test.py", "scripts/pipeline.py", "scripts/decide.py", "scripts/reflex.py"),
+    ),
+    ("graph", ("scripts/graph.py", "scripts/edges.py")),
+    ("retrieval", ("scripts/atlasindex.py", "scripts/sweep.py", "scripts/sweep_test.py", ".agent/index")),
+    (
+        "verification",
+        (
+            "scripts/verify.py",
+            "scripts/enforce.py",
+            "scripts/astshape.py",
+            "scripts/mdshape.py",
+            "scripts/branchstate.py",
+        ),
+    ),
+)
+
+
+SHARDS = ("core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs")
+
+
+def shard_of(rel: str) -> str:
+    """The published search area of a file. FROZEN: Mind's route, `find` and `sweep` print these values to programs
+    that match on them, so a new grouping gets its own field, as `layer` did. sweep_test holds the table."""
+    rel = rel.replace("\\", "/")
+    for shard_name, patterns in SHARD_RULES:
+        if any(rel == p or rel.startswith(p) for p in patterns):
+            return shard_name
+    if rel.startswith("languages/") or rel.startswith("examples/"):
+        return "languages"
+    if (
+        rel.startswith("models/")
+        or rel.startswith("skills/")
+        or rel.startswith(".agent/")
+        or rel.startswith(".githooks/")
+    ):
+        return "adapters"
+    if rel.startswith("docs/") or rel.endswith(".md"):
+        return "docs"
+    if rel.startswith("scripts/"):
+        return "verification"
+    return "core"
+
+
+def layers(tree: Path) -> dict:
+    """The layers `tree` declares, lowest first: atlas.yaml/layers in a checkout of this repository, a consumer's own
+    `.atlas.yaml/layers` elsewhere, {} when it declares none. Headron's layers say nothing about another tree."""
+    if (tree / "scripts" / "dirscope.py").is_file():
+        return atlas().get("layers") or {}
+    return own(tree).get("layers") or {}
+
+
+def layer_of(rel: str, declared: dict | None = None) -> str:
+    """The layer a file belongs to (atlas.yaml/layers unless `declared` is given), or `none` when none claims it."""
+    rel = rel.replace("\\", "/")
+    declared = (atlas().get("layers") or {}) if declared is None else declared
+    if rel.startswith("scripts/") and rel.endswith(".py"):
+        stem = rel[len("scripts/") : -len(".py")]
+        for name, row in declared.items():
+            if stem in (row.get("modules") or ()):
+                return name
+    return tier_of(rel, declared)
+
+
+def layers_of(files: Iterable[str], declared: dict | None = None) -> tuple[str, ...]:
+    """Every layer these files are in, lowest first: a change reaches as high as the layers above its lowest one."""
+    declared = (atlas().get("layers") or {}) if declared is None else declared
+    found = {layer_of(rel, declared) for rel in files}
+    return tuple(name for name in declared if name in found)
+
+
+def layer_gates(files: Iterable[str]) -> tuple[str, ...]:
+    """The quick done-set gates a change to these files can break: each touched layer's own, and those of every module
+    layer above a touched one, because only higher layers import it."""
+    declared = atlas().get("layers") or {}
+    touched = layers_of(files, declared)
+    ranked = [name for name, row in declared.items() if row.get("modules")]
+    lowest = next((at for at, name in enumerate(ranked) if name in touched), len(ranked))
+    reached = [name for name in declared if name in touched or name in ranked[lowest:]]
+    return tuple(dict.fromkeys(gate for name in reached for gate in declared[name].get("gates") or ()))
+
+
+def layer_label(name: str, declared: dict | None = None) -> str:
+    """A layer beside its symbol, as every reader prints it: one glance says how high in the stack a file is."""
+    declared = (atlas().get("layers") or {}) if declared is None else declared
+    return f"{(declared.get(name) or {}).get('symbol', '·')}{name}"
 
 
 def main(argv: list[str]) -> int:

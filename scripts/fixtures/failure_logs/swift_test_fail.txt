@@ -1,0 +1,41 @@
+Building for debugging...
+[Planning deferred tasks]
+[27 / 50]
+[28 / 51] Kit
+[40 / 55] Kit
+[45 / 56] KitTests-product
+[54 / 124]
+[60 / 124]
+[65 / 124]
+[67 / 124]
+[73 / 124]
+[77 / 124]
+[84 / 124]
+[89 / 124]
+[90 / 124]
+[101 / 124]
+[104 / 124]
+[106 / 124]
+[109 / 124]
+[110 / 124]
+[118 / 124] KitTests-product
+[120 / 124] KitTests-product
+Build complete! (7.39 sec)
+Test Suite 'All tests' started at <date> 02:17:53.483.
+Test Suite 'KitTests.xctest' started at <date> 02:17:53.485.
+Test Suite 'KitTests' started at <date> 02:17:53.485.
+Test Case '-[KitTests.KitTests testArea]' started.
+/work/sw/Tests/KitTests/KitTests.swift:4: error: -[KitTests.KitTests testArea] : XCTAssertEqual failed: ("7") is not equal to ("10")
+Test Case '-[KitTests.KitTests testArea]' failed (0.088 seconds).
+Test Suite 'KitTests' failed at <date> 02:17:53.574.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.088 (0.089) seconds
+Test Suite 'KitTests.xctest' failed at <date> 02:17:53.574.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.088 (0.089) seconds
+Test Suite 'All tests' failed at <date> 02:17:53.574.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.088 (0.091) seconds
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+Note: Some test targets reported failures:
+  - KitTests (XCTest)

@@ -20,7 +20,6 @@ reader decides whether it is settled or forgotten.
 
 from __future__ import annotations
 
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -30,15 +29,15 @@ from atlascore import ROOT, atlas, diff_names, git_run, rel, text_of, tracked
 STALE_DAYS = 14  # a worktree with no commit for this long is named STALE — a bound for review, not a rule
 
 
-def _git(*args: str, cwd: Path = ROOT) -> str:
-    return git_run(cwd, *args).stdout
+def _git(*args: str, cwd: Path = ROOT, errors: str = "strict") -> str:
+    return git_run(cwd, *args, errors=errors).stdout
 
 
 def last_edits() -> dict[str, int]:
     """path -> unix time of the last commit that touched it, in ONE pass over history."""
     seen: dict[str, int] = {}
     stamp = 0
-    for line in _git("log", "--format=@%ct", "--name-only").splitlines():
+    for line in _git("-c", "core.quotePath=off", "log", "--format=@%ct", "--name-only").splitlines():
         if line.startswith("@"):
             stamp = int(line[1:])
         elif line and line not in seen:
@@ -69,9 +68,9 @@ def oldest(limit: int) -> int:
 def lane_verdict(main: bool, locked: bool, age: float, dirty: int, ahead: int, same_tree: bool) -> str:
     """One worktree's verdict. THE MAIN CHECKOUT IS NEVER "finished": the first draft offered it for removal.
 
-    SQUASH-MERGED IS FINISHED (3.6.1): a squash merge lands the lane's content under a NEW hash, so the
-    lane still counts its own commit as ahead of the base — v3.6.0's own lane read "active, ahead 1" after
-    it merged. A lane whose tree equals the base holds nothing the base lacks, whatever its commit count.
+    SQUASH-MERGED IS FINISHED (3.6.1): a squash merge lands the branch's content under a NEW hash, so the
+    branch still counts its own commit as ahead of the base — v3.6.0's own branch read "active, ahead 1" after
+    it merged. A branch whose tree equals the base holds nothing the base lacks, whatever its commit count.
     """
     if main:
         return "main checkout"
@@ -112,29 +111,20 @@ def worktrees() -> int:
 
 
 def _lane_state(path: Path, base: str, now: float) -> tuple[float, int, int, bool]:
-    """Age, dirt, commits ahead and same-tree for one lane; raises FileNotFoundError if the lane vanished.
+    """Age, dirt, commits ahead and same-tree for one branch; raises FileNotFoundError if the branch vanished.
 
     A WORKTREE IS ANOTHER SESSION'S PROPERTY: `worktree list` and the first `cwd=` call are two moments,
-    and the planted suite died between them when a sibling removed its temp lane (3.51.0).
+    and the planted suite died between them when a sibling removed its temp branch (3.51.0).
     """
     age = (now - int(_git("log", "-1", "--format=%ct", cwd=path).strip() or now)) / 86400
     dirty = len(_git("status", "--porcelain", cwd=path).splitlines())
     ahead = int(_git("rev-list", "--count", f"origin/{base}..HEAD", cwd=path).strip() or 0)
-    same = (
-        subprocess.run(
-            ["git", "diff", "--quiet", f"origin/{base}", "HEAD"],
-            cwd=path,
-            capture_output=True,
-            check=False,
-            timeout=600,
-        ).returncode
-        == 0
-    )
+    same = git_run(path, "diff", "--quiet", f"origin/{base}", "HEAD").returncode == 0
     return age, dirty, ahead, same
 
 
 def changed_paths() -> list[str]:
-    """Paths this lane changed against the default base, committed or not."""
+    """Paths this branch changed against the default base, committed or not."""
     base = str((atlas().get("branch_policy") or {}).get("default_base") or "main")
     names: set[str] = set()
     for revs in ([f"origin/{base}...HEAD"], ["HEAD"], ["--cached"]):
@@ -155,7 +145,7 @@ def vanished() -> set[str]:
     import re
 
     base = str((atlas().get("branch_policy") or {}).get("default_base") or "main")
-    diff = _git("diff", "-U0", f"origin/{base}") + _git("diff", "-U0", "--cached")
+    diff = "".join(_git("diff", "-U0", which, errors="replace") for which in (f"origin/{base}", "--cached"))
     # Only paths are stable cross-file references. Generic source words such as __future__
     # and EXISTS made unrelated structural edits flood this report with false positives.
     word = re.compile(r"(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+")

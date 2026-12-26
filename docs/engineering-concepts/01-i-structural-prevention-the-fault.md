@@ -39,7 +39,7 @@ The highest-leverage tier. A fault that cannot be represented needs no guard, no
 |---|---|
 | **Observability** | Every check prints the **count it resolved** and its **own blind spot**, every run. A silent clean pass and a silent empty pass must never look identical. |
 | **Grounding** | Verify against the shipped instrument — the binary's own symbol table, `lsof`, `ps`, `--porcelain` — never against documentation. Every wrong verdict in one measured day came from docs or memory; every verdict that held came from an instrument. |
-| **Cybernetics (self-regulating loops)** | Budgets are **ratchets**: they only move down, and raising one must name what was added and why. A threshold that drifts upward silently is not a bound. |
+| **Cybernetics (self-regulating loops)** | Budgets are **one-way limits**: they only move down, and raising one must name what was added and why. A threshold that drifts upward silently is not a bound. |
 | **Shadow validation** | A new check must (1) fail on a seeded defect and (2) sweep the entire existing tree clean before it is trusted. Sensitivity proves nothing about specificity. |
 | **Contextual drift** | Always-loaded instructions are metered and budgeted separately from lazily-loaded bodies. A description is paid on every request; a body is not. **An unused cluster is a subscription.** |
 
@@ -79,7 +79,7 @@ world around it moved.
 | **Deprecation friction** | Keep the old route runnable behind a declared switch, or every prior measurement loses its baseline. A paused thing is *wired and out of quota*, never deleted — and it carries a review date so "paused" cannot quietly mean "gone". |
 | **Strangler fig** | Replace an implementation and **delete the old one in the same commit**. A superseded implementation left exported is not dead code, it is a trap: the next reader takes the obvious name. |
 | **Continuous garbage collection of code** | Checks for dead imports, unreachable modules and unimported exports, with the bar set at *declaration-only* — the looser "not imported" rule flagged 30 symbols and was wrong about 26, which would have forced an exemption list, and an exemption list is a silenced check. |
-| **Lehman's Law of continuing change** | Complexity grows unless work is done to reduce it. The counter-pressure here is a **ratchet**: the always-loaded instruction budget only moves down, and raising it must name what was added and why it must be read every session. |
+| **Lehman's Law of continuing change** | Complexity grows unless work is done to reduce it. The counter-pressure here is a **one-way limit**: the always-loaded instruction budget only moves down, and raising it must name what was added and why it must be read every session. |
 | **Hyrum's Law in reverse (erosion of guarantees)** | Upgrades break consumers who depended on old *behaviour*, not the contract — the **Hyrum's Law** row in VI applies, learned by depending on my own log sentence within hours of writing it. |
 
 ---

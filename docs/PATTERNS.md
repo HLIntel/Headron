@@ -57,7 +57,7 @@ baseline, tolerance and date, and never compare across environments. Generated c
 check passes ([fitness functions](https://www.thoughtworks.com/en-au/insights/articles/fitness-function-driven-development)).
 
 **Enforced by:** `atlas.py index --write` renders every generated block and file, and `check` fails on any
-difference, so a hand edit is an edit to output. Version sites and the generated and packaging rosters are
+difference, so a hand edit is an edit to output. Version sites and the generated and packaging lists are
 asserted both ways; the reference contract's `atlas_version` drifted five versions before it joined that
 check. `staleness_discipline` names, per reading, which cache serves it and what defeats the cache: a
 cached "merge CLEAN" while checks still ran looks exactly like a failed change.
@@ -87,7 +87,7 @@ entry, approval and a rollback.
 
 **Enforced by:** `atlas.yaml/governance_tiers`, because a wall that cannot move gets worked around:
 **hard** refuses outright (irreversible or visible outside the repository); **bounded** may move only
-when the move names what earned it; **dynamic** is free because its output is checked. Every ratchet
+when the move names what earned it; **dynamic** is free because its output is checked. Every one-way limit
 must sit in the bounded tier. `agent_policy` refuses rather than warns, and `agent_failure_modes` records
 the mistakes made here, each of which looked like success.
 
@@ -132,11 +132,11 @@ is idempotent; an outage degrades; old producer with new consumer, and the rever
 The smallest useful check is the boundary test that fails when the connection breaks. An agent changing a
 boundary reads both sides.
 
-**Enforced by:** `authority_classes/boundary` is empty on purpose and names its closers: the polyglot
+**Enforced by:** `authority_classes/boundary` is empty on purpose and names what would close it: the polyglot
 boundary test and the schema both sides read. `risk_modifiers` add gates to `api_change`
 (`breaking_endpoint`, `auth_boundary`, `webhook`, `public_schema`) and only ever add. `published_interfaces`
 lists names outside readers resolve, so renaming one is an API change, not a find-and-replace.
-`gate_tools` marks a gate no tool can run as `role: none` with its closer.
+`gate_tools` marks a gate no tool can run as `role: none` with what would close it.
 
 ## Local reasoning
 

@@ -16,6 +16,7 @@ from types import ModuleType
 
 import headronlang
 from atlascore import strict_yaml
+from testgroups import scratch_git as _git_in
 
 T = None  # the running atlas_test module, bound by run()
 
@@ -211,7 +212,7 @@ def plant_anchor_cases() -> None:
 def callshape_cases() -> None:
     """Every forbidden_calls row bites, no row is unprobed, and correct calls are untouched (3.31.0).
 
-    THE PLANTS ARE BUILT AT RUN TIME. This file is inside most rows' roster, so a literal `time.sleep(1)` written
+    THE PLANTS ARE BUILT AT RUN TIME. This file is inside most rows' list, so a literal `time.sleep(1)` written
     here would be the defect it plants, the trap that caught three earlier plants in this suite.
     """
     from callshape import coverage, forbidden_call_errors, rules
@@ -247,12 +248,12 @@ def callshape_cases() -> None:
     for name, (target, addition, detail) in sorted(probes.items()):
         with mutated(target, lambda s, a=addition: s + a):
             case(f"forbidden_calls/{name} refuses the call it forbids",
-                 "three copies of one guard, which had already drifted apart in roster and exemption",
+                 "three copies of one guard, which had already drifted apart in list and exemption",
                  True, detail, by="inv:forbidden_calls_are_refused")
     from callshape import matches
-    for name, expect_quiet in (("bare_sleep", "resilience.py"), ("yaml_loader_bypass", "atlascore.py"),
-                               ("raw_tree_walk", "atlascore.py"), ("hand_rolled_atomic_write", "atomicfile.py"),
-                               ("private_file_read", "atlascore.py"), ("root_resolved_per_call", "atlascore.py")):
+    for name, expect_quiet in (("bare_sleep", "resilience.py"), ("yaml_loader_bypass", "atlasparse.py"),
+                               ("raw_tree_walk", "atlasparse.py"), ("hand_rolled_atomic_write", "atomicfile.py"),
+                               ("private_file_read", "atlasparse.py"), ("root_resolved_per_call", "atlascore.py")):
         hits = {path for path, _ in matches(name, declared[name])}
         if any(expect_quiet in h for h in hits):
             raise SystemExit(f"FAIL forbidden_calls/{name} fires on its own owner {expect_quiet}")
@@ -262,7 +263,7 @@ def callshape_cases() -> None:
 
 
 def roster_cases() -> None:
-    """The instrument roster's denominator is a pattern, and an unreached instrument must say why (3.31.0).
+    """The instrument list's denominator is a pattern, and an unreached instrument must say why (3.31.0).
 
     THE FIRST PLANT IS THE OLD BUG'S SHAPE. The denominator was `scripts/*.py`, so a declared `.mjs`
     instrument sat outside its own completeness check. The denominator is now every file under scripts/,
@@ -271,19 +272,19 @@ def roster_cases() -> None:
     from roster import instrument_reach_errors, instrument_roster_errors
     roster_errors, named, present = instrument_roster_errors()
     if roster_errors or instrument_reach_errors():
-        raise SystemExit(f"FAIL the roster is not clean, so these rules would be switched off: "
+        raise SystemExit(f"FAIL the list is not clean, so these rules would be switched off: "
                          f"{(roster_errors + instrument_reach_errors())[:2]}")
     if named != present or not present:
-        raise SystemExit(f"FAIL the roster does not cover its own denominator: {named} of {present}")
+        raise SystemExit(f"FAIL the list does not cover its own denominator: {named} of {present}")
     CASES.append((f"every one of {present} scripts under scripts/ is a declared instrument",
-                  "a roster counted by file extension, which stops seeing a sibling written in another "
+                  "a list counted by file extension, which stops seeing a sibling written in another "
                   "language — it already excluded a declared instrument from its own check"))
     print(f"  ok    every one of {present} scripts under scripts/ is a declared instrument")
-    # THE ROSTER IS BUILT FROM EACH ROW'S `script:` VALUE, not its key: repoint the value (renaming the key is inert).
+    # THE LIST IS BUILT FROM EACH ROW'S `script:` VALUE, not its key: repoint the value (renaming the key is inert).
     with mutated("atlas.yaml", lambda s: s.replace("    script: scripts/branchstate.py\n",
                                                    "    script: scripts/verify.py\n", 1)):
         case("a script under scripts/ that no instrument row names FAILS, whatever its extension",
-             "a roster that counts by suffix, so a script in another language needs no row and nothing fires",
+             "a list that counts by suffix, so a script in another language needs no row and nothing fires",
              True, "named by no atlas.yaml/instruments entry", by='roster.instrument_roster_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
             "    requirements.txt: 'a pip input read by the install, not an instrument that proves anything'\n", "", 1)):
@@ -304,9 +305,9 @@ def roster_cases() -> None:
 
 
 def own_enforcement_cases() -> None:
-    """The rung Headron ships to other repositories runs on THIS one, and its three defects stay fixed (3.32.0).
+    """The step Headron ships to other repositories runs on THIS one, and its three defects stay fixed (3.32.0).
 
-    SPECIFICITY IS ASSERTED FIRST AND IT IS THE WHOLE STORY. This rung was wired into no hook and no
+    SPECIFICITY IS ASSERTED FIRST AND IT IS THE WHOLE STORY. This step was wired into no hook and no
     workflow here, and the reason it could not be was that it fired on correct content: it fed
     `docs/PYTHON.md` to Python's AST parser and `languages/rust/README.md` to rustc, because a route is
     GUIDANCE and a suffix is SOURCE. Twenty-two documents were refused for not being source.
@@ -325,10 +326,10 @@ def own_enforcement_cases() -> None:
     state, detail = enforce.check_file(ROOT / "languages/python/tools.yaml")
     if state == "FAIL":
         raise SystemExit(f"FAIL enforce fires on correct content: a pack's tools declaration -> {detail}")
-    CASES.append((f"the enforcement rung skips {len(quiet)} correct files it used to refuse",
-                  "a rung that feeds a README to a compiler because the directory routes to a language "
+    CASES.append((f"the enforcement step skips {len(quiet)} correct files it used to refuse",
+                  "a step that feeds a README to a compiler because the directory routes to a language "
                   "— which is why it was wired into no hook at all"))
-    print("  ok    the enforcement rung skips the correct files it used to refuse")
+    print("  ok    the enforcement step skips the correct files it used to refuse")
     verdict = enforce.test_file(ROOT / "scripts/agent_test.py")
     if verdict is not None and verdict[0] == "FAIL":
         raise SystemExit(f"FAIL a harness pytest cannot collect is reported as refused: {verdict}")
@@ -341,23 +342,23 @@ def own_enforcement_cases() -> None:
     fixture = "benchmarks/agent/window/test_window.py"
     if enforce.check_file(ROOT / fixture)[0] != enforce.check_file(Path(fixture))[0]:
         raise SystemExit("FAIL enforce gives one tree two verdicts depending on the path shape it is handed")
-    CASES.append(("the enforcement rung gives one verdict whatever path shape it is handed",
+    CASES.append(("the enforcement step gives one verdict whatever path shape it is handed",
                   "a relative prefix compared against an absolute path, which silently matches nothing "
                   "for exactly one of the two callers"))
-    print("  ok    the enforcement rung gives one verdict whatever path shape it is handed")
+    print("  ok    the enforcement step gives one verdict whatever path shape it is handed")
     if enforce.main(["check"]) != 2:
         raise SystemExit("FAIL a bare `check` swept nothing and did not refuse — a vacuous pass")
-    CASES.append(("the enforcement rung refuses to sweep nothing and call it a pass",
+    CASES.append(("the enforcement step refuses to sweep nothing and call it a pass",
                   "refusing 0 of 0 and 0 of many printing the same 0"))
-    print("  ok    the enforcement rung refuses to sweep nothing and call it a pass")
+    print("  ok    the enforcement step refuses to sweep nothing and call it a pass")
     broken = "\n\ndef _planted_break(\n"
     with mutated("scripts/doctor.py", lambda s, b=broken: s + b):
         state, detail = enforce.check_file(ROOT / "scripts/doctor.py")
         if state != "FAIL":
             raise SystemExit(f"FAIL enforce passed a file that does not parse: {state} {detail}")
-    CASES.append(("the enforcement rung still refuses a source file that does not parse",
-                  "a rung narrowed until it refuses nothing, which is how a noisy guard gets silenced"))
-    print("  ok    the enforcement rung still refuses a source file that does not parse")
+    CASES.append(("the enforcement step still refuses a source file that does not parse",
+                  "a step narrowed until it refuses nothing, which is how a noisy guard gets silenced"))
+    print("  ok    the enforcement step still refuses a source file that does not parse")
 
 
 def project_marker_cases() -> None:
@@ -414,7 +415,7 @@ def project_marker_cases() -> None:
 def machine_dependence_cases() -> None:
     """Every gate declares whether its verdict can depend on the machine, and a local pass says so (3.33.0).
 
-    THE SIGHTING IS THIS REPOSITORY'S OWN: at 3.32.0 `own_enforcement` was green on the author's machine
+    THE OCCURRENCE IS THIS REPOSITORY'S OWN: at 3.32.0 `own_enforcement` was green on the author's machine
     and RED in CI on the same tree, because this Mac has no dotnet and skipped an F# script that CI fed to
     a compiler. Nothing in the declaration said which gates carry that risk, so a clean local run was read
     as a verdict and cost a full cycle.
@@ -449,7 +450,7 @@ def machine_dependence_cases() -> None:
     with mutated("atlas.yaml", lambda s, d=declared: s.replace(
             d, "  - {id: lint, argv: [uvx, --from, ruff==0.17.3, ruff, check, .], mutates: false}", 1)):
         case("a done_set gate that does not declare machine_dependent FAILS",
-             "a new gate silently assumed universal, which is the assumption that caused the sighting",
+             "a new gate silently assumed universal, which is the assumption that caused the occurrence",
              True, "does not declare machine_dependent", by='inv:declarations_are_read')
     with mutated("atlas.yaml", lambda s, d=declared: s.replace(
             d, "  - {id: lint, argv: [uvx, --from, ruff==0.17.3, ruff, check, .], mutates: false, machine_dependent: true}", 1)):
@@ -519,7 +520,7 @@ def surface_cases() -> None:
     # 4. AN EFFECT NOBODY DECLARED: the effects block takes bare words, and one that is not a
     #    declared effect must be refused rather than carried as free text.
     with mutated(surface, lambda s: s.replace("    execute\n", "    telepathy\n", 1)):
-        case("an effect the roster does not declare, written in a program, FAILS",
+        case("an effect the list does not declare, written in a program, FAILS",
              "a free-text effect field, where a typo grants nothing and refuses nothing", True,
              "telepathy", by=('agentpolicy.agent_policy_errors', 'inv:autonomous_profile_is_enforced'))
     # 5. SHIPPED, NOT CHECKED: load_contract feeds agentrun/sandboxgen, so program and contract must hash equal.
@@ -545,7 +546,7 @@ def surface_cases() -> None:
                   "a portable notation whose compiler raises on a path it cannot make relative"))
     print("  ok    a program outside the repository compiles")
     # 7. THE NUMBERS COME FROM THE SCHEMA: the mutation breaks the DERIVATION, never the schema
-    #    (planting a string there changes both sides). The roster is emptied instead, so every
+    #    (planting a string there changes both sides). The list is emptied instead, so every
     #    budget turns string as a front end deciding types another way would behave.
     honest_paths = headronlang.integer_paths
     headronlang.integer_paths = lambda: frozenset()
@@ -573,7 +574,7 @@ def surface_cases() -> None:
     assert any("resolves to no file" in problem for problem in holes) and not agreement._file_of(
         "agreement.no_such_function"), "a hole went unreported, or a missing function resolved to its module's file"
     CASES.append(("a declaration implemented by no file FAILS",
-                  "a roster pointing one way only, so a change lands against declarations nobody "
+                  "a list pointing one way only, so a change lands against declarations nobody "
                   "listed and the only way to find out is to break something"))
     print("  ok    a declaration implemented by no file FAILS")
     # 8b. A MISDIRECTED ROOT HIDES EVERY DECLARATION: co_filename 'outside ROOT' made rel() raise,
@@ -609,7 +610,7 @@ DECLARATION_PLANTS: list[tuple[str, str, str, str, str, str, str | tuple[str, st
     ("atlas.yaml", "    routes: 40\n", "    routes: 41\n", "a surface line above the measured route count FAILS as stale",
      "a frozen surface with headroom, which absorbs the next route", "against a stale declaration of 41", 'contextcost.example_coverage_errors'),
     ("atlas.yaml", "    instruments: 96\n", "    instruments: 95\n", "an instrument beyond the frozen surface FAILS",
-      "breadth added past the freeze while every other gate stays green", "the ratchet only falls", 'contextcost.example_coverage_errors'),
+      "breadth added past the freeze while every other gate stays green", "the one-way limit only falls", 'contextcost.example_coverage_errors'),
     ("atlas.yaml", "    traps: [a_validator_that_diverges_from_its_spec, a_round_trip_that_drops_what_the_format_allowed]",
      "    traps: [a_trap_nobody_recorded, a_round_trip_that_drops_what_the_format_allowed]",
      "a scope naming a trap the ledger does not record FAILS",
@@ -638,7 +639,7 @@ DECLARATION_PLANTS: list[tuple[str, str, str, str, str, str, str | tuple[str, st
     ("atlas.yaml", "    status: harvested\n    as: agenteffects.delegation_errors",
      "    status: planned\n    as: agenteffects.delegation_errors",
      "a third mechanism status FAILS",
-     "a roster of someday-work, where an unshipped arm reads as covered",
+     "a list of someday-work, where an unshipped arm reads as covered",
      "only 'harvested' and 'refused' exist", 'declcheck.mechanism_errors'),
     ("atlas.yaml", "    because: a parser or a policy that resolves an ambiguous input",
      "    why_not: a parser or a policy that resolves an ambiguous input",
@@ -648,9 +649,9 @@ DECLARATION_PLANTS: list[tuple[str, str, str, str, str, str, str | tuple[str, st
     ("atlas.yaml", "    from: go\n    proves: a failure is a value",
      "    from: golang\n    proves: a failure is a value",
      "a mechanism harvested from a pack that is not a route FAILS",
-     "a roster pointing at a language this atlas does not route, so the claim cannot be checked",
+     "a list pointing at a language this atlas does not route, so the claim cannot be checked",
      "which is not a route in this atlas", 'declcheck.mechanism_errors'),
-    ("atlas.yaml", "    enforced_by_ref: atlascore.StrictLoader\n", "",
+    ("atlas.yaml", "    enforced_by_ref: atlasparse.StrictLoader\n", "",
      "a sentence naming an enforcer with no bare reference beside it FAILS",
      "a reference only a regexp over prose could find — re-word the sentence and the graph silently "
      "loses an edge",
@@ -678,8 +679,8 @@ DECLARATION_PLANTS: list[tuple[str, str, str, str, str, str, str | tuple[str, st
      "eight adapters telling eight runtimes how to reach this atlas, and nothing checking that what "
      "they tell them to run exists — so a command renamed here keeps being advertised there",
      "which this CLI does not have", 'agreement.agreement_errors'),
-    ("atlas.yaml", "    here: ['every ratchet — entry_paths', install_footprint, code_shape,", "    here: [",
-     "an untiered ratchet VIOLATES its hard invariant", "a bound only the knowledge reader refuses",
+    ("atlas.yaml", "    here: ['every one-way limit — entry_paths', install_footprint, code_shape,", "    here: [",
+     "an untiered one-way limit VIOLATES its hard invariant", "a bound only the knowledge reader refuses",
      "governance_tiers/bounded does not name it", 'inv:every_bound_declares_its_tier'),
     ("atlas.yaml", "    gate: source_change", "    gate: no_such_gate", "a build step naming an undeclared gate FAILS",
      "a build order whose gate no policy defines", "which verification_policy does not declare", 'cross_reference_errors'),
@@ -691,16 +692,11 @@ DECLARATION_PLANTS: list[tuple[str, str, str, str, str, str, str | tuple[str, st
 
 
 def declaration_plant_cases() -> None:
-    """Every declared roster this contract reads, one planted defect per way it stops resolving: scopes,
+    """Every declared list this contract reads, one planted defect per way it stops resolving: scopes,
     mechanisms and tool pins are one KIND of row, every field pointing at something that exists, so one table."""
     for where, find, replace, name, kills, needle, by in DECLARATION_PLANTS:
         with mutated(where, lambda s, f=find, r=replace: s.replace(f, r, 1)):
             case(name, kills, True, needle, by=by)
-
-
-def _git_in(repo: str, *a: str, check: bool = True) -> str:  # with an identity: a commit cannot fail on a bare machine
-    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo,
-                          capture_output=True, text=True, timeout=600, check=check).stdout
 
 
 def _commit_in(repo: str, name: str, text: str, msg: str) -> None:
@@ -710,17 +706,17 @@ def _commit_in(repo: str, name: str, text: str, msg: str) -> None:
 
 
 def squash_lane_cases() -> None:
-    """A squash-merged lane is FINISHED even though `git branch -d` cannot see it (3.24.0)."""
+    """A squash-merged branch is FINISHED even though `git branch -d` cannot see it (3.24.0)."""
     import branchstate
     with tempfile.TemporaryDirectory() as repo:
         git = functools.partial(_git_in, repo)
         git("init", "-q", "-b", "main")
         _commit_in(repo, "f.txt", "base\n", "base")
         git("checkout", "-qb", "lane")
-        _commit_in(repo, "f.txt", "base\nlane\n", "lane work")
+        _commit_in(repo, "f.txt", "base\nlane\n", "branch work")
         git("checkout", "-q", "main")
         git("merge", "--squash", "lane", check=False)          # the shape a forge's squash-merge leaves
-        git("commit", "-qm", "lane work (squashed)")
+        git("commit", "-qm", "branch work (squashed)")
         saved, branchstate._tree = branchstate._tree, lambda: Path(repo).resolve()
         try:
             squashed = branchstate.merged_by_patch("lane", "main")
@@ -743,9 +739,9 @@ def squash_lane_cases() -> None:
         raise SystemExit(
             f"FAIL squash detection: {squashed=} {finished=} {still_open=} branch -d rc={refused} {forgotten=}"
         )
-    CASES.append(("a squash-merged lane reads FINISHED while `git branch -d` still refuses it",
-                  "a landed lane kept forever because ancestry cannot see a squash merge"))
-    print("  ok    a squash-merged lane reads FINISHED while `git branch -d` still refuses it")
+    CASES.append(("a squash-merged branch reads FINISHED while `git branch -d` still refuses it",
+                  "a landed branch kept forever because ancestry cannot see a squash merge"))
+    print("  ok    a squash-merged branch reads FINISHED while `git branch -d` still refuses it")
 
 
 def landed_cases() -> None:
@@ -771,7 +767,7 @@ def landed_cases() -> None:
             branchstate._tree = saved
     if squashed or len(trap) != 1 or wrong_base != 2:
         raise SystemExit(f"FAIL landed-by-content: squashed={squashed} same_files={trap} wrong_base={wrong_base}")
-    CASES.append(("a multi-commit squash reads LANDED and a same-files lane with a different change does not",
+    CASES.append(("a multi-commit squash reads LANDED and a same-files branch with a different change does not",
                   "a pull request closed as already-on-main because its file list matched"))
     print("  ok    a branch is landed by its change, never by its file list")
 
@@ -848,7 +844,7 @@ def markdown_cases() -> None:
         (tree / "README.md").write_text("# r\n\n[guide](docs/guide.md)\n")
         (tree / "docs").mkdir()
         (tree / "docs/guide.md").write_text("# g\n\n" + "x" * 300 + "\n")          # living, over its cap
-        (tree / "docs/note.md").write_text("# n\n\n~~old claim~~ new claim\n")      # narration, and nobody links it
+        (tree / "docs/note.md").write_text("# n\n\n~~old claim~~ new claim\n")   # narration, and nobody links it
         (tree / DATED).write_text("# log\n\n- first\n- second\n")  # a record
         _git_in(repo, "add", "-A")
         _git_in(repo, "commit", "-qm", "base")
@@ -880,6 +876,9 @@ def lesson_flow_cases() -> None:
     import dirscope
     import knowledge
     owned = [lesson["failure"] for lesson in knowledge.lessons_for("scripts/atlascore.py")]
+    styled = [lesson["failure"] for lesson in knowledge.lessons_for("web/src/styles.css")]
+    if "a_style_variable_nobody_defines" not in styled:
+        raise SystemExit(f"FAIL a stylesheet is not told what a change to it breaks: {styled}")
     noise = knowledge.lessons_for("zzqqxx qqvvkk jjxxzz")  # tokens, not words: "nobody wrote" matched a real row
     examples = (("数据库连接失败", "数据库连接超时"), ("データベース接続失敗", "データベース接続エラー"),
                 ("데이터베이스 연결 실패", "데이터베이스 연결 오류"))
@@ -899,7 +898,7 @@ def lesson_flow_cases() -> None:
 
 def ledger_enforcer_cases() -> None:
     """A guard blind to a missing input, a dead owner, a stale skip, a phantom shipped module, a second
-    sighting left in intake and an unranked sighting count are each refused (3.47.0).
+    occurrence left in intake and an unranked occurrence count are each refused (3.47.0).
 
     THE BLIND SKIP IS BUILT AT RUN TIME for the same reason callshape_cases builds its plants: a literal
     guard-shaped function here would be the defect, were test harnesses ever swept.
@@ -925,8 +924,8 @@ def ledger_enforcer_cases() -> None:
         case("a wheel shipping a module that does not exist is refused",
              "an import check over a missing file that passed because it read nothing",
              True, "scripts/no_such_module.py does not exist", by='contextcost.wheel_import_errors')
-    # Anchors match by pattern, never by a typed count: every new sighting bumps the count, and a
-    # literal "sightings: N" anchor then matches nothing, failing the contract on every push.
+    # Anchors match by pattern, never by a typed count: every new occurrence bumps the count, and a
+    # literal `sightings: N` anchor then matches nothing, failing the contract on every push.
     live_match = re.search(r"    sightings: (\d+)\n    unenforceable: which conditions", (ROOT / "atlas.yaml").read_text())
     assert live_match is not None, "atlas.yaml has no sightings anchor to mutate"
     live_count = live_match.group(1)
@@ -934,10 +933,10 @@ def ledger_enforcer_cases() -> None:
             r"    sightings: \d+\n    unenforceable: which conditions",
             lambda m: "    sightings: " + live_count + "\n    intake: " + (ROOT / "VERSION").read_text().strip() + "\n    unenforceable: which conditions", s, count=1)):
         case("a shape seen twice and still in intake is refused",
-             "the second sighting deferred as if it were the first", True, "in intake at " + live_count + " sightings", by='inv:failure_modes_name_their_refusal')
+             "the second occurrence deferred as if it were the first", True, "in intake at " + live_count + " occurrences", by='inv:failure_modes_name_their_refusal')
     with mutated("atlas.yaml", lambda s: re.sub(
             r"    sightings: \d+\n    prevented_by: 'resolve paths", "    sightings: 0\n    prevented_by: 'resolve paths", s, count=1)):
-        case("a failure mode with no ranking sighting count is refused",
+        case("a failure mode with no ranking occurrence count is refused",
              "a shape sorted out of every summary because its count was not a count",
              True, "carries sightings 0", by='inv:failure_modes_name_their_refusal')
     with mutated("atlas.yaml", lambda s: s.replace(
@@ -956,15 +955,16 @@ def ledger_enforcer_cases() -> None:
 
 def changed_edge_cases() -> None:
     """`verify --changed` fails a diff that touches an enforcer no planted case names; a named one passes.
-    The diff is INJECTED: reading the worktree's own failed whenever atlas.py held an uncommitted edit."""
+    The diff is INJECTED: reading the worktree's own failed whenever the file held an uncommitted edit."""
     import inspect  # noqa: PLC0415
 
+    import atlascheck  # noqa: PLC0415
     import edges  # noqa: PLC0415
     ledger = Path(tempfile.mkdtemp()) / "edges.json"
     ledger.write_text('{"a case": "cross_reference_errors"}', encoding="utf-8")
     for enforcer, verdict in (("_identity_errors", "FAIL"), ("cross_reference_errors", "PASS")):
-        first = inspect.getsourcelines(getattr(atlas, enforcer))[1]
-        row = edges.changed_row(["scripts/atlas.py"], ledger, lambda rel, n=first: {n} if rel == "scripts/atlas.py" else set())
+        first = inspect.getsourcelines(getattr(atlascheck, enforcer))[1]
+        row = edges.changed_row(["scripts/atlascheck.py"], ledger, lambda rel, n=first: {n} if rel == "scripts/atlascheck.py" else set())
         if row["verdict"] != verdict:
             raise SystemExit(f"FAIL a diff touching {enforcer} gave {row['verdict']}, expected {verdict}: {row['why']}")
     if edges.changed_row(["scripts/atlasinv.py"], ledger, lambda rel: set())["verdict"] != "PASS":  # no line touched

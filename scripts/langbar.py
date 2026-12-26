@@ -53,7 +53,7 @@ def linguist_name_errors() -> list[str]:
     """Every route names what Linguist calls it, or declares `null`. Silence is the failure.
 
     A pack added with no entry would not break the bar — it would quietly drop that pack's bytes
-    out of it, which is a roster narrowing with no symptom.
+    out of it, which is a list narrowing with no symptom.
     """
     names = atlas().get("linguist_names")
     if not isinstance(names, dict):
@@ -64,7 +64,7 @@ def linguist_name_errors() -> list[str]:
     known, declared = set(route_targets()), set(names)
     return [
         f"linguist_names is missing {route!r} — a routed pack with no entry drops silently "
-        "out of the projected bar, which is a narrowing roster with no symptom"
+        "out of the projected bar, which is a narrowing list with no symptom"
         for route in sorted(known - declared)
     ]
 

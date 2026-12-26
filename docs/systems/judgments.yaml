@@ -65,7 +65,7 @@ needs_confirmation:
 
 model_rung:
   kind: score
-  asks: what is the cheapest model rung that can do this work
+  asks: what is the cheapest model that can do this work
   options: [local, small, mid, frontier]
   when:
     local: extraction, counting, formatting or a closed classification over text already in hand
@@ -75,7 +75,7 @@ model_rung:
   act_at: 0.7
   below: escalate
   hard: {no_gate: frontier}
-  verified_by: the rung finished the work without a retry on a higher rung; a retry is a fail for the rung picked
+  verified_by: the model finished the work without a retry on a stronger one; a retry is a fail for the model picked
   prevents: a_model_config_change_without_an_eval
 
 refusal_is_correct:

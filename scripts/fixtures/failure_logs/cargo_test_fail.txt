@@ -1,0 +1,24 @@
+   Compiling kit v0.1.0 (/tmp/fl/c)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s
+     Running unittests src/lib.rs (target/debug/deps/kit-8232910ea70ba216)
+
+running 1 test
+test tests::area_multiplies ... FAILED
+
+failures:
+
+---- tests::area_multiplies stdout ----
+
+thread 'tests::area_multiplies' (30113) panicked at src/lib.rs:9:9:
+assertion `left == right` failed
+  left: 7
+ right: 10
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::area_multiplies
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

@@ -4,7 +4,7 @@
 # leaves a field empty or names evidence the tree does not hold. hypothesis · intervention · expected_gain ·
 # required_proof · experiment · evidence (refs, as in claims.yaml) · uncertainty · rollback · validity_scope;
 # optional rests_on (claims; none may be refuted) and landed_as (the pull request).
-# Drafts are not records: a draft is promoted only by a lane a person starts, through this file and the land.
+# Drafts are not records: a draft is promoted only by a branch a person starts, through this file and the land.
 
 per_project_runner_runs_in_its_project:
   hypothesis: A per-project runner FAIL with no project above the file names the invocation, not the change, so

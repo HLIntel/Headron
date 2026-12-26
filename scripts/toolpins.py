@@ -4,7 +4,7 @@
 The done set names its tools as `uvx --from ruff==X` or `uvx zizmor@X`. The same tool is pinned again in
 the native CI steps (scripts/cipipeline.py), the land pre-check (scripts/branchstate.py), the hosted
 workflows, the commit hook and the lockfiles — six hand-typed copies. Before this guard uv.lock resolved
-ruff 0.17.3 while every gate ran 0.16.8, so a `uv sync --extra quality` lint and the gate's lint were two different rulers.
+ruff 0.17.3 while every gate ran 0.16.8, so the lint a lockfile installed and the gate's lint were two different rulers.
 
 Every `name==V` or `name@V` for a done-set-pinned tool in the files below must name the same V; uv.lock's
 resolved version counts as one more copy. Test modules are not read: a planted case may carry a stale pin.

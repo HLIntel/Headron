@@ -12,9 +12,14 @@ A clean whole run (the CONTRACT jobs, HEAD committed) fans out: each unit runs i
 HEAD as `.github/ci-local.sh --unit <unit>`, at most CI_LOCAL_WORKERS at once and past the first only while
 slot.admitter() grants it (measured idle cores, one grant per settle). A dirty tree, width 1, or named jobs run in place, one unit at a time.
 
+A LANDING RESUMES: a fanned-out run given HEADRON_CI_RESUME (replay_local_ci sets it, nothing else) keeps each unit
+that answered ok, with the artifacts it left, and a later landing of the same commit on the same base starts only
+the rest. A refused or unknown unit is never kept, and `headron ci` by hand always runs everything.
+
 proves: a unit is ok only when every one of its steps exited 0 within its bound, and only after its needs were ok
 does_not_prove: that a step's command checks what its name says; that is the step's own instrument
-closed_by: cilocal_test.py, which plants a failed need, a hung step, a missing tool, a killed child and a dirty tree
+closed_by: cilocal_test.py, which plants a failed need, a hung step, a missing tool, a killed child, a dirty tree,
+and a kept unit whose base moved, whose artifact was damaged or whose run was refused
 
 See also: cievents.py (the failure log), cipipeline.py (job declarations), micrograph.py (DAG ordering), microprogram.py (step results),
 gaterunner.py (step execution), slot.py (core budgeting).
@@ -23,6 +28,7 @@ gaterunner.py (step execution), slot.py (core budgeting).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -30,14 +36,17 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import ModuleType
 
 import agents
+import atomicfile
 import cievents
 import cipipeline
+import crosscache
 import gaterunner
 import micrograph
 from atlascore import git_run, text_of
@@ -51,6 +60,8 @@ PIPELINE = "scripts/cipipeline.py"
 # A unit's exit code IS its status: anything else (a signal, a crash) is unknown, never ok.
 STATUS_OF = {0: "ok", 1: "refused", 2: "unknown"}
 KEEP = 1 << 20  # bytes of a step's output kept: the suite's verdict line is its last
+RESUME = "HEADRON_CI_RESUME"  # the resume_key of the landing this run belongs to
+MANIFEST = "pass.json"  # a kept unit's artifacts by name and SHA-256
 
 
 def _width() -> int:
@@ -72,7 +83,7 @@ def _committed_head() -> str | None:
 
 
 def load(path: str | Path) -> ModuleType:
-    """The tree's own declaration, by path: a lane is judged by ITS jobs, never by the installed root's."""
+    """The tree's own declaration, by path: a branch is judged by ITS jobs, never by the installed root's."""
     if Path(path).resolve() == Path(cipipeline.__file__).resolve():
         return cipipeline
     spec = importlib.util.spec_from_file_location("pipeline_under_test", path)
@@ -82,6 +93,70 @@ def load(path: str | Path) -> ModuleType:
     sys.modules[spec.name] = module  # a dataclass resolves its own module by name while it is built
     spec.loader.exec_module(module)
     return module
+
+
+def resume_key(tree: Path | None, commit: str) -> str:
+    """What a unit's pass is OF: the commit, the base its diff is judged against, and the machine's interpreter.
+
+    Read by the landing, not the unit: a clean worktree's own interpreter sits at a new path every run."""
+    base = git_run(tree, "rev-parse", "--verify", "origin/main^{commit}")
+    if base.returncode or not commit:
+        return ""
+    return f"{commit}-{base.stdout.strip()}-{crosscache.environment_digest()[:16]}"
+
+
+class _Kept:
+    """The units of one landing that already answered ok, at `<git common dir>/headron/units/<resume_key>/<unit>`.
+
+    MEASURED 2026-12: a landing whose last group timed out on a loaded machine re-ran five groups that had passed,
+    25 minutes of suites, and put back the load that had timed it out. Every doubt here is a re-run, never a pass."""
+
+    def __init__(self, head: str | None) -> None:
+        self.head, self.key = head or "", os.environ.get(RESUME, "")
+        log = cievents.log_path(Path.cwd(), self.head) if self.head and self.key else None
+        self.root = log.parent / "units" if log else None
+        for old in self.root.glob("*") if self.root else ():
+            if time.time() - old.stat().st_mtime > cievents.KEPT_S:
+                shutil.rmtree(old, ignore_errors=True)
+
+    def _place(self, unit: str) -> Path | None:
+        """Where `unit` is kept; None once the commit or the base is no longer the one the landing named."""
+        base = git_run(None, "rev-parse", "--verify", "origin/main^{commit}").stdout.strip()
+        if not self.root or not base or not self.key.startswith(f"{self.head}-{base}-"):
+            return None
+        return self.root / self.key / unit.replace(":", "-")
+
+    def recall(self, unit: str, artifacts: Path) -> bool:
+        """True when `unit` passed before and every artifact it left is back, byte for byte."""
+        if not (held := self._place(unit)):
+            return False
+        try:
+            left = json.loads(text_of(held / MANIFEST))
+            found = {name: (held / name).read_bytes() for name in left}
+            if {name: hashlib.sha256(raw).hexdigest() for name, raw in found.items()} != left:
+                return False
+            artifacts.mkdir(parents=True, exist_ok=True)
+            for name, raw in found.items():
+                (artifacts / name).write_bytes(raw)
+        except (OSError, ValueError, TypeError):
+            return False
+        return True
+
+    def keep(self, unit: str, left: Sequence[Path]) -> None:
+        """Keep an ok unit whole or not at all: it is written aside, then renamed into place."""
+        if not (held := self._place(unit)):
+            return
+        try:
+            held.parent.mkdir(parents=True, exist_ok=True)
+            aside = Path(tempfile.mkdtemp(prefix=".", dir=held.parent))
+            for path in left:
+                shutil.copyfile(path, aside / path.name)
+            digests = {path.name: hashlib.sha256((aside / path.name).read_bytes()).hexdigest() for path in left}
+            (aside / MANIFEST).write_text(json.dumps(digests), encoding="utf-8")
+            shutil.rmtree(held, ignore_errors=True)
+            atomicfile.move(aside, held)
+        except OSError as exc:
+            print(f"ci: {unit} passed but was not kept, so a retry runs it again: {exc}")
 
 
 def _answer(unit: str, status: str, why: str, next_step: str, output: str = "") -> MicroResult:
@@ -151,7 +226,10 @@ def run_unit(job: cipipeline.Job, unit: str, *, temp: Path, artifacts: Path, tim
     deadline = time.monotonic() + timeout_s
     for step in job.steps:
         print(f"::: {unit} / {step.name}", flush=True)
-        answer = run_step(step, unit, tree=Path.cwd(), env=env, left_s=deadline - time.monotonic())
+        began = time.monotonic()
+        answer = run_step(step, unit, tree=Path.cwd(), env=env, left_s=deadline - began)
+        if (spent := time.monotonic() - began) >= 1:  # where a unit's budget went, when it runs out
+            print(f"::: {unit} / {step.name}: {answer.status} in {spent:.0f}s", flush=True)
         if not answer.actionable:
             _alert(answer, step.name)
             return answer
@@ -172,17 +250,24 @@ class _Done:
 
 
 class _Child:
-    """A unit in its own detached worktree of HEAD; its log prints whole when it ends, then its tree goes."""
+    """A unit in its own detached worktree of HEAD; its log prints whole when it ends, then its tree goes.
 
-    def __init__(self, unit: str, tree: Path, head: str, env: dict[str, str]) -> None:
+    It works on its own copy of the run's artifacts, so what it left is what it added, and only an ok unit's
+    additions reach the store and the kept passes."""
+
+    def __init__(self, unit: str, tree: Path, head: str, env: dict[str, str], artifacts: Path, kept: _Kept) -> None:
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tree), head], check=True, timeout=600)
         print(f"::: started {unit}", flush=True)
-        self.unit, self.tree, self.began = unit, tree, time.monotonic()
+        self.unit, self.tree, self.artifacts, self.kept = unit, tree, artifacts, kept
+        self.own = tree.with_suffix(".artifacts")
+        artifacts.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(artifacts, self.own)
+        self.given = {path.name for path in self.own.iterdir()}
         with tree.with_suffix(".log").open("wb") as log:
             self.process = subprocess.Popen(
                 [str(tree / ".github" / "ci-local.sh"), "--unit", unit],
                 cwd=tree,
-                env=env,
+                env={**env, "HEADRON_CI_ARTIFACTS": str(self.own)},
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -192,14 +277,22 @@ class _Child:
     def _close(self) -> None:
         print(text_of(self.tree.with_suffix(".log"), errors="replace"), end="", flush=True)
         subprocess.run(["git", "worktree", "remove", "--force", str(self.tree)], check=False, timeout=600)
+        shutil.rmtree(self.own, ignore_errors=True)
 
     def poll(self) -> MicroResult | None:
         if (rc := self.process.poll()) is None:
             return None
-        self._close()
         status = STATUS_OF.get(rc, "unknown")
         answer = _answer(self.unit, status, f"child exit {rc}", f"run `headron ci --unit {self.unit}` in place")
-        self._own_alert(answer)
+        try:
+            self._own_alert(answer)
+            if answer.actionable:
+                left = [path for path in sorted(self.own.iterdir()) if path.name not in self.given]
+                for path in left:
+                    shutil.copyfile(path, self.artifacts / path.name)
+                self.kept.keep(self.unit, left)
+        finally:
+            self._close()
         return answer
 
     def _own_alert(self, answer: MicroResult) -> None:
@@ -245,12 +338,18 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
         held = take(f"ci graph at {head[:12]}", wait=float(os.environ.get("HEADRON_SLOT_WAIT", "3600")))
         trees = runner_temp / "units"
         trees.mkdir(parents=True, exist_ok=True)
-        env = {**os.environ, "HEADRON_CI_ARTIFACTS": str(artifacts)}
-        env.pop("VIRTUAL_ENV", None)
+        env = {name: value for name, value in os.environ.items() if name not in ("VIRTUAL_ENV", RESUME)}
+        kept = _Kept(head)
         count = iter(range(len(graph)))
+        recalled: set[str] = set()
 
         def start(node: micrograph.Node, timeout_s: float) -> micrograph.Running:
-            return _Child(node.name, trees / str(next(count)), head, env)
+            # A union read what its shards left, so its old pass stands only while every one of theirs does.
+            if recalled.issuperset(node.needs) and kept.recall(node.name, artifacts):
+                recalled.add(node.name)
+                print(f"::: {node.name}: already passed on {head[:12]} at this base, not run again", flush=True)
+                return _Done(_answer(node.name, "ok", "kept from an earlier landing of this commit", ""))
+            return _Child(node.name, trees / str(next(count)), head, env, artifacts, kept)
 
         admit: Callable[[], bool] = admitter()
     else:
@@ -305,10 +404,12 @@ REPLAY: dict[str, str] = {}  # the last full replay: its exit, or why it never f
 
 
 def replay_refusal() -> int:
-    """A replay that never finished (timeout, no program) is NOT RUN, 75: a retry may run it. One that ran
-    and failed is the commit, 65, with its exit on the field row. MEASURED 2026-12: 74 replay refusals,
-    none saying which, so a timeout read as a failing commit that needs a hand."""
-    return 75 if "not_run" in REPLAY else refuse("replay", REPLAY.get("exit", ""))
+    """Only a replay a check REFUSED (exit 1) is the commit: 65, with its exit on the field row. One that could
+    not decide (a timeout, a killed unit, a missing tool, a busy machine) is NOT RUN, 75, and a retry runs only
+    the units that never answered ok. MEASURED 2026-12: 74 replay refusals, none saying which; then exit 2 from
+    one timed-out group read as a failing commit that needs a hand."""
+    undecided = "not_run" in REPLAY or REPLAY.get("exit", "1") != "1"
+    return 75 if undecided else refuse("replay", REPLAY.get("exit", ""))
 
 
 def gate_name(refused: str) -> str:
@@ -339,7 +440,7 @@ def _rescue_prefix(branch: str) -> str:
 
 
 def tag_rescue(branch: str, git: Callable[..., str]) -> str:
-    """Tag the tip by name before the rebase, and return the tag (3.25.0, the shape's own closer, second sighting).
+    """Tag the tip by name before the rebase, and return the tag (3.25.0, the shape's own closer, second occurrence).
 
     A rebase moves HEAD first; if the push is then refused — branch protection, a missing permission, a
     gate — the commit is reachable only from the reflog, while the branch reports ahead=0 and a clean tree.
@@ -350,9 +451,9 @@ def tag_rescue(branch: str, git: Callable[..., str]) -> str:
 
 
 def close_landing(branch: str, verdict: str, git: Callable[..., str]) -> int:
-    """Report the verdict and its exit code; only a merged lane gives up its rescue tags.
+    """Report the verdict and its exit code; only a merged branch gives up its rescue tags.
 
-    MEASURED at 3.62.0: 12 tags stood from lanes already landed, 5 from one lane, because a retry after
+    MEASURED at 3.62.0: 12 tags stood from branches already landed, 5 from one branch, because a retry after
     a rebase names a new tip. Nothing removed them, and every one read as work left to review."""
     print(f"{branch}: {verdict}")
     if verdict == "merged":
@@ -378,14 +479,13 @@ def merged_head(
 
 def replay_local_ci(tree: Path, sha: str) -> bool:
     """True only when the complete contract passed on one commit, in a clean worktree of it. Posts nothing."""
-    import tempfile
-
-    lane = agents.lane_task(tree)  # the clean worktree is detached, so its events could not name this lane
+    lane = agents.lane_task(tree)  # the clean worktree is detached, so its events could not name this branch
     with tempfile.TemporaryDirectory() as parent:
         clean = Path(parent) / "ci"
         subprocess.run(["git", "worktree", "add", "-q", "--detach", str(clean), sha], cwd=tree, check=True, timeout=600)
         try:
-            env = {**os.environ, "CI_LOCAL_JOBS": "", **({"HEADRON_LANE_TASK": lane} if lane else {})}
+            env = {**os.environ, "CI_LOCAL_JOBS": "", RESUME: resume_key(tree, sha)}
+            env |= {"HEADRON_LANE_TASK": lane} if lane else {}
             REPLAY.clear()
             try:
                 result = subprocess.run(

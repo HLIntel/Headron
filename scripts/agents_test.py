@@ -15,12 +15,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
 from atlascore import atlas, files_under
 from leaks import network_imports
+from testgroups import scratch_git
 
 
 def pin_suite_home() -> None:
@@ -32,7 +34,7 @@ def pin_suite_home() -> None:
 
 @contextlib.contextmanager
 def scratch_home():
-    """A HEADRON_HOME of its own for a case that calls `branchstate.land`, whoever runs it (second sighting:
+    """A HEADRON_HOME of its own for a case that calls `branchstate.land`, whoever runs it (second occurrence:
     the guards' planted landings reached the owner's ledger twice before 3.63.0 from a run outside
     the suite lock). Yields the inherited ledger's size, so the case can prove it untouched on the way out."""
     import agents
@@ -349,7 +351,7 @@ def headline_cases(module: ModuleType) -> None:
     """THE HEADLINE ONLY RISES (3.62.0): verifications, refusals, landings, lessons and sessions."""
     problems = _headline_problems(module)
     if problems:
-        raise SystemExit("FAIL the headline ratchet:\n  " + "\n  ".join(problems))
+        raise SystemExit("FAIL the headline one-way limit:\n  " + "\n  ".join(problems))
     module.CASES.append(
         (
             "a lost stream is refused against the headline mark; only a break not pinned is red",
@@ -509,7 +511,7 @@ def _network_modules(root: Path) -> list[str]:
     return [
         path.relative_to(root).as_posix()
         for path in files_under(root)
-        if path.suffix == ".py" and network_imports(path.read_text(encoding="utf-8", errors="ignore"), str(path))
+        if path.suffix == ".py" and network_imports(path.read_text(encoding="utf-8", errors="ignore"))
     ]
 
 
@@ -645,10 +647,7 @@ def _lanes(agents: ModuleType) -> None:
     with tempfile.TemporaryDirectory() as folder:
         repo = Path(folder) / "repo"
         repo.mkdir()
-        who = ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false")
-
-        def git(*args: str) -> None:
-            subprocess.run(["git", *who, *args], cwd=repo, env=clean, check=True, capture_output=True, timeout=60)
+        git = partial(scratch_git, repo)
 
         def event(**extra: str) -> dict:
             with patch.dict(os.environ, extra):
@@ -659,7 +658,7 @@ def _lanes(agents: ModuleType) -> None:
         with patch.dict(os.environ, {**clean, "HEADRON_HOME": str(Path(folder) / "home")}, clear=True):
             try:
                 os.chdir(repo)
-                assert "task" not in event(), "outside a repository there is no lane"
+                assert "task" not in event(), "outside a repository there is no branch"
                 git("init", "-q", "-b", "main")
                 git("commit", "-q", "--allow-empty", "-m", "x")
                 assert "task" not in event(), "a default branch is not one task"
@@ -670,14 +669,14 @@ def _lanes(agents: ModuleType) -> None:
                 elsewhere = event(HEADRON_HOME=str(Path(folder) / "home2"))
                 assert elsewhere["task"] != first["task"], "without the machine's salt a branch name is guessable"
                 git("checkout", "-q", "-b", "topic/other")
-                assert event()["task"] != first["task"], "two lanes are two tasks"
+                assert event()["task"] != first["task"], "two branches are two tasks"
                 git("update-ref", "refs/remotes/origin/topic/other", "HEAD")
                 git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/topic/other")
                 assert "task" not in event(), "the remote's default branch is not one task"
                 git("checkout", "-q", "--detach")
-                assert "task" not in event(), "a detached HEAD is no lane"
+                assert "task" not in event(), "a detached HEAD is no branch"
                 git("checkout", "-q", "topic/private-name")
-                assert _replayed(repo)["task"] == first["task"], "the landing replay is not the lane it lands"
+                assert _replayed(repo)["task"] == first["task"], "the landing replay is not the branch it lands"
                 assert b"private-name" not in agents.field_stream().read_bytes()
                 counts = agents.field_summary([agents.field_stream()])["events_by_task_source"]
                 assert counts == {"lane": 4, "declared": 1}, counts
@@ -768,7 +767,22 @@ def _joins(agents: ModuleType, stream: Path) -> dict:
     }
 
 
+def _context_contained(agents: ModuleType, home: str) -> bool:
+    """A session id with path parts is recorded, read back and compacted inside the context directory."""
+    outside = {path for path in Path(home).rglob("*") if path.is_file()}
+    agents.record_token_usage("../../escaped", 10)
+    written = {path for path in Path(home).rglob("*") if path.is_file()} - outside
+    kept = [path for path in written if path.parent == agents.context_path()]
+    read_back = agents.context_summary("../../escaped")["tokens_used"] == 10
+    compacted = agents.compact_context("../../escaped")
+    for path in (*kept, agents.field_stream()):
+        path.unlink()
+    escaped = (agents.context_path() / "../../escaped.json").exists()
+    return len(kept) == 1 and read_back and bool(compacted) and not escaped
+
+
 def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
+    contained = _context_contained(agents, home)
     agents.handoff("legacy", "done")
     first = agents.handoff("first", "done", scope="task-a")
     second = agents.handoff("second", "done", scope="task-b")
@@ -947,6 +961,11 @@ def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
             "an MCP client that never named itself writes no session record",
             "self-check and test spawns counted as agents",
             lifecycle["unnamed"] == [],
+        ),
+        (
+            "a session id that spells a path is recorded inside the context directory",
+            "a caller's session id written as a file name, landing outside HEADRON_HOME",
+            contained,
         ),
         (
             "a malformed hook input exits 1, never 2",

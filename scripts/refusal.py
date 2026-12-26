@@ -7,6 +7,9 @@ is the same shape), basedpyright's `path:line:col - error: msg (rule)`, and acti
 `path:line:col: msg [rule]`. A tool whose output names no location (gitleaks) gives no record: no finding
 is ever guessed from prose.
 
+A failed test, compile or crash has no rule code and often no column, so it is not a finding: failurelog reads
+it into a `diagnosis` (file, line, test, whose fix it is, the narrowest rerun and the next step).
+
 A candidate is only a repair the failing tool performs itself, deterministically: `ruff check --fix` when
 the output marks a finding fixable, `ruff format` without `--check`. No other repair is offered.
 """
@@ -15,6 +18,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+import failurelog
 
 MAX_FINDINGS = 20
 CUT = re.compile(r"^\[verify: \d+ bytes of output not read\]$")
@@ -31,12 +36,14 @@ ACTIONLINT = re.compile(r"^(?P<path>[^\s:][^:]*):(?P<line>\d+):(?P<col>\d+): (?P
 
 def cause(lines: list[str]) -> str:
     """The one line that names why a gate failed, from its non-blank output lines."""
+    # ADVICE IS NOT A CAUSE: uv ends a failed resolve with `hint: ...`, and verify printed that hint as the reason.
+    lines = [ln for ln in lines if not re.match(r"\s*hint:", ln)] or lines
     # THE CAUSE, NOT THE FIRST ALARMING LINE (3.9.0): a suite that crashed printed an expected
     # "- WRONG ROUTE" from a passing case first, and verify blamed that. A traceback's last line is the cause.
     crashed = any(ln.startswith("Traceback") for ln in lines)
     # A suite's own verdict comes LAST, as a FAIL line or a guard's verdict word (DUPLICATE, CASE COUNT
-    # MOVED); a "- " line is a check's finding list. SECOND SIGHTING: preferring any FAIL line over a later
-    # shouted one blamed a passing case's expected "FAIL empty roster" for a suite that died on its count.
+    # MOVED); a "- " line is a check's finding list. SECOND OCCURRENCE: preferring any FAIL line over a later
+    # shouted one blamed a passing case's expected "FAIL empty list" for a suite that died on its count.
     alarms = [ln for ln in lines if re.match(r"(?!SCOPE|COVERAGE|SKIP|PASS)[A-Z]{4,}\b", ln)]
     return (
         lines[-1]
@@ -104,12 +111,12 @@ def program(argv: list[str]) -> str:
     return Path(rest[0]).name.split("@")[0] if rest else ""
 
 
-def record(argv: list[str], lines: list[str], cwd: Path) -> dict:
-    """`{"refusal": ...}` for a failed gate whose output located a finding, else `{}`."""
+def record(argv: list[str], lines: list[str], cwd: Path, exit_code: int = 1) -> dict:
+    """`{"refusal": ...}` for output that located a finding, else `{"diagnosis": ...}` for a known failure, else `{}`."""
     tool = program(argv)
     found, partial = findings(lines, cwd)
-    if not found:
-        return {}
-    return {
-        "refusal": {"tool": tool, "findings": found, "partial": partial, "candidates": candidates(argv, tool, found)}
-    }
+    if found:
+        repairs = candidates(argv, tool, found)
+        return {"refusal": {"tool": tool, "findings": found, "partial": partial, "candidates": repairs}}
+    diagnosis = failurelog.diagnose("\n".join(lines), exit_code)
+    return {"diagnosis": diagnosis} if diagnosis["failures"] else {}

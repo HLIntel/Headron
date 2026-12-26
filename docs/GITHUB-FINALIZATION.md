@@ -30,9 +30,9 @@ an incomplete replacement can silently remove controls.
 A control present in the first two columns and absent from the third is an unshipped arm: it reads
 as covered and stops nothing.
 
-**Workflow files are not the workflow roster.** CodeQL, Dependabot Updates, Dependency Graph and
+**Workflow files are not the workflow list.** CodeQL, Dependabot Updates, Dependency Graph and
 GitHub Advanced Security are GitHub-managed with no file in `.github/workflows/`;
-`gh api .../actions/workflows` is the roster.
+`gh api .../actions/workflows` is the list.
 
 ## Enable in GitHub settings
 
@@ -63,9 +63,10 @@ when a secret is exposed.
 ### Dependabot / dependency graph / dependency review
 
 Keep the dependency graph and Dependabot security updates enabled; both are repository settings
-(`config/github-controls.json`) and need no file in the tree. There is no version-update config and
-no dependency-review job: a dependency changes only through a reviewed lock bump that passes the
-local gate (`.github/ci-local.sh`).
+(`config/github-controls.json`) and need no file in the tree. Version updates are declared in
+[dependabot.yml](../.github/dependabot.yml): grouped, and held back for a cooldown after each release.
+There is no dependency-review job, so a bump lands only after it passes the local gate
+(`.github/ci-local.sh`).
 
 Do not create fake language manifests just to produce scanner coverage.
 
