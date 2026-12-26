@@ -19,6 +19,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+import attest
 import receipt
 import receiptexport
 
@@ -120,11 +121,10 @@ def test_signed_envelope() -> None:
         )
         trust = top / "trust"
         trust.write_text(
-            f'ci@host namespaces="{receiptexport.ATTESTATION_NAMESPACE}" {key.with_suffix(".pub").read_text()}',
-            encoding="utf-8",
+            f'ci@host namespaces="{attest.NAMESPACE}" {key.with_suffix(".pub").read_text()}', encoding="utf-8"
         )
         envelope, findings = receiptexport.signed_envelope(_bytes(head="d" * 40, repo="o/r"), key)
-        assert not findings and envelope and envelope["payloadType"] == receiptexport.DSSE_PAYLOAD_TYPE
+        assert not findings and envelope and envelope["payloadType"] == attest.DSSE_PAYLOAD_TYPE
         raw = receipt.canonical(envelope)
         assert not receiptexport.verify_envelope(raw, "ci@host", trust)
         other, errors = receiptexport.signed_envelope(_bytes(head="a" * 40, repo="o/r"), key)
@@ -132,17 +132,8 @@ def test_signed_envelope() -> None:
         stmt = json.loads(base64.b64decode(envelope["payload"]))
         stmt["subject"] = []
         for payload in (receipt.canonical(stmt), b"[]"):
-            sig, _ = receiptexport.receiptsign._ssh_keygen(
-                ["sign", "-f", str(key)],
-                receiptexport._dsse_pae(receiptexport.DSSE_PAYLOAD_TYPE, payload),
-                receiptexport.ATTESTATION_NAMESPACE,
-            )
-            assert sig
-            invalid = dict(
-                envelope,
-                payload=base64.b64encode(payload).decode(),
-                signatures=[{"sig": base64.b64encode(sig).decode()}],
-            )
+            invalid, errors = attest.seal(json.loads(payload), key)
+            assert invalid and not errors
             assert receiptexport.verify_envelope(receipt.canonical(invalid), "ci@host", trust)
         tampered = dict(envelope)
         tampered["payload"] = base64.b64encode(b"{}").decode("ascii")

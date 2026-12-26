@@ -89,6 +89,9 @@
       "$ref": "#/$defs/links"
     },
     {
+      "$ref": "#/$defs/program-plan"
+    },
+    {
       "$ref": "#/$defs/decide-engine"
     },
     {
@@ -126,9 +129,43 @@
     },
     {
       "$ref": "#/$defs/bridge"
+    },
+    {
+      "$ref": "#/$defs/design"
     }
   ],
   "$defs": {
+    "program-plan": {
+      "type": "object",
+      "description": "`headron compile <file.headron> --plan`: the contract, its refusals, and what each gate would run. Nothing here ran. `plan` is the content key, null when the code changed under the process.",
+      "required": ["plan", "schema", "contract_hash", "refusals", "steps", "contract"],
+      "additionalProperties": false,
+      "properties": {
+        "plan": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "schema": {"const": "headron-program-plan/1"},
+        "contract_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "refusals": {"type": "array", "items": {"type": "string"}},
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["gate", "state", "argv", "why"],
+            "additionalProperties": false,
+            "properties": {
+              "gate": {"type": "string"},
+              "state": {"enum": ["runnable", "absent", "undeclared"]},
+              "argv": {"type": ["array", "null"], "items": {"type": "string"}},
+              "why": {"type": "string"}
+            }
+          }
+        },
+        "contract": {"type": "object"}
+      }
+    },
+    "shard": {
+      "description": "The search area of a file. Programs match on these values: a new grouping gets its own field, and no value here changes.",
+      "enum": ["core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs"]
+    },
     "slice": {
       "type": "object",
       "description": "`headron slice <path> <symbol>... --json`: the closed slice, or `error` when the path is not a parsable Python file.",
@@ -1090,6 +1127,10 @@
           "$ref": "#/$defs/nullable_string",
           "description": "The stack tier of a narrow target; null for a directory or the tree, which carry `tiers` instead."
         },
+        "layer": {
+          "$ref": "#/$defs/nullable_string",
+          "description": "The layer of a narrow target in this repository (atlas.yaml/layers); null elsewhere."
+        },
         "route": {
           "$ref": "#/$defs/nullable_string"
         },
@@ -1148,6 +1189,18 @@
         },
         "proves": {
           "$ref": "#/$defs/string_list"
+        },
+        "reach": {
+          "type": "object",
+          "description": "A module of this repository: what it imports, what imports it, and the tests that import it.",
+          "required": ["imports", "used_by", "tests"],
+          "additionalProperties": {
+            "$ref": "#/$defs/string_list"
+          }
+        },
+        "checks": {
+          "$ref": "#/$defs/string_list",
+          "description": "The quick done-set gates a change here can break (atlas.yaml/layers/*/gates)."
         },
         "traps": {
           "$ref": "#/$defs/string_list"
@@ -1412,6 +1465,23 @@
               },
               "calls": {
                 "type": "integer"
+              },
+              "diagnosis": {
+                "type": "object",
+                "description": "A failed gate whose log a reader knows: where it failed, whose fix it is and what to rerun.",
+                "required": ["tool", "kind", "fix_in", "failures", "dropped", "rerun", "truncated", "tail", "next"],
+                "additionalProperties": false,
+                "properties": {
+                  "tool": {"type": "string"},
+                  "kind": {"type": "string"},
+                  "fix_in": {"$ref": "#/$defs/nullable_string"},
+                  "failures": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["tool", "kind", "message", "file", "line"]}},
+                  "dropped": {"type": "integer", "minimum": 0},
+                  "rerun": {"type": ["array", "null"], "items": {"type": "string"}},
+                  "truncated": {"type": "boolean"},
+                  "tail": {"$ref": "#/$defs/string_list"},
+                  "next": {"type": "string"}
+                }
               },
               "refusal": {
                 "type": "object",
@@ -2281,7 +2351,7 @@
     },
     "failures": {
       "type": "object",
-      "description": "`headron failures [<id>] [--for <target>] [--draft <text>] --json`: the failure ledger; `for` and `moves` appear only with `--for`, `draft` only with `--draft`.",
+      "description": "`headron failures [<id>] [--for <target>] [--open] [--draft <text>] --json`: the failure ledger; `open` appears only with `--open`, `for` and `moves` appear only with `--for`, `draft` only with `--draft`.",
       "required": [
         "schema",
         "command",
@@ -2302,6 +2372,9 @@
         },
         "for": {
           "type": "string"
+        },
+        "open": {
+          "const": true
         },
         "failures": {
           "type": "object",
@@ -2391,7 +2464,7 @@
     },
     "model": {
       "type": "object",
-      "description": "`headron model --json`: which rung answers each typed judgment, read from the attached student bundle. Headron Desktop's Model page parses exactly this shape; the judgments table is empty when no bundle verifies.",
+      "description": "`headron model --json`: which step answers each typed judgment, read from the attached student bundle. Headron Desktop's Model page parses exactly this shape; the judgments table is empty when no bundle verifies.",
       "required": [
         "schema",
         "command",
@@ -2899,6 +2972,10 @@
         "category": {
           "type": "string"
         },
+        "table": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
         "risk": {
           "type": "integer"
         },
@@ -3050,7 +3127,18 @@
           "type": "string"
         },
         "shard": {
+          "$ref": "#/$defs/shard"
+        },
+        "layer": {
           "type": "string"
+        },
+        "layers": {
+          "$ref": "#/$defs/string_list",
+          "description": "Every repository layer the files are in, lowest first."
+        },
+        "checks": {
+          "$ref": "#/$defs/string_list",
+          "description": "The quick done-set gates a change in those layers can break."
         },
         "edges": {
           "type": "array",
@@ -3144,14 +3232,16 @@
         "hits": {
           "type": "array",
           "items": {
-            "type": "object"
+            "type": "object",
+            "required": ["path", "shard", "layer", "tier"],
+            "properties": {"shard": {"$ref": "#/$defs/shard"}}
           }
         }
       }
     },
     "sweep": {
       "type": "object",
-      "description": "`headron sweep --json`: fast semantic sweep of the repository tiers, shards, pointers and tunnels.",
+      "description": "`headron sweep --json`: fast semantic sweep of the repository tiers, shards, layers, pointers and tunnels.",
       "required": [
         "schema",
         "command",
@@ -3179,7 +3269,9 @@
           "type": "string"
         },
         "topology": {
-          "type": "object"
+          "type": "object",
+          "required": ["shards", "layers"],
+          "properties": {"shards": {"type": "object", "propertyNames": {"$ref": "#/$defs/shard"}}}
         },
         "semantics": {
           "type": "object"
@@ -3319,6 +3411,144 @@
             "read",
             "check",
             "doctor",
+            "refused"
+          ]
+        }
+      }
+    },
+    "claim_file": {
+      "type": "object",
+      "description": "evidence/claims.json in a .ron: what its writer says and no check answers.",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "says"
+      ],
+      "properties": {
+        "schema": {
+          "const": "headron-claim/1"
+        },
+        "says": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "changed_parts": {
+      "type": "object",
+      "description": "What a change did, part by part, and the parts it left alone that call one it changed. Line ranges, never code. A removed part's lines are where it stood before.",
+      "additionalProperties": false,
+      "required": ["changed", "callers", "left_out"],
+      "properties": {
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["how", "path", "lines", "name"],
+            "properties": {
+              "how": {"enum": ["added", "changed", "removed"]},
+              "path": {"type": "string"},
+              "lines": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+              "name": {"type": "string"}
+            }
+          }
+        },
+        "callers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "lines", "name"],
+            "properties": {"path": {"type": "string"}, "lines": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2}, "name": {"type": "string"}}
+          }
+        },
+        "left_out": {"type": "integer", "minimum": 0, "description": "How many of either kind this record does not name."}
+      }
+    },
+    "close_file": {
+      "type": "object",
+      "description": "evidence/close.json in a .ron: which .head it closes, on which commit, and what changed.",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "head_id",
+        "revision",
+        "changed",
+        "not_owed"
+      ],
+      "properties": {
+        "schema": {
+          "const": "headron-close/1"
+        },
+        "head_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "parts": {"$ref": "#/$defs/changed_parts"},
+        "run": {
+          "type": "object",
+          "description": "The digests of the run in evidence/run.json: the plan it carried out, the graph with its file contents, and that graph with every answer.",
+          "additionalProperties": false,
+          "required": [
+            "plan",
+            "program",
+            "evidence"
+          ],
+          "properties": {
+            "plan": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "program": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "evidence": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "not_owed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "design": {
+      "type": "object",
+      "description": "`headron design --json`: the design module's tools; mode is list, call, verify or refused.",
+      "required": [
+        "command",
+        "schema",
+        "mode"
+      ],
+      "properties": {
+        "command": {
+          "const": "design"
+        },
+        "schema": {
+          "const": 1
+        },
+        "mode": {
+          "enum": [
+            "list",
+            "call",
+            "verify",
             "refused"
           ]
         }

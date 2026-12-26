@@ -252,7 +252,7 @@ def _class_required(name: str, seen: frozenset[str] = frozenset()) -> set[str]:
 def task_profile_errors() -> list[str]:
     """Every field of every task profile resolves, and `gates` adds to its class floor rather than retyping it.
 
-    WHY (3.61.0). The roster was 13 flat lists of free text, and MEASURED on this file 39 of its 54
+    WHY (3.61.0). The list was 13 flat lists of free text, and MEASURED on this file 39 of its 54
     distinct names resolved to nothing here — so `task_profiles/security` could retype its own gates
     into a list that DISAGREED with security_sensitive's, and the two `dbhub` spellings printed side
     by side in a generated table. The fields below are only worth having if a name in one of them
@@ -345,7 +345,7 @@ def task_profile_errors() -> list[str]:
         errors.append(
             "task_profiles marked `pack: true` are "
             f"{sorted(answered)} but tools/tools.schema.json requires {sorted(declared)} — "
-            "two rosters for one question, and a pack cannot answer what the schema omits"
+            "two lists for one question, and a pack cannot answer what the schema omits"
         )
     return errors or (["atlas.yaml declares no task_profiles"] if not profiles else [])
 
@@ -357,7 +357,8 @@ COUNTED = (
 NUMBER = re.compile(r"(?<![\w.v/-])(\d[\d,]*\d|\d{2,})\s+(?:" + COUNTED + r")s?\b", re.I)
 # A PERCENTAGE IS A CLAIM TOO (3.22.0). The first guard read only a digit beside a counted noun, so every
 # "90% fewer tokens" walked past it — the most quotable shape in the repository, and the one a reader trusts most.
-PERCENT = re.compile(r"(?<![\w.-])\d{1,3}(?:\.\d+)?\s?%")
+# A ZOOM LEVEL IS A TEST SETTING, not a measurement: "200% zoom" names the condition to check under.
+PERCENT = re.compile(r"(?<![\w.-])(?<!zoom )\d{1,3}(?:\.\d+)?\s?%(?! (?:text )?zoom)")
 STAMP = re.compile(r"measured at v?\d+\.\d+|\bv?\d+\.\d+\.\d+\b|\b20\d\d-\d\d-\d\d\b")
 # THE RULE'S OWN ESCAPES, not an exemption list: "generate it, or NAME THE INSTRUMENT that prints it" —
 # so a line naming a scripts/*.py, carrying a source URL, or attributing a quoted law to its author
@@ -502,7 +503,7 @@ def machine_dependence_errors() -> list[str]:
     a clean local run read as a verdict and cost a full cycle.
 
     A ROW THAT OMITS THE FIELD FAILS, rather than defaulting: defaulting to false would make every new
-    gate silently universal, which is the assumption that caused the sighting. Defaulting to true would
+    gate silently universal, which is the assumption that caused the occurrence. Defaulting to true would
     label every gate local and the label would stop meaning anything.
     """
     errors: list[str] = []
@@ -571,9 +572,9 @@ def input_declaration_errors() -> list[str]:
     """Every environment input a script reads is declared, and every declared input is read (3.26.0).
 
     HARVESTED, not invented: a sibling build's own guard caught its author an hour after he wrote it — a
-    variable the code read and no roster named. That shape is green on the machine that happens to have the
+    variable the code read and no list named. That shape is green on the machine that happens to have the
     value and BLANK on a fresh clone, which is not an error, it is a wrong answer. Both directions matter:
-    an undeclared read is a hidden requirement, and a declared name nothing reads is a roster that has
+    an undeclared read is a hidden requirement, and a declared name nothing reads is a list that has
     stopped describing the tree. Names only — a value never enters this repository.
     """
     from atlascore import tracked  # noqa: PLC0415
@@ -603,7 +604,7 @@ def input_declaration_errors() -> list[str]:
         if not str((row or {}).get(f) or "").strip()
     ]
     errors += [
-        f"declared_inputs names {name}, which no script reads — a roster that stopped describing the tree"
+        f"declared_inputs names {name}, which no script reads — a list that stopped describing the tree"
         for name in sorted(set(declared) - set(read))
     ]
     return errors
@@ -774,7 +775,7 @@ def declaration_errors() -> list[str]:
 def mechanism_errors() -> list[str]:
     """language_mechanisms: every row names a real pack, resolves what it claims, and states a verdict.
 
-    THE ROSTER'S WHOLE RISK IS THAT IT BECOMES A WISHLIST. A mechanism listed as someday-work is an
+    THE LIST'S WHOLE RISK IS THAT IT BECOMES A WISHLIST. A mechanism listed as someday-work is an
     aspiration, and an unshipped arm reads as covered — so `harvested` and `refused` are the only
     statuses, a harvest must RESOLVE to a callable, an atlas key or a path, and a refusal must carry
     its reason. A no with no reason is silence wearing a word.

@@ -11,11 +11,12 @@ import hashlib
 import json
 import sys
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
-from atlascore import ROOT, route_targets, text_of
+import extension
+from atlascore import ROOT, atlas, route_targets, text_of
 
 
 @dataclass(frozen=True)
@@ -160,6 +161,190 @@ CAPABILITY_REGISTRY: Final[dict[int, CapabilityDefinition]] = {
 }
 
 
+# Operation capabilities: what a CLI verb or MCP tool does, numbered in the same permanent space. Kept apart
+# from CAPABILITY_REGISTRY, whose entries are the project capabilities polyglot reports as available or not,
+# so adding one here never changes a published availability record.
+def _op(capability: int, name: str, description: str) -> CapabilityDefinition:
+    return CapabilityDefinition(capability, name, 1, description, (), "headron.operation-result/1")
+
+
+OPERATION_CAPABILITIES: Final[dict[int, CapabilityDefinition]] = {
+    c.capability: c
+    for c in (
+        _op(130, "route.resolve", "Resolve the pack, card, lane, tier and gates that govern a path."),
+        _op(140, "language.choose", "Choose a language along a declared axis."),
+        _op(150, "language.learn", "Load the guide, card and tools one language needs."),
+        _op(160, "repo.init", "Set up a repository: machine, languages, checks and agent wiring."),
+        _op(250, "pack.action", "Run or print a language pack's build, test or run action for a file."),
+        _op(420, "contract.check", "Check a declared contract: atlas, invariants, Markdown, scheduled targets."),
+        _op(430, "gate.resolve", "Name the one command a gate runs for a file."),
+        _op(440, "shell.check", "Refuse a shell command whose verdict or effect differs from what its writer reads."),
+        _op(450, "run.observe", "Run a command or agent and record what changed while it ran."),
+        _op(460, "file.inspect", "Read an office or archive file into findings and a receipt without extracting it."),
+        _op(470, "data.check", "Read tables, check one against a schema and trace a report's numbers."),
+        _op(480, "branch.landed", "Answer whether every change on a branch is in its base."),
+        _op(510, "environment.check", "Report local prerequisites and the health of the planning service."),
+        _op(600, "plan.gates", "Plan the gates and ordered steps a task and change class need."),
+        _op(610, "task.intake", "Turn a prompt or change into a task: file, role, change class and gates."),
+        _op(620, "task.contract", "Compile, open, close, run or inspect a .headron task contract."),
+        _op(630, "task.handoff", "Bound what a handoff to another agent must carry."),
+        _op(640, "process.describe", "Describe a process, role or session clock: steps, limits and when to stop."),
+        _op(650, "decision.explain", "Answer a declared decision or judgment with its options, bar and proof."),
+        _op(670, "agent.route", "Route a change to the agent that should make it."),
+        _op(700, "index.search", "Search the repository index; every hit carries its citation."),
+        _op(710, "code.slice", "Cut the smallest whole-statement slice that answers for named symbols."),
+        _op(720, "source.retrieve", "Find a keyless public source and retrieve one answer with evidence."),
+        _op(730, "release.links", "List this release's addresses and what each companion reads."),
+        _op(740, "knowledge.answer", "Answer a plain question from policy, evidence and capabilities."),
+        _op(750, "capability.discover", "List every operation, tool and command this release offers."),
+        _op(760, "docs.generate", "Regenerate the generated documents or show their drift."),
+        _op(800, "memory.failures", "Recall recorded agent failures and the moves that replaced them."),
+        _op(810, "claims.revise", "Trace and draft revisions for refuted claims and what rests on them."),
+        _op(820, "work.resume", "Say where interrupted work stands and the one next action."),
+        _op(900, "design.route", "Route design work: intake, briefs, page and contrast checks."),
+    )
+}
+
+UNDECLARED: Final = "undeclared"
+# The areas of Mind's chip. Each capability sits in exactly one, so a chip control is a query on this registry.
+PATHWAYS: Final[dict[str, str]] = {
+    "domains": "focus the task",
+    "language": "translate, summarize, write",
+    "reasoning": "plan and run steps",
+    "memory": "choose what is remembered",
+    "knowledge": "find and read sources",
+    "verification": "checks and receipts",
+}
+RUNS_ON: Final = ("local", "hosted")
+ENTITLEMENTS: Final = ("open", "trust", "pro")
+
+
+@dataclass(frozen=True)
+class Binding:
+    """What the shared registry declares beside a capability's identity.
+
+    `verification` is a done-set gate id whose instrument exercises the capability. `permissions` and `budget`
+    stay "undeclared" until a measurement backs them; a reader must never take "undeclared" as "none".
+    """
+
+    pathway: str
+    operations: tuple[str, ...] = ()
+    verification: str = UNDECLARED
+    runs_on: str = "local"
+    entitlement: str = "open"
+    permissions: str = UNDECLARED
+    budget: str = UNDECLARED
+
+
+def _b(pathway: str, *operations: str, verification: str = UNDECLARED) -> Binding:
+    return Binding(pathway, operations, verification)
+
+
+BINDINGS: Final[dict[int, Binding]] = {
+    IDENTIFY_LANGUAGE: _b("language", verification="polyglot_tests"),
+    IDENTIFY_PROJECT_BOUNDARY: _b("domains", "polyglot", verification="polyglot_tests"),
+    IDENTIFY_DIALECT: _b("language", verification="polyglot_tests"),
+    COMPILE_OR_TYPECHECK: _b("verification"),
+    FORMAT_CODE: _b("verification"),
+    EXECUTE_TESTS: _b("verification", "slot"),
+    TESTS_FOR_FILE: _b("verification"),
+    ANALYZE_SECURITY: _b("verification"),
+    EXECUTE_FUZZ: _b("verification"),
+    RESOLVE_DEPS: _b("domains"),
+    TRACE_BOUNDARY: _b("domains", verification="polyglot_tests"),
+    PRODUCE_EVIDENCE: _b("verification", "verify", "proof", "pipeline"),
+    VALIDATE_PROOF: _b("verification", "mind.receipts"),
+    EXPLAIN_RESULT: _b("reasoning", "why"),
+    130: _b("domains", "port", "route"),
+    140: _b("language", "pick"),
+    150: _b("language", "learn"),
+    160: _b("domains", "init"),
+    250: _b("verification", "do"),
+    420: _b("verification", "check", "invariants", "md", "schedtargets", verification="contract"),
+    430: _b("verification", "gate"),
+    440: _b("verification", "shell"),
+    450: _b("verification", "run"),
+    460: _b("verification", "inspect"),
+    470: _b("verification", "data"),
+    480: _b("verification", "landed"),
+    510: _b("verification", "doctor", "mind.health"),
+    600: _b("reasoning", "mind", "mind.plan", "plan", "steps"),
+    610: _b("reasoning", "intake", "mind.classify"),
+    620: _b("reasoning", "compile", "task"),
+    630: _b("reasoning", "delegate", "handoff"),
+    640: _b("reasoning", "cadence", "process", "role"),
+    650: _b("reasoning", "brainstorm", "decide", "decide-engine", "judge", "model"),
+    670: _b("reasoning", "mind.route"),
+    700: _b("knowledge", "find", "index-search", "mind.search", "sweep", verification="index_check"),
+    710: _b("knowledge", "slice"),
+    720: _b("knowledge", "bridge", "bridge.discover", "bridge.read", "bridge.retrieve"),
+    730: _b("knowledge", "links"),
+    740: _b("knowledge", "ask"),
+    750: _b("knowledge", "capabilities", "commands", "completion", "headron"),
+    760: _b("language", "index"),
+    800: _b("memory", "failures", "successes"),
+    810: _b("memory", "propose", "revise"),
+    820: _b("memory", "resume"),
+    900: _b("domains", "design", verification="design_module"),
+}
+
+
+for _operation, _capability in getattr(extension.load("parts"), "CAPABILITIES", {}).items():
+    _bound = BINDINGS[_capability]
+    BINDINGS[_capability] = replace(_bound, operations=(*_bound.operations, _operation))
+
+
+def all_capabilities() -> list[CapabilityDefinition]:
+    """Project and operation capabilities together, sorted by permanent ID."""
+    both = {**CAPABILITY_REGISTRY, **OPERATION_CAPABILITIES}
+    return [both[k] for k in sorted(both)]
+
+
+def capability_of(operation: str) -> int | None:
+    """The capability an operation belongs to, or None when the registry binds it to none."""
+    return next((cid for cid, b in BINDINGS.items() if operation in b.operations), None)
+
+
+def registry_errors(operation_ids: list[str]) -> list[str]:
+    """Every operation bound exactly once, every binding valid, every capability and pathway in use."""
+    gates = {g["id"] for g in (atlas().get("verification_policy") or {}).get("done_set") or []}
+    ids = {c.capability for c in all_capabilities()}
+    errors = [f"capability {cid} is declared twice" for cid in CAPABILITY_REGISTRY if cid in OPERATION_CAPABILITIES]
+    errors += [f"capability {cid} has no binding" for cid in sorted(ids - set(BINDINGS))]
+    errors += [f"binding {cid} names no capability" for cid in sorted(set(BINDINGS) - ids)]
+    bound = [op for b in BINDINGS.values() for op in b.operations]
+    errors += [f"operation {op} is bound more than once" for op in sorted({o for o in bound if bound.count(o) > 1})]
+    errors += [f"operation {op} is bound to no capability" for op in operation_ids if op not in bound]
+    errors += [f"binding names unknown operation {op}" for op in sorted(set(bound) - set(operation_ids))]
+    for cid, b in sorted(BINDINGS.items()):
+        errors += [f"capability {cid}: pathway {b.pathway!r} is not a chip pathway"] * (b.pathway not in PATHWAYS)
+        errors += [f"capability {cid}: runs_on {b.runs_on!r} is not one of {RUNS_ON}"] * (b.runs_on not in RUNS_ON)
+        errors += [f"capability {cid}: entitlement {b.entitlement!r} is unknown"] * (b.entitlement not in ENTITLEMENTS)
+        if b.verification != UNDECLARED and b.verification not in gates:
+            errors.append(f"capability {cid}: verification {b.verification!r} is not a done-set gate")
+    used = {b.pathway for b in BINDINGS.values()}
+    return errors + [f"pathway {p} holds no capability" for p in PATHWAYS if p not in used]
+
+
+def registry_record() -> dict:
+    """The capabilities and chip pathways, as tools/operations.json publishes them."""
+    caps = [
+        {
+            "capability": c.capability,
+            "name": c.name,
+            "description": c.description,
+            "evidence": c.result_schema,
+            **{k: v for k, v in vars(BINDINGS[c.capability]).items() if k != "operations"},
+        }
+        for c in all_capabilities()
+    ]
+    pathways = [
+        {"id": p, "tip": tip, "capabilities": [c["capability"] for c in caps if c["pathway"] == p]}
+        for p, tip in PATHWAYS.items()
+    ]
+    return {"capabilities": caps, "pathways": pathways}
+
+
 def get_capability(cap_id: int) -> CapabilityDefinition | None:
     """Retrieve capability definition by permanent ID."""
     return CAPABILITY_REGISTRY.get(cap_id)
@@ -224,9 +409,19 @@ def answer(as_json: bool, root: Path = ROOT) -> int:
         print(f"REFUSED: cannot read {path} ({type(exc).__name__})", file=sys.stderr)
         return 2
     rows = [
-        {"id": op["id"], "cli": op["cli"] and op["cli"]["argv"], "mcp": op["mcp"] and op["mcp"]["tool"]} for op in held
+        {
+            "id": op["id"],
+            "cli": op["cli"] and op["cli"]["argv"],
+            "mcp": op["mcp"] and op["mcp"]["tool"],
+            "capability": op.get("capability"),
+        }
+        for op in held
     ]
     record = {"schema": "headron-capabilities/1", "version": version, "file": str(path), "operations": rows}
+    record["pathways"] = [
+        {"id": p["id"], "operations": [r["id"] for r in rows if r["capability"] in p["capabilities"]]}
+        for p in json.loads(text_of(path)).get("pathways") or []
+    ]
     if as_json:
         print(json.dumps(record, separators=(",", ":")))
         return 0

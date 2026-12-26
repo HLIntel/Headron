@@ -77,11 +77,11 @@ def benchmark_single(
             try:
                 ans, tok = providers.complete(provider, model, q[arm], timeout, max_tokens)
             except (OSError, ValueError, KeyError, resilience.BreakerOpen) as err:
-                # BreakerOpen is a RuntimeError: uncaught, one dead lane ended the whole run unrecorded
+                # BreakerOpen is a RuntimeError: uncaught, one dead model ended the whole run unrecorded
                 cls = "breaker_open" if isinstance(err, resilience.BreakerOpen) else resilience.classify(error=err)
                 errors = summary.setdefault("errors", {})
                 errors[cls] = errors.get(cls, 0) + 1
-                # the FIRST message per class: a class alone named no cause (19 kilo lanes read `terminal`)
+                # the FIRST message per class: a class alone named no cause (19 kilo models read `terminal`)
                 summary.setdefault("error_samples", {}).setdefault(cls, providers.error_text(err))
                 ans, tok = "", 0
             elapsed = time.monotonic() - t0
@@ -153,7 +153,7 @@ def benchmark_cooperative(
 
 
 def wilson(correct: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """95% Wilson interval for a pass rate. Two lanes whose intervals overlap are a TIE, not a ranking."""
+    """95% Wilson interval for a pass rate. Two models whose intervals overlap are a TIE, not a ranking."""
     if n == 0:
         return (0.0, 1.0)
     p = correct / n
@@ -163,12 +163,12 @@ def wilson(correct: int, n: int, z: float = 1.96) -> tuple[float, float]:
 
 
 def discrimination(benchmarks: list[dict[str, Any]], arm: str = "blind") -> dict[str, list[str]]:
-    """Split tasks into flat_pass, flat_fail and discriminating over the lanes that ANSWERED each one.
+    """Split tasks into flat_pass, flat_fail and discriminating over the models that ANSWERED each one.
 
-    A TASK EVERY LANE PASSES, OR EVERY LANE FAILS, RANKS NOBODY. MEASURED in the first freebench run:
-    FIX_ratelimit scored 0.0 in every lane and the context round .938 in every lane, so both moved
-    each lane by the same amount and read as a result. Such a task is reported and left out of the score.
-    A task fewer than two lanes answered cannot discriminate either, and is `unmeasured`."""
+    A TASK EVERY MODEL PASSES, OR EVERY MODEL FAILS, RANKS NOBODY. MEASURED in the first freebench run:
+    FIX_ratelimit scored 0.0 in every model and the context round .938 in every model, so both moved
+    each model by the same amount and read as a result. Such a task is reported and left out of the score.
+    A task fewer than two models answered cannot discriminate either, and is `unmeasured`."""
     out: dict[str, list[str]] = {"flat_pass": [], "flat_fail": [], "discriminating": [], "unmeasured": []}
     tasks = sorted({t for b in benchmarks for t in b.get("questions", {})})
     for task in tasks:
@@ -186,7 +186,7 @@ def discrimination(benchmarks: list[dict[str, Any]], arm: str = "blind") -> dict
 
 
 def screen_ranking(benchmarks: list[dict[str, Any]], arm: str = "blind") -> list[dict[str, Any]]:
-    """Each lane scored on the discriminating tasks only, with its Wilson interval, best first."""
+    """Each model scored on the discriminating tasks only, with its Wilson interval, best first."""
     keep = set(discrimination(benchmarks, arm)["discriminating"])
     rows = []
     for b in benchmarks:
@@ -292,8 +292,8 @@ def screen_record(screens: list[dict[str, Any]], version: str) -> dict[str, Any]
     """Merge `--json-out` screens into one public record (agentbench.SCREEN_RECORDS).
 
     ONLY AN ANSWERED ARM CARRIES A NUMBER. MEASURED in the universal census screen: the matrix printed 0.0% for
-    lanes that answered nothing and 0 tokens for an agent that reports no usage. Here an arm with no answer is
-    left out, a lane with none sits in `excluded` with its cause, and tokens are counted or "unmeasured"."""
+    models that answered nothing and 0 tokens for an agent that reports no usage. Here an arm with no answer is
+    left out, a model with none sits in `excluded` with its cause, and tokens are counted or "unmeasured"."""
     lanes: dict[str, Any] = {}
     excluded: dict[str, Any] = {}
     everyone: list[dict[str, Any]] = []
@@ -351,8 +351,8 @@ def screen_record(screens: list[dict[str, Any]], version: str) -> dict[str, Any]
         ]
     vendors = sorted({m["provider"] for m in everyone})
     return {
-        "_why": f"Headron universal screen: every $0 lane the census found across {', '.join(vendors)} asked the same "
-        "Headron task questions blind and with the Headron contract. Only answered arms carry numbers; a lane "
+        "_why": f"Headron universal screen: every $0 model the census found across {', '.join(vendors)} asked the same "
+        "Headron task questions blind and with the Headron contract. Only answered arms carry numbers; a model "
         "with no answer sits in `excluded` with its cause.",
         "ingested_at": version,
         "obtained_by": "measured_live",
@@ -361,7 +361,7 @@ def screen_record(screens: list[dict[str, Any]], version: str) -> dict[str, Any]
         "repeats": 1,
         "tasks": tasks.pop(),
         "paired": {k: sum(lane["paired"][k] for lane in lanes.values()) for k in ("n", "blind", "headron")},
-        "paired_reading": "the comparison: only tasks BOTH arms answered on the same lane; the per-arm rates "
+        "paired_reading": "the comparison: only tasks BOTH arms answered on the same model; the per-arm rates "
         "above count different answered sets and are not a lift",
         "scoring": "a reply the scorer cannot read, an empty reply or a transport error is NOT RUN and leaves the "
         "denominator; it is never scored wrong",
@@ -371,8 +371,8 @@ def screen_record(screens: list[dict[str, Any]], version: str) -> dict[str, Any]
         "excluded": dict(sorted(excluded.items())),
         "discrimination": {
             **disc,
-            "rule": "over every lane here: a task every answering lane passed (flat_pass) or failed (flat_fail) "
-            "separates no lane and is left out of the ranking; a task under two lanes answered is unmeasured",
+            "rule": "over every model here: a task every answering model passed (flat_pass) or failed (flat_fail) "
+            "separates no model and is left out of the ranking; a task under two models answered is unmeasured",
         },
         "ranking": {
             "basis": "per arm, discriminating tasks only, ordered by the lower bound of the 95% Wilson interval; "
@@ -387,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--models", default="router:small,router:code", help="comma-separated provider:model pairs")
     parser.add_argument("--auto", action="store_true", help="auto-discover available providers")
     parser.add_argument(
-        "--models-from", default="", help="a `providers.py --census` JSON: every lane that answered AS ITSELF"
+        "--models-from", default="", help="a `providers.py --census` JSON: every model that answered AS ITSELF"
     )
     parser.add_argument("--kinds", default="hygiene,plan", help="comma-separated kinds: hygiene,plan,diagnose")
     parser.add_argument("--sample-diagnose", type=int, default=5, help="max diagnose questions to include")
@@ -408,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"multimodel_bench: REFUSED — the record would not hold: {'; '.join(bad)}; nothing written")
             return 1
         Path(args.record).write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
-        print(f"recorded {len(doc['lanes'])} answered lanes, {len(doc['excluded'])} excluded, to {args.record}")
+        print(f"recorded {len(doc['lanes'])} answered models, {len(doc['excluded'])} excluded, to {args.record}")
         return 0
 
     providers.set_live(args.live)

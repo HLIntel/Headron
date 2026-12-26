@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression cases for `headron model` and the student rung of `headron judge`, each guard with a mutant that must die.
+"""Regression cases for `headron model` and the student step of `headron judge`, each guard with a mutant that must die.
 
 The fixture contains a bundle, its judgments and reference answers. The drift guard checks the loader against
 golden.json so a change that moves an answer fails here, in CI.
@@ -248,7 +248,7 @@ def stale_mutant_case(module: ModuleType | SimpleNamespace) -> None:
 
 def fallback_mutant_case(module: ModuleType | SimpleNamespace) -> None:
     """judge: the student answers with its calibrated p when its pack verifies; otherwise the caller's answer on the
-    declared rung, named on the line. Mutants: no fallback, and a teacher-rung judgment answered by the student."""
+    declared step, named on the line. Mutants: no fallback, and a teacher-rung judgment answered by the student."""
     import judge
     import model
 
@@ -263,15 +263,15 @@ def fallback_mutant_case(module: ModuleType | SimpleNamespace) -> None:
             rc, out = _run(
                 judge.student_rung, "needs_confirmation", spec, None, None, "it pushes to a shared remote", target
             )
-            assert want["p"] < 1 and f"p={want['p']:g}" in out and "rung student" in out and rc == 0, (rc, out, want)
+            assert want["p"] < 1 and f"p={want['p']:g}" in out and "step student" in out and rc == 0, (rc, out, want)
             rc, out = _run(judge.student_rung, "needs_confirmation", spec, "no", "0.95", "x", stale)
-            assert rc == 0 and "rung rules (student NOT RUN" in out, (rc, out)
+            assert rc == 0 and "step rules (student NOT RUN" in out, (rc, out)
             rc, out = _run(judge.student_rung, "needs_confirmation", spec, None, None, "x", stale)
             assert rc == 2 and "refused" in out, (rc, out)
 
             def falls_back(mod: ModuleType) -> bool:
                 code, line = _run(mod.student_rung, "needs_confirmation", spec, "no", "0.95", "x", stale)
-                return code == 0 and "rung rules" in line
+                return code == 0 and "step rules" in line
 
             def rung_held(mod: ModuleType) -> bool:
                 return mod.student("work_kind", "where does the config live", target).get("rung") == "teacher"
@@ -283,7 +283,7 @@ def fallback_mutant_case(module: ModuleType | SimpleNamespace) -> None:
             )
             any_rung: Any = _mutant(model, 'if entry["rung"] != "student":', "if False:")
             assert falls_back(judge) and rung_held(model), (
-                "the real judge did not fall back, or answered a teacher rung"
+                "the real judge did not fall back, or answered a teacher step"
             )
             assert not falls_back(no_fallback), "MUTANT SURVIVED: removing the fallback changed nothing"
             any_rung.judgments_text = _jtext
@@ -294,11 +294,11 @@ def fallback_mutant_case(module: ModuleType | SimpleNamespace) -> None:
         model.judgments_text = saved
     module.CASES.append(
         (
-            "judge: the student answers with its calibrated p when its pack verifies, else the caller on the named rung",
-            "a student answer on a bad pack, or a judge that refuses when the old rung could answer",
+            "judge: the student answers with its calibrated p when its pack verifies, else the caller on the named step",
+            "a student answer on a bad pack, or a judge that refuses when the old step could answer",
         )
     )
-    print("  ok    judge --state: student p kept, fallback names its rung; both mutants die")
+    print("  ok    judge --state: student p kept, fallback names its step; both mutants die")
 
 
 def home_case(module: ModuleType | SimpleNamespace) -> None:

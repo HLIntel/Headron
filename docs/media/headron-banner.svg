@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Headron Core: verification for agentic software</title>
+  <desc id="desc">Four light paths meet in a glass hexagon, the verification layer, and leave as one checked document, the receipt.</desc>
+  <defs>
+    <linearGradient id="field">
+      <stop stop-color="#000518"/>
+      <stop offset=".6" stop-color="#000d28"/>
+      <stop offset="1" stop-color="#000e29"/>
+    </linearGradient>
+    <radialGradient id="haze" cx="1201" cy="420" r="520" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0a4a9c" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#0a4a9c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fade" cx="1201" cy="330" r="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="lines" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#4f9dff" stroke-opacity=".09"/>
+    </pattern>
+    <mask id="gridMask">
+      <rect x="700" width="900" height="900" fill="url(#fade)"/>
+    </mask>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <radialGradient id="spark">
+      <stop stop-color="#fff"/>
+      <stop offset=".1" stop-color="#d5efff" stop-opacity=".95"/>
+      <stop offset=".25" stop-color="#4fa4ff" stop-opacity=".5"/>
+      <stop offset=".55" stop-color="#1f7bff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#1f6bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edgeTop" x1="1" y1="0" x2="0" y2="1">
+      <stop stop-color="#d5f0ff"/>
+      <stop offset=".35" stop-color="#5f9fd8"/>
+      <stop offset="1" stop-color="#2a6cae"/>
+    </linearGradient>
+    <linearGradient id="edgeSide" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#5ff0e0"/>
+      <stop offset=".3" stop-color="#154983"/>
+      <stop offset=".65" stop-color="#1c5bd0"/>
+      <stop offset="1" stop-color="#4fe0f0"/>
+    </linearGradient>
+    <linearGradient id="edgeLow" x1="1066" x2="1201" y1="0" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="reflect">
+      <stop stop-color="#4fe0f0"/>
+      <stop offset=".25" stop-color="#0d3f80"/>
+      <stop offset=".6" stop-color="#1c66cc"/>
+      <stop offset="1" stop-color="#a5f2ff"/>
+    </linearGradient>
+    <linearGradient id="faceLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#2f5f95"/>
+      <stop offset=".6" stop-color="#143a6b"/>
+      <stop offset="1" stop-color="#1a5a9c"/>
+    </linearGradient>
+    <linearGradient id="faceRight" x1=".2" y1="0" x2=".7" y2="1">
+      <stop stop-color="#0a1f42"/>
+      <stop offset=".5" stop-color="#0d3566"/>
+      <stop offset="1" stop-color="#2fa8e0"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1=".3" y1="0" x2=".5" y2="1">
+      <stop stop-color="#4a86c4"/>
+      <stop offset=".45" stop-color="#1b4f8c"/>
+      <stop offset=".75" stop-color="#1f66a8"/>
+      <stop offset="1" stop-color="#4fd0f5"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="1" y1="0" x2="0" y2="1">
+      <stop stop-color="#1b4d8c"/>
+      <stop offset="1" stop-color="#a5dcff"/>
+    </linearGradient>
+    <radialGradient id="pool">
+      <stop stop-color="#2fa8ff" stop-opacity=".6"/>
+      <stop offset=".45" stop-color="#0f5cc0" stop-opacity=".32"/>
+      <stop offset="1" stop-color="#0a3c90" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rim">
+      <stop stop-color="#e5fbff"/>
+      <stop offset=".45" stop-color="#4fd0ff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#2f9bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="reflection" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#3fc0f0" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#1f7bd0" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #fff }
+      .brand { font-size: 29px; font-weight: 600; letter-spacing: -.3px }
+      .open { font-size: 15px; font-weight: 700; letter-spacing: 2.6px; fill: #6f9efa }
+      .name { font-size: 132px; font-weight: 800; letter-spacing: -7.656px }
+      .lead { font-size: 38.5px; font-weight: 600; letter-spacing: -1.2px; fill: #eef3ff }
+      .sub { font-size: 24.5px; letter-spacing: -1px; fill: #97a3ba }
+      .foot { font-size: 24px; letter-spacing: -0.79px; fill: #cbd5e8 }
+      .site { font-size: 24px; font-weight: 700; letter-spacing: -.4px }
+      .core { fill: #6f9efa }
+    </style>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#field)"/>
+  <g>
+    <circle cx="1201" cy="420" r="520" fill="url(#haze)"/>
+    <rect x="700" width="900" height="900" fill="url(#lines)" mask="url(#gridMask)"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#1f7bff" stroke-width="7" opacity=".7" filter="url(#soft)">
+      <path d="M906 33C920 175 1165 95 1201 232M1079 33C1085 135 1190 135 1201 232M1323 33C1317 135 1212 135 1201 232M1512 33C1498 175 1237 95 1201 232M1201 525V612"/>
+    </g>
+    <g stroke="#8fd0ff" stroke-width="2">
+      <path d="M906 33C920 175 1165 95 1201 232M1079 33C1085 135 1190 135 1201 232M1323 33C1317 135 1212 135 1201 232M1512 33C1498 175 1237 95 1201 232"/>
+      <path d="M1201 525V612" stroke="#c4ecff" stroke-width="3"/>
+    </g>
+  </g>
+  <g fill="url(#spark)">
+    <circle cx="906" cy="33" r="36"/>
+    <circle cx="1079" cy="33" r="36"/>
+    <circle cx="1323" cy="33" r="36"/>
+    <circle cx="1512" cy="33" r="36"/>
+    <circle cx="1201" cy="230" r="76"/>
+    <circle cx="1201" cy="528" r="70"/>
+  </g>
+  <g fill="#3f8ff0" opacity=".6">
+    <circle cx="1003" cy="203" r="2"/>
+    <circle cx="927" cy="280" r="2"/>
+    <circle cx="971" cy="366" r="2"/>
+    <circle cx="970" cy="471" r="2"/>
+    <circle cx="1036" cy="570" r="2"/>
+    <circle cx="1482" cy="213" r="3"/>
+    <circle cx="1425" cy="273" r="2.5"/>
+    <circle cx="1473" cy="294" r="3"/>
+    <circle cx="1425" cy="410" r="2"/>
+    <circle cx="1441" cy="494" r="2.5"/>
+    <circle cx="1527" cy="519" r="2.5"/>
+    <circle cx="1370" cy="588" r="3"/>
+  </g>
+
+  <path d="M1201 230L1337 293V441L1201 528L1066 441V293z" fill="none" stroke="#1f8bff" stroke-width="16" opacity=".7" filter="url(#soft)"/>
+  <path d="M1201 230L1337 293V441L1201 528L1066 441V293z" fill="#0a2a55"/>
+  <path d="M1201 230L1066 293L1090 306L1201 254z" fill="url(#edgeTop)"/>
+  <path d="M1201 230L1337 293L1312 306L1201 254z" fill="#164a86"/>
+  <path d="M1066 293V441L1090 431V306z" fill="url(#edgeSide)"/>
+  <path d="M1337 293V441L1312 431V306z" fill="url(#edgeSide)"/>
+  <path d="M1066 441L1201 528V503L1090 431z" fill="url(#edgeLow)"/>
+  <path d="M1337 441L1201 528V503L1312 431z" fill="url(#edgeLow)"/>
+  <path d="M1201 254L1090 306V431L1201 503z" fill="url(#faceLeft)"/>
+  <path d="M1201 254L1312 306V431L1201 503z" fill="url(#faceRight)"/>
+  <path d="M1201 254V318L1098 427L1090 431V306z" fill="#9cc8ff" opacity=".1"/>
+  <g fill="none" stroke-linejoin="round">
+    <path d="M1066 293L1090 306M1066 441L1090 431M1337 293L1312 306M1337 441L1312 431M1201 230V254M1201 528V503" stroke="#8fe6ff" stroke-width="1.5"/>
+    <path d="M1201 254L1312 306V431L1201 503L1090 431V306z" stroke="#4fc3ff" stroke-width="1.5"/>
+    <path d="M1201 230L1337 293V441L1201 528L1066 441V293z" stroke="#a5e6ff" stroke-width="2.5"/>
+  </g>
+
+  <ellipse cx="1209" cy="800" rx="390" ry="70" fill="url(#pool)"/>
+  <ellipse cx="1209" cy="800" rx="210" ry="13" fill="url(#rim)"/>
+  <path d="M1127 802H1291V900H1127z" fill="url(#reflection)"/>
+  <path d="M1141 611H1239L1291 659V785Q1291 799 1277 799H1141Q1127 799 1127 785V625Q1127 611 1141 611z" fill="none" stroke="#1f9bff" stroke-width="10" opacity=".5" filter="url(#soft)"/>
+  <path d="M1141 611H1239L1291 659V785Q1291 799 1277 799H1141Q1127 799 1127 785V625Q1127 611 1141 611z" fill="url(#sheet)" stroke="#9be4ff" stroke-width="2.5"/>
+  <path d="M1141 617H1236L1285 662V785Q1285 793 1277 793H1141Q1133 793 1133 785V625Q1133 617 1141 617z" fill="none" stroke="#6fd0ff" stroke-opacity=".45"/>
+  <path d="M1239 611L1291 659H1249Q1239 659 1239 649z" fill="url(#fold)" stroke="#9be4ff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M1177 723L1199 743L1240 701" fill="none" stroke="#1f9bff" stroke-width="16" opacity=".6" filter="url(#soft)"/>
+  <path d="M1177 723L1199 743L1240 701" fill="none" stroke="#5fd4ff" stroke-width="9"/>
+
+  <path fill="#fff" transform="translate(96.9 73.7) scale(.19 .201)" d="M155 112h80l-37 123-61-61zM130 198l82 83 170-169h77L212 358 112 258zM105 282l61 61-17 57H69zM377 226l-52 174h-80l18-60z"/>
+  <text class="brand" x="204" y="137">Headron</text>
+  <path d="M345.5 108v34" stroke="#33425f"/>
+  <text class="open" x="366" y="131">OPEN SOURCE</text>
+  <text class="name" x="108" y="378">Headron <tspan class="core">Core</tspan></text>
+  <text class="lead" x="110" y="477">Verification for agentic software.</text>
+  <text class="sub" x="110" y="524">Independent checks. Deterministic enforcement. Portable evidence.</text>
+  <rect x="110" y="576" width="96" height="6" rx="3" fill="#6f9efa"/>
+  <text class="foot" x="110" y="819">CLI</text>
+  <text class="foot" x="206" y="819">MCP</text>
+  <text class="foot" x="319" y="819">Mind API</text>
+  <text class="foot" x="473" y="819">Workspace</text>
+  <path d="M625 810.5h191" stroke="#26344f"/>
+  <text class="site" x="852" y="819">headron.tech</text>
+  <g fill="#5a6b8a">
+    <circle cx="176" cy="812" r="1.8"/>
+    <circle cx="288" cy="812" r="1.8"/>
+    <circle cx="442" cy="812" r="1.8"/>
+  </g>
+</svg>

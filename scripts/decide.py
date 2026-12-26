@@ -1,7 +1,8 @@
 """Compiled decision table engine — the System One core.
 
-Reads decision tables from the shared atlas loader and evaluates command patterns against
-the current in-memory rules.
+Compiles atlas.yaml/decision_tables once into a `DecisionTable`: its rows, its transitions, every reason it cannot
+answer, and a version that is the content of the rules. The compiled form is keyed on the rules' value
+(contentcache.by_value), so an edited rule is a new table and a verdict can say which rules gave it.
 
 A parser that picks a winner on ambiguous input is worse than one that errs (rule 4).
 `none` is a real verdict: the engine refuses rather than guessing when the table is incomplete.
@@ -13,11 +14,13 @@ closed_by: decide_test.py, which plants malformed tables and asserts refusal
 
 from __future__ import annotations
 
+import json
 import re
 from enum import Enum
-from typing import Any
+from typing import Any, NamedTuple
 
 from atlascore import atlas
+from contentcache import by_value, identity
 
 _GATE_TRANSITIONS: dict[str, str] = {
     "pass": "next_gate",
@@ -97,7 +100,7 @@ def command_categories(tables: dict[str, Any]) -> tuple[list[tuple[str, re.Patte
     `decision_table_errors` reports the reasons at check time and `command_verdict` refuses on them at run
     time, so the two cannot disagree. The run-time copy once skipped a broken regex and read a missing
     risk as 0, so a command the broken row should catch could fall through to a lower-risk row.
-    The rules are read on every call, never held: a cache keyed on nothing outlives the rules it compiled.
+    Asked through `compiled`, which holds the answer only while the rules' value is the same.
     """
     rows: list[tuple[str, re.Pattern, int]] = []
     errors: list[str] = []
@@ -117,6 +120,32 @@ def command_categories(tables: dict[str, Any]) -> tuple[list[tuple[str, re.Patte
     return rows, errors
 
 
+class DecisionTable(NamedTuple):
+    """The rules, compiled. `errors` travels with the rows, so no reader can use the rows and miss that one was refused."""
+
+    version: str
+    rows: tuple[tuple[str, re.Pattern, int], ...]
+    errors: tuple[str, ...]
+    transitions: dict[str, dict[str, str]]
+
+
+@by_value
+def _compile(tables: dict[str, Any]) -> DecisionTable:
+    rows, errors = command_categories(tables)
+    moves = {
+        str(state): {str(verdict): str(after) for verdict, after in (row or {}).items() if after is not None}
+        for state, row in (tables.get("transitions") or {}).items()
+    }
+    # Row order is part of the rules (the first match answers), so the keys are not sorted before they are named.
+    version = identity("decision-table/1", json.dumps(tables, separators=(",", ":"), default=str))
+    return DecisionTable(version, tuple(rows), tuple(errors), moves)
+
+
+def compiled() -> DecisionTable:
+    """The table of the rules in force now."""
+    return _compile(_load_tables())
+
+
 def command_verdict(command: str, context: dict | None = None) -> tuple[str, int]:
     """Classify a command string against pre-compiled command categories.
 
@@ -127,10 +156,10 @@ def command_verdict(command: str, context: dict | None = None) -> tuple[str, int
     does_not_prove: that the classification is correct for the task context
     closed_by: decide_test.py, which plants a broken row beside a matching one and asserts refusal
     """
-    patterns, errors = command_categories(_load_tables())
-    if errors:
-        raise TableRefused("; ".join(errors))
-    for cat_name, pattern, risk in patterns:
+    table = compiled()
+    if table.errors:
+        raise TableRefused("; ".join(table.errors))
+    for cat_name, pattern, risk in table.rows:
         if pattern.search(command):
             return cat_name, risk
     return "unknown", -1
@@ -145,9 +174,4 @@ def transition(current_state: str, verdict: str) -> str | None:
     does_not_prove: that the transition is correct — only that it is declared
     closed_by: pipeline_test.py, which plants a loop and an undeclared move and asserts each halts
     """
-    tables = _load_tables()
-    state_map = (tables.get("transitions") or {}).get(current_state) or {}
-    next_state = state_map.get(verdict)
-    if next_state is None:
-        return None
-    return str(next_state)
+    return compiled().transitions.get(current_state, {}).get(verdict)

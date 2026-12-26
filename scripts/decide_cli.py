@@ -15,7 +15,7 @@ import json
 
 def decide_engine(target: str, mode: str, as_json: bool) -> int:
     """`headron decide-engine <target>` — classify a file or command using the compiled decision engine."""
-    from decide import TableRefused, command_verdict  # noqa: PLC0415
+    from decide import TableRefused, command_verdict, compiled  # noqa: PLC0415
     from reflex import classify_change, classify_diff, forbidden_path_touched  # noqa: PLC0415
 
     if mode == "command":
@@ -25,6 +25,7 @@ def decide_engine(target: str, mode: str, as_json: bool) -> int:
             print(f"decide-engine: NOT RUN — {refused}")
             return 2
         record = {"command": "decide-engine", "cmd": target, "category": cat, "risk": risk, "type": "command"}
+        record["table"] = compiled().version  # which rules decided: the same rules always carry the same version
     else:
         files = [target]
         diff_meta = {"files": files}
@@ -45,6 +46,7 @@ def decide_engine(target: str, mode: str, as_json: bool) -> int:
         if mode == "command":
             print(f"command: {target}")
             print(f"category: {record['category']} (risk {record['risk']})")
+            print(f"table: {record['table'][:12]}")
         else:
             print(f"file: {target}")
             print(f"change verdict: {record['change_verdict']}")

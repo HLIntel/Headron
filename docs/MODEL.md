@@ -2,7 +2,7 @@
 
 **Control plane version: 3.70.0**
 
-Canonical model-aware operating layer. Runtime roster:
+Canonical model-aware operating layer. Runtimes:
 
 <!-- BEGIN generated: runtimes (python scripts/atlas.py index --write) -->
 Derived from `atlas.yaml/model_routes`, `runtime_roles` and `runtime_entry`.
@@ -38,7 +38,7 @@ Entry only: [aider](../models/aider/README.md) · [antigravity](../models/antigr
 
 ## Model/runtime routing
 
-Each runtime's route and adapter are in the generated roster above; what each loads is generated in
+Each runtime's route and adapter are in the generated list above; what each loads is generated in
 [models/README.md](../models/README.md). Provider and model names stay out of this file so the repository stays portable.
 
 ## Context economy & memory hygiene

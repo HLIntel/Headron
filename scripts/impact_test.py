@@ -153,7 +153,7 @@ def mutant_case(module: ModuleType) -> None:
 
     source = Path(impact.__file__).read_text(encoding="utf-8")
     mutants = {
-        "an edit never selects": ("if digest(p) != h]", "if digest(p) is None and h]"),
+        "an edit never selects": ("if now.content(p) != h]", "if now.content(p) is None and h]"),
         "an unrecorded group never runs": ('chosen[name] = ["no passing record"]', "pass"),
         "empty records skip": ("if not valid_record(rec):", 'if not valid_record(rec) and rec.get("deps") != {}:'),
     }

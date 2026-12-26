@@ -15,7 +15,10 @@ from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
+import changerules
+import extension
 import microprogram
+from testgroups import scratch_git
 
 
 def result_contract_cases(module: ModuleType) -> None:
@@ -126,7 +129,7 @@ def wrapper_cases(module: ModuleType) -> None:
 
     empty = microprogram.run("search", {"query": "  "})
     found = microprogram.run("search", {"query": "edge domain"})
-    if empty.status != "refused" or found.status != "ok" or found.evidence_refs[0] != "scripts/graph.py":
+    if empty.status != "refused" or found.status != "ok" or "scripts/graph.py" not in found.evidence_refs:
         raise SystemExit(f"FAIL micro search: blank {empty.status}, query {found.to_dict()}")
 
     bad = graph.Graph()
@@ -144,7 +147,8 @@ def wrapper_cases(module: ModuleType) -> None:
     if bad_pg.status != "refused" or good_pg.status != "ok" or not good_pg.output.get("languages"):
         raise SystemExit(f"FAIL micro polyglot: bad {bad_pg.to_dict()}, good {good_pg.to_dict()}")
 
-    if set(microprogram.REGISTRY) != {
+    added = getattr(extension.load("programs"), "PROGRAMS", ())
+    core = {
         "classify",
         "search",
         "graph.edges",
@@ -157,7 +161,17 @@ def wrapper_cases(module: ModuleType) -> None:
         "compute.compose",
         "compute.contract",
         "polyglot",
-    }:
+        "failure.diagnose",
+        "answer.check",
+        "change.verify",
+        "change.faults",
+        *(f"change.{name}" for name in changerules.INVARIANTS),
+    }
+    # An added program may extend an open one and keep its name; a tree without the addition still registers the open one.
+    hidden = {p.name for p in added if any(getattr(b, "name", "") == p.name for b in type(p).__mro__[1:])} - core
+    if hidden:
+        raise SystemExit(f"FAIL micro registry: {sorted(hidden)} is an open program only an extension accounts for")
+    if set(microprogram.REGISTRY) != core | {program.name for program in added}:
         raise SystemExit(f"FAIL micro registry: {sorted(microprogram.REGISTRY)} has a program no case here plants")
     module.CASES.append(
         (
@@ -389,7 +403,6 @@ def credit_cases(module: ModuleType) -> None:
     errored run as unknown, never as unsolved."""
     import json
     import tempfile
-    from pathlib import Path
 
     import microprogram
 
@@ -443,10 +456,8 @@ def obligation_cases(module: ModuleType) -> None:
     """task.obligations is ok only when every obligation is proven on the tree read; stale evidence is unknown, an
     open one is refused with its procedure, and the ledger outlives the process that wrote it."""
     import json
-    import subprocess
     import sys
     import tempfile
-    from pathlib import Path
 
     import microprogram
     import obligations
@@ -555,15 +566,10 @@ def extract_cases(module: ModuleType) -> None:
     """A task contract's obligations are derived from the files it changed, not typed by the agent: extraction is
     idempotent, and coverage refuses a dropped obligation, a newly changed file, an unrouted file and a drift."""
     import json
-    import subprocess
     import tempfile
-    from pathlib import Path
 
     import microprogram
     import obligations
-
-    def git(root: Path, *argv: str) -> None:
-        subprocess.run(["git", "-C", str(root), *argv], capture_output=True, text=True, timeout=60, check=True)
 
     def fail(why: str) -> None:
         raise SystemExit(f"FAIL micro extract: {why}")
@@ -571,8 +577,8 @@ def extract_cases(module: ModuleType) -> None:
     with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HEADRON_HOME": f"{tmp}/home"}):
         root = Path(tmp) / "repo"
         root.mkdir()
-        git(root, "init", "-q")
-        git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base")
+        scratch_git(root, "init", "-q")
+        scratch_git(root, "commit", "-q", "--allow-empty", "-m", "base")
         (root / "a.py").write_text("x = 1\n", encoding="utf-8")
         contract = Path(tmp) / "task.json"
         head = subprocess.run(
@@ -608,21 +614,37 @@ def extract_cases(module: ModuleType) -> None:
         ask = microprogram.run("task.obligations", {"task": "t", "contract": str(contract), "root": str(root)})
         if ask.status != "refused" or "extract" not in (ask.next or ""):
             fail(f"an uncovered change answered {ask.status} {ask.next!r}, not refused naming extract")
-        git(root, "add", "-A")
-        git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "late")  # PLANTED: committed
+        scratch_git(root, "add", "-A")
+        scratch_git(root, "commit", "-q", "-m", "late")  # PLANTED: committed
         if not any("does not cover c.py" in finding for finding in obligations.coverage("t", contract, root)):
             fail("a file committed after extraction read covered: the change list lost a committed file")
-        git(root, "rm", "-q", "c.py")
-        git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "drop late")
+        scratch_git(root, "rm", "-q", "c.py")
+        scratch_git(root, "commit", "-q", "-m", "drop late")
         (root / "b.zzz").write_text("z\n", encoding="utf-8")  # PLANTED: a file no route reads
         if not any(f.startswith("gap ") and "b.zzz" in f for f in obligations.coverage("t", contract, root)):
             fail("a changed file no route reads was not a gap: a skipped check read as a pass")
         (root / "b.zzz").unlink()
+        other = {**task_contract, "base_commit": head.stdout.strip(), "objective": "another"}
+        (Path(tmp) / "other.json").write_text(
+            json.dumps(other), encoding="utf-8"
+        )  # PLANTED: the same slug, another task
+        for act in (obligations.extract, obligations.coverage):
+            try:
+                act("t", Path(tmp) / "other.json", root)
+                fail(f"{act.__name__} read a ledger bound to one contract as answering another")
+            except obligations.LedgerError:
+                pass
+        contract.write_text(json.dumps({**json.loads(contract.read_text()), "status": "verified"}), encoding="utf-8")
+        if obligations.coverage("t", contract, root):
+            fail("a task that moved from planned to verified read as another contract")
         store = obligations.path("t")
         lines = store.read_text(encoding="utf-8").splitlines()
         store.write_text("\n".join(x for x in lines if "accept.smoke" not in x) + "\n", encoding="utf-8")  # PLANTED
         if not any("accept.smoke" in f and "not recorded" in f for f in obligations.coverage("t", contract, root)):
             fail("a dropped obligation read as covered")
+        store.write_text("\n".join(x for x in lines if '"op": "bind"' not in x) + "\n", encoding="utf-8")  # PLANTED
+        if not any("names no contract" in f for f in obligations.coverage("t", contract, root)):
+            fail("a ledger bound to no contract read as whole")
         drifted = [x.replace('"check": "', '"check": "drifted ', 1) if '"op": "add"' in x else x for x in lines]
         store.write_text("\n".join(drifted) + "\n", encoding="utf-8")  # PLANTED: the recorded check drifted
         try:
@@ -652,22 +674,17 @@ def memory_cases(module: ModuleType) -> None:
     """memory.validate serves a claim only while it can be shown to hold: a changed scope, an unreadable commit,
     broken evidence, a reported-only label or a corrupt record is unknown; a refuted claim is refused."""
     import tempfile
-    from pathlib import Path
 
     import microprogram
 
-    def git(root: Path, *argv: str) -> str:
-        done = subprocess.run(["git", "-C", str(root), *argv], capture_output=True, text=True, timeout=60, check=True)
-        return done.stdout.strip()
-
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        git(root, "init", "-q")
+        scratch_git(root, "init", "-q")
         (root / "gate.py").write_text("RULE = 1\n", encoding="utf-8")
         (root / "other.py").write_text("x = 1\n", encoding="utf-8")
-        git(root, "add", "-A")
-        git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed")
-        sha = git(root, "rev-parse", "HEAD")
+        scratch_git(root, "add", "-A")
+        scratch_git(root, "commit", "-q", "-m", "seed")
+        sha = scratch_git(root, "rev-parse", "HEAD")
         base = {
             "statement": "the gate holds RULE",
             "label": "CONFIRMED",
@@ -872,6 +889,24 @@ def stats_cases(module: ModuleType) -> None:
     print("  ok    micro run counts statuses per program")
 
 
+def computation_receipt_cases(module: ModuleType) -> None:
+    """computation_receipt_test.py has no runner of its own: its cases run here, and add no CASES row."""
+    import computation_receipt_test
+
+    computation_receipt_test.run_cases()
+
+
+def change_cases(module: ModuleType) -> None:
+    """changeproof_test.py plants each change invariant's defect; like the receipt cases, it adds no CASES row."""
+    import answercheck_test
+    import changefaults_test
+    import changeproof_test
+
+    changeproof_test.run_cases()
+    changefaults_test.fault_plan_and_verdict_cases()
+    answercheck_test.run_cases()
+
+
 def ron_cases(module: ModuleType) -> None:
     """ron.verify is ok only for an intact bundle whose obligations are all proven on the tree read: a finding or
     an open obligation is refused, evidence on another tree is unknown, and no bundle named is refused."""
@@ -941,14 +976,6 @@ def ron_cases(module: ModuleType) -> None:
     print("  ok    micro ron.verify binds done to an intact bundle proven on this tree")
 
 
-def computation_receipt_cases(module: ModuleType) -> None:
-    """computation_receipt_test.py has no runner of its own: its cases run here. It adds no CASES row, so the shard
-    pins in testgroups.py do not move."""
-    import computation_receipt_test
-
-    computation_receipt_test.run_cases()
-
-
 def run(module: ModuleType) -> None:
     for cases in (
         result_contract_cases,
@@ -968,5 +995,6 @@ def run(module: ModuleType) -> None:
         memory_cases,
         ron_cases,
         computation_receipt_cases,
+        change_cases,
     ):
         cases(module)

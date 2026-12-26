@@ -62,6 +62,7 @@ def slot_case(module: ModuleType | None) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "HEADRON_SLOT_LOCK": str(Path(tmp) / "suite.lock"), "HEADRON_SLOTS": "1"}
         env.pop("HEADRON_SLOT_HELD", None)
+        env.pop("HEADRON_SLOT_WORKERS", None)  # the default cap is read below, not the one this suite was started with
         env["GOFLAGS"] = "-mod=mod -p=8"  # an outer slot's cap is replaced, other flags kept
         probe = "import os; print(os.environ['GOFLAGS'], os.environ['HEADRON_SLOT_HELD'].isdigit())"
         done = _run(env, "--", sys.executable, "-c", probe)

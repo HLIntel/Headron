@@ -2,7 +2,7 @@
 """A CI run's failures as they happen: the runner appends them, `headron ci --watch` answers at the first one.
 
 The log is JSON lines at `<git common dir>/headron/ci-<HEAD, 12 hex>.jsonl`, so the throwaway worktree a landing
-runs in and the lane that started it name the same file. Any runner may write it. Every event names its `run`,
+runs in and the branch that started it name the same file. Any runner may write it. Every event names its `run`,
 `<HEAD, 12 hex>-<anything unique>`, so runs that overlap on one commit stay apart:
   start    pid, whole, jobs    a run began, still waiting for the machine; whole: the full contract, on the commit
   running                      it has the machine

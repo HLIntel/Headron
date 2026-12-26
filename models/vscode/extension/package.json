@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "publisher": "HLIntel",
   "license": "MIT",
+  "icon": "icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/HLIntel/Headron.git"
@@ -47,6 +48,7 @@
   },
   "files": [
     "extension.js",
+    "icon.png",
     "README.md",
     "LICENSE"
   ],

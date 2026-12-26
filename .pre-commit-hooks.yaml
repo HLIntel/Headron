@@ -1,0 +1,11 @@
+# Consumed by https://pre-commit.com. Filenames are passed, never --staged: under `--all-files` nothing is
+# staged and the hook would pass without looking. verbose, because pre-commit hides a passing hook's output
+# and a SKIP must be seen: it is not a pass.
+- id: headron-check
+  name: headron check
+  description: Refuse a file that fails its own toolchain's syntax or type check.
+  entry: headron enforce check
+  language: python
+  types: [text]
+  require_serial: true
+  verbose: true

@@ -70,9 +70,9 @@ stops the same proposal arriving twice.
 | **eLua** | DEFERRED | Lua's embeddable runtime on a microcontroller. Forth now covers the "tiny runtime, direct hardware" gap, so this would be a second answer to a question with one. **Trigger:** a target where Lua's C API is the host boundary being designed. |
 | **Lua** | DEFERRED | The embeddable-runtime niche, which is distinct. **Trigger:** an embedded scripting surface in this or a consuming system, where the host boundary is the thing being designed. |
 
-**Rust, Python, Go, TypeScript and the rest already hold routes** — see the roster below.
+**Rust, Python, Go, TypeScript and the rest already hold routes** — see the list below.
 
-## The roster, generated
+## Routes, generated
 
 <!-- BEGIN generated: language-roster (python scripts/atlas.py index --write) -->
 40 routes, each with a guide, an operating card and a tool manifest — the full table with links is in `languages/README.md`.

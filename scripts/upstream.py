@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""THE UPSTREAM COUNT (3.53.0): commits on the default branch that a lane does not carry.
+"""THE UPSTREAM COUNT (3.53.0): commits on the default branch that a branch does not carry.
 
-`unpushed_bound` caps work a lane holds that the remote lacks; nothing capped the other direction.
-One lane met it twice in one landing: the default branch moved two commits, then one more, between
+`unpushed_bound` caps work a branch holds that the remote lacks; nothing capped the other direction.
+One branch met it twice in one landing: the default branch moved two commits, then one more, between
 its verify and its push, and each move was a hand rebase of generated files. The rebase cost grows
-with the count, so the count is held to a declared bound like every other lane number.
+with the count, so the count is held to a declared bound like every other branch number.
 
 It reads the LAST FETCH, never the network: a stale `origin/<base>` under-counts, and the row says
 which ref it read. No such ref is NOT RUN — a blind check must refuse, never pass.
@@ -42,7 +42,7 @@ def upstream_errors(repo: Path, policy: dict) -> tuple[list[str], int | None]:
     if count is not None and count > limit:
         return [
             f"upstream count {count} against a bound of {limit}: origin/{base} carries {count} commit(s) "
-            f"this lane lacks — `git fetch origin && git rebase origin/{base}`, then verify again"
+            f"this branch lacks — `git fetch origin && git rebase origin/{base}`, then verify again"
         ], count
     return [], count
 

@@ -3,11 +3,11 @@
 
 WHY (3.36.0). A contract could say what it touches, what it may do and what it must prove — and not
 one word about the agent, the model, the skills loaded, or the languages the work spans. Every one of
-those had a roster in this atlas already: `agent_roles`, `model_routes`, `skills/`, and the 36
+those had a list in this atlas already: `agent_roles`, `model_routes`, `skills/`, and the 36
 routes. The vocabulary was declared everywhere and namable nowhere, so a program could not carry the
 identity of the thing that would run it.
 
-NOTHING HERE IS A NEW ROSTER. Each word resolves against one that exists, which is the whole bar for
+NOTHING HERE IS A NEW LIST. Each word resolves against one that exists, which is the whole bar for
 adding a word at all: a keyword that resolves against nothing is free text, and free text in a
 contract is the field nobody can refuse.
 
@@ -27,18 +27,20 @@ declaration is INTERNALLY consistent and resolves — never that the world match
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterable
 
+import changerules
 from atlascore import ROOT, atlas, route_targets, text_of
 
 
 def _skill_names() -> set[str]:
     """Every skill in the tree, FROM the tree. A typed list here would narrow the moment one is
-    added beside it, which is the roster shape this repository refuses six times over."""
+    added beside it, which is the list shape this repository refuses six times over."""
     root = ROOT / "skills"
     if not root.is_dir():
         return set()
     # DIRECTORIES ONLY. The first draft took every entry's stem and picked up the generated
-    # `skills/HEADRON.md` as a skill named HEADRON — a roster that counted a page as a capability.
+    # `skills/HEADRON.md` as a skill named HEADRON — a list that counted a page as a capability.
     return {p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith(".")}
 
 
@@ -128,6 +130,31 @@ def watch_errors(contract: dict) -> list[str]:
     ]
 
 
+def domain_closure(names: Iterable[str]) -> list[str]:
+    """Every named domain and all it requires, once each, by id. An undeclared name raises ValueError naming it."""
+    declared = atlas().get("domains") or {}
+    found: set[str] = set()
+    todo = list(names)
+    while todo:
+        name = todo.pop()
+        if name in found:
+            continue
+        if not isinstance(name, str) or name not in declared:
+            raise ValueError(f"no domain is declared as {name!r}; declared: {', '.join(declared) or 'none'}")
+        found.add(name)
+        todo += declared[name].get("requires") or []
+    return sorted(found)
+
+
+def domain_errors(contract: dict) -> list[str]:
+    """Every `domain` is one the atlas declares: a domain adds its gates, and an unknown one would add none."""
+    try:
+        domain_closure(contract.get("domains") or [])
+    except ValueError as exc:
+        return [f"contract.domains: {exc}"]
+    return []
+
+
 def floor_errors(contract: dict) -> list[str]:
     """A checker older than the contract's declared floor REFUSES, never reports a partial pass.
 
@@ -162,7 +189,9 @@ def floor_errors(contract: dict) -> list[str]:
 
 def contract_vocabulary_errors(contract: dict) -> list[str]:
     """Every half, for `agentpolicy.contract_errors` to call once."""
-    return uses_errors(contract) + identity_errors(contract) + watch_errors(contract) + floor_errors(contract)
+    checks = (uses_errors, identity_errors, watch_errors, domain_errors, floor_errors)
+    named = [f"contract.invariants: {problem}" for problem in changerules.name_errors(contract.get("invariants") or [])]
+    return [problem for check in checks for problem in check(contract)] + named
 
 
 def main(argv: list[str]) -> int:

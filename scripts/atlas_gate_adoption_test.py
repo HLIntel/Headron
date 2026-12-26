@@ -102,6 +102,46 @@ def gate_adoption_cases(CASES: list) -> None:
             None,
         ),
     }
+    suites = {
+        "vitest cannot read a node:test file": ('import { test } from "node:test";\n', True),
+        "nor one that requires it": ("const test = require('node:test');\n", True),
+        "a vitest suite still runs": ('import { test } from "vitest";\n', False),
+        "a comment naming node:test changes nothing": ('// from "node:test"\ntest("a", () => {});\n', False),
+    }
+    vitest = ["vitest", "run"]
+    for name, (body, unread) in suites.items():
+        placed = _placed({"package.json": "{}", "a.test.ts": body}, "a.test.ts", "unit_tests", vitest)
+        if unread != ("node:test" in placed.get("why", "")):
+            raise SystemExit(f"FAIL dialect, {name}: {placed}")
+    own = {"package.json": '{"scripts": {"test": "node --test"}}', "a.test.ts": 'import "node:test";\n'}
+    if _placed(own, "a.test.ts", "unit_tests", vitest).get("argv") != ["npm", "run", "test"]:
+        raise SystemExit("FAIL a node:test project lost its own declared test script")
+    entry = '{ // a Worker\n "main": "dist/entry.py" }\n'
+    dry_run = ["wrangler", "deploy", "--dry-run", "--config"]
+    workers = {
+        "an ignored entry nobody built is no verdict": ({".gitignore": "dist/\n"}, True),
+        "a missing entry git does not ignore still runs": ({}, False),
+        "a built entry still runs": ({".gitignore": "dist/\n", "w/dist/entry.py": ""}, False),
+    }
+    for name, (files, unread) in workers.items():
+        tree = {"w/wrangler.jsonc": entry, **files}
+        placed = _placed(tree, "w/wrangler.jsonc", "compiler_or_typechecker", dry_run)
+        if unread != ("not built here" in placed.get("why", "")):
+            raise SystemExit(f"FAIL unbuilt entry, {name}: {placed}")
+    needs = '{"devDependencies": {"@types/node": "22"}}'
+    projects = {
+        "declared packages nobody installed are no verdict": ({"p/package.json": needs}, True),
+        "an installed project still runs": ({"p/package.json": needs, "p/node_modules/x/a": ""}, False),
+        "a workspace installs above the project": ({"p/package.json": needs, "node_modules/x/a": ""}, False),
+        "a manifest that declares no package still runs": ({"p/package.json": "{}"}, False),
+        "a project with no manifest still runs": ({}, False),
+        "a manifest that is not JSON still runs": ({"p/package.json": "{"}, False),
+    }
+    for name, (files, unread) in projects.items():
+        tree = {"p/tsconfig.json": "{}", "p/a.ts": "", **files}
+        placed = _placed(tree, "p/a.ts", "compiler_or_typechecker", ["tsc", "--noEmit"])
+        if unread != ("not installed here" in placed.get("why", "")):
+            raise SystemExit(f"FAIL uninstalled project, {name}: {placed}")
     for name, (target, body, argv, why) in dialects.items():
         placed = _placed({target: body}, target, "compiler_or_typechecker", argv)
         if (why is None) != ("why" not in placed) or why and why not in placed["why"]:

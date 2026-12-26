@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Fast semantic sweep: repo-wide understanding, sharding, joint embeddings, edges, pointers, tunnels.
+"""Fast semantic sweep: repo-wide understanding, layers, joint embeddings, edges, pointers, tunnels.
 
 WHY (3.60.0). When an agent or chat assistant plugs into Headron, reading files breadth-first violates
 the entry rule ('Load what the route names first'). A fast semantic
 sweep generates an instantaneous, low-token mental map of the entire repository:
 1. Repository topology and stack tiers (frontend -> middle -> backend -> database)
-2. Architectural shards (core, mind, graph, retrieval, verification, adapters, languages, docs)
+2. Repository layers (atlas.yaml/layers), each with its symbol
 3. Active knowledge pointers and verified decision tunnels
 4. Headron native semantics (contract version, invariants, fast loops, refusal policies)
 5. Actionable instant navigation commands (find, port, gate, verify)
@@ -26,63 +26,22 @@ from typing import Any
 
 import graph
 from atlascore import atlas, ls_files, route_for, worktree
-from dirscope import stack_tiers, tier_of
-
-SHARD_RULES = (
-    ("core", ("atlas.yaml", "scripts/atlascore.py", "scripts/atlas.py", "scripts/agreement.py", "scripts/slot.py")),
-    (
-        "mind",
-        ("scripts/mind.py", "scripts/mind_test.py", "scripts/pipeline.py", "scripts/decide.py", "scripts/reflex.py"),
-    ),
-    ("graph", ("scripts/graph.py", "scripts/edges.py")),
-    ("retrieval", ("scripts/atlasindex.py", "scripts/sweep.py", "scripts/sweep_test.py", ".agent/index")),
-    (
-        "verification",
-        (
-            "scripts/verify.py",
-            "scripts/enforce.py",
-            "scripts/astshape.py",
-            "scripts/mdshape.py",
-            "scripts/branchstate.py",
-        ),
-    ),
-)
-
-
-def shard_of(path: str) -> str:
-    """The architectural shard a file belongs to, by prefix or explicit match."""
-    rel = path.replace("\\", "/")
-    for shard_name, patterns in SHARD_RULES:
-        if any(rel == p or rel.startswith(p) for p in patterns):
-            return shard_name
-    if rel.startswith("languages/") or rel.startswith("examples/"):
-        return "languages"
-    if (
-        rel.startswith("models/")
-        or rel.startswith("skills/")
-        or rel.startswith(".agent/")
-        or rel.startswith(".githooks/")
-    ):
-        return "adapters"
-    if rel.startswith("docs/") or rel.endswith(".md"):
-        return "docs"
-    if rel.startswith("scripts/"):
-        return "verification"
-    return "core"
+from dirscope import layer_label, layer_of, layers, shard_of, stack_tiers, tier_of
 
 
 def repo_topology(tree: Path) -> dict[str, Any]:
-    """Tracked files partitioned by tier, shard, and language route."""
+    """Tracked files partitioned by tier, layer, and language route."""
 
     files = ls_files(tree)
     tiers = stack_tiers(tree)
     tier_counts = Counter(tier_of(f, tiers) for f in files)
-    shard_counts = Counter(shard_of(f) for f in files)
+    layer_counts = Counter(layer_of(path, layers(tree)) for path in files) if layers(tree) else Counter()
     routes = Counter(r for r in map(route_for, files) if r)
     return {
         "total_files": len(files),
         "tiers": dict(tier_counts.most_common()),
-        "shards": dict(shard_counts.most_common()),
+        "shards": dict(Counter(map(shard_of, files)).most_common()),
+        "layers": dict(layer_counts.most_common()),
         "top_routes": dict(routes.most_common(8)),
     }
 
@@ -143,7 +102,7 @@ def sweep_record(tree: Path | None = None) -> dict[str, Any]:
                 "headron find [[mind]]",
                 "headron find ast_asyncfunctiondef",
             ],
-            "embeddings": "joint dual (lexical Zipf TF-IDF + structural AST shape fingerprints)",
+            "embeddings": "joint dual (BM25 over words + BM25 over syntax shape)",
         },
         "next": ["headron port .", "headron find <query>", "headron gate <file>", "headron verify"],
     }
@@ -154,9 +113,9 @@ def format_sweep(rec: dict[str, Any]) -> str:
     top = rec["topology"]
     sem = rec["semantics"]
     lines = [
-        f"○ Headron Semantic Sweep │ contract {rec['version']} │ {top['total_files']} files │ {len(top['shards'])} shards │ {len(rec['tunnels'])} tunnels",
+        f"○ Headron Semantic Sweep │ contract {rec['version']} │ {top['total_files']} files │ {len(top['layers'])} layers │ {len(rec['tunnels'])} tunnels",
         "  tiers: " + " · ".join(f"{k}: {v}" for k, v in top["tiers"].items() if k != "none"),
-        "  shards: " + " · ".join(f"{k} ({v})" for k, v in top["shards"].items()),
+        "  layers: " + " · ".join(f"{layer_label(k)} ({v})" for k, v in top["layers"].items()),
         "  tunnels: " + " · ".join(t["name"] for t in rec["tunnels"][:6]),
         "  invariants: " + " · ".join(sem["invariants"][:5]) + f" (+{len(sem['invariants']) - 5} more)",
         "  instant search: " + rec["instant_search"]["symbol_lookup"] + " (e.g. 'headron find m', 'headron find cc')",
@@ -182,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.line:
         top = rec["topology"]
         print(
-            f"○ sweep {rec['version']} │ files={top['total_files']} tiers={len(top['tiers'])} shards={len(top['shards'])} tunnels={len(rec['tunnels'])}"
+            f"○ sweep {rec['version']} │ files={top['total_files']} tiers={len(top['tiers'])} shards={len(top['shards'])} tunnels={len(rec['tunnels'])} layers={len(top['layers'])}"
         )
     else:
         print(format_sweep(rec))

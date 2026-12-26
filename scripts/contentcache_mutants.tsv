@@ -1,0 +1,18 @@
+# Each row weakens contentcache.py in one way; contentcache_test.py must fail on every one.
+unframed_parts	        digest.update(len(raw).to_bytes(8, "big"))\n	        pass\n
+no_domain	for part in (domain, *parts):	for part in parts:
+grew_unseen	            if seen > expected:\n	            if False:\n
+shrank_unseen	    if seen != expected:\n	    if False:\n
+folder_link_is_a_file	    if path.exists():\n        raise ValueError(f"unsupported verification symlink	    if False:\n        raise ValueError(f"unsupported verification symlink
+mode_ignored	str(seen.mode), seen.target	seen.target
+target_ignored	str(seen.mode), seen.target,	str(seen.mode),
+content_ignored	, seen.content or ""]	]
+snapshot_rereads	        if name not in self._seen:\n	        if True:\n
+value_held_forever	if not held or held[0][0] != key:	if not held:
+seal_unread	return body if raw[:SEAL_CHARS] == self._seal(key, body) else None	return body
+seal_without_key	identity("seal", self.kind, key, body)	identity("seal", self.kind, body)
+seal_without_kind	identity("seal", self.kind, key, body)	identity("seal", key, body)
+verdict_kept	if held := VERDICT_KEYS & made.keys():	if held := frozenset():
+newest_evicted	for _, _, path in sorted(aged)[	for _, _, path in sorted(aged, reverse=True)[
+running_old_code	>= LOADED_NS:	>= 1 << 100:
+code_unread	parts += [path.name, _streamed(path, seen.st_size)]	parts += [path.name]

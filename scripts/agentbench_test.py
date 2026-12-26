@@ -188,7 +188,7 @@ def plant_case(module: ModuleType) -> None:
 
 def record_case(module: ModuleType) -> None:
     """The first external freebench run scored errors as 0, named five router chains that served one model as five
-    lanes, and crowned a winner inside its own noise: every kept external record is held to agentbench."""
+    models, and crowned a winner inside its own noise: every kept external record is held to agentbench."""
     import json
 
     import agentbench
@@ -262,8 +262,8 @@ def record_case(module: ModuleType) -> None:
             raise SystemExit(f"FAIL a paired external record with {name} was not refused: {planted(change)}")
     module.CASES.append(
         (
-            "an external cross-model record declares its error policy and each chain lane's served model, and names no winner",
-            "errored records scored 0 and one model counted as five lanes, read as a ranking",
+            "an external cross-model record declares its error policy and each chain model's served model, and names no winner",
+            "errored records scored 0 and one model counted as five models, read as a ranking",
         )
     )
     print(
@@ -272,7 +272,7 @@ def record_case(module: ModuleType) -> None:
 
 
 def screen_case(module: ModuleType) -> None:
-    """The universal census screen printed 0.0% for lanes that answered nothing, 0 tokens for an agent that reports
+    """The universal census screen printed 0.0% for models that answered nothing, 0 tokens for an agent that reports
     no usage, and kept raw vendor bodies: every kept screen record is held to agentbench.screen_record_errors."""
     import json
 
@@ -285,11 +285,11 @@ def screen_case(module: ModuleType) -> None:
     for path in kept:
         if bad := agentbench.screen_record_errors(json.loads(path.read_text(encoding="utf-8"))):
             raise SystemExit(f"FAIL {path.name}: {bad}")
-    # the plants need an excluded lane; a record whose every lane answered has none, so plant on one that does
+    # the plants need an excluded model; a record whose every model answered has none, so plant on one that does
     docs = [json.loads(p.read_text(encoding="utf-8")) for p in kept]
     base = next((d for d in docs if d.get("excluded")), None)
     if base is None:
-        raise SystemExit("FAIL no screen record has an excluded lane: the excluded-lane plants would prove nothing")
+        raise SystemExit("FAIL no screen record has an excluded model: the excluded-model plants would prove nothing")
     lane = next(iter(base["lanes"]))
     arm = next(iter(base["lanes"][lane]["arms"]))
     gone = next(iter(base["excluded"]))
@@ -303,8 +303,8 @@ def screen_case(module: ModuleType) -> None:
         "a winner": (lambda d, a: d.update(winner=lane), "names a winner"),
         "a kept request hash": (lambda d, a: d.update(note="req " + "ab" * 20), "request hash"),
         "a kept date": (lambda d, a: d.update(note="at " + "-".join(("1999", "01", "02"))), "a date"),
-        "an excluded lane with a number": (lambda d, a: d["excluded"][gone].update(score=0.0), "carries no number"),
-        "a lane both scored and excluded": (lambda d, a: d["excluded"].update({lane: {"reason": "x"}}), "both scored"),
+        "an excluded model with a number": (lambda d, a: d["excluded"][gone].update(score=0.0), "carries no number"),
+        "a model both scored and excluded": (lambda d, a: d["excluded"].update({lane: {"reason": "x"}}), "both scored"),
         "an unmeasured run claimed as measured": (lambda d, a: d.pop("obtained_by"), "measured_live"),
         "a paired count above what an arm answered": (
             lambda d, a: d["lanes"][lane]["paired"].update(n=a["answered"] + 1),
@@ -312,7 +312,7 @@ def screen_case(module: ModuleType) -> None:
         ),
         "a headline pair typed, not summed": (
             lambda d, a: d["paired"].update(n=d["paired"]["n"] + 1),
-            "sum of its lanes",
+            "sum of its models",
         ),
     }
     for name, (change, needle) in plants.items():
@@ -321,7 +321,7 @@ def screen_case(module: ModuleType) -> None:
     module.CASES.append(
         (
             "a measured screen record scores only answered arms, each with its interval, and counts tokens or says unmeasured",
-            "a lane that answered nothing printed as 0.0% and a usage-less agent as 0 tokens, read as a ranking",
+            "a model that answered nothing printed as 0.0% and a usage-less agent as 0 tokens, read as a ranking",
         )
     )
     print(

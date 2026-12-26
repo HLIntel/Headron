@@ -1,0 +1,384 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "headronist",
+  "policy": {
+    "offline": true,
+    "immutableInputs": true,
+    "defaultPalette": "navy",
+    "externalRuntimeDependencies": false
+  },
+  "routes": {
+    "web": [
+      "engines/composition/anti-breakage.css",
+      "contracts/tokens.v1.schema.json",
+      "contracts/composition.v1.json",
+      "contracts/platforms.v1.json",
+      "contracts/expertise.v1.json",
+      "contracts/depth.v1.json",
+      "components/primitives/web.css",
+      "engines/typography/type.css",
+      "examples/website.html",
+      "docs/QUICK-CREATE.md",
+      "docs/PLATFORM-ADAPTATION.md"
+    ],
+    "landing": [
+      "examples/hero-workflows.html",
+      "components/primitives/hero.css",
+      "components/navigation/nav.css",
+      "components/navigation/nav.js",
+      "contracts/navigation.v1.json",
+      "contracts/quality.v1.json",
+      "assets/primitives/workflow-nodes.svg",
+      "contracts/composition.v1.json",
+      "contracts/platforms.v1.json",
+      "contracts/expertise.v1.json",
+      "contracts/depth.v1.json"
+    ],
+    "tokens": [
+      "contracts/tokens.v1.schema.json",
+      "headronist/compiler.py",
+      "foundations/tokens.css",
+      "headronist/designmd.py",
+      "docs/REUSE.md"
+    ],
+    "palette": [
+      "foundations/palettes/navy.json",
+      "foundations/tokens.css",
+      "docs/VISUAL-SYSTEM.md",
+      "contracts/tokens.v1.schema.json"
+    ],
+    "interaction": [
+      "components/primitives/state-machine.js"
+    ],
+    "auth": [
+      "components/navigation/AUTH_GUIDE.md"
+    ],
+    "agent": [
+      "adapters/agent/ROUTER.md",
+      "headronist/intake.py",
+      "docs/INTAKE.md",
+      "contracts/platforms.v1.json",
+      "contracts/expertise.v1.json",
+      "contracts/depth.v1.json"
+    ],
+    "compat": [
+      "docs/COMPATIBILITY.md"
+    ],
+    "responsive": [
+      "engines/composition/responsive.css",
+      "contracts/scenarios.v1.json",
+      "contracts/platforms.v1.json",
+      "components/primitives/web.css",
+      "examples/website.html",
+      "contracts/anti-patterns.v1.json",
+      "docs/PLATFORM-ADAPTATION.md"
+    ],
+    "typography": [
+      "engines/typography/type.css",
+      "docs/VISUAL-SYSTEM.md"
+    ],
+    "links": [
+      "components/navigation/links.js"
+    ],
+    "social": [
+      "components/navigation/links.js",
+      "contracts/scenarios.v1.json"
+    ],
+    "tabs": [
+      "components/navigation/tabs.js",
+      "engines/composition/responsive.css"
+    ],
+    "image": [
+      "engines/imagery/prompt.py",
+      "contracts/visual.v1.schema.json"
+    ],
+    "docs": [
+      "contracts/scenarios.v1.json",
+      "docs/PATTERN-REFERENCE.md",
+      "contracts/composition.v1.json",
+      "contracts/platforms.v1.json"
+    ],
+    "stream": [
+      "contracts/scenarios.v1.json",
+      "docs/PATTERN-REFERENCE.md"
+    ],
+    "dashboard": [
+      "contracts/scenarios.v1.json",
+      "engines/composition/responsive.css",
+      "contracts/composition.v1.json",
+      "components/primitives/dashboard.css",
+      "components/primitives/blocks.css",
+      "components/primitives/dashboard-filter.js",
+      "examples/dashboard.html",
+      "docs/QUICK-CREATE.md"
+    ],
+    "multiview": [
+      "foundations/tokens.css",
+      "components/primitives/dashboard.css",
+      "components/primitives/multiview.css",
+      "components/navigation/views.js",
+      "examples/workspace.html"
+    ],
+    "gallery": [
+      "contracts/scenarios.v1.json",
+      "engines/imagery/prompt.py"
+    ],
+    "navigation": [
+      "components/navigation/nav.js",
+      "components/navigation/nav.css",
+      "contracts/navigation.v1.json"
+    ],
+    "visualQuality": [
+      "contracts/quality.v1.json",
+      "tests/test_visual_quality.py",
+      "contracts/expertise.v1.json",
+      "contracts/depth.v1.json"
+    ],
+    "intake": [
+      "headronist/intake.py",
+      "contracts/intake.v1.schema.json",
+      "docs/INTAKE.md"
+    ],
+    "designIntent": [
+      "headronist/design_intent.py",
+      "contracts/design-intent.v1.schema.json",
+      "docs/DESIGN-INTENT.md"
+    ],
+    "motion": [
+      "contracts/motion.v1.json",
+      "engines/composition/finish.css",
+      "engines/composition/reveal.css",
+      "components/motion/reveal.js"
+    ],
+    "finish": [
+      "engines/composition/finish.css",
+      "contracts/quality.v1.json"
+    ],
+    "composition": [
+      "contracts/composition.v1.json",
+      "headronist/composition.py",
+      "docs/COMPOSITION.md",
+      "contracts/expertise.v1.json",
+      "contracts/depth.v1.json"
+    ],
+    "platforms": [
+      "contracts/platforms.v1.json",
+      "docs/PLATFORM-ADAPTATION.md"
+    ],
+    "universal": [
+      "docs/UNIVERSAL-WORKFLOWS.md",
+      "contracts/platforms.v1.json",
+      "contracts/composition.v1.json",
+      "docs/QUICK-CREATE.md"
+    ],
+    "discovery": [
+      "contracts/catalog.v1.json",
+      "headronist/discover.py",
+      "docs/SERVER.md",
+      "headronist/hygiene.py"
+    ],
+    "localApi": [
+      "headronist/server.py",
+      "headronist/discover.py",
+      "docs/SERVER.md"
+    ],
+    "mcp": [
+      "headronist/mcp.py",
+      "headronist/mcp_stdio.py",
+      "tests/test_mcp.py",
+      "docs/CLOUD-MCP.md"
+    ],
+    "cloud": [
+      "headronist/cloud.py",
+      "headronist/mcp.py",
+      "docs/CLOUD-MCP.md"
+    ],
+    "expertise": [
+      "contracts/expertise.v1.json",
+      "docs/QUALITY-FLOW.md"
+    ],
+    "depth": [
+      "contracts/depth.v1.json",
+      "docs/QUALITY-FLOW.md"
+    ],
+    "qualityGate": [
+      "headronist/quality_gate.py",
+      "headronist/receipt.py",
+      "headronist/verify.py",
+      "tests/test_quality_gate.py",
+      "docs/QUALITY-FLOW.md",
+      "headronist/hygiene.py"
+    ],
+    "referenceProfile": [
+      "contracts/reference-profile.v1.json",
+      "headronist/reference.py",
+      "docs/DESIGN-INTELLIGENCE.md"
+    ],
+    "compositionLibrary": [
+      "contracts/composition-library.v1.json",
+      "docs/DESIGN-INTELLIGENCE.md"
+    ],
+    "antiPatterns": [
+      "contracts/anti-patterns.v1.json",
+      "docs/DESIGN-INTELLIGENCE.md"
+    ],
+    "visualInspection": [
+      "contracts/visual-inspection.v1.json",
+      "headronist/visual.py",
+      "docs/VISUAL-INSPECTION.md"
+    ],
+    "repair": [
+      "headronist/repair.py",
+      "contracts/anti-patterns.v1.json",
+      "docs/DESIGN-ENGINES.md"
+    ],
+    "designMemory": [
+      "headronist/memory.py",
+      "contracts/reference-profile.v1.json",
+      "docs/DESIGN-ENGINES.md"
+    ],
+    "assetSourcing": [
+      "contracts/asset-sources.v1.json",
+      "assets/manifest.v1.json",
+      "assets/backgrounds/README.md",
+      "headronist/assets.py",
+      "docs/ASSET-SOURCING.md"
+    ],
+    "visualGeneration": [
+      "contracts/visual-prompt.v1.json",
+      "contracts/asset-sources.v1.json",
+      "docs/VISUAL-GENERATION-AND-GRAPHS.md",
+      "headronist/visuals.py"
+    ],
+    "graphIntelligence": [
+      "contracts/graphs.v1.json",
+      "docs/VISUAL-GENERATION-AND-GRAPHS.md",
+      "headronist/visuals.py"
+    ]
+  },
+  "symbols": {
+    "color": "hd.color",
+    "spacing": "hd.space",
+    "radius": "hd.radius",
+    "type": "hd.type",
+    "surface": "hd.surface",
+    "layout": "hd.layout",
+    "state": "hd.state"
+  },
+  "aliases": {
+    "website": "web",
+    "page": "landing",
+    "theme": "palette",
+    "mobile": "responsive",
+    "iphone": "responsive",
+    "split": "responsive",
+    "fonts": "typography",
+    "logo": "image",
+    "graphics": "image",
+    "faq": "docs",
+    "privacy": "docs",
+    "posting": "social",
+    "menu": "tabs",
+    "nav": "navigation",
+    "reference": "visualQuality",
+    "handoff": "intake",
+    "agent_chat": "intake",
+    "parallax": "motion",
+    "silk": "finish",
+    "shine": "finish",
+    "editorial": "composition",
+    "art_direction": "composition",
+    "google": "platforms",
+    "apple": "platforms",
+    "github": "platforms",
+    "cross_platform": "universal",
+    "search": "discovery",
+    "server": "localApi",
+    "host": "localApi",
+    "remote": "cloud",
+    "chatgpt": "mcp",
+    "gemini": "mcp",
+    "claude": "mcp",
+    "review": "qualityGate",
+    "contrast": "depth",
+    "senior_designer": "expertise",
+    "ui_engineer": "expertise",
+    "references": "referenceProfile",
+    "design_dna": "referenceProfile",
+    "patterns": "compositionLibrary",
+    "anti_pattern": "antiPatterns",
+    "screenshot_review": "visualInspection",
+    "visual_review": "visualInspection",
+    "repair_loop": "repair",
+    "memory": "designMemory",
+    "design_memory": "designMemory",
+    "visual_capture": "visualInspection",
+    "assets": "assetSourcing",
+    "asset_sourcing": "assetSourcing",
+    "image_sources": "assetSourcing",
+    "workbench": "multiview",
+    "views": "multiview",
+    "drawer": "multiview",
+    "mobile_ui": "responsive",
+    "phone": "responsive",
+    "mcp_server": "mcp",
+    "design_system": "tokens"
+  },
+  "status": {
+    "visualGeneration": "prompt-brief-only-no-provider-call",
+    "graphIntelligence": "recommendation-only-no-rendering",
+    "web": "implemented-static-starters",
+    "landing": "implemented-static-starters",
+    "tokens": "implemented",
+    "palette": "partial",
+    "interaction": "implemented",
+    "auth": "guidance",
+    "agent": "implemented",
+    "compat": "policy",
+    "presentation": "planned",
+    "excel": "planned",
+    "responsive": "implemented",
+    "typography": "implemented",
+    "links": "implemented",
+    "social": "partial",
+    "tabs": "implemented",
+    "image": "implemented",
+    "docs": "guidance",
+    "stream": "guidance",
+    "dashboard": "implemented-blocks-static",
+    "multiview": "implemented",
+    "gallery": "partial",
+    "navigation": "implemented",
+    "visualQuality": "static-validation-verified",
+    "intake": "implemented-routing-only",
+    "designIntent": "validation-only-no-rendering",
+    "motion": "optional-native-primitives",
+    "finish": "implemented",
+    "composition": "advisory-lint-with-verified-blocks",
+    "platforms": "guidance",
+    "universal": "guidance",
+    "discovery": "implemented",
+    "localApi": "implemented-local-read-only",
+    "mcp": "implemented-stdio-tools-only",
+    "cloud": "http-jsonrpc-adapter-not-full-mcp-transport",
+    "expertise": "guidance",
+    "depth": "design-contract",
+    "qualityGate": "static-validation-verified",
+    "referenceProfile": "implemented-local-html-css-extraction",
+    "compositionLibrary": "advisory-pattern-library",
+    "antiPatterns": "review-contract",
+    "visualInspection": "optional-playwright-capture-and-opt-in-vision-adapter",
+    "repair": "implemented-repair-handoff-and-finding-comparison",
+    "designMemory": "implemented-local-versioned-json-store",
+    "assetSourcing": "implemented-local-contextual-recommendations-and-original-svg-generation"
+  },
+  "compatibility": {
+    "baseline": [
+      "v10",
+      "v11",
+      "v12",
+      "v13"
+    ],
+    "breakingChanges": "major-version-only"
+  }
+}

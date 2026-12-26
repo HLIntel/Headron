@@ -25,10 +25,10 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_pushed_lane_nothing_will_merge
 
-- shape: work is pushed and a pull request opened, and nothing is armed to merge it — or it is armed but DIRTY while main or another open lane already carries every patch — so it sits finished-looking
+- shape: work is pushed and a pull request opened, and nothing is armed to merge it — or it is armed but DIRTY while main or another open branch already carries every patch — so it sits finished-looking
 - looks like: done, from the terminal
 - tell: the branch is pushed and its pull request is open, but nothing is armed to merge it, so it sits unmerged
-- do instead: made STRUCTURAL, not detected — .githooks/pre-push refuses a bare push of any lane, admitting only branchstate.py --land, which pulls, rebases, pushes, opens the pull request and arms auto-merge in one step; --sync arms any open request opened elsewhere, as the gh user and never as GITHUB_TOKEN, whose merges would silence every workflow on main
+- do instead: made STRUCTURAL, not detected — .githooks/pre-push refuses a bare push of any branch, admitting only branchstate.py --land, which pulls, rebases, pushes, opens the pull request and arms auto-merge in one step; --sync arms any open request opened elsewhere, as the gh user and never as GITHUB_TOKEN, whose merges would silence every workflow on main
 
 ## an_interpreter_below_the_declared_floor
 
@@ -70,7 +70,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a checker raising on malformed input that a different checker exists to report
 - looks like: a broken harness, so the real finding is never reached
 - tell: one checker throws a traceback on malformed input, and the checker whose job is to report that input never runs
-- do instead: parse-first in atlas.check, and each guard catching and continuing
+- do instead: parse-first in atlascheck.check, and each guard catching and continuing
 
 ## an_instrument_wrong_in_its_scope
 
@@ -91,7 +91,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a pre-edit guard keys on the NAME of the tool that edits — Edit, Write, MultiEdit — and the agent writes the same files through a shell heredoc instead, so the guard never fires. It is present, correct, reachable, and blind to the path actually taken
 - looks like: an agent walking into the exact traps the place it is editing has already recorded, while the guard that would have handed it that list reports nothing, because reporting nothing is what it does when it does not match
 - tell: the guard has no misses to show. A matcher that never fired and a matcher that fired and found nothing print the same silence — and the agent's own edit log is the only place the mismatch is visible
-- do instead: match the ACT, never the tool that performs it — a matcher that names tools is a roster of renderings, and the shell is always the rendering nobody enumerated. Where the matcher cannot be widened, write repository files through the tools the guard does watch
+- do instead: match the ACT, never the tool that performs it — a matcher that names tools is a list of renderings, and the shell is always the rendering nobody enumerated. Where the matcher cannot be widened, write repository files through the tools the guard does watch
 
 ## a_flow_value_split_on_a_comma
 
@@ -140,7 +140,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a glob, list or query that matches zero and proceeds — a build with no targets, a scan with no files, a campaign with no cases
 - looks like: a clean pass, identical in every character to a real one
 - tell: the check reports success while its list of targets was empty: zero files matched and it proceeded
-- do instead: every roster printing its count and refusing a zero — the fuzz build, exrun's coverage line, the example-coverage ratchet and the instrument roster
+- do instead: every list printing its count and refusing a zero — the fuzz build, exrun's coverage line, the example-coverage one-way limit and the instrument list
 
 ## a_backtick_inside_a_double_quoted_shell_string
 
@@ -151,17 +151,17 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_verdict_printed_and_not_gated
 
-- shape: a script prints each rung's exit code and then proceeds regardless — the verdict is displayed, never obeyed
+- shape: a script prints each step's exit code and then proceeds regardless — the verdict is displayed, never obeyed
 - looks like: a thorough check. At 2.28.0 astshape printed rc=1 for a duplicate structure and the same one-liner committed and landed anyway; CI's required Contract job is what held the merge
 - tell: the red verdict is on screen in the same output as the "armed" or "committed" line after it
-- do instead: .githooks/pre-commit refuses a commit on a red fast rung, and branchstate --land runs the gates in a clean checkout of HEAD and refuses to push on red — no flag skips either. In an agent's own shell, `headron shell` refuses a verdict piped into a filter without pipefail (3.42.0), called by the runtime's PreToolUse hook — the third sighting was `atlas.py check | tail` exiting 0 over a leak
+- do instead: .githooks/pre-commit refuses a commit on a red fast step, and branchstate --land runs the gates in a clean checkout of HEAD and refuses to push on red — no flag skips either. In an agent's own shell, `headron shell` refuses a verdict piped into a filter without pipefail (3.42.0), called by the runtime's PreToolUse hook — the third occurrence was `atlas.py check | tail` exiting 0 over a leak
 
 ## a_suffix_read_as_the_interpreter
 
 - shape: a file's checker is chosen by its suffix, and the file's first line names a different interpreter — `.sh` under `#!/bin/zsh` is judged by `bash -n` and refused for correct zsh
 - looks like: a real syntax error in 19 scripts measured at v3.59.0 at once, each on a line that runs every day
 - tell: every refused file shares a shebang the route never reads, and each refusal names that shell's syntax
-- do instead: the interpreter the shebang names chooses the route and the gate, through one reader (atlas.yaml/routing_policy/shebang_dialects); the third sighting was `headron gate` still printing `bash -n` after the enforcement rung alone had been taught
+- do instead: the interpreter the shebang names chooses the route and the gate, through one reader (atlas.yaml/routing_policy/shebang_dialects); the third occurrence was `headron gate` still printing `bash -n` after the enforcement step alone had been taught
 
 ## a_reader_written_once_per_caller
 
@@ -182,7 +182,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a dispatched coding agent hits its plan's usage cap and idles instead of exiting, while the dispatcher sent its output to the null device, so the parent reads the run as still working until the timeout; one Codex run sat capped about twelve minutes reported as running
 - looks like: a long but healthy agent run: the process is alive, the exit code is pending, no error was printed
 - tell: the agent's own session log holds a usage-limit error event while its process is still alive and the output file is empty; the rate-limit field stays null, so only the error message carries the cap
-- do instead: dispatching every agent through one wrapper that polls the agent's session log for the cap event and ends the run with a distinct exit code the parent maps to the next ladder rung, never discarding the agent's output
+- do instead: dispatching every agent through one wrapper that polls the agent's session log for the cap event and ends the run with a distinct exit code the parent maps to the next ladder step, never discarding the agent's output
 
 ## a_runtime_inspection_exposes_sensitive_fields
 
@@ -223,7 +223,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 - shape: an agent treating a failing cap as a writing exercise — cut a phrase, re-measure, repeat — instead of reading what the check names and building the fix once
 - looks like: steady progress; it is the same measurement taken several times
-- tell: a ratchet breach fixed by trimming and re-running the check, once per sentence, until it passes
+- tell: a size-limit breach fixed by trimming and re-running the check, once per sentence, until it passes
 - do instead: a breach names its largest parts, so the cut is chosen once; measure every cap BEFORE editing and plan against it
 
 ## a_read_only_audit_that_ran_a_mutating_suite
@@ -238,7 +238,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: the same fact written in two places, which agree until one is edited
 - looks like: nothing, until the stale copy is the one being read
 - tell: the same constant is written in two files, and after one edit they hold different values
-- do instead: the version-site roster, the generated-file roster, and check refusing a declaration that exists twice
+- do instead: the version-site list, the generated-file list, and check refusing a declaration that exists twice
 
 ## a_cached_reading_read_as_a_measurement
 
@@ -259,7 +259,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a directory a runtime loads WHOLE — every .md a command, every folder a skill — is given a directory scope, so the guide this atlas generates there is loaded as a capability nobody wrote
 - looks like: one more scope and one more generated guide, both green under every check this tree runs
 - tell: a slash command, skill or agent named HEADRON appears beside the real ones after a directory gained a scope
-- do instead: PLUGIN_LOADER_DIRS, whose scopes the plugin probe refuses, and lane commands shipped as user-only skills rather than as a commands directory
+- do instead: PLUGIN_LOADER_DIRS, whose scopes the plugin probe refuses, and the land commands shipped as user-only skills rather than as a commands directory
 
 ## a_gate_that_resolves_to_silence
 
@@ -273,7 +273,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a new rule calls an uncached loader once per item it checks, so its cost is items times parse — correct output, and a regression nothing sees because nothing measures time or calls
 - looks like: a green check that got slower. At 2.26.0 one check() parsed about 37 YAML files 671 times (73% of its wall clock) and the suite took 137s; 315 of the parses came from a coverage rule written that session. Behind it, 11 reads bypassed the strict loader, so one defect was a speed regression AND a silent duplicate-key hole. At 3.64.0 the read layer did it — text_of held a file only 2s after its last write, so every plant and restore of atlas.yaml left it unheld and one core shard re-read 300 KB 123,961 times (15.5s under cProfile)
 - tell: a check got slower and a profile shows one loader or reader called once per item, even a cached one
-- do instead: strict_yaml cached by CONTENT, forbidden_calls/yaml_loader_bypass, and a parse budget derived from the tree — each tracked YAML file at most once per check — mutation-tested by planting the cache off, which reproduces the 671 and is refused; text_of's racy window follows the clock (atlascore.settled_after, 50ms on a sub-second stamp), held by a read budget of one disk read per 50 calls, mutation-tested by planting the coarse window back
+- do instead: strict_yaml cached by CONTENT, forbidden_calls/yaml_loader_bypass, and a parse budget derived from the tree — each tracked YAML file at most once per check — mutation-tested by planting the cache off, which reproduces the 671 and is refused; text_of's racy window follows the clock (atlasparse.settled_after, 50ms on a sub-second stamp), held by a read budget of one disk read per 50 calls, mutation-tested by planting the coarse window back
 
 ## a_mutation_harness_scored_over_zero_runs
 
@@ -293,15 +293,15 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 - shape: a branch forked from a history the base later replaced; it shows as conflicted ("dirty") forever, cannot merge, and its real change is stranded — then closed, because a stuck pull request looks finished
 - looks like: an old pull request nobody can merge. Pull request 90 carried an effects lattice, a name resolver and a version-claim refusal; it sat dirty for a day and was closed unported (3.41.0-3.45.0)
-- tell: `headron landed <branch>` reports hundreds of unlanded commits for a lane that made two
-- do instead: land a lane within its bound (branch_policy), and when `headron landed` says STRANDED, port the change by patch onto the current base the same day
+- tell: `headron landed <branch>` reports hundreds of unlanded commits for a branch that made two
+- do instead: land a branch within its bound (branch_policy), and when `headron landed` says STRANDED, port the change by patch onto the current base the same day
 
 ## an_agent_landing_that_targets_the_atlas
 
 - shape: a tool that lands work reads its policy and runs its git commands from the same root, so run from another repository it branches, commits and pushes against the policy's own repository
 - looks like: an installed landing command that works perfectly in the repository that wrote it
 - tell: every git call in the landing passes the policy root as its working directory, and nothing asks which repository the caller is standing in
-- do instead: atlascore.worktree answers whose tree is changing, separately from ROOT, and refuses outside a git repository; a consumer's clean checkout runs the gates this atlas routes for its changed files; enforce.py `check --tracked` sweeps the caller's tree (enforce.tracked_here) — the second sighting, 3.43.0, swept Headron's 401 files from a consumer and passed
+- do instead: atlasgit.worktree answers whose tree is changing, separately from ROOT, and refuses outside a git repository; a consumer's clean checkout runs the gates this atlas routes for its changed files; enforce.py `check --tracked` sweeps the caller's tree (enforce.tracked_here) — the second occurrence, 3.43.0, swept Headron's 401 files from a consumer and passed
 
 ## a_rebase_that_runs_before_a_push_that_will_be_refused
 
@@ -312,7 +312,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_prerequisite_reported_as_the_capability
 
-- shape: one of several conditions a capability needs is satisfied and the capability is reported working — a bridge registered with no client installed, a key present but unauthorised, a route added that nothing calls, a roster widened that no reader reads, a model listed by a provider's roster or a health endpoint answering 200 read as the model being able to serve the task
+- shape: one of several conditions a capability needs is satisfied and the capability is reported working — a bridge registered with no client installed, a key present but unauthorised, a route added that nothing calls, a list widened that no reader reads, a model listed by a provider's list or a health endpoint answering 200 read as the model being able to serve the task
 - looks like: an honest, verified fix that names correctly the one thing it actually checked
 - tell: list every condition the capability needs and check each one; the feature still does nothing end to end
 - do instead: a fix is reported as PREREQUISITE SATISFIED until something has been driven through it
@@ -322,7 +322,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a config is read with a permissive parser, edited as objects, and written back with a STRICT serialiser that cannot represent what the format allowed — comments, key order, trailing commas. The parse succeeded, the write succeeded, and the file is now missing the part no schema describes
 - looks like: a clean diff of the change you intended, with a suspicious number of DELETIONS beside it
 - tell: the added and removed line counts are both large for a change that only appends; removed lines are comments, or are identical to added ones except for encoding
-- do instead: a JSONC or YAML file with comments is edited as TEXT, never as a parsed object graph. The comments are the load-bearing part - they record why a line exists, which no key name carries
+- do instead: a JSONC or YAML file with comments is edited as TEXT, never as a parsed object graph. The comments are the essential part - they record why a line exists, which no key name carries
 
 ## a_command_handed_over_with_an_assumed_path
 
@@ -369,7 +369,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 ## a_passed_verdict_recomputed_on_identical_content
 
 - shape: a gate verdict is recomputed for content it already judged — the same tree, the same gates — because the verdict was keyed to the attempt, not the content
-- looks like: a land that waits behind every other lane's suite again after a push or forge refusal
+- looks like: a land that waits behind every other branch's suite again after a push or forge refusal
 - tell: the refused land's tree hash equals the tree whose suite passed minutes ago — check EVERY layer that judges it, not the first one cached
 - do instead: clean_checkout_errors remembers a PASS by sha256 of the tree and gate argv in the git common dir; a failure or NOT RUN is never remembered. At 3.64.0 the cache covered the gates but not the full local-ci replay, so a push refused after a green 574s replay re-ran the whole matrix on the same tree at the retry; cilocal.replay_once keys the replay the same way, and the pre-push hook admits a landing of the replayed commit without re-running fast
 
@@ -387,12 +387,33 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: a failing path begins with .claude/worktrees/ or another directory that holds its own .git
 - do instead: files_under reads git's own file set and prunes every directory holding a .git; the agent hook lane-guard refuses a git worktree add into a work tree; worktrees live beside the repo in <repo>-wt/
 
+## a_cache_key_that_leaves_out_an_input
+
+- shape: an answer is kept under a key someone wrote by hand, and the key names the question but not everything the answer was read from, so an edit leaves the old answer in place
+- looks like: a search that is correct in every fresh process and cites deleted text as current in a long-lived server
+- tell: a module-level dictionary named as a cache whose key holds only the caller's arguments while the function under it reads files
+- do instead: keep no key at all where the source is an object, by hanging the answer on that object so both go together; otherwise derive it through contentcache.Store or contentcache.by_value, and record what the derivation opens to prove the key names it
+
 ## a_documented_step_names_a_dead_command
 
 - shape: a first-contact text tells the reader to run a verb or flag the CLI no longer has, so the first step is a usage error
 - looks like: a ready next step in README, CHAT.md, llms.txt or a skill
 - tell: exit 2 with invalid choice on a command copied verbatim from an entry surface
 - do instead: every `headron <verb> --flag` in a span, fence or entry prose ("the X verb") must parse against command_table()
+
+## a_failed_step_shown_as_done
+
+- shape: a handler catches every error of a step a person or a check waits for, says nothing, and the next line reports success
+- looks like: a "Copied" label after a clipboard write that failed, or a clean safety scan that skipped the files it could not read
+- tell: an empty catch, `.catch(() => {})` or `except Exception: pass` around the one call the next message is about
+- do instead: put the success message after the call inside the try, and say what failed in the handler; `change.errors_stay_visible` under `prove` refuses a new silent handler
+
+## a_style_variable_nobody_defines
+
+- shape: a stylesheet or a component reads a CSS variable that no file defines, left behind by a rename or copied from another project
+- looks like: a border or background that is simply missing; the browser drops the whole declaration and reports nothing
+- tell: `var(--name)` with no fallback, and a search for `--name:` across the project finds no line
+- do instead: rename a variable and every use in one change; `change.design_tokens_resolve` under `prove` refuses a use left behind and names the new variable when there is exactly one
 
 ## a_landing_command_force_pushes
 
@@ -417,14 +438,14 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_walk_over_paths_another_session_owns
 
-- shape: a walk lists paths another session owns (worktrees, temp lanes, lock holders), then opens each one; a sibling removes one between the listing and the open, and the walk raises instead of reporting it
+- shape: a walk lists paths another session owns (worktrees, temp branches, lock holders), then opens each one; a sibling removes one between the listing and the open, and the walk raises instead of reporting it
 - looks like: a planted suite that dies with FileNotFoundError on a temp directory no file in the diff names, and passes on the rerun
-- tell: the missing path is under a temp root or another lane, and `git worktree list` no longer shows it
+- tell: the missing path is under a temp root or another branch, and `git worktree list` no longer shows it
 - do instead: a listed path is a claim, not a handle: the per-path read catches the vanish and reports the row PRUNABLE; `git -C <path>` (exit 128) is safe, `cwd=<path>` raises before git runs
 
 ## a_working_directory_snapshotted_on_every_turn
 
-- shape: an agent snapshots or indexes its working directory once per turn, so the SIZE OF THE cwd becomes a per-turn cost — and the cost is charged to the model's apparent latency, where nothing about the prompt, the token count or the tool roster predicts it
+- shape: an agent snapshots or indexes its working directory once per turn, so the SIZE OF THE cwd becomes a per-turn cost — and the cost is charged to the model's apparent latency, where nothing about the prompt, the token count or the tool list predicts it
 - looks like: a slow agent that still answers correctly; a status of BROKEN on a binary that works
 - tell: turn time is flat across wildly different context sizes, and the agent's own log names the directory — halving the context made the turn SLOWER, while the bare model served 31k tokens in 2.2s
 - do instead: refuse a tree-sized cwd at dispatch (home, a filesystem root, a temp root) and pass a project directory; measure one prompt across several cwds before blaming the model or the tokens
@@ -438,10 +459,10 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_commit_hash_read_as_the_content_it_carries
 
-- shape: a lane is judged merged by whether its commit HASHES reach the base, and a squash merge lands the same content under a new hash
-- looks like: a lane reported active with work ahead of the base
+- shape: a branch is judged merged by whether its commit HASHES reach the base, and a squash merge lands the same content under a new hash
+- looks like: a branch reported active with work ahead of the base
 - tell: commits ahead of the base, and `git diff` against the base is empty
-- do instead: compare the tree the lane carries with the base, never only the commit count
+- do instead: compare the tree the branch carries with the base, never only the commit count
 
 ## a_run_that_loses_everything_on_one_hang
 
@@ -473,17 +494,17 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_flat_task_read_as_a_ranking
 
-- shape: a task every lane passes, or every lane fails, moves every lane's score by the same amount and is read as part of the ranking, so it adds width to a table and no information to an order
-- looks like: a suite whose totals differ by less than one task's weight, or a round with one score for every lane
-- tell: one task at 0.0 in every lane, or one round at the same rate in every lane
-- do instead: the screen splits tasks into flat_pass, flat_fail, discriminating and unmeasured over the lanes that answered, ranks on the discriminating tasks only, and reports each lane with a Wilson interval; a lane that cannot echo the census canary (a classifier) is excluded with its reason, since a lane that fails everything turns every task the real models pass into a discriminating one
+- shape: a task every model passes, or every model fails, moves every model's score by the same amount and is read as part of the ranking, so it adds width to a table and no information to an order
+- looks like: a suite whose totals differ by less than one task's weight, or a round with one score for every model
+- tell: one task at 0.0 in every model, or one round at the same rate in every model
+- do instead: the screen splits tasks into flat_pass, flat_fail, discriminating and unmeasured over the models that answered, ranks on the discriminating tasks only, and reports each model with a Wilson interval; a model that cannot echo the census canary (a classifier) is excluded with its reason, since a model that fails everything turns every task the real models pass into a discriminating one
 
 ## a_chain_lane_read_as_a_model
 
-- shape: a router-chain lane is ranked as if it were a model, while the router served whichever model answered first, so several lanes are one model and a dead first choice is invisible
+- shape: a router chain is ranked as if it were a model, while the router served whichever model answered first, so several entries are one model and a dead first choice is invisible
 - looks like: five distinct free models clustered at one score
 - tell: small, code, judge, cheap and deep all served codestral after their first choices returned 400, and scored 0.861 to 0.877 in one external run
-- do instead: an external record refuses a freeroute-* lane that names no resolved_model
+- do instead: an external record refuses a freeroute-* entry that names no resolved_model
 
 ## a_task_one_arm_could_not_see
 
@@ -534,12 +555,26 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: the planted file differs on disk and the in-process verdict does not move; a subprocess would see it
 - do instead: plant a code-shaped defect in the object the checker receives (a parser, a record), or run the checker in a subprocess — never edit a module the running suite already imported
 
+## a_finding_collected_and_never_judged
+
+- shape: a check gathers one more kind of finding into its report and its exit code is still computed from the kinds it had before
+- looks like: a passing gate whose own report lists the problem
+- tell: the finding is in the record the check prints as JSON, and the check exits 0
+- do instead: compute the verdict from the whole table of findings, so a kind that is added is judged by being there
+
+## a_hook_whose_repository_a_check_inherits
+
+- shape: a git hook exports which repository it runs in, the check it starts passes that on, and git obeys it over the working directory, so a test's planted repository is the committer's own clone
+- looks like: a refused commit; the test's own commits are already on the branch, and its settings in the clone
+- tell: commits by a fixture's identity on the branch being committed to, or a clone that says it is bare
+- do instead: strip the variables that name a repository where every check is started, never in each test
+
 ## a_local_tweak_that_edited_a_public_repository
 
 - shape: a user-config path that is a SYMLINK into a tracked repository, so editing the convenient copy edits the repository with all its gates
 - looks like: a local preference change, until the push is refused by a branch rule
 - tell: a one-line edit to a file under ~/.claude that turns up as an unpushed commit on a public repository's main
-- do instead: the shipped copy carrying its own budget, so the edit is judged here rather than discovered in a consumer's per-turn budget; and landing it through a lane like any other change
+- do instead: the shipped copy carrying its own budget, so the edit is judged here rather than discovered in a consumer's per-turn budget; and landing it through a branch like any other change
 
 ## a_plant_left_by_a_killed_run
 
@@ -553,11 +588,11 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: passing on this machine and reporting it as passing
 - looks like: a green ladder; the absent thing is absent HERE only
 - tell: everything passes on this machine, and the tool it depends on is missing on the CI runner
-- do instead: continuous integration as the authority, packprobe for per-machine facts, and tool_claims, where every rung above `declared` must name the machine it was measured on
+- do instead: continuous integration as the authority, packprobe for per-machine facts, and tool_claims, where every step above `declared` must name the machine it was measured on
 
 ## a_shape_written_twice
 
-- shape: two functions with different names and identical structure, each checking one roster
+- shape: two functions with different names and identical structure, each checking one list
 - looks like: thorough coverage that disagrees once one copy is fixed
 - tell: two near-identical functions check two lists; a fix landed in one and not the other
 - do instead: astshape, which compares canonical ASTs with names and literals erased
@@ -565,16 +600,16 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 ## an_arm_that_shipped_and_could_never_run
 
 - shape: a module is packaged for consumers although it depends on something only this checkout has — here `git ls-files`, which an installed wheel has no tree to answer
-- looks like: coverage. The capability is in the roster, in the package, and in the docs, and the first consumer to call it gets an empty result rather than an error
+- looks like: coverage. The capability is in the list, in the package, and in the docs, and the first consumer to call it gets an empty result rather than an error
 - tell: installed users get an empty result from a feature that works in the source checkout
 - do instead: the wheel ships only the launcher, which runs the resolved atlas's own harness (3.7.0), plus wheel_import_errors, and the question that finds it — name the line that reaches it in an INSTALL, not a checkout
 
 ## a_later_definition_that_silently_wins
 
 - shape: an edit that rebuilds a file from slices with the end index before the start duplicates a span; Python keeps the LAST definition, so every test passes over two copies of a function
-- looks like: a clean test run. Nothing is wrong with either copy, and the suite cannot see that there are two — the byte ratchet caught it, four thousand bytes after the fact
+- looks like: a clean test run. Nothing is wrong with either copy, and the suite cannot see that there are two — the byte limit caught it, four thousand bytes after the fact
 - tell: a file grew by the size of one function and its def appears twice
-- do instead: context_policy/install_footprint, a size ratchet that only falls, which is the only instrument here that reads a file's WEIGHT rather than its meaning
+- do instead: context_policy/install_footprint, a size limit that only falls, which is the only instrument here that reads a file's WEIGHT rather than its meaning
 
 ## a_tie_that_was_an_artifact_of_the_question_set
 
@@ -616,7 +651,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: a pull request is closed or a branch deleted as "already on main" because every file it touches exists on main — the file list says where a change went, never whether it arrived
 - looks like: a careful cleanup. Every path checked out; the two closed branches carried an unshipped landing fix and a freshness gate, found only when the work was looked for again (3.41.0)
 - tell: the closing comment cites file names, and no `git cherry`, diff or patch comparison appears before it
-- do instead: `headron landed <branch>` before any close or delete: patch equivalence by `git cherry`, and a squashed lane counts as landed only when merging it would leave the base tree unchanged
+- do instead: `headron landed <branch>` before any close or delete: patch equivalence by `git cherry`, and a squashed branch counts as landed only when merging it would leave the base tree unchanged
 
 ## an_untrack_that_deletes_on_every_other_clone
 
@@ -677,7 +712,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 ## a_silence_read_as_a_verdict
 
 - shape: a probe that got NO RESPONSE — a timeout, a refused connection, the machine asleep — is recorded as the thing it probed being down, and a pruner then removes it
-- looks like: a tidy tuning run: lanes that kept failing were retired
+- looks like: a tidy tuning run: models that kept failing were retired
 - tell: the retired rows all carry http 000 or null, several from the same run, and none ever answered with a refusal
 - do instead: three outcomes, never two: answered yes, answered no, did not answer. Only an answer moves a verdict, and a run where most probes are silent is a blackout that changes nothing
 
@@ -721,14 +756,14 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: an unattended host sends a periodic beat that proves only the beat ran — memory, disk, a port — while its scheduled work is dead: a timer enabled but never armed, jobs ending on timeout, a job runner logging errors. The alerter watches for a MISSING beat, so a host that beats on schedule over dead work is green forever
 - looks like: a monitored host with a recent, cheerful heartbeat and no alert ever sent
 - tell: the beat payload names no scheduled job; the newest run of the hourly audit predates the beat by hours; non-zero exit codes in the run log that nothing reads
-- do instead: the beat is fail-closed: it is sent only when an audit newer than its own max age passed — audit FAIL, audit stale or audit missing sends one FAIL beat and then withholds, which turns any failure into the missing-beat alert the alerter already proves. The audit itself fails on an enabled timer that is not armed, a failed unit, a non-zero run since the last audit, an errored job, and an empty roster
+- do instead: the beat is fail-closed: it is sent only when an audit newer than its own max age passed — audit FAIL, audit stale or audit missing sends one FAIL beat and then withholds, which turns any failure into the missing-beat alert the alerter already proves. The audit itself fails on an enabled timer that is not armed, a failed unit, a non-zero run since the last audit, an errored job, and an empty list
 
 ## a_fixed_context_that_grows_unmeasured
 
 - shape: the fixed context a harness loads before the first prompt — connectors, plugins, skill and tool descriptions — grows with every addition and nothing measures it, so a session starts most of the way to its window and every turn pays for it
 - looks like: sessions that feel slower and compact sooner, with no change anyone can point at
 - tell: the first-turn input token count, read from a fresh headless session, is a large fraction of the window; no record says what it was last week or what it may be
-- do instead: a declared per-harness first-turn budget that only ratchets down, measured by a scheduled headless probe; `hostshape.py baseline <record>` fails over budget, on a stale or missing reading, and on a budget raised without a reason (enforced locally)
+- do instead: a declared per-harness first-turn budget that only falls, measured by a scheduled headless probe; `hostshape.py baseline <record>` fails over budget, on a stale or missing reading, and on a budget raised without a reason (enforced locally)
 
 ## a_blocking_native_dialog_hangs_the_automation
 
@@ -740,7 +775,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 ## a_worker_killed_mid_write_leaves_partial_state
 
 - shape: a worker is killed mid-task — an outage, a cap, a crash — after writing some of its edits and before verifying them; whoever resumes cannot tell which step was finished, and the partial write is built on or reported done
-- looks like: a lane that resumed cleanly by hand and fails a gate two steps later on an edit nobody remembers making
+- looks like: a branch that resumed cleanly by hand and fails a gate two steps later on an edit nobody remembers making
 - tell: a step was begun and nothing records it verified; the resume started from the task list, not from the journal
 - do instead: each worker journals begin and verified per step (`hostshape.py step`); `headron resume` names the last unverified step and re-verifies it before anything else, and `hostshape.py resume` fails while one is open
 
@@ -767,10 +802,10 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## unpushed_lanes_past_their_bound
 
-- shape: lanes hold unpushed commits long past the declared bound, because the instrument that measures the bound prints its breaches and nothing that ends a session reads its exit code
+- shape: branches hold unpushed commits long past the declared bound, because the instrument that measures the bound prints its breaches and nothing that ends a session reads its exit code
 - looks like: a dozen quiet branches, each one somebody meant to come back to
-- tell: the lane report lists branches tens of hours past a bound of hours, and the session-end check passed
-- do instead: `verify` carries the lane bound as a row, so a breach fails the done hook instead of scrolling past it
+- tell: the report lists branches tens of hours past a bound of hours, and the session-end check passed
+- do instead: `verify` carries the branch bound as a row, so a breach fails the done hook instead of scrolling past it
 
 ## app_state_entering_a_notes_repo
 
@@ -858,7 +893,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_contract_generalized_from_one_instance
 
-- shape: a document states a contract for every member of a family (every lane repo has a status script with exit codes 0/1/2) after reading one member, and the other members were never opened
+- shape: a document states a contract for every member of a family (every repository has a status script with exit codes 0/1/2) after reading one member, and the other members were never opened
 - looks like: a tidy table whose header reads as fact, written from one README
 - tell: running the claimed contract in each member finds it in one; the others have no such script
 - do instead: before a claim covers a family, run or list the claimed thing in every member and write the count (1 of 4), never the family
@@ -886,10 +921,24 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 
 ## a_declared_window_larger_than_the_lane
 
-- shape: a harness is told its context window is larger than the serving lane accepts, so a compaction threshold that is a fraction of the declared window is never reached and the session grows until the lane rejects a request
+- shape: a harness is told its context window is larger than the serving model accepts, so a compaction threshold that is a fraction of the declared window is never reached and the session grows until the model rejects a request
 - looks like: sessions that grow until the provider rejects them, with compaction never firing
-- tell: the declared window is above the lane limit, and the compaction fraction of the declared window is still above that limit
-- do instead: set the declared window to the window the lane accepts; compaction is a fraction of what will be served, not of a larger label. `hostshape.py window <record>` fails on a declared window above the lane's and on a record with no lane limit (enforced locally)
+- tell: the declared window is above the model limit, and the compaction fraction of the declared window is still above that limit
+- do instead: set the declared window to the window the model accepts; compaction is a fraction of what will be served, not of a larger label. `hostshape.py window <record>` fails on a declared window above the model's and on a record with no model limit (enforced locally)
+
+## a_generated_file_that_reads_as_a_secret
+
+- shape: a generated file writes a path beside its digest, the path names a token or a key, and a secret scanner cannot know the value is a checksum
+- looks like: the scan passes in a fresh checkout and refuses in one that has been used
+- tell: every finding is in a derived store, and the value is as long as a sha256
+- do instead: write names and digests as two lists, so no name is ever assigned a digest; never answer with a scanner exception, which would hide a real one
+
+## a_kept_file_trusted_because_it_exists
+
+- shape: a writer skips a kept entry because its file is present, while the reader refuses that same file as damaged, so it is derived again on every run and never repaired
+- looks like: right answers and a store that never gets faster
+- tell: an existence test beside a write, where the reader checks a seal
+- do instead: ask the reader, never the directory; write whenever the reader returns nothing
 
 ## a_bytecode_cache_trusted_across_a_same_second_rewrite
 
@@ -1009,3 +1058,38 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a smooth fade in the stylesheet and a correct page before and after; a person tapping links sees ghosted text and a flicker, while a check that reads only the settled page passes
 - tell: a frame captured mid-navigation holds text from both pages, and the source declares @view-transition with navigation: auto
 - do instead: swap pages in one frame; animate only an element both pages share, and judge a transition from a mid-flight frame rather than from its end state
+
+## a_parser_whose_own_error_nobody_catches
+
+- shape: a reader promises to name what it cannot parse and catches `ValueError`, while the parser raises an error type of its own
+- looks like: a traceback on the first broken file, from code whose docstring says a broken file is reported
+- tell: the `except` line was written from memory, and no case hands the reader a file that does not parse
+- do instead: plant one torn file for each format the reader takes, and catch the type the parser documents
+
+## a_side_of_the_change_left_unread
+
+- shape: a comparison parses only the side of a change that mentions the thing it guards, so deleting the thing reads as nothing to compare
+- looks like: a clean answer on the one change that removed the whole limit, such as a workflow that lost its `permissions:` block
+- tell: the filter that picks which text to parse runs on each side alone, not on both together
+- do instead: when either side mentions the subject, read both; plant the full removal, not only the weakened value
+
+## a_clean_environment_that_drops_the_certificates
+
+- shape: a test builds a clean environment by naming what to keep, and leaves out the variables that say which certificates and proxy to trust
+- looks like: an install that works by hand and fails inside the suite with "could not connect", only behind a proxy
+- tell: the same command passes once `SSL_CERT_FILE` is passed through
+- do instead: a clean environment keeps the certificate and proxy variables; they describe the network, not the user
+
+## a_hint_reported_as_the_cause
+
+- shape: a tool ends its failure with advice, and the reader that takes the last line reports the advice as what went wrong
+- looks like: a gate that fails "because" of a suggestion, such as `hint: use system certificates`, while the real error is a line above
+- tell: the reported reason tells you what to try and never says what happened
+- do instead: drop `hint:` lines before choosing the line that names the cause, and fall back to them only when nothing else was printed
+
+## a_rule_shipped_before_it_was_replayed
+
+- shape: a new check passes its own planted cases and then stops ordinary changes, because no one ran it over changes already known to be fine
+- looks like: a rule with a full set of green cases; on 728 past commits, 25 of the 45 it stopped needed no fix
+- tell: the rule's evidence is only cases its author wrote
+- do instead: run a new rule over past commits before it may block, read every finding, and turn each false one into a case that must stay quiet

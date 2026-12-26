@@ -13,7 +13,7 @@ history paths unchecked	scan_line("history path", path.lstrip("\\n"), names, fin
 tree paths unchecked	scan_line("tracked path", path, names, findings)	pass
 symlink followed	if Path(path).is_symlink():	if False:
 staged binary-marked text hidden	git_diff("diff", "--cached", "--text",	git_diff("diff", "--cached",
-historical binary-marked text hidden	"log", "-p", "--text",	"log", "-p",
+historical binary-marked text hidden	git_diff("log", "-p", "--text",	git_diff("log", "-p",
 oversized diff accepted	if not output or len(output[0]) > GIT_DIFF_MAX_BYTES:	if False:
 noreply local widened	local == "noreply"	local == "noreplyX"
 noreply domain boundary ignored	domain.endswith(".noreply.github.com")	domain.endswith("noreply.github.com")
@@ -23,3 +23,10 @@ hung git escapes as traceback	timed out after {GIT_TIMEOUT_S}s\\n")\n        rai
 plus content skipped	elif line_no and raw.startswith("+"):	elif line_no and raw.startswith("+") and not raw.startswith("+++"):
 author name skipped	scan_line("identity name", ident.partition("<")[0], names, findings)	pass
 missing tracked file skipped	findings.append("tracked file missing or not regular")	pass
+publish skips workspace links	for kind, rx in shapes if rx.search(text)	for kind, rx in [] if rx.search(text)
+publish trusts a shallow clone	if git("rev-parse", "--is-shallow-repository").strip() != "false":	if False:
+publish skips authors	kept.update(dict.fromkeys(found))	pass
+publish marker excuses a message	scan_line("change:" if where.endswith("content") else where, text, names, found)	scan_line("change:", text, names, found)
+publish content skipped	elif in_hunk and raw.startswith(b"+"):	elif False:
+agent mailbox refused	or email.lower() in AGENT_EMAILS	or False
+publish binary content hidden	"core.quotePath=false", "log", "-p", "--text",	"core.quotePath=false", "log", "-p",

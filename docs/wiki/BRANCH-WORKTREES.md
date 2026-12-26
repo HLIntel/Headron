@@ -137,7 +137,7 @@ the tree has already drifted.
    merged, which is the guard: if it refuses, the work is not finished.
 9. **`git worktree prune` after any manual directory removal**, or the registry
    keeps pointing at a path that no longer exists.
-10. **Sweep the roster, and print the count.** A worktree that is `ahead=0`,
+10. **Sweep the list, and print the count.** A worktree that is `ahead=0`,
     untouched, and still on disk is the same shape as a stale branch with a
     checkout attached:
 

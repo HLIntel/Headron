@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Headronist design intent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "brief",
+    "decisions"
+  ],
+  "properties": {
+    "version": {
+      "const": "1",
+      "description": "Design-intent contract version."
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "audience"
+      ],
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "audience": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "viewport": {
+              "enum": [
+                "auto",
+                "mobile",
+                "tablet",
+                "desktop",
+                "split"
+              ]
+            },
+            "theme": {
+              "enum": [
+                "auto",
+                "light",
+                "dark"
+              ]
+            },
+            "motion": {
+              "enum": [
+                "off",
+                "subtle",
+                "enhanced"
+              ]
+            },
+            "offline": {
+              "type": "boolean"
+            },
+            "noExternalAssets": {
+              "type": "boolean"
+            }
+          },
+          "description": "Platform, appearance and asset requirements."
+        },
+        "references": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sourceId",
+              "type"
+            ],
+            "properties": {
+              "sourceId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "type": {
+                "enum": [
+                  "url",
+                  "screenshot",
+                  "image",
+                  "brand-guideline",
+                  "html",
+                  "css",
+                  "design-token-file"
+                ]
+              },
+              "location": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            }
+          }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dimension",
+          "claim",
+          "classification"
+        ],
+        "properties": {
+          "dimension": {
+            "enum": [
+              "layout",
+              "hierarchy",
+              "typography",
+              "color",
+              "assets"
+            ]
+          },
+          "claim": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200
+          },
+          "classification": {
+            "enum": [
+              "observed",
+              "inferred",
+              "user-specified"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Must match a brief.references sourceId; the Python validator enforces the match."
+          },
+          "checks": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "appropriate-encoding",
+                "body-line-height",
+                "bounded-input-schema",
+                "compatible-names",
+                "component-states",
+                "contrast-in-both-themes",
+                "data-and-units",
+                "errors-answer-the-request",
+                "export-and-print",
+                "export-and-speaker-notes",
+                "fixed-width-overflow",
+                "heading-structure",
+                "headline-length",
+                "input-focus-zoom",
+                "keyboard-open-and-close",
+                "labels-and-reading-order",
+                "light-dark-and-monochrome",
+                "narrative-and-reading-order",
+                "no-fabricated-claims",
+                "no-horizontal-overflow",
+                "no-overlap",
+                "originality-and-rights",
+                "page-breaks-and-margins",
+                "protocol-only-stdout",
+                "read-only-annotations",
+                "reading-order-and-links",
+                "reduced-motion",
+                "relationship-accuracy",
+                "safe-area-insets",
+                "semantic-navigation",
+                "single-token-source",
+                "small-size-legibility",
+                "text-alternative",
+                "text-legibility",
+                "text-or-table-alternative",
+                "tool-descriptions",
+                "touch-target-floor",
+                "touch-targets",
+                "viewport-meta",
+                "whole-page-swap"
+              ]
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "classification"
+              ],
+              "properties": {
+                "classification": {
+                  "const": "observed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "sourceId"
+              ]
+            }
+          },
+          {
+            "if": {
+              "required": [
+                "classification"
+              ],
+              "properties": {
+                "classification": {
+                  "const": "user-specified"
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "sourceId"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

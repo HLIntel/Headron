@@ -8,10 +8,9 @@ atlas.yaml/native_agent_tools, and atlasinv registers this check as a hard invar
 from __future__ import annotations
 
 import re
-import subprocess
 import tomllib
 
-from atlascore import ROOT, atlas, parse_jsonc, resolved_once, text_of, tracked
+from atlascore import ROOT, atlas, git_run, parse_jsonc, resolved_once, text_of, tracked
 
 
 def _disabling(node: object, keys: set[str], trail: str = "", values: frozenset | set = frozenset()) -> list[str]:
@@ -41,14 +40,7 @@ def parse_config(rel: str, text: str):
 
 
 def _hooks_path() -> str:
-    out = subprocess.run(
-        ["git", "rev-parse", "--git-path", "hooks"],
-        cwd=ROOT,
-        capture_output=True,  # noqa: S607
-        text=True,
-        check=False,
-        timeout=600,
-    ).stdout.strip()
+    out = git_run(ROOT, "rev-parse", "--git-path", "hooks").stdout.strip()
     return (
         str((ROOT / out).resolve().relative_to(resolved_once(ROOT)))
         if out and (ROOT / out).resolve().is_relative_to(resolved_once(ROOT))
@@ -61,7 +53,7 @@ def native_agent_tool_errors() -> list[str]:
 
     WHY (3.8.0). An install that denies a runtime's own shell or edit tool, or a checked-in settings file
     that switches one off, turns "Headron adapts to the agent" into "the agent adapts to Headron" — and the loss
-    is SILENT, because the agent still starts and simply cannot do what it did yesterday. The roster is
+    is SILENT, because the agent still starts and simply cannot do what it did yesterday. The list is
     derived from runtime_entry, so a runtime added there without a declaration here fails.
     """
     spec = atlas().get("native_agent_tools") or {}

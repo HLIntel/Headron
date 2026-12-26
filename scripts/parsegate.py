@@ -13,8 +13,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import yaml
-from atlascore import ROOT, interpreter_named, python_refusal, read_jsonc, rel, strict_yaml, text_of, tracked
+from atlascore import ROOT, interpreter_named, read_jsonc, rel, strict_yaml, text_of, tracked
 from headronlang import surface_errors
+from syntaxfacts import facts
 from treeformat import blame_ignore_errors
 
 _VERDICTS: dict[bytes, list[str]] = {}
@@ -65,7 +66,7 @@ def load_errors() -> list[str]:
     for path in tracked():
         if path.suffix != ".py" or path.is_symlink() or not path.exists():
             continue
-        if problem := python_refusal(text_of(path), str(path)):
+        if problem := facts(text_of(path))["refusal"]:
             errors.append(f"{rel(path)} is not valid Python: {problem}")
     # EVERY TRACKED JSON PARSES, and this sits beside the Python parse check for the same reason:
     # a configuration file that does not parse is a capability that silently does nothing. Found by

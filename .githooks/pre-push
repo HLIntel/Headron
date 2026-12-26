@@ -1,16 +1,16 @@
 #!/bin/sh
-# A LANE IS NEVER PUSHED BARE WITHOUT AN OPEN PULL REQUEST. A plain `git push` that creates a lane
+# A BRANCH IS NEVER PUSHED BARE WITHOUT AN OPEN PULL REQUEST. A plain `git push` that creates a branch
 # opens no pull request and arms no merge, so the work sits STRANDED: finished-looking in the
-# terminal, invisible on the page. Only `python scripts/branchstate.py --land` may create a lane: it
+# terminal, invisible on the page. Only `python scripts/branchstate.py --land` may create a branch: it
 # pulls, rebases, pushes, opens the pull request and arms auto-merge as one step, and sets
 # ATLAS_LANDING so this hook lets it through.
 #
-# Also admitted: a plain push that only moves a lane already on the remote, when it is a
-# fast-forward (never a force) and the lane has an OPEN pull request. Everything else is refused.
+# Also admitted: a plain push that only moves a branch already on the remote, when it is a
+# fast-forward (never a force) and the branch has an OPEN pull request. Everything else is refused.
 #
 # Allowed without it: deleting a remote branch, and anything that is not a branch. The default
 # branch is left to the platform ruleset, which already refuses a direct push to it.
-# The one push a lane makes is a landing, and the landing is where the fast gate runs before the bytes
+# The one push a branch makes is a landing, and the landing is where the fast gate runs before the bytes
 # leave: ci-local fast (about 25 seconds), so a lint or type error stops the push here, not at Contract.
 # A landing of the exact commit the full replay just passed (ATLAS_REPLAYED) is not re-gated: that replay
 # ran fast on the same tree, and a second fast in the landing worktree's own venv only re-judged it.

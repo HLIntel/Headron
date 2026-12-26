@@ -13,7 +13,7 @@ SpecGuard). A rule the change under review can rewrite is a suggestion.
 reads atlas.yaml and scripts/testgroups.py at each ref with `git show` and compares them. It NEVER imports
 or runs the head's code: the head is the thing being judged, so it is parsed (the strict loader, ast), never
 executed. The workflow that runs this checks out the BASE and fetches the head as objects only, so a
-pull request cannot edit the copy that judges it. The CI step copies the BASE's weakening.py and atlascore.py
+pull request cannot edit the copy that judges it. The CI step copies the BASE's weakening.py, atlascore.py and its two parts
 to a scratch directory and runs them there; a hosted pull_request_target workflow is the maintainer's call.
 
 A finding is one of:
@@ -26,7 +26,7 @@ A finding is one of:
 
 WHAT COUNTS AS ENFORCEMENT IS DATA: tools/weakening.json names the atlas sections, the case pins and the
 guarded-file patterns (each a full-match regex). It is read at the BASE with `git show`, never from beside
-this script: CI copies only weakening.py and atlascore.py to the judge directory, so a file found by __file__
+this script: CI copies only weakening.py, atlascore.py and its two parts to the judge directory, so a file found by __file__
 would be missing there, and a copy read from the head would let the diff choose what counts. A pattern file
 that is missing at base, is not JSON, has an unknown or missing key, an empty list or a regex that does not
 compile is NOT RUN, never "nothing to guard".
@@ -47,11 +47,10 @@ import argparse
 import ast
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
-from atlascore import parsed_python, strict_yaml, walked
+from atlascore import git_run, parsed_python, strict_yaml, walked
 
 ROOT = Path(__file__).resolve().parent.parent
 PATTERNS = "tools/weakening.json"
@@ -64,9 +63,7 @@ class NotRun(Exception):
 
 
 def _git(root: Path, *args: str) -> str:
-    done = subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, errors="replace", timeout=60, check=False
-    )
+    done = git_run(None, "-C", str(root), *args, errors="replace", timeout=60)
     if done.returncode:
         raise NotRun(f"git {' '.join(args)}: {done.stderr.strip()[:200]}")
     return done.stdout

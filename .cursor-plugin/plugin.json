@@ -15,7 +15,7 @@
     "quality-gates",
     "mcp"
   ],
-  "logo": "docs/media/headron-logo.png",
+  "logo": "docs/media/headron-logo.svg",
   "skills": "./skills/",
   "mcpServers": "./mcp.json"
 }

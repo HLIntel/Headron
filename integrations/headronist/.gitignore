@@ -1,0 +1,16 @@
+# Local Python and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Local credentials and generated review artifacts
+.env
+.env.*
+!.env.example
+artifacts/
+
+# Derived Cloudflare worker bundle (worker/build.py)
+worker/dist/
+worker/.wrangler/

@@ -99,6 +99,10 @@ headron ci --watch                   # beside a run: exit 1 at its first failure
 
 The hook is never installed for you. A step whose tool is not on PATH answers unknown with what to do, never PASS.
 
+A landing (`branchstate.py --land`) that a slow or busy machine cut short is run again, and starts only the units
+that have not passed on that commit, that base and that interpreter. A check that refuses the commit exits 65 and
+needs a fix; one that never finished exits 75 and needs only another landing. `headron ci` by hand keeps nothing.
+
 In CI, `Contract` is the required check. It runs no gate itself: it passes only when `Fast checks`,
 `Mutation suite`, `Exercises` and `Edge coverage` all passed. `Fast checks` and `Exercises` start
 together, and `Mutation suite` starts only once `Fast checks` passes, so a lint or type error shows
@@ -135,12 +139,12 @@ file or JSON key) and keeps its spelling; the prose around it uses the plain ter
 | seeded defect (`planted`) | a fault injected on purpose to prove a check fails when it should (mutation testing) |
 | topic branch (`lane`) | a one-task branch in its own worktree |
 | land (`branchstate.py --land`) | merge: rebase, run the suite, push, open the pull request, arm auto-merge |
-| ratchet | a limit that may only tighten |
-| ladder / rung | an ordered list of fallbacks / one step on it |
+| one-way limit (`ratchet`) | a limit that may only tighten |
+| ladder | an ordered list of fallbacks, tried one step at a time |
 | guard | a test that enforces one rule |
 | mind (`headron mind`) | the orchestration API: classify a change, plan its gates, diagnose and recover a failure |
 | change class | the kind of change; each class selects its required gates in the atlas |
-| closer (`closed_by`) | what closes an instrument's stated limit: the check, or the owner decision, that would prove the rest |
+| `closed_by` | what closes an instrument's stated limit: the check, or the owner decision, that would prove the rest |
 | toolchain probe (`packprobe.py`) | runs each pack's real toolchain to show it exists and executes on this machine |
 | example run (`exrun.py`) | the `examples` instrument: runs every example this machine can and says why it skipped the rest |
 | self-check (`own_enforcement`) | the commit-time rule (every file passes its own toolchain's check) run on Headron's own tracked files |

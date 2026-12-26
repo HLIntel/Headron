@@ -1,8 +1,8 @@
 #!/bin/sh
-# NO COMMIT ON A RED RUNG. MEASURED at 2.28.0: a one-liner printed each rung's exit code and then
+# NO COMMIT ON A RED STEP. MEASURED at 2.28.0: a one-liner printed each step's exit code and then
 # committed anyway, because printing a verdict is not gating on it — astshape was red and the commit
-# landed. These are the FAST rungs (seconds); the slow planted suites stay in CI, which is required.
-# A red rung refuses the commit and names itself. Bypass exists (--no-verify) and is the owner's call.
+# landed. These are the FAST steps (seconds); the slow planted suites stay in CI, which is required.
+# A red step refuses the commit and names itself. Bypass exists (--no-verify) and is the owner's call.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 fail=0
 run_python() {
@@ -13,16 +13,16 @@ run_python() {
 	fi
 }
 # GENERATED TEXT MERGES BY REGENERATION (scripts/mergegen.py): define its git drivers in this clone,
-# and while a merge is being concluded by hand, regenerate before the rungs judge the result.
+# and while a merge is being concluded by hand, regenerate before the steps judge the result.
 run_python scripts/mergegen.py install || fail=1
 if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
 	run_python scripts/mergegen.py regen || fail=1
 fi
-# enforce check --staged is the rung Headron ships to OTHER repositories, and until 3.32.0 it ran on
+# enforce check --staged is the step Headron ships to OTHER repositories, and until 3.32.0 it ran on
 # every repository except this one. Running it here found three defects in it, which is what an
-# unshipped arm always hides. It is the LAST rung because it is the slowest of the fast ones.
-# A red rung prints the last lines of its own output: the finding and the fix it names, so the author
-# does not have to re-run the rung to learn why the commit was refused.
+# unshipped arm always hides. It is the LAST step because it is the slowest of the fast ones.
+# A red step prints the last lines of its own output: the finding and the fix it names, so the author
+# does not have to re-run the step to learn why the commit was refused.
 for rung in "scripts/atlas.py check" "scripts/privacy_guard.py --staged" "scripts/astshape.py" "scripts/contextcost.py" "scripts/enforce.py check --staged" "scripts/mdshape.py --staged"; do
 	if ! out=$(PYTHONPATH=scripts run_python $rung 2>&1); then
 		echo "pre-commit: REFUSED — '$rung' is red. Its last output lines:" >&2
@@ -30,7 +30,7 @@ for rung in "scripts/atlas.py check" "scripts/privacy_guard.py --staged" "script
 		fail=1
 	fi
 done
-# ONE RULER: the lint rung runs the done set's pinned ruff, never whatever `ruff` a host put on PATH.
+# ONE RULER: the lint step runs the done set's pinned ruff, never whatever `ruff` a host put on PATH.
 # MEASURED: the hosted verifier's ruff 0.16.8 refused a clean tree (I001) that the pinned 0.17.3 passes,
 # so guards-0 went red on main for the machine, not for the tree. The toolpins drift guard holds this copy to the pin.
 pin=ruff==0.17.3

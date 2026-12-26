@@ -38,9 +38,9 @@ in this repository.
 
 - **Which pack answers a need**: `atlas.py pick`, over `language_selection`, with maturity stated
   per axis — a pack exists here because its toolchain is declarable, never because it is
-  recommended, and a reader who cannot tell those apart reads a roster as an endorsement.
+  recommended, and a reader who cannot tell those apart reads a list as an endorsement.
 - **What actually runs here**: `packprobe.py --mode smoke`. Absence on one machine is a fact about
-  the machine, which is why `tool_claims` requires every rung above `declared` to name its
+  the machine, which is why `tool_claims` requires every step above `declared` to name its
   environment.
-- **Whether a pack ships anything runnable**: counted and ratcheted by `context_policy/example_coverage`,
+- **Whether a pack ships anything runnable**: counted, and held as a one-way limit, by `context_policy/example_coverage`,
   and `exrun.py` prints its coverage beside its pass count.

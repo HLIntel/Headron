@@ -231,7 +231,7 @@
     "verification": {
       "x-skeleton": "what was RUN, not declared; absent means the pack claims only 'declared'",
       "type": "object",
-      "description": "OPTIONAL, and its absence is a real answer: a pack with no verification block claims only 'declared', which is what a manifest entry actually asserts. Every rung above that is a fact about a MACHINE, so claiming one requires naming the environment it was measured in. Rungs are declared in atlas.yaml/tool_claims and ordered \u2014 claiming one asserts every rung below it.",
+      "description": "OPTIONAL, and its absence is a real answer: a pack with no verification block claims only 'declared', which is what a manifest entry actually asserts. Every step above that is a fact about a MACHINE, so claiming one requires naming the environment it was measured in. Steps are declared in atlas.yaml/tool_claims and ordered \u2014 claiming one asserts every step below it.",
       "required": [
         "status"
       ],
@@ -245,7 +245,7 @@
         "environment": {
           "type": "string",
           "minLength": 1,
-          "description": "Where it was measured. Required for any rung above 'declared'."
+          "description": "Where it was measured. Required for any step above 'declared'."
         },
         "contract": {
           "type": "string",
@@ -313,7 +313,7 @@
     "entry": {
       "type": "string",
       "pattern": "^(none|(lib|builtin|concept):\\S.*|[A-Za-z0-9][A-Za-z0-9._+-]*(\\|[A-Za-z0-9][A-Za-z0-9._+-]*)*( [-A-Za-z0-9._=:+]+)*)$",
-      "description": "A DECLARED ENTRY. Its KIND is written by the author, not inferred by a reader: the command form is deliberately narrow (no parentheses, no slashes, no free words), because that is exactly how prose used to enter a field an instrument then had to skip. x-kinds below is the roster, and every reader \u2014 atlas.py, packprobe.py, PACK-TOOLS-SPEC.md \u2014 reads it from here.",
+      "description": "A DECLARED ENTRY. Its KIND is written by the author, not inferred by a reader: the command form is deliberately narrow (no parentheses, no slashes, no free words), because that is exactly how prose used to enter a field an instrument then had to skip. x-kinds below is the list, and every reader \u2014 atlas.py, packprobe.py, PACK-TOOLS-SPEC.md \u2014 reads it from here.",
       "x-kinds": {
         "command": {
           "marker": "",

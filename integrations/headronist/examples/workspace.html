@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-hd-palette="headron">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verification workbench — Headronist multi-view example</title>
+  <link rel="stylesheet" href="../foundations/tokens.css">
+  <link rel="stylesheet" href="../components/primitives/dashboard.css">
+  <link rel="stylesheet" href="../components/primitives/blocks.css">
+  <link rel="stylesheet" href="../components/primitives/multiview.css">
+</head>
+<body class="hd-workbench" id="workbench">
+  <header class="hd-workbench__bar">
+    <div class="hd-workbench__bar-inner">
+      <a class="hd-workbench__brand" href="#overview" data-hd-view-target="overview">Headronist / Workbench</a>
+      <div class="hd-workbench__controls">
+        <span class="hd-chip hd-chip--warn">SAMPLE DATA</span>
+        <button type="button" class="hd-btn" data-hd-theme-toggle>Switch to light</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="hd-workbench__shell" data-hd-drawer-open="false">
+    <nav class="hd-workbench__rail" aria-label="Workspace views">
+      <button type="button" class="hd-workbench__nav-btn" data-hd-view-target="overview" aria-current="page">Overview</button>
+      <button type="button" class="hd-workbench__nav-btn" data-hd-view-target="proofs">Gate proofs</button>
+      <button type="button" class="hd-workbench__nav-btn" data-hd-view-target="states">5-state parity</button>
+    </nav>
+
+    <main class="hd-workbench__stage" id="main-content">
+      <p class="visually-hidden" data-hd-live-status role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+      <p class="hd-demo-note" role="note" data-hd-demo>Sample data for layout only. Nothing on this page was run or verified. Real results come from <code>python -m headronist.verify</code>.</p>
+
+      <section class="hd-view" data-hd-view="overview" aria-labelledby="view-overview-h1">
+        <div class="hd-view__head">
+          <div>
+            <h1 id="view-overview-h1">Surface verification status</h1>
+            <p class="hd-view__sub">Deterministic static gates plus rendered Playwright DOM proofs.</p>
+          </div>
+          <button type="button" class="hd-btn hd-btn--primary" data-hd-view-target="proofs">Inspect gate proofs</button>
+        </div>
+        <div class="hd-kpi-row">
+          <article class="hd-kpi">
+            <p class="hd-kpi__label">Target contract</p>
+            <strong class="hd-kpi__value hd-mono">v1.1</strong>
+            <p class="hd-kpi__meta">Additive v10 to v13 tokens preserved</p>
+          </article>
+          <article class="hd-kpi">
+            <p class="hd-kpi__label">Tap target floor</p>
+            <strong class="hd-kpi__value hd-mono">44px</strong>
+            <p class="hd-kpi__meta">Enforced across 320 to 1920 widths</p>
+          </article>
+          <article class="hd-kpi">
+            <p class="hd-kpi__label">Defect checks</p>
+            <strong class="hd-kpi__value hd-mono">100%</strong>
+            <p class="hd-kpi__meta">Sample figure, not measured</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="hd-view" data-hd-view="proofs" aria-labelledby="view-proofs-h1" hidden>
+        <div class="hd-view__head">
+          <div>
+            <h2 id="view-proofs-h1" class="hd-view__title">Gate proof boundary</h2>
+            <p class="hd-view__sub">Select any check to inspect what it proves and what still closes it.</p>
+          </div>
+        </div>
+        <div class="hd-report-panel">
+          <div class="hd-dashboard__table-wrap" tabindex="0" role="region" aria-label="Gate proofs table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Gate</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Closer</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>registry check</code></td>
+                  <td><span class="hd-chip">SAMPLE PASS</span></td>
+                  <td>Path + alias completeness</td>
+                  <td><button type="button" class="hd-btn" data-hd-inspect-title="registry check" data-hd-inspect-body="Proves every registry route maps to existing files and aliases resolve cleanly. Does not prove CSS layout or browser contrast.">Inspect</button></td>
+                </tr>
+                <tr>
+                  <td><code>quality_gate</code></td>
+                  <td><span class="hd-chip">SAMPLE PASS</span></td>
+                  <td>Static HTML + token checks</td>
+                  <td><button type="button" class="hd-btn" data-hd-inspect-title="quality_gate" data-hd-inspect-body="Proves contrast pairs, line-height tokens, headline length, and tap-target floor on static HTML/CSS. Closed at runtime by verify --rendered.">Inspect</button></td>
+                </tr>
+                <tr>
+                  <td><code>verify --rendered</code></td>
+                  <td><span class="hd-chip hd-chip--warn">OPTIONAL</span></td>
+                  <td>Headless Chromium DOM audit</td>
+                  <td><button type="button" class="hd-btn" data-hd-inspect-title="verify --rendered" data-hd-inspect-body="Measures real clientWidth, bounding boxes, tap target geometry, and 600px planted-defect detection across 375 and 1280px viewports.">Inspect</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="hd-view" data-hd-view="states" aria-labelledby="view-states-h1" hidden>
+        <div class="hd-view__head">
+          <div>
+            <h2 id="view-states-h1" class="hd-view__title">Component state coverage</h2>
+            <p class="hd-view__sub">Every surface ships empty, loading, partial, error, and populated states.</p>
+          </div>
+          <div class="hd-workbench__controls" role="group" aria-label="Simulate component state">
+            <button type="button" class="hd-btn" data-hd-set-state="populated">Populated</button>
+            <button type="button" class="hd-btn" data-hd-set-state="loading">Loading</button>
+            <button type="button" class="hd-btn" data-hd-set-state="partial">Partial</button>
+            <button type="button" class="hd-btn" data-hd-set-state="empty">Empty</button>
+            <button type="button" class="hd-btn" data-hd-set-state="error">Error</button>
+          </div>
+        </div>
+        <div class="hd-state-panel" data-hd-state="populated" data-hd-state-slot="populated">
+          <span class="hd-chip">POPULATED · SAMPLE</span>
+          <p>Example copy: where a real receipt result and its digest would appear.</p>
+        </div>
+        <div class="hd-state-panel" data-hd-state="loading" data-hd-state-slot="loading" hidden>
+          <span class="hd-chip">LOADING</span>
+          <div class="hd-state-skeleton" aria-hidden="true"></div>
+          <div class="hd-state-skeleton" aria-hidden="true" style="width:72%"></div>
+        </div>
+        <div class="hd-state-panel" data-hd-state="partial" data-hd-state-slot="partial" hidden>
+          <span class="hd-chip hd-chip--warn">PARTIAL · NOT RUN</span>
+          <p>Static checks passed, while rendered Chromium sweep has not yet executed on this run.</p>
+        </div>
+        <div class="hd-state-panel" data-hd-state="empty" data-hd-state-slot="empty" hidden>
+          <span class="hd-chip">EMPTY</span>
+          <p>No design receipts recorded yet for this workspace.</p>
+        </div>
+        <div class="hd-state-panel" data-hd-state="error" data-hd-state-slot="error" hidden>
+          <span class="hd-chip hd-chip--danger">SAMPLE FAIL</span>
+          <p>Example copy: a 600px overflow detected at 375px viewport width. Fix container wrapping before merge.</p>
+        </div>
+      </section>
+    </main>
+
+    <aside class="hd-drawer" data-hd-drawer aria-label="Check inspector" hidden>
+      <div class="hd-drawer__head">
+        <h2 data-hd-drawer-title>Details</h2>
+        <button type="button" class="hd-btn" data-hd-drawer-close>Close</button>
+      </div>
+      <p data-hd-drawer-body></p>
+    </aside>
+  </div>
+
+  <script type="module">
+    import { attachViews } from '../components/navigation/views.js';
+    attachViews(document.getElementById('workbench'), { syncHash: true, defaultView: 'overview' });
+  </script>
+</body>
+</html>

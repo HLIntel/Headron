@@ -11,8 +11,8 @@ from types import ModuleType
 
 import commands
 
-# `headron` is the shipped entry: atlas_cli only delegates to the argparse in atlas.py, which answers --help
-DELEGATES = {"atlas_cli.py"}
+# `headron` is the shipped entry: atlas_cli delegates to atlas.py, whose parser is commands.build_parser
+DELEGATES = {"atlas_cli.py", "atlas.py"}
 
 
 def help_errors(folder: pathlib.Path) -> list[str]:

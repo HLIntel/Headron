@@ -193,6 +193,7 @@ def _calculation_contexts() -> dict[str, dict[str, Any]]:
             ],
         },
         "compute.contract": {"program": "compute.compose"},
+        "answer.check": {"equations": ["12 * 3 = 36"]},
     }
 
 

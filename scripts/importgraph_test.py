@@ -4,15 +4,18 @@
 from __future__ import annotations
 
 import ast
+import io
 import sys
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 from types import ModuleType
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import atlas
+import astshape
+import atlascheck
 import atlasgen
 import importgraph
 import orphans
@@ -50,8 +53,10 @@ def lazy_case() -> None:
 
 def network_case() -> None:
     tree = ast.parse("import urllib.request\nimport urllib.parse\nimport socketserver\nfrom .socket import x\n")
-    if importgraph.network_libraries(tree) != ("socket", "urllib.request"):
-        raise SystemExit(f"FAIL network reading wrong: {importgraph.network_libraries(tree)}")
+    if importgraph.network_among(importgraph.imported_names(tree, relative=True)) != ("socket", "urllib.request"):
+        raise SystemExit(
+            f"FAIL network reading wrong: {importgraph.network_among(importgraph.imported_names(tree, relative=True))}"
+        )
     print("  ok    a network library is named exactly, and a lookalike is not")
 
 
@@ -83,12 +88,12 @@ def map_case(directory: Path) -> None:
         atlascore="",
     )
     shared, leaves = importgraph.map_block(root), importgraph.leaves_block(root)
-    row = next((line for line in shared.splitlines() if line.startswith("| [hub]")), "")
+    row = next((line for line in shared.splitlines() if line.startswith("| · [hub]")), "")
     if "| The hub | 2 |" not in row or "[hub_test](../scripts/hub_test.py)" not in row:
         raise SystemExit(f"FAIL the hub row is not what the imports say: {row!r}")
-    if "| [one]" in shared or "| [one]" not in leaves or "| [hub]" in leaves:
+    if "| · [one]" in shared or "| · [one]" not in leaves or "| · [hub]" in leaves:
         raise SystemExit("FAIL a module landed on the wrong page")
-    if any(line.startswith("| [hub_test]") for line in (shared + "\n" + leaves).splitlines()):
+    if any(line.startswith("| · [hub_test]") for line in (shared + "\n" + leaves).splitlines()):
         raise SystemExit("FAIL a test module got a row")
     (root / "scripts" / "one.py").write_text("import hub\nimport two\n", encoding="utf-8")
     if importgraph.leaves_block(root) == leaves:
@@ -101,12 +106,12 @@ def drift_case() -> None:
     blocks = {name: atlasgen.BLOCKS[name] for name in names}
     generator = ModuleType("planted_generator")
     vars(generator).update(BLOCKS=blocks, rendered=atlasgen.rendered, GENERATED_FILES={}, document_errors=list)
-    if atlas.generated_errors(generator)[0]:
-        raise SystemExit(f"FAIL the map pages are stale before any plant: {atlas.generated_errors(generator)[0]}")
+    if atlascheck.generated_errors(generator)[0]:
+        raise SystemExit(f"FAIL the map pages are stale before any plant: {atlascheck.generated_errors(generator)[0]}")
     for function, name in (("map_block", names[0]), ("leaves_block", names[1])):
         real = getattr(importgraph, function)
         with mock.patch.object(importgraph, function, lambda real=real: real() + "\n| planted |"):
-            errors = atlas.generated_errors(generator)[0]
+            errors = atlascheck.generated_errors(generator)[0]
         if not any(name in error for error in errors):
             raise SystemExit(f"FAIL a code change the {name} page does not show was not refused: {errors}")
     print("  ok    a map page that no longer matches the source is refused")
@@ -132,8 +137,7 @@ def shape_case(directory: Path) -> None:
     if importgraph.import_shape_errors(dict(measured), measured):
         raise SystemExit("FAIL a shape held exactly at its pins was refused")
     for key, cap, word in (
-        ("lazy_imports", 1, "rose"),
-        ("lazy_imports", 3, "fell"),
+        ("core_names", 4, "fell"),
         ("core_imports", None, "not declared"),
         ("core_names", 2, "rose"),
     ):
@@ -141,6 +145,42 @@ def shape_case(directory: Path) -> None:
         if not any(word in error for error in importgraph.import_shape_errors(caps, measured)):
             raise SystemExit(f"FAIL {key} at {cap} against {measured[key]} was not refused as {word!r}")
     print("  ok    the import cycle, lazy imports, atlascore's imports and borrowed names are pinned exactly")
+
+
+def module_map_case() -> None:
+    """The map a reader starts from says what the imports say: the committed file, not a second list."""
+    near = importgraph.reach("importgraph")
+    graph = importgraph.sibling_graph()
+    assert near is not None and importgraph.reach("no_such_module") is None
+    assert set(near["imports"]) == {name for name in graph["importgraph"] if name != "atlascore"}
+    assert "importgraph_test" in near["tests"] and "astshape" in near["used_by"]
+    print("  ok    a module's neighbours come from the generated module map")
+
+
+def layers_case() -> None:
+    """A lower layer may not import a higher one, and every file sits in exactly one layer."""
+    layers = {"low": {"modules": ["a", "b"]}, "high": {"modules": ["c"]}, "docs": {"suffixes": [".md"]}}
+    graph = {"a": {"b"}, "b": set(), "c": {"a", "b"}, "c_test": {"a"}}
+    if found := importgraph.layer_errors(layers, [], ["README.md"], graph):
+        raise SystemExit(f"FAIL a tree in order was refused: {found}")
+    twice = {**layers, "high": {"modules": ["c", "a"]}}
+    for what, args in {
+        "b>c: a lower layer imports": (layers, [], [], {**graph, "b": {"c"}}),
+        "layer_debt names b>c, which is gone": (layers, ["b>c"], [], graph),
+        "new.py is in no layer; its imports put it in `high`": (layers, [], [], {**graph, "new": {"c"}}),
+        "a.py is in more than one layer": (twice, [], [], graph),
+        "names c, which is not a module": (layers, [], [], {"a": set(), "b": set()}),
+        "x.unknown is in no layer": (layers, [], ["x.unknown"], graph),
+    }.items():
+        if not any(what in error for error in importgraph.layer_errors(*args)):
+            raise SystemExit(f"FAIL a planted layer defect was not refused as {what!r}")
+    if importgraph.layer_errors(layers, ["b>c"], [], {**graph, "b": {"c"}}):
+        raise SystemExit("FAIL a declared debt was refused")
+    said = io.StringIO()
+    with mock.patch.object(astshape, "layer_findings", lambda: ["new.py is in no layer"]), redirect_stdout(said):
+        if astshape.main([]) != 1 or "LAYER      new.py is in no layer" not in said.getvalue():
+            raise SystemExit("FAIL a layer finding was collected, and the gate that collected it passed")
+    print("  ok    an upward import, a stale debt row and a file in no layer or two are each refused, by the gate too")
 
 
 def unrun_case() -> None:
@@ -155,6 +195,10 @@ def unrun_case() -> None:
         "scripts/gate_test.py": "",
         "atlas.yaml": "argv: [python, scripts/gate_test.py]\n",
     }
+    if orphans.COLLECTED.search("def helper(): ...\n") or not orphans.COLLECTED.search(
+        "class T:\n    def test_x(self)"
+    ):
+        raise SystemExit("FAIL a test module pytest collects nothing from reads as run")
     if orphans.unrun_tests(suite) != ["gate_test", "prose_test", "row_test"]:
         raise SystemExit(f"FAIL a test no CI step runs passes: {orphans.unrun_tests(suite)}")
 
@@ -167,6 +211,8 @@ def run(module: ModuleType | None) -> None:
         with tempfile.TemporaryDirectory(prefix="importgraph-") as directory:
             scratch_case(Path(directory))
     drift_case()
+    layers_case()
+    module_map_case()
     unrun_case()
 
 

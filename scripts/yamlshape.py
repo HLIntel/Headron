@@ -4,8 +4,8 @@
 WHY (3.28.0). This break was made THREE times in one session, by the agent writing the rules. An
 unquoted multi-word value inside `[...]` or `{...}` is a plain scalar, and a plain scalar ends at the
 first comma or `: ` — so adding a clause to a sentence turns ONE declared item into TWO, and the file
-still parses. A roster silently grows an item nobody wrote; `example_coverage — the tool budget` was
-found in this tree reading as one ratchet across a line wrap.
+still parses. A list silently grows an item nobody wrote; `example_coverage — the tool budget` was
+found in this tree reading as one one-way limit across a line wrap.
 
 The LOUD shape needs no rule: a `: ` in a block scalar is a parse error, and the parse-first check
 already refuses it. Only the flow-context split is silent, so only it is guarded here.
@@ -90,7 +90,7 @@ def yaml_shape_errors() -> list[str]:
         ]
     if not scanned:
         errors.append(
-            "yaml_prose_is_quoted scanned no YAML file at all — the roster has stopped "
+            "yaml_prose_is_quoted scanned no YAML file at all — the list has stopped "
             "describing the tree, and an empty clean pass prints like a real one"
         )
     return errors

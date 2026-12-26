@@ -264,7 +264,7 @@ def findings() -> list[dict]:
             "required": True,
             "ok": git_ok,
             "measured": git_said,
-            "costs_if_absent": "the contract falls back to walking the tree, so ignored files enter its roster",
+            "costs_if_absent": "the contract falls back to walking the tree, so ignored files enter its list",
         }
     )
 
@@ -317,7 +317,7 @@ def findings() -> list[dict]:
         }
     )
 
-    # The instrument roster is READ from atlas.yaml, never listed here: a second copy would narrow
+    # The instrument list is READ from atlas.yaml, never listed here: a second copy would narrow
     # the moment an instrument is added beside it.
     if yaml_ok:
         atlas = strict_yaml(text_of(ROOT / "atlas.yaml"), "atlas.yaml") or {}

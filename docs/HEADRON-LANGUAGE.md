@@ -58,9 +58,15 @@ program that validates and says nothing.
 | a bare name | `risk { … }` | `risk_modifiers` |
 | a bare name | `approval { … }` | `approval_required` |
 | a bare name | `watch { … }` | `watch` |
+| a bare name | `domain { … }` | `domains` |
+| a condition | `ensure { … }` | `ensure` |
+| `change.<invariant>`: `tests_keep_strength`, `same_under_test`, `errors_stay_visible`, `imports_are_declared`, `callers_follow`, `data_survives`, `api_stays_compatible`, `permissions_hold`, `accessibility_holds`, `design_tokens_resolve` | `prove { … }` | `invariants` |
 
 Refused rather than accepted: `schema`, `atlas_version` — these are DERIVED, from the schema's own `const` and from `VERSION`, and writing either one in a program is a second declaration of a value that already has one. An unknown key, a repeated key, an unclosed block and a bare word where a quoted string belongs are each refused with the line that holds them.
 <!-- END generated: headron-surface -->
+
+The grammar, the types, what a refusal means, what stays compatible, and the graph a program compiles to are in
+[HEADRON-SPEC.md](HEADRON-SPEC.md).
 
 ## The canonical program shape
 
@@ -81,13 +87,30 @@ refused). What the compiled contract REQUIRES as a declared value:
 | `budget { … }` | `budgets` |
 | `accept { … }` | `acceptance` |
 
-Everything else is optional and load-bearing when present: `target`, `route`,
+Everything else is optional, and enforced when present: `target`, `route`,
 `uses`, `model`, `agent`, `base`, `forbid`, the `network`/`side_effects`
 lines, `prove`, `risk`, `watch`, and — only where the parent holds more — a
 `delegate { … }` that stays inside `budget { … }` on every axis. A
 high-impact effect (`delegate`, `deploy`, `money`, `external`) must also be
 named in `approval { … }`: an effect with no token to bind is a control
 declared and never reached.
+
+## What a budget holds
+
+One object, `agentrun.Budget`, starts every command run for a contract, so all of them spend the same limits:
+
+- `tool_calls` counts each command asked for, a refused one too.
+- `wall_clock_seconds` runs from the first; a command still running at the limit is stopped.
+- `output_bytes` is counted while a command writes; one that passes the limit is stopped.
+
+A stopped command does not pass, whatever it exited with, and its row says which limit stopped it. What it started
+ends with it. A process that detached itself ends too where the kernel gives a process namespace; the outcome's
+`containment` says whether this machine did, and lists `processes` as unobserved where it did not.
+
+**On a hosted service** (not built here) the same names carry over. An account's remaining allowance is one more
+ceiling, and the lowest wins, so a hosted limit can only lower a contract's. The outcome's `budgets_used` is the
+usage record: `wall_clock_seconds` is run time, `tool_calls` is checks started, `output_bytes` is output to keep.
+`files_changed`, `lines_changed` and `retries` limit the change itself and are not usage.
 
 The examples are the shape's four instances: the delegate example (an
 orchestrator handing down a smaller ceiling), the deploy example (a command
@@ -105,6 +128,11 @@ language, not in the example.
 shape the ledger does not hold; `agentrun.py` prints each shape's tell, and the move its paired
 `agent_success_patterns` entry names, before the gates and records the list in the audit stream. What an agent reads is what it checks its next step against, so the lesson is
 part of the task rather than a page read once.
+
+## What a change must keep
+
+`prove` also takes change invariants, such as `change.tests_keep_strength`: what must survive the edit, judged from the
+commit the task starts at. [HEADRON-INVARIANTS.md](HEADRON-INVARIANTS.md) lists all ten and what each cannot prove.
 
 ## What a finished program carries: the `.ron` bundle
 

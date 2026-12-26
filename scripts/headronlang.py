@@ -36,7 +36,14 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
+import agentpolicy
+import changerules
+import conditions
+import extension
 from atlascore import ROOT, atlas, rel, text_of, tracked
+from contentcache import Snapshot, Store, code_beside, identity, store_dir
+
+MAX_PLANS = 256
 
 # The surface's whole vocabulary, declared once. A key absent from these tables is REFUSED rather
 # than carried through, so a typo cannot become a field nothing reads.
@@ -64,10 +71,18 @@ WORD_BLOCKS: dict[str, str] = {
     "risk": "risk_modifiers",
     "approval": "approval_required",
     "watch": "watch",
+    "domain": "domains",
 }
+# A block whose every line is one typed expression, read by the module that owns it and kept as one string.
+LINE_BLOCKS: dict[str, str] = {"ensure": "ensure"}
+# The words an atlas table lists, by block: one it does not list is refused here, on its own line.
+ROSTERS = {"risk": "risk_modifiers", "watch": "agent_failure_modes", "domain": "domains"}
+# A word that is not this block's own kind, told apart by its prefix: `prove` holds gates and change invariants. The
+# gates are derived from the change class, so an invariant beside them needs its own field.
+PREFIXED: dict[str, tuple[str, str]] = {"prove": (changerules.PREFIX, "invariants")}
 # A block that takes BOTH kinds of line: `network denied` is a setting, `deploy` is an effect the
 # task may exercise. The dispatch is deterministic — a head the pair table names takes a value, and
-# anything else must be a bare word the effect roster declares — so nothing here picks a winner.
+# anything else must be a bare word the effect list declares — so nothing here picks a winner.
 MIXED_BLOCKS: dict[str, str] = {"effects": "effects"}
 PAIR_BLOCKS: dict[str, dict[str, str]] = {
     "effects": {"network": "network", "side_effects": "acceptance.side_effects"},
@@ -110,7 +125,9 @@ KEY_ORDER = (
     "skills",
     "change_class",
     "risk_modifiers",
+    "domains",
     "required_gates",
+    "invariants",
     "allowed_paths",
     "forbidden_paths",
     "allowed_commands",
@@ -120,6 +137,7 @@ KEY_ORDER = (
     "delegate_budget",
     "approval_required",
     "base_commit",
+    "ensure",
     "acceptance",
     "status",
 )
@@ -163,7 +181,12 @@ def _value(key: str, text: str, lineno: int) -> str:
     if key in QUOTED:
         if len(text) < 2 or not text.startswith('"') or not text.endswith('"'):
             raise HeadronSyntaxError(f"line {lineno}: '{key}' takes a quoted string")
-        return json.loads(text)
+        try:
+            return json.loads(text)
+        except ValueError as exc:
+            raise HeadronSyntaxError(
+                f"line {lineno}: '{key}' takes one quoted string, escaped as JSON: {exc}"
+            ) from None
     if text.startswith('"'):
         raise HeadronSyntaxError(f"line {lineno}: '{key}' takes a bare word, not a quoted string")
     if not text or " " in text:
@@ -196,10 +219,20 @@ def _body_line(block: str, text: str, lineno: int, raw: dict) -> None:
             )
         raw.setdefault(verbs[head], []).append(tail or _missing(head, lineno))
         return
+    if block in LINE_BLOCKS:
+        try:
+            raw.setdefault(LINE_BLOCKS[block], []).append(conditions.parse(text).text)
+        except ValueError as exc:
+            raise HeadronSyntaxError(f"line {lineno}: {exc}") from None
+        return
     if block in WORD_BLOCKS:
         if tail:
             raise HeadronSyntaxError(f"line {lineno}: '{block}' takes one name per line, got '{text}'")
-        raw.setdefault(WORD_BLOCKS[block], []).append(head)
+        if block in ROSTERS and head not in (roster := atlas()[ROSTERS[block]]):
+            listed = f" (one of {', '.join(sorted(roster))})" if len(roster) < 20 else ""
+            raise HeadronSyntaxError(f"line {lineno}: atlas.yaml/{ROSTERS[block]} has no '{head}'{listed}")
+        prefix, field = PREFIXED.get(block, ("", ""))
+        raw.setdefault(field if prefix and head.startswith(prefix) else WORD_BLOCKS[block], []).append(head)
         return
     pairs = PAIR_BLOCKS[block]
     if head not in pairs:
@@ -215,7 +248,11 @@ def _body_line(block: str, text: str, lineno: int, raw: dict) -> None:
     # `block == "budget"`, so the moment a SECOND block of integers existed (`delegate`) its values
     # compiled as strings and six schema violations arrived at once. Branching on a name is
     # branching on a rendering (code-quality §3), in the one file that exists to stop that.
-    parsed = int(tail) if pairs[head] in integer_paths() else _value(head, tail, lineno)
+    # ASCII digits only: int() also takes 1_0, +1 and other scripts' digits, which a second reader may not.
+    numeric = pairs[head] in integer_paths()
+    if numeric and not re.fullmatch(r"[0-9]+", tail):
+        raise HeadronSyntaxError(f"line {lineno}: '{head}' takes a whole number, got '{tail}'")
+    parsed = int(tail) if numeric else _value(head, tail, lineno)
     _put(raw, pairs[head], parsed, lineno)
 
 
@@ -296,17 +333,19 @@ def parse(text: str, filename: str = "<surface>") -> dict:
             raise HeadronSyntaxError(
                 f"{filename}: {exc}" if str(exc).startswith("line") else f"{filename} line {lineno}: {exc}"
             ) from None
-    if block is not None:
-        raise HeadronSyntaxError(f"{filename}: block '{block}' is never closed")
     if task_id is None:
         raise HeadronSyntaxError(f"{filename}: no `task <id> {{` header")
+    if block != CLOSED:
+        raise HeadronSyntaxError(f"{filename}: {f'block {block!r}' if block else f'task {task_id!r}'} is never closed")
     return _assemble(raw, task_id)
 
 
 def _statement(
     line: str, lineno: int, raw: dict, task_id: str | None, block: str | None
 ) -> tuple[str | None, str | None]:
-    """One non-blank line, in or out of a block. Returns the task id and open block after it."""
+    """One non-blank line, in or out of a block. Returns the task id and open block after it, CLOSED at the end."""
+    if block == CLOSED:
+        raise HeadronSyntaxError(f"line {lineno}: '{line}' comes after the task's closing brace")
     if line == "}":
         return task_id, None if block else _closed_nothing(lineno, task_id)
     if block is not None:
@@ -319,7 +358,7 @@ def _statement(
             if task_id is not None:
                 raise HeadronSyntaxError(f"line {lineno}: a second `task` header — one program, one task")
             return _value("task", rest, lineno), None
-        if head not in VERB_BLOCKS and head not in WORD_BLOCKS and head not in PAIR_BLOCKS:
+        if not any(head in blocks for blocks in (VERB_BLOCKS, WORD_BLOCKS, PAIR_BLOCKS, LINE_BLOCKS)):
             raise HeadronSyntaxError(f"line {lineno}: unknown block '{head}'")
         if rest:
             raise HeadronSyntaxError(f"line {lineno}: '{head}' takes no name before its brace")
@@ -338,14 +377,19 @@ def _statement(
     return task_id, None
 
 
-def _closed_nothing(lineno: int, task_id: str | None) -> str | None:
+# The block a finished task leaves open: none, and never again. Without it a program cut short read as a whole one,
+# and whatever the lost lines forbade was allowed.
+CLOSED = "}"
+
+
+def _closed_nothing(lineno: int, task_id: str | None) -> str:
     if task_id is None:
         raise HeadronSyntaxError(f"line {lineno}: '}}' closes nothing")
-    return None
+    return CLOSED
 
 
 def render(contract: dict) -> str:
-    """The contract back as a program. The printer's roster is the PARSER's, inverted — a second
+    """The contract back as a program. The printer's list is the PARSER's, inverted — a second
     hand-kept list is how a key gets accepted and then silently dropped."""
     out = [f"task {contract['task_id']} {{"]
     for surface, key in SCALARS.items():
@@ -361,8 +405,9 @@ def render(contract: dict) -> str:
         ]
         rows += [f"    {word}" for word in contract.get(MIXED_BLOCKS.get(block) or "") or []]
         out += ["", f"  {block} {{", *rows, "  }"] if rows else []
-    for block, path in WORD_BLOCKS.items():
-        rows = [f"    {item}" for item in cast(list[Any], _read(contract, path) or [])]
+    for block, path in {**WORD_BLOCKS, **LINE_BLOCKS}.items():
+        words = [*cast(list[Any], _read(contract, path) or []), *(contract.get(PREFIXED.get(block, ("", ""))[1]) or [])]
+        rows = [f"    {item}" for item in words]
         out += ["", f"  {block} {{", *rows, "  }"] if rows else []
     out.append("}")
     return "\n".join(out) + "\n"
@@ -391,9 +436,60 @@ def compile_path(path: Path) -> dict:
     return parse(text_of(path), _label(path))
 
 
+# WHAT A PLAN IS MADE FROM, besides the program and the code: contentcache_test opens every file a compile opens and
+# fails if one is not here, so an input added to a checker cannot be left out of the key.
+PLAN_INPUTS = ("atlas.yaml", "VERSION", "tools/agent-task.schema.json", "tools/tools.schema.json")
+
+
+def _plan_key(text: str) -> str | None:
+    """Everything a plan depends on, or None when this process cannot say which code it is running."""
+    code = code_beside(Path(__file__).resolve().parent)
+    if code is None:
+        return None
+    now = Snapshot(ROOT)
+    manifests = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "languages").glob("*/tools.yaml"))
+    skills = sorted(p.name for p in (ROOT / "skills").glob("*/"))  # agentvocab resolves a skill by its directory
+    return identity("headron-program-plan/1", code, text, now.digest([*PLAN_INPUTS, *manifests]), json.dumps(skills))
+
+
+def _planned(text: str, label: str) -> dict:
+    contract = parse(text, label)
+    route = str(contract.get("route"))
+    refusals = agentpolicy.contract_errors(contract)
+    gates = [] if refusals else agentpolicy.required_gates(contract)
+    steps = [
+        {"gate": gate, **{k: found.get(k) for k in ("state", "argv", "why")}}
+        for gate in gates
+        for found in [agentpolicy.gate_resolution(route, gate)]
+    ]
+    return {
+        "schema": "headron-program-plan/1",
+        "contract_hash": agentpolicy.contract_hash(contract),
+        "refusals": refusals,
+        "steps": steps,
+        "contract": contract,
+    }
+
+
+def plan(path: Path) -> dict:
+    """A program as what a runner does: its contract, why it is refused if it is, and the argv each gate runs.
+
+    Kept by content, so a program compiled before is read back without parsing atlas.yaml. It says what WOULD run.
+    Nothing here ran, and `agentrun` still judges the contract itself before it runs anything."""
+    text, label = text_of(path), _label(path)
+    if (key := _plan_key(text)) is None:
+        return {"plan": None, **_planned(text, label)}
+    store = Store(store_dir(ROOT), "plan")
+    known = store.path(key).exists()
+    record = store.record(key, lambda: _planned(text, label))
+    if not known:
+        store.keep(at_most=MAX_PLANS)
+    return {"plan": key, **record}
+
+
 def load_contract(path: Path | str) -> dict:
-    """A task contract from either form, dispatched on the SUFFIX — the one place that knows there
-    are two forms at all.
+    """A task contract from any of its forms, dispatched on the SUFFIX — the one place that knows there
+    is more than one: a program, the contract as JSON, or the `.head` a program was opened as.
 
     This is what makes the notation shipped rather than checked: `agentrun` and `sandboxgen` take a
     program exactly where they took a contract, and neither one grows its own idea of what a
@@ -402,6 +498,13 @@ def load_contract(path: Path | str) -> dict:
     path = Path(path)
     if path.suffix == ".headron":
         return compile_path(path)
+    if path.suffix == ".head":
+        if (parts := extension.load("parts")) is None:
+            raise HeadronSyntaxError(f"{_label(path)}: this tree reads no opened task; name its `.headron` program")
+        head, findings = parts.head_record(path.read_bytes())
+        if findings:
+            raise HeadronSyntaxError(f"{_label(path)}: {findings[0]}")
+        return head["contract"]
     return json.loads(text_of(path))
 
 
@@ -413,8 +516,6 @@ def surface_errors() -> list[str]:
     notation cannot drift from the schema it claims to be a surface for. The count of programs
     travels with the verdict, because refusing 0 of 0 and 0 of many print the same 0.
     """
-    import agentpolicy
-
     errors: list[str] = []
     programs = [p for p in tracked() if p.suffix == ".headron" and p.is_file() and not p.is_symlink()]
     for path in programs:
@@ -485,7 +586,6 @@ def program_from_plan(record: dict, objective: str) -> str:
     worse than one that refuses (`parser_discipline/refuse_rather_than_pick_a_winner`).
     """
     import agenteffects
-    import agentpolicy
     import dirscope
     import knowledge
 
@@ -556,11 +656,11 @@ def plan_program(record: dict, objective: str | None, change: str | None) -> tup
 
 
 # WHERE EACH ELEMENT IS DECLARED. `--explain` prints this beside the program so a reader can walk
-# from any field to the roster that decides it, instead of grepping. A MARK rather than a colour:
+# from any field to the list that decides it, instead of grepping. A MARK rather than a colour:
 # a terminal without colour, a pipe and a log file all read the same, and this repository already
 # honours NO_COLOR — so the mark carries the meaning and colour would only repeat it.
 #   =  derived from the tree and refused if written by hand
-#   :  declared here, resolved against a roster
+#   :  declared here, resolved against a list
 #   !  binds an approval or a refusal
 DECLARED_IN: dict[str, tuple[str, str]] = {
     "schema": ("=", "tools/agent-task.schema.json properties.schema.const"),
@@ -570,7 +670,8 @@ DECLARED_IN: dict[str, tuple[str, str]] = {
     "task_profile": (":", "atlas.yaml/task_profiles"),
     "change_class": (":", "atlas.yaml/verification_policy/profiles"),
     "risk_modifiers": (":", "atlas.yaml/risk_modifiers"),
-    "required_gates": ("=", "derived from change_class and risk_modifiers"),
+    "domains": (":", "atlas.yaml/domains, each with what it requires; adds gates and never permission"),
+    "required_gates": ("=", "derived from change_class, risk_modifiers and domains"),
     "allowed_paths": ("!", "agentpolicy.path_verdict"),
     "forbidden_paths": ("!", "agentpolicy.path_verdict, and the place's own `never`"),
     "allowed_commands": ("!", "agentpolicy.command_verdict"),
@@ -578,6 +679,7 @@ DECLARED_IN: dict[str, tuple[str, str]] = {
     "network": ("!", "agenteffects.effect_verdict"),
     "budgets": ("!", "agentpolicy.budget_verdict, lower of this and default_budgets"),
     "approval_required": ("!", "agentpolicy.approval_verdict"),
+    "ensure": ("!", "scripts/conditions.py, each line held to a number measured in the run"),
     "acceptance": (":", "atlas.yaml/verification_policy/done_set, and the place's own `proves`"),
     "status": ("=", "written by agentrun; `planned` is the only value a runner accepts"),
     "watch": (":", "atlas.yaml/agent_failure_modes — `headron failures --for <target>`"),
@@ -585,7 +687,7 @@ DECLARED_IN: dict[str, tuple[str, str]] = {
 
 
 def explain(contract: dict) -> str:
-    """Every element of a program beside the roster that decides it, and the place it works in."""
+    """Every element of a program beside the list that decides it, and the place it works in."""
     import dirscope
 
     rows = [f"  {mark} {name:<18} {where}" for name, (mark, where) in DECLARED_IN.items() if name in contract]
@@ -599,15 +701,18 @@ def explain(contract: dict) -> str:
     return "\n".join(lines)
 
 
-def compile_command(path_value: str, as_labels: bool = False, as_explain: bool = False) -> int:
+def compile_command(path_value: str, as_labels: bool = False, as_explain: bool = False, as_plan: bool = False) -> int:
     """`headron compile <file.headron>` — the program as the contract every control already reads.
 
     It prints the RECORD, never a summary of it: the notation's whole claim is that it produces
     that record and no other, and a rendering of a contract is not a contract. `--explain` adds
     where each element is decided; `--labels` prints only the labels, for a caller filing the work.
+    `--plan` prints the kept execution plan instead: the contract, its refusals, and each gate's argv.
     """
-    import agentpolicy
-
+    if as_plan:
+        record = plan(Path(path_value))
+        print(json.dumps(record, indent=2))
+        return 1 if record["refusals"] else 0
     contract = compile_path(Path(path_value))
     if as_labels:
         print("\n".join(labels_for(contract)))
@@ -626,7 +731,7 @@ def surface_reference() -> str:
 
     A grammar written by hand beside a parser is the second declaration of a language, and it goes
     stale on the first keyword either side adds. This reads `headronlang`'s vocabulary and the effect
-    roster in `atlas.yaml`, so a keyword that exists and is undocumented, or is documented and does
+    list in `atlas.yaml`, so a keyword that exists and is undocumented, or is documented and does
     not exist, is a drifted generated block and `atlas.py check` fails on it.
     """
     effects = ", ".join(f"`{name}`" for name in sorted((atlas().get("agent_policy") or {}).get("effect_classes") or {}))
@@ -644,6 +749,15 @@ def surface_reference() -> str:
         if name in MIXED_BLOCKS:
             rows.append((f"a bare effect: {effects}", f"`{name} {{ … }}`", f"`{MIXED_BLOCKS[name]}`"))
     rows += [("a bare name", f"`{name} {{ … }}`", f"`{field}`") for name, field in WORD_BLOCKS.items()]
+    rows += [("a condition", f"`{name} {{ … }}`", f"`{field}`") for name, field in LINE_BLOCKS.items()]
+    rows += [
+        (
+            f"`{prefix}<invariant>`: {', '.join(f'`{name}`' for name in changerules.INVARIANTS)}",
+            f"`{block} {{ … }}`",
+            f"`{field}`",
+        )
+        for block, (prefix, field) in PREFIXED.items()
+    ]
     table = ["| write | in | becomes, in the contract |", "|---|---|---|"]
     table += [f"| {write} | {where} | {field} |" for write, where, field in rows]
     derived = ", ".join(f"`{name}`" for name in DERIVED)

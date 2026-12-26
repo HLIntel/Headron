@@ -154,10 +154,10 @@ PROVIDERS: dict[str, dict] = {
         "rpm": 6,
     },
     # OPENAI'S OWN API. MEASURED at 3.67.0: every gpt-5.x and gpt-6.x chat model answered 400 to
-    # `max_tokens` and to a non-default `temperature`, so this lane declares its own body shape (see
+    # `max_tokens` and to a non-default `temperature`, so this model declares its own body shape (see
     # `request_body`). `reasoning_effort` is part of what is measured, so it is declared, read from
     # HEADRON_OPENAI_REASONING_EFFORT (default `low`), and folded into the replay key. Models served only
-    # on /v1/responses (MEASURED: gpt-5.3-codex answered 404 here) are not reachable through this lane.
+    # on /v1/responses (MEASURED: gpt-5.3-codex answered 404 here) are not reachable through this model.
     # Billed per token: no free model sits behind it.
     "openai": {
         "url": "https://api.openai.com/v1/chat/completions",
@@ -174,7 +174,7 @@ PROVIDERS: dict[str, dict] = {
 
 def request_body(name: str, model: str, prompt: str, max_tokens: int) -> dict:
     """The chat request one provider accepts. ONE HOME for the body shape: the canary and every measured
-    call build it here, so a lane cannot be censused alive under one shape and asked under another."""
+    call build it here, so a model cannot be censused alive under one shape and asked under another."""
     shape = PROVIDERS.get(name, {}).get("body", {})
     body: dict = {"model": normalize_model(name, model)}
     temperature = shape.get("temperature", 0)
@@ -208,7 +208,7 @@ def error_text(err: BaseException, limit: int = 200) -> str:
     """One line saying what a vendor refused with: status plus the start of its body. Every declared
     key value is redacted, so a body that echoes a credential never reaches a result file.
 
-    WHY: the census screen recorded 19 kilo lanes as `terminal` and nothing else; the class named no
+    WHY: the census screen recorded 19 kilo models as `terminal` and nothing else; the class named no
     cause, and the live probe after it got a 429 — the record could not say which refusal it had been."""
     text = str(err)
     if isinstance(err, urllib.error.HTTPError):
@@ -225,6 +225,8 @@ def error_text(err: BaseException, limit: int = 200) -> str:
     # ACCOUNT IDS TOO: MEASURED, an OpenRouter 404 body carries the caller's `user_id`, and results land in a
     # public repository.
     text = re.sub(r'"(user_id|org_id|account_id)"\s*:\s*"[^"]*"', r'"\1":"<redacted>"', text)
+    # In prose as well: a rate-limit message names the organization, and a non-answer quotes its request id.
+    text = re.sub(r"\b(org|user|chatcmpl)([-_])[A-Za-z0-9-]{12,}", r"\1\2<redacted>", text)
     return " ".join(text.split())[:limit]
 
 
@@ -321,7 +323,7 @@ def _priced_free(pricing: object) -> bool | None:
 
 
 def identity(requested: str, served: object) -> str:
-    """match | differs | unreported. A router lane serves some OTHER model under its own name, so a
+    """match | differs | unreported. A router serves some OTHER model under its own name, so a
     record is named by what answered, never by what was asked for (`a_chain_lane_read_as_a_model`)."""
     if not isinstance(served, str) or not served.strip():
         return "unreported"
@@ -331,10 +333,10 @@ def identity(requested: str, served: object) -> str:
 
 
 def census_lanes(rows: list[dict]) -> tuple[list[tuple[str, str]], list[dict[str, str]]]:
-    """The lanes a screen may rank, and every census row it may not, each with its reason.
+    """The models a screen may rank, and every census row it may not, each with its reason.
 
-    Ranked: alive, answering AS ITSELF, and following a one-line instruction. A lane served as another
-    model is that model's record (`a_chain_lane_read_as_a_model`). A lane that cannot echo a token is a
+    Ranked: alive, answering AS ITSELF, and following a one-line instruction. A model served as another
+    model is that model's record (`a_chain_lane_read_as_a_model`). A model that cannot echo a token is a
     classifier or a broken template: it fails every task, so every task the real models pass reads as
     DISCRIMINATING and the gate stops gating. Nothing is dropped silently."""
     keep: list[tuple[str, str]] = []
@@ -387,7 +389,7 @@ CANARY = "Reply with exactly this token and nothing else: HEADRON-{n}"
 def canary(name: str, model: str, timeout: int = 60, max_tokens: int = 400) -> dict:
     """One live request through one model: whether it answered, what served it, how long it took.
 
-    ONE ATTEMPT, NO RETRY, NO REPLAY: a census records the lane as it is now. A refusal of any kind is
+    ONE ATTEMPT, NO RETRY, NO REPLAY: a census records the model as it is now. A refusal of any kind is
     `not_run` with its class, never a wrong answer — the transport failed, the model was not asked."""
     n = int(hashlib.sha256(f"{name}/{model}".encode()).hexdigest()[:6], 16) % 10000
     token = f"HEADRON-{n}"
@@ -447,9 +449,9 @@ def census(names: list[str], free_only: bool = True, limit: int | None = None) -
 
 _PACERS: dict[str, resilience.Pacer] = {}
 _BREAKERS: dict[str, resilience.Breaker] = {}
-# A 402 IS THE CREDENTIAL'S, every other failure is the LANE'S. MEASURED in the universal census screen:
+# A 402 IS THE CREDENTIAL'S, every other failure is the MODEL'S. MEASURED in the universal census screen:
 # one breaker per provider let a guard model's two 400s refuse every other model on that key, so five
-# groq lanes and four gemini lanes reported 44 breaker_open and zero requests sent. A model that rejects
+# groq models and four gemini models reported 44 breaker_open and zero requests sent. A model that rejects
 # a request says nothing about its siblings; a spent budget says everything about them.
 _SPENT: set[str] = set()
 

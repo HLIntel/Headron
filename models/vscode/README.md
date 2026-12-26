@@ -26,3 +26,10 @@ editor setting is a convenience, never a gate. The gate is CI and the ruleset.
 `python scripts/atlas.py check` is the repository's verdict; the editor is a preview of it.
 
 Official: https://code.visualstudio.com/docs
+
+## Publishing the extension
+
+[openvsx-publish.yml](../../.github/workflows/openvsx-publish.yml) tests, packages and publishes to
+[Open VSX](https://open-vsx.org), by hand only and dry run by default. It needs the `OVSX_PAT` repository
+secret; the first publish also sets `create_namespace`. Raise `version` in
+[package.json](extension/package.json) for each later publish.

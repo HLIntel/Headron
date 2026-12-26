@@ -2,6 +2,13 @@
 
 GENERATED from atlas.yaml/agent_success_patterns.
 
+## name_what_the_change_must_keep
+
+- move: before the edit, name under `prove` the change invariants the work puts at risk, then judge each one from the starting commit and keep its answer as evidence
+- when: an edit that touches tests, error handling, shared definitions, styles, access or stored data
+- verify: changeproof_test.rule_cases plants each loss beside the nearest correct change
+- answers: a_failed_step_shown_as_done, a_style_variable_nobody_defines
+
 ## take_the_judge_from_the_trusted_commit
 
 - move: read the checking script, its gate list and what kind of repository this is from the commit the change lands on, run that copy over the change, and answer FAIL, never neutral, when the change alters which judge applies
@@ -18,7 +25,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 ## read_and_parse_through_the_shared_cache
 
-- move: read every file through atlascore.text_of and parse YAML through atlascore.strict_yaml, so a lookup repeated per item costs one read and one parse, not one per call
+- move: read every file through atlasparse.text_of and parse YAML through atlasparse.strict_yaml, so a lookup repeated per item costs one read and one parse, not one per call
 - when: adding an instrument, loader or per-item lookup that reads a tracked file
 - verify: edge_cases_test.shared_read_cases: fifty atlas() calls do one disk read, and the guard fails with the stamp cache planted off
 - answers: a_lookup_that_reparses_per_call
@@ -76,7 +83,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 - move: ship an action a person triggers by name as a skill marked disable-model-invocation, never as a file in a directory the runtime loads whole
 - when: a plugin gains a slash command, agent or output style, or a directory a runtime scans gains a scope
-- verify: plant a commands scope: the plugin probe refuses it; run the lane skill: its script flag still answers
+- verify: plant a commands scope: the plugin probe refuses it; run the land skill: its script flag still answers
 - answers: a_generated_page_loaded_as_a_component
 
 ## gate_on_the_unpiped_exit_code
@@ -95,7 +102,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 ## resolve_every_scheduled_target_on_its_host
 
-- move: sweep every scheduler on the host that runs it — hooks, timers, cron, agent job lists — resolve each script, program, working directory and changed-into path, and fail on a missing one, a path from another platform, or a wrapper that exits zero on a missing target; a paused job warns, an empty roster fails
+- move: sweep every scheduler on the host that runs it — hooks, timers, cron, agent job lists — resolve each script, program, working directory and changed-into path, and fail on a missing one, a path from another platform, or a wrapper that exits zero on a missing target; a paused job warns, an empty list fails
 - when: deleting or moving a script or repository, copying jobs to another host, and on every scheduled health run
 - verify: the sweep prints its job and target counts, goes red on a planted missing target, and is clean on the real hosts
 - answers: a_hook_that_runs_a_deleted_script
@@ -109,8 +116,8 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 ## drive_it_before_calling_it_working
 
-- move: report a capability as working only after one real request went through it end to end; a roster entry, a health 200 or a registered bridge is reported as PREREQUISITE SATISFIED
-- when: wiring a model, a lane, a bridge or a tool, and reporting whether it now works
+- move: report a capability as working only after one real request went through it end to end; a list entry, a health 200 or a registered bridge is reported as PREREQUISITE SATISFIED
+- when: wiring a model, a bridge or a tool, and reporting whether it now works
 - verify: the report names the request that was driven through and the answer it returned; every unchecked condition is listed as unproven
 - answers: a_prerequisite_reported_as_the_capability
 
@@ -127,6 +134,13 @@ GENERATED from atlas.yaml/agent_success_patterns.
 - when: a control plane, a scheduler or any daemon that claims work, whenever it can be started from more than one surface
 - verify: the singleton check reports one instance per declared singleton, and a second copy started by hand is refused or attached
 - answers: a_second_claimant_of_a_singleton
+
+## hang_a_kept_answer_on_what_it_came_from
+
+- move: keep a derived answer on the object it was derived from, or derive it through contentcache, and write no key by hand
+- when: a second call would repeat a parse, a search or a hash
+- verify: contentcache_test refuses a new hand-kept module cache, and an edited source answers afresh in the same process
+- answers: a_cache_key_that_leaves_out_an_input
 
 ## generate_then_stage_again
 
@@ -165,7 +179,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 ## count_and_refuse_zero
 
-- move: print every roster's count and refuse a zero — no targets, no files and no cases are findings, not passes
+- move: print every list's count and refuse a zero — no targets, no files and no cases are findings, not passes
 - when: any glob, list or query a build, scan or campaign iterates
 - verify: the run prints `N of M` and exits non-zero on 0
 - answers: a_roster_that_resolved_to_nothing, a_gate_that_resolves_to_silence
@@ -194,7 +208,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 ## land_in_one_step_close_on_content
 
 - move: land with `branchstate.py --land` — pull, rebase, push, open and arm the merge together — and close or delete a branch only after `headron landed` exits 0
-- when: finishing a lane, closing a pull request or deleting a branch
+- when: finishing a branch, closing a pull request or deleting a branch
 - verify: `headron landed <branch>` exits 0, or the pull request shows auto-merge armed
 - answers: a_pushed_lane_nothing_will_merge, a_branch_judged_landed_by_its_file_list, a_rebase_that_runs_before_a_push_that_will_be_refused, a_lane_on_a_replaced_history
 
@@ -298,9 +312,9 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 ## ahead_zero_means_sweep
 
-- move: when a lane reads ahead=0 against its base, remove its worktree, branch and tags in the same step
-- when: after a lane lands or is found already merged
-- verify: worktree list and branch list no longer name the lane
+- move: when a branch reads ahead=0 against its base, remove its worktree, branch and tags in the same step
+- when: after a branch lands or is found already merged
+- verify: worktree list and branch list no longer name the branch
 - answers: a_finished_worker_leaves_its_resources_running
 
 ## scope_a_refusal_to_its_pipeline
@@ -348,7 +362,7 @@ GENERATED from atlas.yaml/agent_success_patterns.
 ## put_a_worktree_beside_its_repo
 
 - move: create every worktree beside its repository as <repo>-wt/<name>, and read a tree's files through files_under, which stops at any directory holding its own .git
-- when: a lane, a testbed or a session needs a second checkout, or a new reader walks a tree from its root
+- when: a branch, a testbed or a session needs a second checkout, or a new reader walks a tree from its root
 - verify: plant a nested worktree holding a network import: network_modules still lists only the tree's own leak, in git and outside it
 - answers: a_worktree_inside_the_tree_it_copies
 
@@ -368,9 +382,9 @@ GENERATED from atlas.yaml/agent_success_patterns.
 
 ## size_the_window_to_the_lane
 
-- move: set the declared context window to the window the serving lane accepts before computing a compaction fraction of it
+- move: set the declared context window to the window the serving model accepts before computing a compaction fraction of it
 - when: a harness names a context window the provider did not agree to serve
-- verify: a request at the compaction threshold is accepted by the lane, and a request above the lane limit is the one that is rejected
+- verify: a request at the compaction threshold is accepted by the model, and a request above the model limit is the one that is rejected
 - answers: a_declared_window_larger_than_the_lane
 
 ## benchmark_on_clones_before_trusting_a_fail_count

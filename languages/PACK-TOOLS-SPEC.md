@@ -6,7 +6,7 @@ the smallest useful development environment for that language.
 **The shape is declared once, in [tools/tools.schema.json](../tools/tools.schema.json)**, and read
 from there by `scripts/atlas.py` (which fails the contract on a manifest that deviates),
 `scripts/packprobe.py` (which classifies each entry from the same grammar), and by the block
-below. A second copy of a required-field roster agrees with the first only until one is edited, so
+below. A second copy of a required-field list agrees with the first only until one is edited, so
 the skeleton here is generated — never hand-maintained:
 
 <!-- BEGIN generated: manifest-contract (python scripts/atlas.py index --write) -->

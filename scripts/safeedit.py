@@ -19,7 +19,7 @@ from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Any, cast
 
-from atlascore import portable_yaml, strict_yaml, text_of
+from atlascore import git_run, portable_yaml, strict_yaml, text_of
 
 
 def replace_once(text: str, old: str, new: str, where: str) -> str:
@@ -52,17 +52,10 @@ def suite_holds_worktree() -> bool:
     """
     import fcntl  # noqa: PLC0415
     import os  # noqa: PLC0415
-    import subprocess  # noqa: PLC0415
 
-    where = subprocess.run(
-        ["git", "rev-parse", "--git-path", "atlas-test.lock"],
-        capture_output=True,  # noqa: S607
-        text=True,
-        check=False,
-        timeout=600,
-        cwd=Path(__file__).resolve().parent,
-    ).stdout.strip()
-    lock = Path(where) if Path(where).is_absolute() else Path(__file__).resolve().parent / where
+    here = Path(__file__).resolve().parent
+    where = git_run(here, "rev-parse", "--git-path", "atlas-test.lock").stdout.strip()
+    lock = Path(where) if Path(where).is_absolute() else here / where
     if not where or not lock.exists() or os.environ.get("HEADRON_SUITE_PID") == str(os.getpid()):
         return False
     with open(lock) as handle:
@@ -78,17 +71,8 @@ def suite_holds_worktree() -> bool:
 def _git_path(name: str) -> Path:
     # CACHED: the answer is fixed for the process (cwd is this file's directory), and a planted suite
     # asked it about five times per case, so a git process per ask was most of a run's spawns.
-    import subprocess  # noqa: PLC0415
-
     here = Path(__file__).resolve().parent
-    where = subprocess.run(
-        ["git", "rev-parse", "--git-path", name],
-        capture_output=True,
-        text=True,  # noqa: S607
-        check=False,
-        timeout=600,
-        cwd=here,
-    ).stdout.strip()
+    where = git_run(here, "rev-parse", "--git-path", name).stdout.strip()
     return Path(where) if Path(where).is_absolute() else here / where
 
 

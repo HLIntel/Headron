@@ -276,7 +276,7 @@ def field_summary(streams: list[Path]) -> dict:
         "events_without_session": sum(not e.get("body", {}).get("session") for e in events),
         "events_with_task": sum(bool(e.get("body", {}).get("task")) for e in events),
         "events_without_task": sum(not e.get("body", {}).get("task") for e in events),
-        # a lane id is derived from the branch, so it groups more coarsely than an id the caller declared
+        # a branch id is derived from the branch, so it groups more coarsely than an id the caller declared
         "events_by_task_source": dict(
             Counter(b.get("task_source") or "declared" for e in events if (b := e.get("body", {})).get("task"))
         ),

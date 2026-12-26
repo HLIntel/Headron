@@ -1,0 +1,60 @@
+.headron-report {
+  max-width: var(--file-line-width);
+  margin-inline: auto;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.headron-headline {
+  padding-inline-start: var(--size-4-4);
+  border-inline-start: 4px solid var(--headron-tone);
+}
+
+.headron-headline h2 {
+  margin: 0;
+}
+
+.headron-headline p {
+  margin-block: var(--size-4-1) 0;
+}
+
+.headron-report [data-tone="good"] {
+  --headron-tone: var(--color-green);
+}
+
+.headron-report [data-tone="bad"] {
+  --headron-tone: var(--color-red);
+}
+
+.headron-report [data-tone="open"] {
+  --headron-tone: var(--color-orange);
+}
+
+.headron-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-4-1) var(--size-4-4);
+}
+
+.headron-facts dt,
+.headron-path,
+.headron-detail,
+.headron-scope {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.headron-facts dd {
+  margin: 0;
+}
+
+.headron-list {
+  padding: 0;
+  list-style: none;
+}
+
+.headron-list li {
+  padding: var(--size-4-2) var(--size-4-4);
+  border-inline-start: 2px solid var(--headron-tone, var(--background-modifier-border));
+  margin-block-end: var(--size-4-2);
+}

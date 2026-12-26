@@ -33,7 +33,8 @@ def safe_streams() -> None:
     """A terminal that cannot encode a character gets its escape, never a traceback in place of the answer."""
     for stream in (sys.stdout, sys.stderr):
         encoding = (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "").replace("_", "")
-        if not encoding.startswith("utf") and isinstance(stream, io.TextIOWrapper):
+        strict = getattr(stream, "errors", "strict") == "strict"  # UTF-8 too: a non-UTF-8 argument is a lone surrogate
+        if (strict or not encoding.startswith("utf")) and isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="backslashreplace")
 
 

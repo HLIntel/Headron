@@ -6,21 +6,19 @@ import functools
 import hashlib
 import json
 import os
-import stat
 import subprocess
 from pathlib import Path
 
 import atomicfile
 from atlascore import ROOT, atlas, ls_files, resolved_once
-
-CHUNK_BYTES = 65536
+from contentcache import Snapshot
 
 
 @functools.cache
 def verifier_identity() -> str:
     """The release and code that grade a gate. Another repository's tree holds neither, so an upgrade re-measures it."""
     here = Path(__file__).resolve().parent
-    graders = (here.parent / "VERSION", here / "verify.py", here / "verifyinputs.py")
+    graders = (here.parent / "VERSION", here / "verify.py", here / "verifyinputs.py", here / "contentcache.py")
     return hashlib.sha256(b"\0".join(path.read_bytes() for path in graders)).hexdigest()
 
 
@@ -29,60 +27,10 @@ def _input_names(root: Path) -> list[bytes]:
     return sorted(name.encode("utf-8", "surrogateescape") for name in names)
 
 
-def _update_field(digest: hashlib._Hash, field: bytes) -> None:
-    digest.update(len(field).to_bytes(8, "big"))
-    digest.update(field)
-
-
-def _update_streamed_content(digest: hashlib._Hash, prefix: bytes, path: Path, expected_size: int) -> None:
-    digest.update((len(prefix) + expected_size).to_bytes(8, "big"))
-    if prefix:
-        digest.update(prefix)
-    read_bytes = 0
-    with path.open("rb") as handle:
-        while chunk := handle.read(CHUNK_BYTES):
-            read_bytes += len(chunk)
-            if read_bytes > expected_size:
-                raise OSError(f"verification input grew while reading: {path}")
-            digest.update(chunk)
-    if read_bytes != expected_size:
-        raise OSError(f"verification input shrank while reading: {path}")
-
-
-def _digest(root: Path, names: list[bytes]) -> str:
-    digest = hashlib.sha256(b"headron-verification-inputs-v2\0")
-    for raw in names:
-        path = root / os.fsdecode(raw)
-        streamed: tuple[bytes, int] | None = None
-        try:
-            info = path.lstat()
-        except FileNotFoundError:
-            kind, mode, content = b"missing", 0, b""
-        else:
-            mode = stat.S_IMODE(info.st_mode)
-            if stat.S_ISLNK(info.st_mode):
-                kind = b"symlink"
-                target = os.fsencode(os.readlink(path))
-                if path.is_file():
-                    target_stat = path.stat()
-                    mode = stat.S_IMODE(target_stat.st_mode)
-                    streamed = (len(target).to_bytes(8, "big") + target, target_stat.st_size)
-                    content = b""
-                elif not path.exists():
-                    content = len(target).to_bytes(8, "big") + target
-                else:
-                    raise ValueError(f"unsupported verification symlink target: {path}")
-            elif stat.S_ISREG(info.st_mode):
-                kind, streamed, content = b"file", (b"", info.st_size), b""
-            else:
-                raise ValueError(f"unsupported verification input: {path}")
-        for field in (raw, kind, str(mode).encode()):
-            _update_field(digest, field)
-        if streamed is not None:
-            _update_streamed_content(digest, streamed[0], path, streamed[1])
-        else:
-            _update_field(digest, content)
-    return digest.hexdigest()
+def _digest(root: Path, names: list[bytes], seen: Snapshot | None = None) -> str:
+    """`seen` shares one read between several questions about the SAME moment; one of another tree is not asked."""
+    now = seen if seen is not None and seen.root == root else Snapshot(root)
+    return now.digest(map(os.fsdecode, names))
 
 
 def input_digest(root: Path = ROOT) -> str:
@@ -102,7 +50,7 @@ def target_tree() -> Path:
     """The repository `verify` proves: the caller's, found from the working directory; ROOT outside any repository.
 
     SIGHTED (3.51.0): `headron verify` in a consumer ran THIS atlas's done set over ROOT and wrote its marker
-    into the atlas's git dir, so the consumer's dashboard never got a verdict. An atlas checkout (a lane of
+    into the atlas's git dir, so the consumer's dashboard never got a verdict. An atlas checkout (a branch of
     this repository included) keeps the done set; any other repository gets the gates routed for its change.
     """
     done = subprocess.run(

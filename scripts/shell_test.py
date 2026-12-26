@@ -262,7 +262,7 @@ def _plugin_problems(section: str | None = None) -> list[str]:
 
 
 def _skill_problems() -> list[str]:
-    # A lane skill is a string the person runs by name: a flag the script stopped answering fails here.
+    # A land skill is a string the person runs by name: a flag the script stopped answering fails here.
     runs = [
         (skill, rel, flag)
         for skill in sorted((ROOT / "skills").glob("*/SKILL.md"))
@@ -360,7 +360,7 @@ def plugin_cases() -> None:
         )
     CASES.append(
         (
-            "a plugin hook that denies, plugs an unrouted file, or drops --hook, or a lane skill naming a dead flag, is caught",
+            "a plugin hook that denies, plugs an unrouted file, or drops --hook, or a land skill naming a dead flag, is caught",
             "a probe that passes whatever the manifest says",
         )
     )

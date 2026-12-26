@@ -13,7 +13,7 @@ those are the three slots, and a missing one is asked for, never assumed.
 
 HOW PEOPLE ACTUALLY WRITE (3.47.0), declared in atlas.yaml/prompt_policy:
   open list   "x, y, etc" / "and more" / "and so on" — the named items are EXAMPLES of a class. The class a
-              declared roster shares with them is expanded and stated as the scope; with no roster, the
+              declared list shares with them is expanded and stated as the scope; with no list, the
               items are the floor and the ask is to name the class. Never narrowed to the examples silently.
   read as     a word one edit from a declared name ("haedron", "evrify") is echoed back as that name — shown,
               never rewritten silently, so a wrong reading is caught in one line.
@@ -26,6 +26,7 @@ import json
 import re
 import sys
 
+import extension
 from atlascore import ROOT, atlas, route_for
 
 DONE_WORDS = r"\b(so that|until|should|must|passes?|pass|green|returns?|expect|test)\b"
@@ -125,13 +126,18 @@ def digest(prompt: str) -> dict:
         for c in (a.get("verification_policy") or {}).get("profiles") or {}
         if c != "source_change" and _stems(set(c.split("_"))) & stems
     ]
+    goals = extension.load("goals")
+    work = goals.route(prompt) if goals else {}
+    from_log = bool(goals) and work["first"] == goals.READ_THE_LOG  # a failed run already printed where to look
+    if not classes and work.get("change"):
+        classes = [work["change"]]
     roles = [r for r in (a.get("agent_roles") or {}) if r[:5] in stems or r[:-2][:5] in stems]
     # ASK ONLY WHAT BLOCKS ACTION (owner, 3.20.0): the goal is shipped code, not an interview. A missing
     # acceptance becomes the file's own gates, stated; two plausible classes run BOTH sets of gates — the
     # stricter union — rather than stopping to ask. Only no target, or no stated change, stops the work.
     questions = []
     decision = strategic(prompt) and not files
-    if not files and not decision:
+    if not files and not decision and not from_log:
         questions.append("Which file or directory is this about?")
     if len(words) < 4:
         questions.append("What should change, in one sentence?")
@@ -147,7 +153,7 @@ def digest(prompt: str) -> dict:
     return {
         "schema": 1,
         "command": "intake",
-        "role": roles[0] if len(roles) == 1 else "implementer",
+        "role": roles[0] if len(roles) == 1 else work.get("role") or "implementer",
         "change_class": change,
         "change_class_basis": "named in the prompt"
         if len(classes) == 1
@@ -157,6 +163,7 @@ def digest(prompt: str) -> dict:
         "files": files,
         "gates": gates,
         "acceptance": acceptance,
+        **({"work": goals.said(work)} if work else {}),
         "questions": questions,
         "open_lists": open_lists(prompt),
         "read_as": read_as(prompt),
@@ -164,6 +171,8 @@ def digest(prompt: str) -> dict:
         "next": (
             f"headron brainstorm --new {json.dumps(prompt[:120])}"
             if decision
+            else work["first"]
+            if from_log and not files
             else f"headron steps {files[0]['path']} --change {change}"
             if files and not questions
             else "answer the questions above before any edit"
@@ -212,7 +221,9 @@ def with_brief(record: dict, prompt: str, fit: bool = True) -> dict:
         "budget_bytes": budget,
         "dropped": 0,
     }
-    out = {**record, "brief": packet}
+    # The domain's accept and never lists are the task's, not the turn's: `headron intake` prints them once.
+    work = {key: value for key, value in record.get("work", {}).items() if key not in ("accept", "never")}
+    out = {**record, **({"work": work} if work else {}), "brief": packet}
     while fit and budget and _compact(out) > budget and (packet["lessons"] or packet["files"]):
         (packet["lessons"] or packet["files"]).pop()
         packet["dropped"] += 1

@@ -33,8 +33,8 @@ needs. Otherwise: the commit hook (`headron enforce install`) and read-only MCP.
 
 Load what the route names first; if it misses, search the tree by keyword.
 
-1. `headron find <query>`: paths, symbols, rules; `--tier`, `--shard`, `--path`, `--snippet`.
-2. `headron sweep [target]`: tiers, shards, invariants, pointers; `--line` or `--json`.
+1. `headron find <query>`: paths, symbols, rules; `--tier`, `--shard`, `--layer`, `--path`, `--snippet`.
+2. `headron sweep [target]`: tiers, shards, layers, invariants, pointers; `--line` or `--json`.
 3. `headron port <path>`: pack, tier, gates, lessons, next commands.
 
 ## Landing

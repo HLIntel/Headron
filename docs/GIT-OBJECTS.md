@@ -43,9 +43,9 @@ Unmeasured: a full `git fsck` on this repository.
 
 ## Where the time in a hook goes
 
-The hash is not the hot path. The pre-commit rungs measured:
+The hash is not the hot path. The pre-commit steps measured:
 
-| Rung               | Time    | Git spawns           |
+| Step               | Time    | Git spawns           |
 | ------------------ | ------- | -------------------- |
 | `atlas check`      | 4051 ms | 14, none hash-object |
 | `astshape`         | 1191 ms | not counted          |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The enforcement rung at commit time, for ANY repository and ANY agent: refuse a change whose file fails
+"""The enforcement step at commit time, for ANY repository and ANY agent: refuse a change whose file fails
 its own toolchain's check-only command.
 
 WHY (3.4.0). Headron enforced on itself (its hooks, its CI) and in a consumer's CI (the reusable workflow),
@@ -42,12 +42,13 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 from agentpolicy import gate_resolution  # noqa: E402, I001
-from gateplace import TEST_NAME, placement, shebang_gate_argv  # noqa: E402, I001
+from gateplace import TEST_NAME, misread, placement, shebang_gate_argv  # noqa: E402, I001
 from atlascore import (  # noqa: E402
     text_of,
     resolved_once,
     ROOT,
     atlas,
+    diff_names,
     git_run,
     ls_files,
     route_for,
@@ -171,7 +172,7 @@ def check_file(path: Path) -> tuple[str, str]:
     # A ROUTE IS GUIDANCE; A SUFFIX IS SOURCE. `route_for` resolves a path by its directory too, which
     # is right for "which guide do I read" and wrong for "which compiler runs on it" — so `docs/PYTHON.md`
     # resolved to python and was fed to the AST parser, and `languages/rust/README.md` to rustc. MEASURED
-    # at 3.32.0: 22 documents refused for not being source, which is why this rung could never be wired
+    # at 3.32.0: 22 documents refused for not being source, which is why this step could never be wired
     # into a hook. The suffix map in artifact_routes is the identity, and it excludes exactly 117 routed
     # files — 80 .md, 36 .yaml, 1 .jsonc — and not one source file.
     # A shebang a dialect row names is source identity too: no document starts with `#!/bin/zsh`.
@@ -213,7 +214,7 @@ def check_file(path: Path) -> tuple[str, str]:
     if litter and not home:
         return "FAIL", f"{' '.join(argv)} wrote {', '.join(litter[:3])} beside the source — a check must not write"
     if done.returncode != 0:
-        # COULD NOT DECIDE IS NOT DECIDED NO. This rung's own docblock says SKIP IS NOT PASS; the same
+        # COULD NOT DECIDE IS NOT DECIDED NO. This step's own docblock says SKIP IS NOT PASS; the same
         # rule runs the other way, and pytest's exit 5 ("no tests collected") was read as a refusal.
         undecided = undecided_exit(argv[0], done.returncode)
         if undecided:
@@ -224,14 +225,8 @@ def check_file(path: Path) -> tuple[str, str]:
 
 
 def staged() -> list[Path]:
-    out = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACM"],  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=600,
-    ).stdout
-    return [Path(p) for p in out.splitlines() if p]
+    """NUL-split by diff_names: git quotes a non-ASCII name otherwise, and the hook passed a file it never read."""
+    return [Path(p) for p in diff_names(Path.cwd(), "--cached", "--diff-filter=ACMR")]
 
 
 def tracked_here() -> list[Path]:
@@ -251,12 +246,14 @@ def test_file(path: Path) -> tuple[str, str] | None:
     if not route or not re.search(TEST_NAME, path.name):
         return None
     argv = gate_resolution(route, "unit_tests").get("argv") or []
-    runners = ((atlas().get("gate_tools") or {}).get("unit_tests") or {}).get("per_file_runners") or []
+    spec = (atlas().get("gate_tools") or {}).get("unit_tests") or {}
     tool = find_tool(argv[0], path) if argv else None
-    if not tool or argv[0] not in runners:
+    if not tool or argv[0] not in (spec.get("per_file_runners") or []):
         return None
+    if why := misread(path, argv[0], spec):
+        return "SKIP", why
     # A CHECK MUST NOT WRITE: pytest keeps a .pytest_cache beside the source by default, so a run here
-    # left a cache in the tree that the next rung then reported as a write. The cache is off for pytest.
+    # left a cache in the tree that the next step then reported as a write. The cache is off for pytest.
     no_cache = ["-p", "no:cacheprovider"] if "pytest" in argv else []
     try:
         done = run_process([tool, *argv[1:], *no_cache, str(path)], timeout=TIMEOUT)
@@ -267,7 +264,7 @@ def test_file(path: Path) -> tuple[str, str] | None:
         return "PASS", f"{argv[0]} {path}"
     # COULD NOT DECIDE IS NOT DECIDED NO, and this is where it bit: six harnesses here are named
     # *_test.py and are standalone programs with their own main, not pytest suites, so pytest collected
-    # nothing, exited 5, and the rung called every one of them refused. The file's own docblock already
+    # nothing, exited 5, and the step called every one of them refused. The file's own docblock already
     # said SKIP IS NOT PASS; the rule runs the other way too.
     undecided = undecided_exit(argv[0], done.returncode)
     if undecided:
@@ -284,7 +281,7 @@ def missing_declared(output: str) -> str:
 
     THE RUNNER'S ENVIRONMENT IS NOT THE PROJECT'S. A pytest found on PATH may live in its own isolated
     install (pipx, uv tool) without the project's locked packages, so a test importing one died at
-    collection and the rung called the TEST refused on a machine where nothing was wrong with it. A
+    collection and the step called the TEST refused on a machine where nothing was wrong with it. A
     missing DECLARED dependency is an environment gap and decides nothing; any other missing module, a
     typo or an undeclared import, stays FAIL. The pinned unit gate runs these files with the lock.
     """

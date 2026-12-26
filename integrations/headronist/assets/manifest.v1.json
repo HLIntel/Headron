@@ -1,0 +1,40 @@
+{
+  "version": "1",
+  "note": "Project-original public background inventory. Empty alt denotes decorative use.",
+  "assets": [
+    {
+      "id": "headronist-flow-network",
+      "path": "assets/backgrounds/headronist-flow-network.svg",
+      "kind": "background",
+      "status": "candidate",
+      "sourceType": "original",
+      "license": "project-original",
+      "width": 1600,
+      "height": 900,
+      "format": "svg",
+      "bytes": 4376,
+      "alpha": "not-applicable",
+      "alt": "",
+      "focalPoint": "unreviewed",
+      "safeArea": "unreviewed",
+      "variants": []
+    },
+    {
+      "id": "headronist-trust-network",
+      "path": "assets/backgrounds/headronist-trust-network.svg",
+      "kind": "background",
+      "status": "candidate",
+      "sourceType": "original",
+      "license": "project-original",
+      "width": 1600,
+      "height": 900,
+      "format": "svg",
+      "bytes": 7149,
+      "alpha": "not-applicable",
+      "alt": "",
+      "focalPoint": "unreviewed",
+      "safeArea": "unreviewed",
+      "variants": []
+    }
+  ]
+}

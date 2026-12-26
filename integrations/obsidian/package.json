@@ -1,0 +1,19 @@
+{
+  "name": "headron-obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Verify Headron receipts and .ron bundles inside Obsidian.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.config.mjs",
+    "test": "node esbuild.config.mjs --test && node --test 'build/*.test.mjs'",
+    "check": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "obsidian": "1.14.4",
+    "typescript": "6.0.3"
+  }
+}

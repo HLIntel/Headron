@@ -20,9 +20,11 @@ from types import ModuleType
 from typing import Any, cast
 from unittest import mock
 
+import atlascheck
 import atlasgen
 import atlasinv
 import cacheinv
+import declcheck
 import textguard
 
 ROOT = CASES = case = mutated = atlas = _VERSION = cast(Any, None)
@@ -91,9 +93,9 @@ def promoted_invariant_cases() -> None:
             "comments stripped by a regex that also eats the URL a string holds",
         ),
         (
-            "scripts/atlasindex.py",
-            'parsed_python(source, "<index>")',
-            "ast.parse(source)",
+            "scripts/syntaxtree.py",
+            'parsed_python(text, "<part>")',
+            "ast.parse(text)",
             "parsers_refuse_rather_than_guess",
             "a private parser that re-parses and fails its own way",
         ),
@@ -336,9 +338,9 @@ def whole_check_parse_case() -> None:
     def crashes() -> list[str]:
         raise ValueError("a reader's own bug, with every file loading")
 
-    with mock.patch.object(atlas, "composed", lambda: [crashes]):
+    with mock.patch.object(atlascheck, "composed", lambda: [crashes]):
         try:
-            atlas.check()
+            atlascheck.check()
         except ValueError:
             pass
         else:
@@ -351,7 +353,7 @@ def named_enforcer_cases() -> None:
     """The last enforcers no case named. Each plant trips one alone, so UNNAMED_ENFORCER_CEILING stays at zero."""
     import commands  # noqa: PLC0415
 
-    with _listed_as_tracked(atlas, ".env.planted"):
+    with _listed_as_tracked(atlascheck, ".env.planted"):
         case(
             "tracked_file_errors FAILS on a tracked environment file",
             "a secrets file committed with nothing to refuse it",
@@ -377,6 +379,42 @@ def named_enforcer_cases() -> None:
             "outside receipt.STATES",
             by="inv:schemas_share_one_verdict",
         )
+    for name, path, old, new, why, want in (
+        (
+            "a form whose label is not declared",
+            ".github/ISSUE_TEMPLATE/bug.yml",
+            "kind/bug",
+            "kind/bugg",
+            "GitHub drops an unknown label in silence, so the report files under nothing",
+            "not in config/github-labels.json",
+        ),
+        (
+            "two questions sharing an id",
+            ".github/ISSUE_TEMPLATE/bug.yml",
+            "id: expected",
+            "id: command",
+            "GitHub hides the whole form",
+            "repeats the id",
+        ),
+        (
+            "a question of an unknown type",
+            ".github/ISSUE_TEMPLATE/feature_request.yml",
+            "type: textarea",
+            "type: textbox",
+            "GitHub hides the whole form",
+            "has a field that is not one of",
+        ),
+        (
+            "a repeated update rule",
+            ".github/dependabot.yml",
+            "package-ecosystem: github-actions",
+            "package-ecosystem: pip",
+            "one ecosystem listed twice and another not watched",
+            "repeats",
+        ),
+    ):
+        with mutated(path, lambda s, old=old, new=new: s.replace(old, new, 1)):
+            case(f"github_intake_is_routable FAILS on {name}", why, True, want, by="inv:github_intake_is_routable")
     with mutated("scripts/port.py", lambda s: s + "\n" * 1001):
         case(
             "code_blobs_are_bounded FAILS on a code file over the line cap",
@@ -393,7 +431,7 @@ def named_enforcer_cases() -> None:
             "a declared documentation root is missing: planted_root",
             by="inv:durable_artifacts_are_reachable_or_declared",
         )
-    with mock.patch.object(atlas, "REQUIRED_WIKI", (*atlas.REQUIRED_WIKI, "docs/wiki/planted-page.md")):
+    with mock.patch.object(atlascheck, "REQUIRED_WIKI", (*atlascheck.REQUIRED_WIKI, "docs/wiki/planted-page.md")):
         case(
             "required_path_errors FAILS on a required path that is gone",
             "a file the contract depends on deleted with no refusal",
@@ -491,31 +529,32 @@ def toolchain_pin_case() -> None:
 def shared_read_cases() -> None:
     """text_of holds a file's text against its stat, so what it must never do is answer from before a write."""
     import atlascore  # noqa: PLC0415
+    import atlasparse  # noqa: PLC0415
     import resilience  # noqa: PLC0415
 
     moved_past = time.time_ns() + 50_000_000
-    settled = atlascore._SETTLED_NS, atlascore._SETTLED_FINE_NS
+    settled = atlasparse._SETTLED_NS, atlasparse._SETTLED_FINE_NS
     whole = typing.cast(
         "os.stat_result", types.SimpleNamespace(st_mtime_ns=5_000_000_000, st_ctime_ns=5_000_000_000)
     )  # a coarse clock
     fine = typing.cast("os.stat_result", types.SimpleNamespace(st_mtime_ns=5_000_000_001, st_ctime_ns=5_000_000_000))
-    assert atlascore.settled_after(whole) == atlascore._SETTLED_NS, "a whole-second stamp was trusted early"
-    assert atlascore.settled_after(fine) == atlascore._SETTLED_FINE_NS < atlascore._SETTLED_NS, (
+    assert atlascore.settled_after(whole) == atlasparse._SETTLED_NS, "a whole-second stamp was trusted early"
+    assert atlascore.settled_after(fine) == atlasparse._SETTLED_FINE_NS < atlasparse._SETTLED_NS, (
         "a nanosecond stamp waited as long as a coarse one"
     )
     with tempfile.TemporaryDirectory() as scratch:
         target = Path(scratch) / "held.txt"
         target.write_text("first", encoding="utf-8")
         assert atlascore.text_of(target) == "first"
-        assert (str(target), "strict") not in atlascore._TEXTS, "a file written just now was held"
+        assert (str(target), "strict") not in atlasparse._TEXTS, "a file written just now was held"
         target.write_text("other", encoding="utf-8")
         assert atlascore.text_of(target) == "other", "a same-size rewrite answered from before it"
         try:
             # everything counts as settled, so the key alone must catch the write
-            atlascore._SETTLED_NS = atlascore._SETTLED_FINE_NS = -(10**18)
+            atlasparse._SETTLED_NS = atlasparse._SETTLED_FINE_NS = -(10**18)
             held = target.stat()
             assert atlascore.text_of(target) == "other"
-            assert (str(target), "strict") in atlascore._TEXTS, "a settled file was not held"
+            assert (str(target), "strict") in atlasparse._TEXTS, "a settled file was not held"
             resilience.wait_until(lambda: time.time_ns() > moved_past, timeout=2, interval=0.01)
             target.write_text("third", encoding="utf-8")
             os.utime(target, ns=(held.st_atime_ns, held.st_mtime_ns))  # same size, same mtime: only ctime moved
@@ -530,7 +569,7 @@ def shared_read_cases() -> None:
             else:
                 raise AssertionError("a strict read took the lenient read's answer")
         finally:
-            atlascore._SETTLED_NS, atlascore._SETTLED_FINE_NS = settled
+            atlasparse._SETTLED_NS, atlasparse._SETTLED_FINE_NS = settled
             atlascore.atlas.cache_clear()
         # the real windows, not the forced one: a same-size rewrite inside one ext4 ctime tick
         # keeps its stamp, so under a forced settle the key cannot see it (36/60 failures on a Linux host)
@@ -551,16 +590,16 @@ def shared_read_cases() -> None:
                     raise AssertionError("atlas accepted a configuration that stopped being a mapping")
         finally:
             atlascore.atlas.cache_clear()
-        # READ BUDGET (a_lookup_that_reparses_per_call, sighting 2): a file planted a moment ago is read
+        # READ BUDGET (a_lookup_that_reparses_per_call, occurrence 2): a file planted a moment ago is read
         # from disk ONCE once its clock has moved on. A window sized for a whole-second clock re-read
         # atlas.yaml on every atlas() call for two seconds after each plant: 123,961 calls in one shard.
         config = Path(scratch) / "atlas.yaml"
         config.write_text("value: planted\n", encoding="utf-8")
-        landed = config.stat().st_mtime_ns + 2 * atlascore._SETTLED_FINE_NS
+        landed = config.stat().st_mtime_ns + 2 * atlasparse._SETTLED_FINE_NS
         resilience.wait_until(lambda: time.time_ns() > landed, timeout=2, interval=0.01)
 
         def disk_reads() -> int:
-            atlascore._TEXTS.pop((str(config), "strict"), None)
+            atlasparse._TEXTS.pop((str(config), "strict"), None)
             atlascore.atlas.cache_clear()
             with mock.patch.object(Path, "read_text", autospec=True, side_effect=Path.read_text) as reads:
                 with mock.patch.object(atlascore, "ROOT", Path(scratch)):
@@ -570,10 +609,10 @@ def shared_read_cases() -> None:
 
         assert disk_reads() == 1, "a settled plant was re-read from disk on every atlas() call"
         try:  # MUTATION: the flat whole-second window this replaced must be refused
-            atlascore._SETTLED_FINE_NS = atlascore._SETTLED_NS
+            atlasparse._SETTLED_FINE_NS = atlasparse._SETTLED_NS
             assert disk_reads() == 50, "the read budget cannot see a window that holds nothing"
         finally:
-            atlascore._SETTLED_NS, atlascore._SETTLED_FINE_NS = settled
+            atlasparse._SETTLED_NS, atlasparse._SETTLED_FINE_NS = settled
             atlascore.atlas.cache_clear()
     CASES.append(("text_of never answers from before a write", "a held answer outliving the write that replaced it"))
     print("  ok    text_of never answers from before a write")
@@ -687,6 +726,8 @@ def leak_anchor_cases() -> None:
         "email address": "write to a" + "@" + "example.org now",
         "private network address": "host 10" + ".1.2.3 up",
         "internal hostname": "at box" + ".internal now",
+        "workspace link or id": "see claude" + ".ai/code/session_abc",
+        "vendor account or request id": "in org" + "_" + "a1" * 12,
         "pricing or plan term": "from $" + "5/seat today",
     }
     assert set(samples) == set(leaks.PATTERNS) == set(leaks.ANCHORS), "a leak kind has no anchor or no planted hit"
@@ -695,10 +736,27 @@ def leak_anchor_cases() -> None:
     also = {
         "home path": "/" + "home/someone/x",
         "private network address": "192.168" + ".1.2",
+        "workspace link or id": "thread cmsg" + "_01" + "Ab" * 8,
+        "vendor account or request id": "id chatcmpl" + "-" + "b2" * 8,
         "pricing or plan term": "Headron " + "Teams",
     }
     for kind, text in also.items():
         assert any(found == kind for found, _ in leaks._scan(text, ())), f"the anchors hid a {kind}: {text}"
+    name = "ran" + "do"
+    for text in (f"from {name.upper()}.md", f"{name}_core", f"the {name.title()}Core class", "Headron" + "Lab"):
+        assert leaks.withheld_names(text), f"a withheld name passed as {text}"
+    assert not leaks.withheld_names("a random word, randomly placed, in Headron Labels"), "a longer word was refused"
+    kind, version = "private network address", "10" + ".17.0"
+    assert leaks._npm_version("package.json", kind, version), "an npm version was read as an address"
+    assert not leaks._npm_version("package.json", kind, version + ".5"), "an address in package.json was hidden"
+    assert not leaks._npm_version("notes.md", kind, version), "the npm exemption reached another file"
+    for text, claims in (
+        ("test 200% zoom", 0),
+        ("zoom 200%, long URLs", 0),
+        ("95% fewer tokens", 1),
+        ("zooms 95% faster", 1),
+    ):
+        assert len(declcheck.PERCENT.findall(text)) == claims, f"the zoom exemption misread: {text}"
     CASES.append(("the leak scan's anchors hide no leak of any kind", "a prefilter that skips a file holding the leak"))
     print("  ok    the leak scan's anchors hide no leak of any kind")
 

@@ -48,15 +48,15 @@ Derived from `config/openssf-best-practices.json` — 30 criteria at the **passi
 | criterion | answer | evidence |
 |---|---|---|
 | `description_good` | Met | [README.md](../README.md) — what it is, who it is for, and one command that answers |
-| `interact` | Met | [.github/pull_request_template.md](../.github/pull_request_template.md) — the template asks for verification evidence per layer and a breakage-review checklist |
+| `interact` | Met | [.github/pull_request_template.md](../.github/pull_request_template.md) — the template asks for a verification verdict with its receipt, and a breakage-review checklist |
 | `contribution` | Met | [docs/VERSIONING.md](VERSIONING.md) — the release procedure and the same-commit rule |
 | `license_location` | Met | [LICENSE](../LICENSE) — MIT, at the standard path |
 | `floss_license_osi` | Met | [LICENSE](../LICENSE) — OSI-approved |
 | `documentation_basics` | Met | [docs/INDEX.md](INDEX.md) — generated index |
 | `documentation_interface` | Met | [docs/MODEL.md](MODEL.md) — the operating model, plus per-route guides and cards |
 | `repo_public` | Met | [SECURITY.md](../SECURITY.md) — public deliberately; the policy states why and what that costs |
-| `repo_track` | Met | [docs/GIT-WORKTREES.md](GIT-WORKTREES.md) — git, with lane rules |
-| `repo_interim` | Met | [docs/wiki/BRANCH-WORKTREES.md](wiki/BRANCH-WORKTREES.md) — every change lands through a lane and a pull request |
+| `repo_track` | Met | [docs/GIT-WORKTREES.md](GIT-WORKTREES.md) — git, with topic branch rules |
+| `repo_interim` | Met | [docs/wiki/BRANCH-WORKTREES.md](wiki/BRANCH-WORKTREES.md) — every change merges through a topic branch and a pull request |
 | `version_unique` | Met | [VERSION](../VERSION) — semver, asserted identical at every atlas.yaml/version_sites line by atlas.py check |
 | `release_notes` | Met | [docs/VERSIONING.md](VERSIONING.md) — one line per version, the only changelog; ghaudit fails on a tag with no release |
 | `report_process` | Met | [SECURITY.md](../SECURITY.md) — issues, and private advisories |
@@ -67,7 +67,7 @@ Derived from `config/openssf-best-practices.json` — 30 criteria at the **passi
 | `test_invocation` | Met | [scripts/atlas.py](../scripts/atlas.py) — one command, working from any directory |
 | `test_most` | Met | [docs/VERIFY.md](VERIFY.md) — every rule the contract enforces has a case; coverage is reported, never targeted |
 | `test_continuous_integration` | Met | [scripts/cipipeline.py](../scripts/cipipeline.py) — the native CI declares the required jobs as Python steps; the required status reports a run, not proof every job ran |
-| `tests_are_added` | Met | [docs/ENGINEERING-CONCEPTS.md](ENGINEERING-CONCEPTS.md) — the second sighting of a shape requires a mutation-tested guard |
+| `tests_are_added` | Met | [docs/ENGINEERING-CONCEPTS.md](ENGINEERING-CONCEPTS.md) — the second occurrence of a shape requires a mutation-tested guard |
 | `warnings` | Met | [pyproject.toml](../pyproject.toml) — ruff enabled only for rules the tree already satisfies, so the gate is never silenced |
 | `warnings_fixed` | Met | [pyproject.toml](../pyproject.toml) — clean, enforced in CI |
 | `know_secure_design` | Met | [docs/ENGINEERING-CONCEPTS.md](ENGINEERING-CONCEPTS.md) — least privilege, fail-safe defaults, and every concept paired with its mechanism |
@@ -122,15 +122,15 @@ are not claimed, because nothing here measures them.
 
 ## The agreement graph
 
-Every roster in this atlas points one way — an invariant to its check, an instrument to its script.
+Every list in this atlas points one way — an invariant to its check, an instrument to its script.
 Read backwards, they answer the question a reader actually asks before editing: **what does this
 file answer for?**
 
 <!-- BEGIN generated: agreement-edges (python scripts/atlas.py index --write) -->
-An **edge** is `(file) → (declaration that file answers for)`. It exists when a roster in
+An **edge** is `(file) → (declaration that file answers for)`. It exists when a list in
 `atlas.yaml` names a function, a script or a path and that name resolves to something real.
 
-**402 edges over 127 files.** `agreement_errors` fails the build when any
+**420 edges over 140 files.** `agreement_errors` fails the build when any
 declaration resolves to none, so coverage is enforced rather than reported.
 
 | kind | declaration → implementation | edges |
@@ -139,9 +139,9 @@ declaration resolves to none, so coverage is enforced rather than reported.
 | `control` | an agent control → its deciding function | 6 |
 | `declaration` | — | 1 |
 | `effect` | an effect class → its refuser | 6 |
-| `failure_mode` | a recorded mistake → what refuses it now | 211 |
+| `failure_mode` | a recorded mistake → what refuses it now | 228 |
 | `instrument` | an instrument → its script | 96 |
-| `invariant` | a hard invariant → the function enforcing it | 54 |
+| `invariant` | a hard invariant → the function enforcing it | 55 |
 | `mechanism` | a harvested language mechanism → where it lives | 14 |
 | `parser_discipline` | a parsing rule → the reader that enforces it | 13 |
 

@@ -7,6 +7,7 @@ check. This ledger keeps each obligation on disk, under HEADRON_HOME, as append-
 
   add    an obligation: a statement and the procedure that proves it (a microprogram name or a command)
   cover  the changed files an extracted obligation answers for
+  bind   the ledger to the one contract it answers, by agentpolicy.contract_id, when extract first reads it
   close  it: the evidence ref that proved it and the git tree that evidence covers
 
 An agent need not type its own list. `extract` derives it from a task contract (scripts/headronlang.py) and the
@@ -26,7 +27,8 @@ when every obligation is proven on the current tree, and names the first open on
 
 proves: an obligation names a procedure before it can be recorded, a proven obligation names evidence and the
   tree it covers, evidence on another, a dirty or an unknown tree reads unknown, the log is append-only, and a corrupt
-  line is refused rather than skipped; extraction is idempotent, a changed file no route reads is a gap, a file
+  line is refused rather than skipped; extraction is idempotent, a ledger answers one contract and
+  refuses another, a changed file no route reads is a gap, a file
   changed after extraction (committed or not), a dropped obligation and a drifted check each read short, a drift
   refuses extract, and a contract with no base_commit is refused
 does_not_prove: that the evidence ref checks what the statement says (the procedure named is the instrument); what
@@ -34,7 +36,7 @@ does_not_prove: that the evidence ref checks what the statement says (the proced
   extract chdirs the whole process into the task root while it resolves gates (an overrun leaves it there)
 closed_by: microprogram_test.py (obligation_cases), which plants stale evidence, a procedure-less obligation,
   a done claim with no evidence, a close outside any git tree, a corrupt line, and the ledger read back by a fresh process;
-  (extract_cases), which plants a dropped obligation, an unrouted file, a file changed and then committed after
+  (extract_cases), which plants another contract, a ledger bound to none, a dropped obligation, an unrouted file, a file changed and then committed after
   extraction, a drifted check, a second extraction, a contract with no base_commit and a root outside any git tree
 """
 
@@ -45,12 +47,12 @@ import contextlib
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-from atlascore import headron_home, text_of
+import agentpolicy
+from atlascore import git_run, headron_home, text_of
 
 STATES = ("pending", "not-run", "unknown", "proven")
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,79}")
@@ -77,14 +79,10 @@ def tree(root: Path | None = None) -> str:
     which no evidence ever covers.
     """
     root = Path.cwd() if root is None else root
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD^{tree}"], cwd=root, capture_output=True, text=True, timeout=30, check=False
-    )
+    head = git_run(root, "rev-parse", "HEAD^{tree}", timeout=30)
     if head.returncode:
         return UNKNOWN_TREE
-    dirty = subprocess.run(
-        ["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, timeout=30, check=False
-    )
+    dirty = git_run(root, "status", "--porcelain", timeout=30)
     return head.stdout.strip() + ("+dirty" if dirty.returncode or dirty.stdout.strip() else "")
 
 
@@ -119,6 +117,8 @@ def _replay_error(row: dict[str, Any], state: dict[str, dict[str, Any]]) -> str:
         if oid in state:
             return f"re-adds {oid}"
         return "" if _text(row, "statement") and _text(row, "check") else f"adds {oid} without a statement and check"
+    if op == "bind":
+        return "" if _text(row, "contract") else "binds no contract"
     if op not in ("cover", "close"):
         return f"has unknown op {op!r}"
     if oid not in state:
@@ -144,6 +144,8 @@ def current(task: str) -> dict[str, dict[str, Any]]:
         if error:
             raise LedgerError(f"{path(task)}:{number} {error}; repair the line, never delete it")
         oid = row["id"]
+        if row["op"] == "bind":
+            continue
         if row["op"] == "add":
             state[oid] = {"statement": row["statement"], "check": row["check"], "state": "pending"}
         elif row["op"] == "cover":  # extract: the files this obligation answers for
@@ -225,8 +227,6 @@ def _changed(contract: dict[str, Any], root: Path) -> list[str]:
 
 
 def _gates(contract: dict[str, Any]) -> list[str]:
-    import agentpolicy  # noqa: PLC0415
-
     try:
         gates = agentpolicy.required_gates(contract)
     except SystemExit as error:  # an unknown class or modifier refuses there; here it is a ledger error
@@ -234,10 +234,16 @@ def _gates(contract: dict[str, Any]) -> list[str]:
     return list(dict.fromkeys([*gates, *(str(g) for g in contract.get("required_gates") or [])]))
 
 
-def _accept_id(check: str) -> str:
+def accept_id(check: str) -> str:
+    """The obligation id of an acceptance check; a .ron is held to it."""
     slug = re.sub(r"[^a-z0-9._]+", "-", check.lower()).strip("-._")[:60]
     exact = slug == check
     return f"accept.{slug}" if exact else f"accept.{slug or 'check'}.{hashlib.sha256(check.encode()).hexdigest()[:6]}"
+
+
+def invariant_check(name: str, contract: dict[str, Any]) -> str:
+    """The command that answers for a change invariant from the commit the contract starts at."""
+    return f"headron mind --micro {name} {contract.get('base_commit') or 'origin/HEAD'}"
 
 
 def owed(contract: dict[str, Any], root: Path) -> tuple[dict[str, dict[str, Any]], list[str], list[str]]:
@@ -247,8 +253,8 @@ def owed(contract: dict[str, Any], root: Path) -> tuple[dict[str, dict[str, Any]
     obligation keyed by its command, so one `pytest` answers for every file it covers. A gate the repository does
     not adopt (unplaced) is not owed. A gate the atlas declares has no tool for that language (absent) is listed as
     unprovable: named, never a pass, never an obligation, since no run could close it. A file no route reads
-    (undeclared) is a GAP: the task touched something the contract cannot see. acceptance.required_checks are owed."""
-    from gateplace import gate_record, pasteable  # noqa: PLC0415 -- as agentpolicy, read only when checked
+    (undeclared) is a GAP: the task touched something the contract cannot see. acceptance.required_checks and invariants are owed."""
+    from gateplace import gate_record, pasteable  # noqa: PLC0415 -- read only when checked
 
     owe: dict[str, dict[str, Any]] = {}
     gaps: list[str] = []
@@ -270,8 +276,22 @@ def owed(contract: dict[str, Any], root: Path) -> tuple[dict[str, dict[str, Any]
                 else:
                     gaps.append(f"{gate} {name}: {record['state']}, {record['why']}")
     for check in (contract.get("acceptance") or {}).get("required_checks") or []:
-        owe[_accept_id(str(check))] = {"statement": "acceptance check passes", "check": str(check), "paths": []}
+        owe[accept_id(str(check))] = {"statement": "acceptance check passes", "check": str(check), "paths": []}
+    for name in contract.get("invariants") or []:  # over the whole change, whatever files it holds
+        owe[str(name)] = {"statement": f"{name} holds", "check": invariant_check(str(name), contract), "paths": []}
     return owe, gaps, not_owed
+
+
+def _binding(task: str, contract: dict[str, Any]) -> tuple[str, bool]:
+    """(the contract's id, whether the ledger is already bound to it). A ledger bound to another contract is refused:
+    its proofs answer a question this one does not ask. One written before bindings is bound when next extracted."""
+    asked = agentpolicy.contract_id(contract)
+    bound = {row["contract"] for row in read(task) if row.get("op") == "bind"}
+    if bound - {asked}:
+        raise LedgerError(
+            f"{task} answers contract {min(bound)[:12]}, not {asked[:12]}: a changed contract is a new task"
+        )
+    return asked, bool(bound)
 
 
 def _drift(oid: str, row: dict[str, Any], want: dict[str, Any]) -> str:
@@ -284,12 +304,13 @@ def extract(task: str, contract_path: str | Path, root: Path | None = None) -> d
     """Record what the contract owes into the ledger. Idempotent: a recorded obligation adds no row, a newly
     changed file it answers for appends one cover row. A drifted obligation refuses before anything is written."""
     root = Path.cwd() if root is None else Path(root)
-    owe, gaps, not_owed = owed(_contract(contract_path), root)
-    have = current(task)
+    contract, have = _contract(contract_path), current(task)
+    asked, bound = _binding(task, contract)
+    owe, gaps, not_owed = owed(contract, root)
     drifted = [d for oid, want in owe.items() if oid in have and (d := _drift(oid, have[oid], want))]
     if drifted:
         raise LedgerError("; ".join(drifted) + ": a changed obligation is a new task, never an edit")
-    written = []
+    written = [] if bound else [_append(task, {"op": "bind", "id": "contract", "contract": asked})]
     for oid, want in owe.items():
         if oid not in have:
             written.append(add(task, oid, want["statement"], want["check"]))
@@ -302,9 +323,10 @@ def extract(task: str, contract_path: str | Path, root: Path | None = None) -> d
 def coverage(task: str, contract_path: str | Path, root: Path | None = None) -> list[str]:
     """Every way the ledger falls short of the contract on the files changed now; empty only when it is whole."""
     root = Path.cwd() if root is None else Path(root)
-    owe, gaps, _ = owed(_contract(contract_path), root)
-    have = current(task)
-    findings = [f"gap {gap}" for gap in gaps]
+    contract, have = _contract(contract_path), current(task)
+    bound = _binding(task, contract)[1]
+    owe, gaps, _ = owed(contract, root)
+    findings = [f"gap {gap}" for gap in gaps] + ([] if bound else [f"{task} names no contract; extract binds it"])
     for oid, want in owe.items():
         row = have.get(oid)
         if row is None:

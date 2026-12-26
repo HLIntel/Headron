@@ -32,9 +32,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import agentpolicy
 import atlas
+import atlascheck
 import atlasgen
 import atlasindex
 import atlasinv
+import dirscope
 import edges
 import gateplace
 import packmanifest
@@ -50,7 +52,7 @@ def run_check() -> tuple[int, str]:
     packmanifest.reset_caches()
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rc = atlas.check()
+        rc = atlascheck.check()
     return rc, buf.getvalue()
 
 
@@ -163,7 +165,7 @@ def property_sweep() -> None:
     """4,000 seeded inputs over the router and the entry grammar.
 
     Its own function because `astshape.py` reported main() over the line cap — the same
-    ratchet that split atlas.py check(), firing on the test harness this time.
+    one-way limit that split atlas.py check(), firing on the test harness this time.
     """
     # 7b. PROPERTY SWEEP over the router and the manifest grammar (2.2.0).
     #     Not a fuzzer integration — Scorecard looks for OSS-Fuzz or ClusterFuzzLite and will not
@@ -181,7 +183,7 @@ def property_sweep() -> None:
     for _ in range(4000):
         candidate = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 24)))
         route = atlas.route_for(candidate)            # must never raise, whatever it is handed
-        assert route is None or route in atlas.route_targets(), f"invented a route for {candidate!r}"
+        assert route is None or route in atlascheck.route_targets(), f"invented a route for {candidate!r}"
         kind = _pm.entry_kind(candidate)
         assert kind in {"command", "lib", "builtin", "concept", "none", "invalid"}, kind
         binaries = _pm.entry_binaries(candidate)
@@ -209,7 +211,7 @@ def promoted_invariant_cases() -> None:
 
 
 def agent_and_entry_cases() -> None:
-    """One planted defect per rule added with the agent controls and the entry-cost ratchet.
+    """One planted defect per rule added with the agent controls and the entry-cost one-way limit.
 
     Its own function because the structure gate refused main() at 244 against a cap of 232 — the
     third time that gate has fired on this harness, and the answer is the same every time: split
@@ -224,7 +226,7 @@ def agent_and_entry_cases() -> None:
         case("a control whose enforcer does not resolve FAILS", "controls named in a task profile and "
              "enforced by nothing, which an agent is bound by only if it chooses to read them", True,
              "does not resolve to a callable", by=('agentpolicy.agent_policy_errors', 'inv:autonomous_profile_is_enforced'))
-    with mutated("atlas.yaml", lambda s: s.replace("  unit_tests: {role: test, per_file_runners:", "  unit_tests: {role: none, per_file_runners:", 1)):
+    with mutated("atlas.yaml", lambda s: s.replace("  unit_tests: &file_tests {role: test, per_file_runners:", "  unit_tests: &file_tests {role: none, per_file_runners:", 1)):
         case("a gate that resolves to no tool and names no closer FAILS", "a gate satisfied by an agent "
              "saying it was, because nothing joined the word to a command", True, "reads as one that passed", by=('agentpolicy.gate_tool_errors', 'inv:autonomous_profile_is_enforced'))
     with mutated("atlas.yaml", lambda s: s.replace("    roles: [security]", "    roles: [security, formatter]", 1)):
@@ -240,7 +242,7 @@ def agent_and_entry_cases() -> None:
     with mutated("tools/agent-task.example.json",
                  lambda s: s.replace(f'"atlas_version": "{_VERSION}"', '"atlas_version": "0.0.1"', 1)):
         case("a reference oracle pinned to another contract version FAILS", "a version site "
-             "outside the roster that asserts them, found by CI after every local gate passed",
+             "outside the list that asserts them, found by CI after every local gate passed",
              True, "compiles to a contract that is not", by='parse_errors')
     with mutated("tools/agent-task.example.headron", lambda s: s.replace("status    planned", "status    planed", 1)):
         case("a reference contract that no longer conforms FAILS", "the one worked example of the task "
@@ -256,7 +258,7 @@ def agent_and_entry_cases() -> None:
     _first_entry = next(re.finditer(r"^      alternatives: \[([A-Za-z0-9._]+)", (ROOT / "atlas.yaml").read_text(), re.M)).group(1)
     with mutated("atlas.yaml", lambda s, a=_agent_budget: s.replace(a, "      budget_bytes: 900", 1)):
         case("an entry path over its budget FAILS", "an entry document growing a page at a time while "
-             "every other count in the contract stays green", True, "the ratchet only falls", by=('contextcost.entry_cost_errors', 'inv:context_is_progressively_disclosed'))
+             "every other count in the contract stays green", True, "the one-way limit only falls", by=('contextcost.entry_cost_errors', 'inv:context_is_progressively_disclosed'))
     with mutated("atlas.yaml", lambda s, a=_agent_budget: s.replace(a, "      budget_bytes: 999000", 1)):
         case("a budget raised to make room FAILS", "a ceiling nobody is near, which absorbs the next "
              "addition instead of refusing it", True, "slack", by=('contextcost.entry_cost_errors', 'inv:context_is_progressively_disclosed'))
@@ -266,7 +268,7 @@ def agent_and_entry_cases() -> None:
 
 
 def external_api_cases() -> None:
-    """The frozen machine output, and the two rosters a consumer would find broken first.
+    """The frozen machine output, and the two lists a consumer would find broken first.
 
     Its own function for the fourth time the shape gate refused main(). The rule is now
     written into the generated entry point: add a rule, add its planted defect, and give
@@ -280,9 +282,9 @@ def external_api_cases() -> None:
              "which makes it the middle tier wearing the outer tier's name", True,
              "does not REFUSE at its edge", by=('knowledge.knowledge_errors', 'inv:every_bound_declares_its_tier'))
     with mutated("atlas.yaml", lambda s: s.replace(
-            "    here: ['every ratchet — entry_paths', install_footprint, code_shape,",
+            "    here: ['every one-way limit — entry_paths', install_footprint, code_shape,",
             "    here: [", 1)):
-        case("a ratchet named by no tier FAILS", "an untiered bound, which every reader gets to "
+        case("a one-way limit named by no tier FAILS", "an untiered bound, which every reader gets to "
              "classify generously about their own change", True, "untiered bound", by=('knowledge.knowledge_errors', 'inv:every_bound_declares_its_tier'))
     with mutated("docs/VERIFY.md", lambda s: s.replace("```", "``", 1)):
         case("an unclosed code fence FAILS", "a page that stops working halfway down while every "
@@ -299,7 +301,7 @@ def external_api_cases() -> None:
         case("a tracked JSON that does not parse FAILS", "a configuration file that silently does "
              "nothing while every document check passes over it", True, "is not valid JSON", by='parse_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
-            "    enforced_by: atlascore.StrictLoader, which refuses a duplicate rather than resolving it",
+            "    enforced_by: atlasparse.StrictLoader, which refuses a duplicate rather than resolving it",
             "    enforced_by: ''", 1)):
         case("a parser rule with no enforcer FAILS", "a table of parser advice that reads as "
              "protection while enforcing nothing", True, "missing enforced_by", by='inv:parsers_refuse_rather_than_guess')
@@ -367,8 +369,8 @@ def route_ambiguity_cases() -> None:
     assert [row["rule"] for row in record["precedence"]] == declared, \
         "the route record's precedence list must BE atlas.yaml's, in order"
     assert {row["rule"] for row in record["precedence"] if row["resolved_here"]} \
-        == set(atlas.PRECEDENCE_IMPLEMENTED), "the record disagrees with what the router implements"
-    assert len(set(atlas.PRECEDENCE_IMPLEMENTED)) < len(declared), \
+        == set(dirscope.PRECEDENCE_IMPLEMENTED), "the record disagrees with what the router implements"
+    assert len(set(dirscope.PRECEDENCE_IMPLEMENTED)) < len(declared), \
         "if every rule were implemented here, the caller-side list would be empty and unnecessary"
 
     cases = [
@@ -433,7 +435,7 @@ def knowledge_and_action_cases() -> None:
              "the other, with nothing in the output to say which was read", True,
              "a fact in two layers is updated in one of them", by='knowledge.knowledge_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
-            "  search: [dense_similarity, sparse_keyword]", "  search: [dense_similarity]", 1)):
+            "  search: [bm25_words, bm25_syntax_shape, exact_symbol]", "  search: [bm25_words]", 1)):
         case("a dense-only index FAILS", "an index that cannot find an exact symbol, asked a "
              "question that looks exactly like one it can answer", True, "fewer than two methods", by='knowledge.knowledge_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
@@ -454,7 +456,7 @@ def knowledge_and_action_cases() -> None:
              "not a manifest authority role", by="inv:names_point_at_real_things")
 
     with mutated("atlas.yaml", lambda s: s.replace("    packs: [bash]\n", "    packs: []\n", 1)):
-        case("a pack in no selection axis FAILS", "a roster that answers what is supported and "
+        case("a pack in no selection axis FAILS", "a list that answers what is supported and "
              "never what to use, so the default wins: whatever the author already knows", True,
              "reachable only by already knowing its name", by='knowledge.knowledge_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
@@ -495,7 +497,7 @@ def knowledge_and_action_cases() -> None:
     # EVERY PACK ANSWERS THE ACTIONS ITS OWN MANIFEST DECLARES. This is the reverse direction: not
     # "is the table well formed" but "does it resolve against every real pack".
     resolved = unavailable = 0
-    for target in atlas.route_targets():
+    for target in atlascheck.route_targets():
         for action in atlas.atlas()["pack_actions"]:
             argv, _ = agentpolicy.action_command(target, action, "x.txt")
             resolved += bool(argv)
@@ -516,7 +518,7 @@ def retrieval_cases() -> None:
 
 
     # Simulate a search before the first index exists, as on a clean CI checkout.
-    atlasindex._RECORDS_CACHE = []
+    atlasindex._INDEX = None
     state = atlasindex.build()
     assert state["chunks"] > 100, f"only {state['chunks']} chunks — the index is not covering the tree"
     assert not state["missing_sidecar_fields"], state["missing_sidecar_fields"]
@@ -533,11 +535,11 @@ def retrieval_cases() -> None:
     assert len(indexed) > 10, f"only {len(indexed)} definitions indexed from a file with {len(spans)}"
 
     # hybrid_recall_check — the two arms must actually disagree, or one of them is decoration.
-    by_symbol = [h for h in atlasindex.search("budget_verdict", 5) if h["found_by"] != "cosine"]
-    by_cosine = [h for h in atlasindex.search("refuse a command outside the allowance", 5)
-                 if h["found_by"] == "cosine"]
+    by_symbol = [h for h in atlasindex.search("budget_verdict", 5) if h["found_by"] != "bm25"]
+    by_words = [h for h in atlasindex.search("refuse a command outside the allowance", 5)
+                 if h["found_by"] == "bm25"]
     assert by_symbol, "the sparse arm found nothing for an exact symbol it should rank first"
-    assert by_cosine, "the dense arm found nothing for a phrase with no matching symbol"
+    assert by_words, "the ranked arm found nothing for a phrase with no matching symbol"
     assert by_symbol[0]["score"] > 1.0, "an exact symbol must outrank a merely topical match"
 
     # citation_check — an answer whose source cannot be opened is one that cannot be checked.
@@ -598,7 +600,7 @@ def _version_and_closure_cases() -> None:
              "a skew check satisfied by any rendering of the version, such as a generated stamp", True,
              "docs/MODEL.md states '0.0.1'", by='version_errors')
     with mutated("atlas.yaml", lambda t: t.replace("version_sites:", "version_sites_retired:", 1)):
-        case("an empty version-site roster FAILS", "a skew check over zero files, which passes forever", True,
+        case("an empty version-site list FAILS", "a skew check over zero files, which passes forever", True,
              "version mismatch: version_sites", by='version_errors')
 
     # A FALSE MINIMUM (2.28.0): a dependency count typed from direct lines, not the closure an install pulls.
@@ -689,7 +691,7 @@ def _version_and_closure_cases() -> None:
     if branchstate.clean_checkout_errors([[sys.executable, "-c", "raise SystemExit(3)"]]) is None:
         raise SystemExit("FAIL clean_checkout_errors let a failing gate through")
     CASES.append(("a landing refuses when a clean checkout of HEAD fails its gates",
-                  "a verdict printed and not gated — clean=1 on screen and the lane landed anyway"))
+                  "a verdict printed and not gated — clean=1 on screen and the branch landed anyway"))
     print("  ok    a landing refuses when a clean checkout of HEAD fails its gates")
     with mutated("scripts/workflowbench.py", lambda t: t.replace("text=True, timeout=timeout, check=False", "text=True, check=False", 1)):  # a LITERAL: plantcheck reads it
         case("a subprocess call with no timeout FAILS", "a hung tool that ends a run and loses its results",
@@ -700,11 +702,11 @@ def _version_and_closure_cases() -> None:
         staleness.oldest(3)
         staleness.worktrees()
         staleness.review()
-    # A SQUASH-MERGED LANE IS FINISHED (3.6.1): commits ahead, tree identical to the base.
+    # A SQUASH-MERGED BRANCH IS FINISHED (3.6.1): commits ahead, tree identical to the base.
     if not staleness.lane_verdict(False, False, 0.0, 0, 1, True).startswith("FINISHED") \
             or staleness.lane_verdict(False, False, 0.0, 0, 1, False) != "active" \
             or staleness.lane_verdict(True, False, 0.0, 0, 0, True) != "main checkout":
-        raise SystemExit("FAIL staleness called a squash-merged lane active, or a lane with new work finished")
+        raise SystemExit("FAIL staleness called a squash-merged branch active, or a branch with new work finished")
     if any(s not in _out.getvalue() for s in ("main checkout", "least recently edited", "drift review:")):
         raise SystemExit("FAIL staleness did not report the oldest files, or offered the main checkout for removal")
     CASES.append(("staleness names the oldest edits and never offers the main checkout for removal",
@@ -803,19 +805,19 @@ def _core_cases() -> bool:
         case("a schema keyword the harness cannot check FAILS LOUDLY", "a validator that skips an unknown "
              "keyword and prints a clean pass over an unchecked constraint", True, "keyword not implemented", by='manifest_errors')
 
-    # 4c. THE INSTRUMENT ROSTER — a limit with no owner, and a script nobody announces.
+    # 4c. THE INSTRUMENT LIST — a limit with no owner, and a script nobody announces.
     with mutated("atlas.yaml", lambda s: s.replace(
             "    closed_by: seats_test.py, which plants empty, recorded, torn, unknown, attach and detach states through the CLI", "    closed_by: ''", 1)):
         case("an instrument whose limit has no closer FAILS", "a table of blind spots that ages into a "
              "table of defects because no row names who closes it", True, "limit with no owner", by='roster.instrument_roster_errors')
     with mutated("atlas.yaml", lambda s: s.replace("    script: scripts/ghaudit.py", "    script: scripts/gone.py", 1)):
-        case("an instrument naming a missing file FAILS", "a roster that describes an instrument the tree "
+        case("an instrument naming a missing file FAILS", "a list that describes an instrument the tree "
              "does not have", True, "does not exist", by="inv:names_point_at_real_things")
     with mutated("atlas.yaml", lambda s: s.replace(
             "    instant: [contract, context_cost, code_shape]", "    instant: [contract, context_cost, code_shape, gone]", 1)):
         case("a gate category naming a missing gate FAILS", "a category that groups a gate the done_set does not "
              "contain, so the lookup returns nothing", True, "not in verification_policy/done_set", by="inv:names_point_at_real_things")
-    with mutated("atlas.yaml", lambda s: s.replace("/resilience.py]", "/resilience.py, scripts/gone.py]", 1)):
+    with mutated("atlas.yaml", lambda s: s.replace("/resilience.py, scripts/secretscan.py]", "/resilience.py, scripts/secretscan.py, scripts/gone.py]", 1)):
         case("a network module naming a missing file FAILS", "an exemption for a file that left, which the next file "
              "of that name inherits", True, "which is not tracked", by="inv:names_point_at_real_things")
     with mutated("atlas.yaml", lambda s: s.replace("    - native_agent_tools/*\n", "", 1)):
@@ -921,7 +923,7 @@ def _core_cases() -> bool:
     print("  ok    atlas.py check runs from repo root, scripts/ and /tmp")
 
     # 9a. THE ENVIRONMENT DOCTOR — it must answer for every declared instrument, not a copy of
-    #     the roster. A second list would narrow the moment an instrument is added beside it.
+    #     the list. A second list would narrow the moment an instrument is added beside it.
     import doctor as _doctor
     rows = _doctor.findings()
     declared = atlas.atlas().get("instruments") or {}
@@ -931,7 +933,7 @@ def _core_cases() -> bool:
     assert [r for r in rows if r["required"]], "doctor marks nothing as required"
     assert all(r["costs_if_absent"] for r in rows), "a doctor row must say what its absence costs"
     CASES.append(("doctor answers for every declared instrument",
-                  "a second roster of instruments that narrows silently beside the first"))
+                  "a second list of instruments that narrows silently beside the first"))
     print("  ok    doctor: every declared instrument answered for, every row states its cost")
 
     cross_checked = jsonschema_cross_check()

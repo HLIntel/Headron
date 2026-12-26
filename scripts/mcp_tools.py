@@ -7,11 +7,15 @@ description, its public arguments and the verb they map to; headron_mcp.py build
 
 from __future__ import annotations
 
+import extension
+
 # THE TYPED TOOLS (3.60.0): one named tool per question an agent asks before it edits, read off the verb's parser,
 # never typed twice. `args` maps each public name to the CLI's dest (`--for` reads badly as `for_`); `required`
 # and `scope` are the refusals a verb's own parser does not make; `paths` maps each path-like argument to whether
-# it must exist (a place or task name is not a path). Every entry's verb offers --json, so the verdict is always data.
+# it must exist (a place or task name is not a path). Every entry's verb offers --json, so the verdict is always data;
+# a `text` entry is answered as text.
 FEATURED: dict[str, dict] = {
+    **getattr(extension.load("parts"), "TOOLS", {}),
     "brief_file": {
         "verb": "port",
         "about": "Per-file: pre-edit brief for ONE file, combining its route, tier, owed gates and relevant lessons. For the rules alone use route_context; for an ordered plan use plan_file_steps.",

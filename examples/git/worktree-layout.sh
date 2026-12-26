@@ -36,7 +36,7 @@ fi
 printf 'would run: git worktree add -b %s %s main\n' "$branch" "$path"
 
 # The read-only half is still a real check: the layout rule is that the repository's own path is
-# the main worktree and never a lane.
+# the main worktree and never a branch.
 main_path="$(git worktree list --porcelain | awk '/^worktree /{print $2; exit}')"
 [[ -n "$main_path" ]] || {
     echo "FAIL: git reported no worktree at all" >&2
@@ -50,8 +50,8 @@ case "$branch" in
         ;;
 esac
 [[ "$path" == ../headron-software-wt/* ]] || {
-    echo "FAIL: a lane must live outside the main checkout" >&2
+    echo "FAIL: a branch must live outside the main checkout" >&2
     exit 1
 }
 
-echo "worktree-layout: 3 assertions held — main worktree found, lane namespaced, lane outside the checkout"
+echo "worktree-layout: 3 assertions held — main worktree found, branch namespaced, branch outside the checkout"

@@ -45,8 +45,18 @@ def _rewrite_to_pass(receipt_module: ModuleType, receipt_file: Path) -> None:
     receipt_file.write_text(receipt_module.dumps(forged), encoding="utf-8")
 
 
+RUN_CASES = 14  # what run() counts; checked at its end, so the number a host without ssh-keygen skips cannot drift
+
+
 def run(module: ModuleType) -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
+    from testgroups import host_skipped  # noqa: PLC0415
+
+    # SAID BEFORE THE FIRST KEY, not as an Errno 2 after minutes: the pin holds on a host without the tool.
+    if not shutil.which("ssh-keygen"):
+        host_skipped(module, RUN_CASES, "ssh-keygen is not installed (package openssh-client)")
+        return
+    began = len(module.CASES)
     import receipt as receipt_module  # noqa: PLC0415
     import receiptsign  # noqa: PLC0415
 
@@ -184,6 +194,8 @@ def run(module: ModuleType) -> None:
     ron_cases(module)
     ron_evidence_cases(module)
     trust_bundle_cases(module)
+    if len(module.CASES) - began != RUN_CASES:
+        raise SystemExit(f"FAIL receiptsign_test ran {len(module.CASES) - began} cases, RUN_CASES says {RUN_CASES}")
 
 
 def _redigest(bundle: Path, edit: object = None) -> None:
@@ -204,6 +216,7 @@ def ron_cases(module: ModuleType) -> None:
     import obligations  # noqa: PLC0415
     import receipt as receipt_module  # noqa: PLC0415
     import ronbundle  # noqa: PLC0415
+    import ronformat  # noqa: PLC0415
 
     def verify_says(bundle: Path) -> str:
         findings, contract = ronbundle.verify(bundle)
@@ -307,10 +320,10 @@ def ron_cases(module: ModuleType) -> None:
             ronbundle.NAMESPACE,
         )
         rows = json.loads((good / "contract.json").read_text(encoding="utf-8"))["obligations"]
-        trees = ("t1", "t2", "t1+dirty", ronbundle.UNKNOWN_TREE)
+        trees = ("t1", "t2", "t1+dirty", ronformat.UNKNOWN_TREE)
         agree = (
-            ronbundle.STATES == obligations.STATES
-            and ronbundle.UNKNOWN_TREE == obligations.UNKNOWN_TREE
+            ronformat.STATES == obligations.STATES
+            and ronformat.UNKNOWN_TREE == obligations.UNKNOWN_TREE
             and all(
                 (ronbundle.standing([row], now)[1] == "") == (obligations.standing(row, now) == "proven")
                 for row in [*rows, {**rows[0], "state": "unknown"}, *({**rows[0], "tree": tree} for tree in trees)]
