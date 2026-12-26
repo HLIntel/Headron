@@ -16,7 +16,7 @@ GitHub is the repository's durable control plane, not merely a code host.
 | Dependabot | update automation | review lockfile/transitive impact |
 | Secret scanning | exposure detection | push protection prevents supported leaks |
 | Releases | versioned durable artifacts | tie release to verified commit |
-| CODEOWNERS | ownership routing | security/build/core boundaries get explicit owners |
+| CODEOWNERS | ownership routing | one default owner; add a path row only when a second reviewer exists |
 | Discussions/wiki | durable learning | promote repeated decisions into repo docs |
 
 ## Label grammar

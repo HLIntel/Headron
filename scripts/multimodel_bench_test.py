@@ -206,6 +206,8 @@ class TestMultiModelBench(unittest.TestCase):
         text = providers.error_text(err)
         self.assertNotIn("user_abc123", text)
         self.assertTrue(text.startswith("HTTP 404:"), text)
+        for name in ("org" + "_" + "a1" * 12, "chatcmpl" + "-" + "b2" * 12):
+            self.assertNotIn(name, providers.error_text(ValueError(f"limit reached in `{name}` today")))
 
     def test_canary_failure_is_not_run_with_a_class(self) -> None:
         import urllib.error

@@ -19,7 +19,6 @@ there is no fourth copy of the same body.
    also satisfy the gate for its change class — the classes are generated into
    [docs/VERIFY.md](../docs/VERIFY.md).
 
-**Copilot code review is a second opinion, never the gate.** The required checks are `Contract`,
-`Dependency Review` and the two CodeQL analyses, declared in
+**Copilot code review is a second opinion, never the gate.** The required checks are declared in
 [config/github-controls.json](../config/github-controls.json) and compared by
 `python scripts/ghaudit.py`.

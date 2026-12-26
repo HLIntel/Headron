@@ -4,14 +4,14 @@
     headron judge <id>                              the card: what each answer means, the bar, what happens below it
     headron judge <id> <answer> <p> [--fact F]...   ONE line; exit 0 act · 3 below the bar · 2 refused
     headron judge <id> --fact F                     a declared fact forces its answer, no probability needed
-    headron judge <id> [<answer> <p>] --state TEXT|-   the student rung answers from the state when the attached
+    headron judge <id> [<answer> <p>] --state TEXT|-   the student step answers from the state when the attached
                                                  bundle puts <id> on it and verifies; else the caller's answer
-                                                 and p (the existing rung) do, and the line names the rung
+                                                 and p (the existing step) do, and the line names the step
     headron judge --calibrate <tsv> [--strict]      rows `id<TAB>answer<TAB>p<TAB>pass|fail`; exit 1 when a bar does not hold;
                                                  --strict also exits 1 when a bar holds on the point but not on its lower bound
 
 The records are docs/systems/judgments.yaml. No model is called here: the caller brings the answer and the
-probability, or the student rung's micro pack answers in-process (model.py; no key, no port), and this decides
+probability, or the student step's micro pack answers in-process (model.py; no key, no port), and this decides
 only what code may do with them. The student's p is its calibrated probability and is held to the same bar. A probability is believed; a fact is
 checked — so a declared fact overrides any probability, and an undeclared fact is refused rather than
 ignored (a misspelt fact silently ignored is a hard rule that never fires).
@@ -154,19 +154,19 @@ def verdict(name: str, spec: dict, answer: str | None, p: str | None, facts: lis
 
 
 def student_rung(name: str, spec: dict, answer: str | None, p: str | None, state: str, to: str | None) -> int:
-    """The student answers when the bundle puts `name` on its rung and verifies; otherwise the caller's answer and p
-    answer on the rung the manifest declares (rules when no bundle verifies). The line always names the rung."""
+    """The student answers when the bundle puts `name` on its step and verifies; otherwise the caller's answer and p
+    answer on the step the manifest declares (rules when no bundle verifies). The line always names the step."""
     from boundedinput import read_stdin
     from model import student  # noqa: PLC0415
 
     got = student(name, read_stdin() if state == "-" else state, to)
     if got.get("verdict") != "NOT RUN":
-        return verdict(name, spec, got["answer"], str(got["p"]), [], f" · rung student ({got['bundle']})")
+        return verdict(name, spec, got["answer"], str(got["p"]), [], f" · step student ({got['bundle']})")
     fallback = got["rung"] if got["rung"] in ("rules", "teacher") else "rules"
     if answer is None or p is None:
-        print(f"refused: {name} student NOT RUN ({got['why']}) and no answer and p for the {fallback} rung")
+        print(f"refused: {name} student NOT RUN ({got['why']}) and no answer and p for the {fallback} step")
         return 2
-    return verdict(name, spec, answer, p, [], f" · rung {fallback} (student NOT RUN: {got['why']})")
+    return verdict(name, spec, answer, p, [], f" · step {fallback} (student NOT RUN: {got['why']})")
 
 
 def _rows(path: str, recs: dict) -> tuple[list[tuple[str, str, float, bool]], str | None]:
@@ -194,7 +194,7 @@ def calibrate(path: str, strict: bool = False) -> int:
     if problem:
         print(f"refused: {path} {problem}")
         return 2
-    print(f"{len(rows)} rows over {len({r[0] for r in rows})} of {len(recs)} judgments")  # the roster it read
+    print(f"{len(rows)} rows over {len({r[0] for r in rows})} of {len(recs)} judgments")  # the list it read
     failed = 0
     for name in sorted({r[0] for r in rows}):
         mine = [r for r in rows if r[0] == name]
@@ -261,7 +261,7 @@ def main(argv: list[str]) -> int:
     if not spec:
         print(f"unknown judgment: {args.id}\navailable: {', '.join(sorted(recs))}")
         return 2
-    if args.state is not None and not args.fact:  # a declared fact is checked, so it beats every rung
+    if args.state is not None and not args.fact:  # a declared fact is checked, so it beats every step
         return student_rung(args.id, spec, args.answer, args.p, args.state, args.to)
     return verdict(args.id, spec, args.answer, args.p, args.fact)
 

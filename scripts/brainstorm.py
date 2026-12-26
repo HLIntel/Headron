@@ -164,6 +164,8 @@ def main(argv: list[str]) -> int:
             f"REFUSED: name one brainstorm record that exists (got {' '.join(paths) or 'none'}); --new prints one"
         )
     record = strict_yaml(text_of(Path(paths[0])), paths[0]) or {}
+    if not isinstance(record, dict):
+        raise ValueError(f"REFUSED: {paths[0]} is not a mapping; --new prints one")
     errors = record_errors(record)
     if "--json" in argv:
         print(

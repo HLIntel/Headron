@@ -1,0 +1,15 @@
+@layer headronist.components {
+.hd-nav-wrap{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--hd-color-line);background:color-mix(in srgb,var(--hd-color-ink) 84%,transparent);backdrop-filter:blur(1rem);color:var(--hd-color-text)}
+.hd-nav-wrap nav{width:min(100% - 2rem,76rem);margin:auto;min-height:var(--hd-header-height);display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.5rem}
+.hd-nav-wrap a{color:inherit;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.hd-nav-wrap a:focus-visible{outline:none;box-shadow:var(--hd-focus-ring);border-radius:var(--hd-radius-sm)}
+.hd-nav-brand{gap:.65rem;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
+.hd-nav-brand::before{content:"";width:.65rem;height:.65rem;border-radius:50%;background:var(--hd-color-accent);box-shadow:0 0 .9rem color-mix(in srgb,var(--hd-color-accent) 65%,transparent)}
+.hd-nav-items{display:flex;flex:1;flex-wrap:wrap;gap:.25rem;list-style:none;margin:0;padding:0;min-width:0}
+.hd-nav-items a{border:1px solid transparent;border-radius:999px;color:var(--hd-color-text-muted);font-size:.875rem;padding-inline:.75rem;transition:background 160ms ease,color 160ms ease,border-color 160ms ease}
+.hd-nav-items a:hover,.hd-nav-items a[aria-current="true"]{border-color:var(--hd-color-line);background:color-mix(in srgb,var(--hd-color-accent) 10%,transparent);color:var(--hd-color-text)}
+.hd-nav-action{border:1px solid var(--hd-color-line-strong);border-radius:999px;padding:0 1rem;font-size:.875rem;transition:background 160ms ease,border-color 160ms ease}
+.hd-nav-action:hover{border-color:var(--hd-color-accent);background:color-mix(in srgb,var(--hd-color-accent) 10%,transparent)}
+@media(max-width:600px){.hd-nav-wrap nav{gap:.25rem .75rem;padding-block:.5rem}.hd-nav-items{order:3;flex:0 0 100%;width:100%;margin-top:.25rem;flex-wrap:wrap}.hd-nav-items a{white-space:nowrap}.hd-nav-action{margin-inline-start:auto}}
+@media(prefers-reduced-motion:reduce){.hd-nav-items a,.hd-nav-action{transition:none}}
+}

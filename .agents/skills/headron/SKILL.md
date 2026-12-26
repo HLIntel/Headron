@@ -57,8 +57,8 @@ answer is a plan, never a passing run — run the gate and read its exit code be
 2. No calendar date — stamp with contract version.
 3. No tool name in prose — tools live in `languages/<route>/tools.yaml`; documents name gates.
 4. Refuse rather than invent — `none` is a real answer.
-5. Every limit names its closer — all instruments carry `proves`, `does_not_prove`, `closed_by`.
-6. Never raise a cap to fit your code — `code_shape` and `context_policy` ratchets only fall.
+5. Every limit names what would close it — all instruments carry `proves`, `does_not_prove`, `closed_by`.
+6. Never raise a cap to fit your code — `code_shape` and `context_policy` limits only fall.
 7. A change ends when the artifact parses — every tracked source and JSON file must parse.
 8. A control with no enforcer is refused.
 

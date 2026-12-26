@@ -3,7 +3,7 @@
 
 WHY THIS EXISTS. `python scripts/contextcost.py` prints
 "mcp tool schemas: NOT MEASURED here — pass a tools/list dump as the first argument"
-because this repository cannot spawn a consumer's servers: the roster is theirs, the
+because this repository cannot spawn a consumer's servers: the list is theirs, the
 credentials are theirs, and a probe that reaches out would make a measurement depend
 on a network. This script is the other half of that split: the caller drives
 `tools/list` once per server, saves `{server: [tools...]}` as JSON, and this reports

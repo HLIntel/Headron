@@ -45,12 +45,17 @@ RECEIPT_SCHEMA = 2
 RECEIPT_SCHEMAS = (1, 2)
 KIND = "headron.receipt"
 COMPUTATION_KIND = "headron.computation_receipt"
+DESIGN_KIND = "headronist.receipt"
 # Schema 2 (computation receipts only) adds `provenance`: "fresh" for a run that executed, "reused" for an
 # answer served from the content cache. A v1 computation receipt carries no provenance and still verifies
 # as v1: a record that cannot say it was reused is read as a record that does not say either way.
 COMPUTATION_SCHEMA = 2
 PROVENANCE = ("fresh", "reused")
 STATES = ("PASS", "FAIL", "NOT RUN", "SKIP")
+# A module's receipt kind -> the file that publishes `verify_receipt(receipt) -> {"findings": [...]}` for it. A module
+# registers here, so this file, which everything reads, imports nothing that reads it.
+MODULE_VERIFIERS = {DESIGN_KIND: "integrations/headronist/headronist/receipt.py"}
+_LOADED: dict[str, Any] = {}
 COMPUTATION_STATUSES = ("ok", "unknown", "refused", "error")
 
 
@@ -491,10 +496,10 @@ def verify_computation_receipt(receipt: dict) -> list[str]:
     return findings
 
 
-def verify_bytes(data: bytes) -> list[str]:
-    """Each finding against a receipt's own bytes; an empty list means intact. Reads no repository."""
+def parse_receipt(data: bytes) -> dict[str, Any] | str:
+    """A receipt's object, or why these bytes are not one. ONE strict reader for every receipt kind."""
     if len(data) > MAX_RECEIPT_BYTES:
-        return [f"receipt exceeds {MAX_RECEIPT_BYTES} bytes"]
+        return f"receipt exceeds {MAX_RECEIPT_BYTES} bytes"
     try:
         receipt = json.loads(
             data.decode("utf-8"),
@@ -503,9 +508,40 @@ def verify_bytes(data: bytes) -> list[str]:
             parse_float=_finite_float,
         )
     except (UnicodeDecodeError, ValueError, RecursionError) as error:
-        return [f"not a JSON receipt: {error}"]
-    if not isinstance(receipt, dict):
-        return ["receipt must be an object"]
+        return f"not a JSON receipt: {error}"
+    return receipt if isinstance(receipt, dict) else "receipt must be an object"
+
+
+def _module_findings(receipt: dict[str, Any]) -> list[str]:
+    """A module's receipt by the verifier the module publishes, loaded from its file on the first receipt of that kind."""
+    import importlib.util  # noqa: PLC0415 - only a module's receipt needs it
+
+    kind = str(receipt["kind"])
+    if kind not in _LOADED:
+        source = Path(__file__).resolve().parent.parent / MODULE_VERIFIERS[kind]
+        spec = importlib.util.spec_from_file_location(f"receipt_kind_{len(_LOADED)}", source)
+        if spec is None or spec.loader is None or not source.is_file():
+            return [f"{kind} is verified by {MODULE_VERIFIERS[kind]}, which this install does not have"]
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _LOADED[kind] = module.verify_receipt
+    return _LOADED[kind](receipt)["findings"]
+
+
+def verify_any(data: bytes) -> list[str]:
+    """The findings on a receipt of any registered kind: execution, computation, or a module's. The Obsidian plugin
+    reads the same three."""
+    receipt = parse_receipt(data)
+    if isinstance(receipt, dict) and str(receipt.get("kind")) in MODULE_VERIFIERS:
+        return _module_findings(receipt)
+    return verify_bytes(data)
+
+
+def verify_bytes(data: bytes) -> list[str]:
+    """Each finding against a receipt's own bytes; an empty list means intact. Reads no repository."""
+    receipt = parse_receipt(data)
+    if isinstance(receipt, str):
+        return [receipt]
     if receipt.get("kind") == COMPUTATION_KIND:
         return verify_computation_receipt(receipt)
     schema = receipt.get("schema")
@@ -854,7 +890,7 @@ def main(argv: list[str]) -> int:
         if signing_count:
             print(f"FAIL  signature check refused ({signing_count} finding(s))")
             return 1
-    findings = verify_bytes(data)
+    findings = verify_bytes(data) if features else verify_any(data)
     if findings:
         if features:
             # Machine output carries no receipt text: findings echo receipt fields and tool output,

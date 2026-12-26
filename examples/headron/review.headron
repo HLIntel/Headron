@@ -35,6 +35,8 @@ task example-read-only-review {
 
   commands {
     allow ruff
+    allow python3
+    allow pytest
   }
 
   effects {
@@ -56,6 +58,8 @@ task example-read-only-review {
     formatter
     compiler_or_typechecker
     unit_tests
+    focused_tests
+    diff_review
   }
 
   accept {

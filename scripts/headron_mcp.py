@@ -3,7 +3,7 @@
 
 The generic tool runs the same commands as the CLI. Typed tools derive their schemas from its parser.
 
-THE TYPED TOOLS (3.60.0) are the seven questions an agent asks before it edits a file (`brief_file`,
+THE TYPED TOOLS (3.60.0) are the questions an agent asks before it edits a file (`brief_file`,
 `route_context`, `get_file_gate`, `plan_file_steps`, `search_failures`, `search_practices`, `list_file_gates`;
 the verbs `port`, `route`, `gate`, `steps`, `failures`, `successes`, `proof`), each a named tool with a schema
 read off its verb's parser (`FEATURED`). Names before 3.66.0 still call (`RENAMED`). They are the same verbs with the arguments renamed to public names, `--json` forced,
@@ -45,6 +45,7 @@ from collections.abc import Callable
 from typing import Any
 
 import agents
+import extension
 import gaterunner
 import mcp_apps
 import mcp_bridge
@@ -314,19 +315,24 @@ def _featured(name: str, arguments: dict) -> tuple[list[str], dict]:
     if "scope" in spec and not any(arguments.get(p) for p in spec["scope"]):
         raise ValueError(f"'{name}' needs one of {spec['scope']}: the whole ledger is not offered; scope it")
     argv = _argv(spec["verb"], {spec["args"][public]: value for public, value in arguments.items()})
-    argv = argv + ["--json"]  # FORCED (3.60.0): the verdict is always a record, never text a client re-parses
-    resolved: dict[str, str] = {}
+    if not spec.get("text"):
+        argv = argv + ["--json"]  # FORCED (3.60.0): the verdict is always a record, never text a client re-parses
+    resolved: dict[str, Any] = {}
     for public, must_exist in spec["paths"].items():
         if public not in arguments:
             continue
-        raw = str(arguments[public])
-        if os.path.exists(raw):
-            resolved[public] = os.path.abspath(raw)  # the client's directory, echoed so the answer names its file
-        elif must_exist:
-            raise ValueError(
-                f"no such path '{raw}' under {os.getcwd()}: a path is read against the client's directory. "
-                "Pass an absolute path, or set HEADRON_CLIENT_DIR on the server to the project directory."
-            )
+        given = arguments[public]
+        found = []
+        for raw in map(str, given if isinstance(given, list) else [given]):
+            if os.path.exists(raw):
+                found.append(os.path.abspath(raw))  # the client's directory, echoed so the answer names its file
+            elif must_exist:
+                raise ValueError(
+                    f"no such path '{raw}' under {os.getcwd()}: a path is read against the client's directory. "
+                    "Pass an absolute path, or set HEADRON_CLIENT_DIR on the server to the project directory."
+                )
+        if found:
+            resolved[public] = found if isinstance(given, list) else found[0]
     return argv, resolved
 
 
@@ -740,8 +746,10 @@ def handle(message: dict) -> dict | None:
                 "prompts": {"listChanged": False},
             },
             "serverInfo": {"name": "Headron MCP", "version": str(atlas().get("version"))},
-            "instructions": "Start with `port` on the file you will edit: its route, gates, lessons and next commands. "
-            "`failures` and `successes` take a file or an error text, never the whole ledger. The `headron` tool takes "
+            "instructions": getattr(extension.load("parts"), "FIRST", "Start with `brief_file`")
+            + " on the file you will edit: its route, "
+            "gates, lessons and next commands. "
+            "`search_failures` and `search_practices` take a file or an error text, never the whole ledger. The `headron` tool takes "
             "any other read-only command's argv; the exit code is the verdict.",
         }
     elif method == "ping":

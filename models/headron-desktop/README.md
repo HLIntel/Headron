@@ -26,4 +26,4 @@ and an install writes only the git hook (`atlas.yaml/native_agent_tools`, checke
 ## The mistake it makes
 
 **Injecting context nobody measured.** A per-turn packet is paid on every request, so it ships behind a
-flag that is off until an evaluation shows the gain, and its bytes are a ratchet.
+flag that is off until an evaluation shows the gain, and its bytes are a one-way limit.

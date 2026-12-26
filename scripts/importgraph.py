@@ -16,11 +16,15 @@ closed_by: importgraph_test.py, which plants imports in a scratch tree and asser
 from __future__ import annotations
 
 import ast
+import json
 from collections.abc import Iterable
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 
-from atlascore import ROOT, parsed_python, text_of, walked
+from atlascore import ROOT, atlas, parsed_python, rel, text_of, tracked, walked
+from dirscope import layer_label, layer_of
+from syntaxfacts import facts, imported
 
 HUB_IMPORTERS = 8  # a module this many others import is drawn in the diagram
 SHARED_IMPORTERS = 2  # below this a module is a leaf: docs/MODULES-LEAVES.md, so neither page outgrows the note cap
@@ -67,10 +71,9 @@ def imported_names(tree: ast.AST, *, relative: bool = False) -> set[str]:
     return {name for node in import_nodes(tree) for name in statement_imports(node, relative=relative)}
 
 
-def network_libraries(tree: ast.AST) -> tuple[str, ...]:
-    """The network libraries imported anywhere under `tree`, a relative name of the same spelling included:
-    this question errs toward reporting."""
-    names = imported_names(tree, relative=True)
+def network_among(names: Iterable[str]) -> tuple[str, ...]:
+    """Those of these dotted names that are a network library, or inside one. Asked with relative names included, it
+    errs toward reporting."""
     return tuple(sorted(n for n in names if any(n == m or n.startswith(m + ".") for m in NETWORK_IMPORTS)))
 
 
@@ -81,9 +84,7 @@ def sibling_graph(root: Path = ROOT) -> dict[str, set[str]]:
     stems = {path.stem for path in sources}
     graph: dict[str, set[str]] = {}
     for path in sources:
-        tree = parsed_python(text_of(path), str(path))
-        names = imported_names(tree) if tree is not None else set()
-        graph[path.stem] = ({name.split(".")[0] for name in names} & stems) - {path.stem}
+        graph[path.stem] = ({name.split(".")[0] for name in imported(text_of(path))} & stems) - {path.stem}
     return graph
 
 
@@ -162,6 +163,8 @@ def import_shape_errors(caps: dict, measured: dict[str, int]) -> list[str]:
     """Each pin held EXACTLY: a rise is refused, and so is slack under the pin, so a fall is written down."""
     errors = []
     for key, have in measured.items():
+        if key in ONLY_FALLS:
+            continue
         if key not in caps:
             errors.append(f"code_shape/{key} is not declared; pin it at the measured {have}")
         elif have > int(caps[key]):
@@ -171,14 +174,92 @@ def import_shape_errors(caps: dict, measured: dict[str, int]) -> list[str]:
     return errors
 
 
+def layer_errors(layers: dict, debt: list[str], files: Iterable[str], graph: dict[str, set[str]]) -> list[str]:
+    """Every file in one layer, and no import from a lower layer to a higher one outside the declared debt.
+
+    A layer's rank is its place in atlas.yaml/layers, so the order is declared once. Lazy imports count: an import
+    moved into a function still couples the two modules."""
+    rank = {name: place for place, (name, row) in enumerate(layers.items()) if row.get("modules")}
+    claimed = [(module, name) for name in rank for module in layers[name]["modules"]]
+    home = dict(claimed)
+    shipped = {name for name in graph if not _is_test(name)}
+    errors = [f"scripts/{module}.py is in more than one layer" for module, name in claimed if home[module] != name]
+    errors += [
+        f"layers/{name} is out of order at {after}: keep one sorted module a line, so two branches rarely meet"
+        for name in rank
+        for before, after in pairwise(layers[name]["modules"])
+        if before >= after
+    ]
+    errors += [f"layers/{home[module]} names {module}, which is not a module" for module in sorted(set(home) - shipped)]
+    for name in sorted(shipped - set(home)):
+        floor = max((rank[home[target]] for target in graph[name] if target in home), default=0)
+        errors.append(f"scripts/{name}.py is in no layer; its imports put it in `{list(layers)[floor]}` or above")
+    errors += [
+        f"{path} is in no layer" for path in files if not path.startswith("scripts/") and layer_of(path) == "none"
+    ]
+    upward = {
+        f"{name}>{target}"
+        for name in shipped & set(home)
+        for target in graph[name] & set(home)
+        if rank[home[target]] > rank[home[name]]
+    }
+    errors += [f"{edge}: a lower layer imports a higher one; move the shared part down" for edge in upward - set(debt)]
+    errors += [f"layer_debt names {edge}, which is gone; delete the row" for edge in set(debt) - upward]
+    return sorted(errors)
+
+
+def layer_findings() -> list[str]:
+    """layer_errors over this checkout."""
+    declared = atlas()
+    gates = {gate["id"] for gate in declared["verification_policy"]["done_set"]}
+    unknown = [
+        f"layers/{name} names the gate {gate}, which the done set does not run"
+        for name, row in declared["layers"].items()
+        for gate in row.get("gates") or ()
+        if gate not in gates
+    ]
+    return unknown + layer_errors(declared["layers"], declared["layer_debt"], map(rel, tracked()), sibling_graph())
+
+
 def _purpose(path: Path, limit: int = PURPOSE_CHARS) -> str:
     """The first sentence of a module's docstring, cut to fit one table cell."""
-    tree = parsed_python(text_of(path), str(path))
-    doc = (ast.get_docstring(tree) or "") if tree is not None else ""
+    doc = facts(text_of(path)).get("doc", "")
     first = " ".join(doc.split("\n\n")[0].split()).split(". ")[0].rstrip(".")
     if len(first) > limit:
         first = first[:limit].rsplit(" ", 1)[0] + "…"
     return first.replace("|", "\\|")
+
+
+MODULE_MAP = ".agent/modules.json"
+ONLY_FALLS = ("lazy_imports",)  # surface.py holds these against the merge-base, so two branches share no literal
+
+
+def module_map(root: Path = ROOT) -> str:
+    """.agent/modules.json: every module on one line, `<layer symbol> <imports> | <tests>`, so a reader goes from a file
+    to its code and its tests without parsing the tree. `atlascore`, which nearly every module imports, is left out."""
+    graph = sibling_graph(root)
+    rows = {}
+    for name in sorted(name for name in graph if not _is_test(name)):
+        uses = sorted(target for target in graph[name] if not _is_test(target) and target != UNIVERSAL)
+        tests = sorted(test for test, targets in graph.items() if _is_test(test) and name in targets)
+        rows[name] = f"{layer_label(layer_of(f'scripts/{name}.py'))[0]} {' '.join(uses)} | {' '.join(tests)}"
+    symbols = {row["symbol"]: name for name, row in atlas()["layers"].items() if row.get("modules")}
+    falls = {key: import_shape(root)[key] for key in ONLY_FALLS}
+    return (
+        json.dumps({"schema": 1, "layers": symbols, "only_falls": falls, "modules": rows}, indent=1, ensure_ascii=False)
+        + "\n"
+    )
+
+
+def reach(name: str) -> dict[str, list[str]] | None:
+    """A module's neighbours from the module map: what it imports, what imports it, and the tests that import it."""
+    path = ROOT / MODULE_MAP
+    rows = json.loads(text_of(path))["modules"] if path.is_file() else {}
+    if name not in rows:
+        return None
+    parts = {module: [side.split() for side in row[1:].split("|")] for module, row in rows.items()}
+    used = [module for module, (imports, _) in parts.items() if name in imports]
+    return {"imports": parts[name][0], "used_by": used, "tests": parts[name][1]}
 
 
 def _mermaid_id(name: str) -> str:
@@ -209,7 +290,7 @@ def _table(
         tested = ", ".join(f"[{test}](../scripts/{test}.py)" for test in tests[:TESTS_SHOWN])
         tested += f" +{len(tests) - TESTS_SHOWN}" if len(tests) > TESTS_SHOWN else ""
         rows.append(
-            f"| [{name}](../scripts/{name}.py) | {_purpose(root / 'scripts' / f'{name}.py', limit)} "
+            f"| {layer_label(layer_of(f'scripts/{name}.py'))[0]} [{name}](../scripts/{name}.py) | {_purpose(root / 'scripts' / f'{name}.py', limit)} "
             f"| {len(users[name])} | {', '.join(uses)} | {tested} |"
         )
     return rows
@@ -241,7 +322,8 @@ def map_block(root: Path = ROOT) -> str:
             f"`{UNIVERSAL}` is left out of the imports column, because {len(users[UNIVERSAL])} modules use it. "
             f"The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These {len(shared)} rows are the "
             f"modules at least {SHARED_IMPORTERS} others use; the other {len(leaves)}, entry points and "
-            f"single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md).",
+            f"single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md). The mark is the layer, low to high: "
+            f"{' '.join(layer_label(name) for name, row in atlas()['layers'].items() if row.get('modules'))}.",
             "",
             *_table(shared, users, graph, root, limit=45),
         ]

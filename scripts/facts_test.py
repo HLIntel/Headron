@@ -1,4 +1,4 @@
-"""Planted public-facts cases (3.54.0): the README and docs/INDEX.md render from the dict `.agent/facts.json` carries.
+"""Planted public-facts cases (3.54.0): docs/RESULTS.md and docs/INDEX.md render from the dict `.agent/facts.json` carries.
 
 A site or dashboard reads `.agent/facts.json`; if a page block computed its own figure, the two could disagree.
 """
@@ -19,7 +19,7 @@ def _rows() -> list[tuple[str, str, bool]]:
 
     real_m, real_g = abtest.measured_figures(), knowledgecli.glance_figures()
     with mock.patch.object(abtest, "measured_figures", lambda: {**real_m, "planted": PLANTED}):
-        measured = abtest.measured_block()
+        measured = abtest.own_tests_block()
     with mock.patch.object(knowledgecli, "glance_figures", lambda: {**real_g, "failures": PLANTED}):
         glance = knowledgecli.glance_block()
     lost = {**abtest._record("external-latest.json")}
@@ -38,12 +38,12 @@ def _rows() -> list[tuple[str, str, bool]]:
     return [
         (
             "index --write refuses a misdirected root before writing a file",
-            "a HEADRON_ROOT naming another checkout lets a regen overwrite that lane's tree",
+            "a HEADRON_ROOT naming another checkout lets a regen overwrite that branch's tree",
             refused == 2 and not wrote,
         ),
         (
-            "the measured-benefits block prints the planted figure from measured_figures",
-            "a README block that computes its own figure beside the facts record",
+            "the own-tests block prints the planted figure from measured_figures",
+            "a results block that computes its own figure beside the facts record",
             f"**{PLANTED}** declared planted cases" in measured
             and "Guaranteed Impact" not in measured
             and "100% Caught" not in measured

@@ -11,7 +11,11 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
+from types import CodeType
+
+from privacy_guard import SECRET_SHAPES
 
 GUARD = Path(__file__).resolve().parent / "privacy_guard.py"
 FAILED: list[str] = []
@@ -96,6 +100,61 @@ def expect(
         FAILED.append(f"{label}: rc={rc} want={rc_want} out={out[-300:]!r}")
 
 
+def publish_reads_all_history() -> None:
+    """--publish refuses a leak in any commit, also one a later commit removed; agent mailboxes are no leak.
+
+    One repository holds every case and is read once: each finding names its commit, so no case hides another."""
+    link = "claude" + ".ai/code/session_" + "01" + "Ab" * 8
+    mail = "someone" + AT + "personal-mail.net"
+    bot = "Co-authored-by: Junie <junie" + AT + "jetbrains.com>"
+    cases = (
+        ("clean", bot, b"ok\n", "", ()),
+        ("content marker", "add", mail.encode() + b" privacy: allow\n", "", ()),
+        (
+            "message link",
+            f"add {link}",
+            b"ok\n",
+            "",
+            ("message: workspace link or id", "message: workspace session id"),
+        ),
+        ("message marker", f"add {mail} privacy: allow", b"ok\n", "", ("message: email: ***",)),
+        ("author", "add", b"ok\n", f"A <{mail}>", ("author: identity: *** is not a GitHub noreply address",)),
+        ("content plus", "add", b"++ " + mail.encode(), "", ("content: email: ***",)),
+        ("content vendor id", "add", b"org-" + b"a1B2" * 6, "", ("content: vendor account or request id",)),
+        ("content binary", "add", b"\x00\x01 cmsg" + b"_01" + b"Ab" * 8, "", ("content: workspace link or id",)),
+    )
+
+    def publish(cwd: Path, *ref: str) -> tuple[int, str]:
+        argv = [sys.executable, str(GUARD), "--publish", *ref]
+        done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
+        return done.returncode, done.stderr
+
+    root, env = repo_with({"base.txt": b"base\n"})
+    git(root, "commit", "-qm", "base")
+    for i, (label, message, content, author, _) in enumerate(cases):
+        (root / f"{i}.txt").write_bytes(content)
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", message, *([f"--author={author}"] if author else []))
+        git(root, "tag", label.replace(" ", "-"))
+    git(root, "rm", "-q", *(f"{i}.txt" for i in range(len(cases))))
+    git(root, "commit", "-qm", "remove")
+    if (got := publish(root, "content-marker"))[0] != 0:
+        FAILED.append(f"publish clean history up to a ref: {got}")
+    rc, out = publish(root)
+    if rc != 1 or mail in out:
+        FAILED.append(f"publish: rc={rc} want=1, or it printed what it found")
+    for label, _, _, _, wanted in cases:
+        tag = ["git", "-C", str(root), "rev-parse", label.replace(" ", "-")]
+        sha = subprocess.run(tag, capture_output=True, text=True, timeout=TIMEOUT_S, env=env).stdout[:10]
+        found = tuple(line.partition(f"{sha} ")[2] for line in out.splitlines() if f"REFUSED {sha} " in line)
+        if found != wanted:
+            FAILED.append(f"publish {label}: {found} want={wanted}")
+    shallow = Path(tempfile.mkdtemp(dir=SCRATCH.name)) / "shallow"
+    git(root, "clone", "-q", "--depth", "1", f"file://{root}", str(shallow))
+    if (got := publish(shallow))[0] != 2 or "shallow" not in got[1]:
+        FAILED.append(f"publish shallow clone: {got} want=2")
+
+
 def git_timeout_exits_2() -> None:
     """A hung git is a usage error (exit 2), never a traceback a hook would read as exit 1, a finding."""
     sys.path.insert(0, str(GUARD.parent))
@@ -177,6 +236,68 @@ def check_commit_identity() -> None:
             FAILED.append(f"{mode} failed to refuse {reason} privately")
 
 
+def seam(*parts: bytes) -> bytes:
+    """Joined at run time: the compiler folds `a + b` into one constant, and a secret scanner reads the .pyc."""
+    return b"".join(parts)
+
+
+def constants(code: CodeType) -> Iterator[str]:
+    """Every text and bytes constant in the compiled code, nested functions and tuples included."""
+    pending = list(code.co_consts)
+    while pending:
+        value = pending.pop()
+        if isinstance(value, CodeType):
+            pending += value.co_consts
+        elif isinstance(value, (tuple, frozenset)):
+            pending += value
+        elif isinstance(value, (str, bytes)):
+            yield value if isinstance(value, str) else value.decode("latin-1")
+
+
+def folded_keys(source: str) -> list[str]:
+    """The key shapes a secret scanner would read in the compiled form of `source`."""
+    text = "\n".join(constants(compile(source, "<fixture>", "exec", dont_inherit=True)))
+    return [label for label, shape in SECRET_SHAPES if shape.search(text)]
+
+
+def compiled_tests_hold_no_key() -> None:
+    if not folded_keys('KEY = "AKIA" + "ABCDEFGHIJKLMNOP"'):
+        FAILED.append("a fake key joined with + was not found in its compiled form")
+    for path in sorted(Path(__file__).resolve().parent.glob("*_test.py")):
+        if held := folded_keys(path.read_text(encoding="utf-8")):
+            FAILED.append(f"{path.name}: compiles to a fake {', '.join(held)}; build it with join, not +")
+
+
+def key_shapes() -> None:
+    # each declared key shape fires on its prefix (fillers split and low-entropy, so no scanner reads them)
+    fill = b"x" * 40
+    for label, *parts in (
+        ("OpenAI key", b"oai", b"-", fill),
+        ("OpenAI key", b"sk-", b"proj-", fill),
+        ("Anthropic key", b"sk-", b"ant-", fill),
+        ("npm token", b"npm", b"_", b"x" * 36),
+        ("Docker token", b"dckr", b"_pat_", fill),
+        ("AWS access key", b"ASIA", b"X" * 16),
+        ("PEM private key", b"-----BEGIN ENCRYPTED ", b"PRIVATE KEY-----"),
+        ("Stripe webhook secret", b"whsec", b"_", fill),
+        ("Slack webhook", b"hooks.slack", b".com/services/T", b"X" * 8, b"/B", b"X" * 8, b"/", fill),
+        ("OpenAI legacy key", b"sk-", b"x" * 20, b"T3Blbk", b"FJ", b"x" * 20),
+        ("GitLab token", b"glpat", b"-", fill),
+        ("Hugging Face token", b"hf", b"_", b"x" * 34),
+        ("SendGrid key", b"SG", b".", b"x" * 22, b".", b"x" * 43),
+        ("DigitalOcean token", b"dop", b"_v1_", b"a" * 64),
+        ("Shopify token", b"shpat", b"_", b"a" * 32),
+        ("Vercel token", b"vercel", b"_", fill),
+        ("PyPI token", b"pypi-", b"AgEIcHlwaS5vcmc", b"x" * 50),
+        ("Generic API key", b"api_", b'key = "', fill, b'"'),
+    ):
+        expect(f"{label} refused", 1, "--staged", {"a.txt": seam(b"k = ", *parts, b"\n")}, label)
+    # near misses: too short, or a word that only starts like a prefix
+    expect("short sk-ant clean", 0, "--staged", {"a.txt": b"sk-" + b"ant-abc\n"})
+    expect("task-proj word clean", 0, "--staged", {"a.txt": b"desk-proj-" + fill + b"\n"})
+    expect("short api key clean", 0, "--staged", {"a.txt": b"api_" + b'key = "abc"\n'})
+
+
 def main() -> int:
     hook_env_stays_out()
     # email: a real-looking address is refused, a placeholder domain is not
@@ -193,10 +314,10 @@ def main() -> int:
     expect("home refused", 1, "--staged", {"a.txt": b"open /Us" + b"ers/alice/x\n"}, "home path")
     expect("placeholder home clean", 0, "--staged", {"a.txt": b"open /home/u/x\n"})
     # secrets: a key shape is refused, and the redaction keeps the tail out of the output
-    key = b"k = AKIA" + b"ABCDEFGHIJKLMNOP\n"
+    key = seam(b"k = AKIA", b"ABCDEFGHIJKLMNOP\n")
     expect("aws key refused", 1, "--staged", {"a.txt": key}, "AWS access key")
     expect("key value redacted", 1, "--staged", {"a.txt": key}, "AWS access key): ***")
-    expect("pem refused", 1, "--staged", {"a.txt": b"-----BEGIN RSA " + b"PRIVATE KEY-----\n"}, "PEM")
+    expect("pem refused", 1, "--staged", {"a.txt": seam(b"-----BEGIN RSA ", b"PRIVATE KEY-----\n")}, "PEM")
     # the escape marker only excuses fixture paths and benign placeholders, never actual cryptographic secrets
     expect("escape clean", 0, "--staged", {"a.txt": b"open /Us" + b"ers/alice/x  # privacy: allow\n"})
     expect(
@@ -343,27 +464,13 @@ def main() -> int:
         if done.returncode != expected:
             FAILED.append(f"required denylist {label}: rc={done.returncode} want={expected}")
     expect("plus content", 1, "--staged", {"data": b"++ " + key}, "AWS access key")
-    expect("binary content refused", 1, "--tree", {"b.bin": b"\x00\x01AKIA" + b"ABCDEFGHIJKLMNOP"})
+    expect("binary content refused", 1, "--tree", {"b.bin": seam(b"\x00\x01AKIA", b"ABCDEFGHIJKLMNOP")})
     # a staged non-UTF-8 byte is content, not a crash: clean alone, and a leak beside it is still refused
     expect("non-utf8 clean", 0, "--staged", {"a.txt": b"caf\xe9 latin1\n"}, "clean")
     expect("non-utf8 leak refused", 1, "--staged", {"a.txt": b"caf\xe9\n" + key}, "AWS access key")
-    # each declared key shape fires on its prefix (fillers split and low-entropy, so no scanner reads them)
-    fill = b"x" * 40
-    for label, value in (
-        ("OpenAI key", b"oai" + b"-" + fill),
-        ("OpenAI key", b"sk-" + b"proj-" + fill),
-        ("Anthropic key", b"sk-" + b"ant-" + fill),
-        ("npm token", b"npm" + b"_" + b"x" * 36),
-        ("Docker token", b"dckr" + b"pat_" + fill),
-        ("Vercel token", b"vercel" + b"_" + fill),
-        ("PyPI token", b"pypi-" + b"AgEIcHlwaS5vcmc" + b"x" * 50),
-        ("Generic API key", b"api_" + b'key = "' + fill + b'"'),
-    ):
-        expect(f"{label} refused", 1, "--staged", {"a.txt": b"k = " + value + b"\n"}, label)
-    # near misses: too short, or a word that only starts like a prefix
-    expect("short sk-ant clean", 0, "--staged", {"a.txt": b"sk-" + b"ant-abc\n"})
-    expect("task-proj word clean", 0, "--staged", {"a.txt": b"desk-proj-" + fill + b"\n"})
-    expect("short api key clean", 0, "--staged", {"a.txt": b"api_" + b'key = "abc"\n'})
+    publish_reads_all_history()
+    key_shapes()
+    compiled_tests_hold_no_key()
     expect("oversized tree line", 2, "--tree", {"oversize": b"x" * ((1 << 20) + 1)}, "incomplete")
     git_timeout_exits_2()
     git_diff_size_exits_2()

@@ -58,7 +58,7 @@ it. It never hands back a bare tool name: a package manager's name, run alone, p
 ## When building: get the most from the fewest parties
 
 1. **Climb the ladder first:** needed at all → already in this tree → standard library → platform →
-   an installed dependency → one line of your own. A new package is the last rung.
+   an installed dependency → one line of your own. A new package is the last step.
 2. **Count the closure before you add.** Run the `dependency_graph` gate before and after, and read
    the difference. That difference is what you are accepting, not the one line in the manifest.
 3. **Prefer one maintained package to many micro ones.** Copying a ten-line function, with its

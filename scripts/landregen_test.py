@@ -15,17 +15,12 @@ from typing import Any
 import branchstate
 import landregen
 import mergegen
+from testgroups import scratch_git
 
 
 def real_pushes(calls: Sequence[Sequence[str]]) -> list:
     """The pushes that send something: a landing's dry run asks the remote first and publishes nothing."""
     return [c for c in calls if list(c[:2]) == ["git", "push"] and "--dry-run" not in c]
-
-
-def _git(*args: str, cwd: Path) -> str:
-    """Run git in a planted repository under a fixed identity; a conflict's exit code is the caller's case."""
-    name = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
-    return subprocess.run(["git", *name, *args], cwd=cwd, capture_output=True, text=True, timeout=60).stdout.strip()
 
 
 def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base: bool = False) -> tuple:
@@ -34,7 +29,7 @@ def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base
         tree = Path(scratch)
 
         def git(*args: str) -> str:
-            return _git(*args, cwd=tree)
+            return scratch_git(tree, *args, check=False)
 
         def commit(path: str, text: str) -> None:
             (tree / path).write_text(text, encoding="utf-8")
@@ -65,13 +60,13 @@ def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base
 
 def check_update_onto() -> None:
     table = {
-        "an unpublished lane rebases": (_updated(False), (None, True, False)),
-        "a lane that merged main is not rebased": (
+        "an unpublished branch rebases": (_updated(False), (None, True, False)),
+        "a branch that merged main is not rebased": (
             _updated(False, conflict=True, holds_base=True),
             (None, True, False),
         ),
         "a merge held for regenerated files concludes": (_updated(True, hook=mergegen.HELD), (None, True, False)),
-        "a merge a hook refused stays refused": (_updated(True, hook="a rung refused"), ("merge", False, False)),
+        "a merge a hook refused stays refused": (_updated(True, hook="a step refused"), ("merge", False, False)),
         "a conflicted merge is aborted": (_updated(True, conflict=True), ("merge", False, False)),
         "a conflicted rebase is aborted": (_updated(False, conflict=True), ("rebase", False, False)),
     }
@@ -146,7 +141,7 @@ def check_push_refused() -> None:
 
 
 def check_policy_refused() -> None:
-    """A lane that edits a policy row is refused before any replay; one that appends a gate is not."""
+    """A branch that edits a policy row is refused before any replay; one that appends a gate is not."""
     row = "    - {id: typecheck, argv: [python, a.py]}\n"
     base = "verification_policy:\n  done_set:\n" + row
     heads = {
@@ -160,7 +155,7 @@ def check_policy_refused() -> None:
         with tempfile.TemporaryDirectory() as folder:
             tree = Path(folder).resolve()
 
-            git = functools.partial(_git, cwd=tree)
+            git = functools.partial(scratch_git, tree, check=False)
 
             git("init", "-q", "-b", "main")
             (tree / "atlas.yaml").write_text(base, encoding="utf-8")
@@ -225,8 +220,8 @@ def landing_reason_cases(cases: list) -> None:
         ),
         (
             {("git", "show-ref"): 1},
-            {"_is_atlas": lambda: True, "replay_local_ci": lambda *a: cilocal.REPLAY.update(exit="2") or False},
-            {"reason": "replay", "exit": "2"},
+            {"_is_atlas": lambda: True, "replay_local_ci": lambda *a: cilocal.REPLAY.update(exit="1") or False},
+            {"reason": "replay", "exit": "1"},
         ),
         (
             {("git", "show-ref"): 1},
@@ -238,9 +233,10 @@ def landing_reason_cases(cases: list) -> None:
         got = refused(codes, **stubs)
         if got != (65, want):
             raise SystemExit(f"FAIL a landing refused by {codes} {sorted(stubs)} recorded {got}, want (65, {want})")
-    timed_out = lambda *a: cilocal.REPLAY.update(not_run="TimeoutExpired") or False  # noqa: E731
-    if refused({("git", "show-ref"): 1}, _is_atlas=lambda: True, replay_local_ci=timed_out) != (75, {}):
-        raise SystemExit("FAIL a replay that never finished was refused as a failing commit (65), not NOT RUN")
+    for undecided in ({"not_run": "TimeoutExpired"}, {"exit": "2"}):  # exit 2: a unit timed out or could not judge
+        unfinished = lambda *a, u=undecided: cilocal.REPLAY.update(u) or False  # noqa: E731
+        if refused({("git", "show-ref"): 1}, _is_atlas=lambda: True, replay_local_ci=unfinished) != (75, {}):
+            raise SystemExit(f"FAIL a replay that never finished ({undecided}) was refused as a failing commit (65)")
     if {want["reason"] for *_, want in table} != set(cilocal.LAND_REFUSALS):
         raise SystemExit(f"FAIL a declared refusal reason has no landing path proving it: {cilocal.LAND_REFUSALS}")
     try:

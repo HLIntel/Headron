@@ -26,6 +26,9 @@ from types import ModuleType
 from typing import Any, cast
 from unittest import mock
 
+import extension
+from mcp_names_test import EXPECTED_TOOL_NAMES, TOOL_TEST_CALLS
+
 ROOT = CASES = mutated = atlas = cast(Any, None)  # bound by run() from the running atlas_test module
 
 
@@ -279,6 +282,7 @@ def prompt_cases() -> None:
 _FEATURED_CASES = (
     # (tool, arguments, the exact argv it must build: verb, positionals, options, then --json forced)
     ("brief_file", {"target": "scripts/headron_mcp.py"}, ["port", "scripts/headron_mcp.py", "--json"]),
+    *getattr(extension.load("cases"), "TOOL_CASES", ()),
     ("route_context", {"path": "scripts/headron_mcp.py"}, ["route", "scripts/headron_mcp.py", "--json"]),
     (
         "get_file_gate",
@@ -310,6 +314,7 @@ _FEATURED_CASES = (
 _FEATURED_REFUSALS = (
     ("brief_file", {"target": "--run"}, "refused"),
     ("route_context", {"path": "no/such/file_zz.py"}, "no such path"),
+    *getattr(extension.load("cases"), "TOOL_REFUSALS", ()),
     ("search_failures", {}, "needs one of"),
     ("search_practices", {"id": "x", "fix": True}, "takes no argument"),
     ("list_file_gates", {"path": "x", "modifier": ["--verify"]}, "starting with"),
@@ -543,31 +548,6 @@ def _rpc_exchange(proc: subprocess.Popen, method: str, params: dict, req_id: int
         err = proc.stderr.read() if proc.stderr else ""
         raise RuntimeError(f"Server closed stdio unexpectedly: {err}")
     return json.loads(line)
-
-
-EXPECTED_TOOL_NAMES = (
-    "headron brief_file route_context get_file_gate plan_file_steps search_failures search_practices "
-    "list_file_gates classify_changed_files plan_changed_files recommend_agent get_health list_receipts "
-    "search_code search_sources fetch_source read_source"
-).split()
-
-TOOL_TEST_CALLS = {
-    "headron": {"argv": ["route", "scripts/headron_mcp.py", "--json"]},
-    "brief_file": {"target": "scripts/headron_mcp.py"},
-    "route_context": {"path": "scripts/headron_mcp.py"},
-    "get_file_gate": {"path": "scripts/headron_mcp.py", "gate": "formatter"},
-    "plan_file_steps": {"path": "scripts/headron_mcp.py", "runtime": "claude"},
-    "search_failures": {"for": "scripts/headron_mcp.py", "limit": 2},
-    "search_practices": {"id": "gate_on_the_unpiped_exit_code"},
-    "list_file_gates": {"path": "scripts/headron_mcp.py"},
-    "classify_changed_files": {"files": ["scripts/headron_mcp.py"]},
-    "plan_changed_files": {"files": ["scripts/headron_mcp.py"]},
-    "recommend_agent": {"files": ["scripts/headron_mcp.py"]},
-    "get_health": {},
-    "list_receipts": {"limit": 5},
-    "search_code": {"query": "classify_change"},
-    "search_sources": {"query": "vulnerability", "category": "vulnerabilities"},
-}
 
 
 def _close(proc: subprocess.Popen) -> None:

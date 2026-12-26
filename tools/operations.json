@@ -3,7 +3,8 @@
   "operations": [
     {
       "id": "commands",
-      "version": "c951329b2d24",
+      "version": "05e6913a59db",
+      "capability": 750,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -14,7 +15,7 @@
           },
           "json": {
             "type": "boolean",
-            "description": "emit the roster as a JSON record"
+            "description": "emit the list as a JSON record"
           }
         },
         "required": [],
@@ -42,7 +43,8 @@
     },
     {
       "id": "capabilities",
-      "version": "b78206f6cb9e",
+      "version": "a19fff342068",
+      "capability": 750,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -72,14 +74,15 @@
     },
     {
       "id": "check",
-      "version": "791f768f35f8",
+      "version": "e59ec24cb9c6",
+      "capability": 420,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
         "properties": {
           "fix": {
             "type": "boolean",
-            "description": "repair what is MECHANICAL \u2014 regenerate drifted blocks, tighten a ratchet to what the tree costs \u2014 then re-check. It never raises a bound and never repairs a decision"
+            "description": "repair what is MECHANICAL \u2014 regenerate drifted blocks, tighten a one-way limit to what the tree costs \u2014 then re-check. It never raises a bound and never repairs a decision"
           },
           "json": {
             "type": "boolean",
@@ -111,7 +114,8 @@
     },
     {
       "id": "slot",
-      "version": "651778e1dc1a",
+      "version": "33d30d960885",
+      "capability": 220,
       "effect": "undeclared",
       "input_schema": "undeclared",
       "output_schema": "undeclared",
@@ -126,7 +130,8 @@
     },
     {
       "id": "verify",
-      "version": "d57d5590e54b",
+      "version": "b2349a0c44af",
+      "capability": 400,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -247,7 +252,8 @@
     },
     {
       "id": "proof",
-      "version": "c7a770c3abe5",
+      "version": "d4edeced4fa1",
+      "capability": 400,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -362,7 +368,8 @@
     },
     {
       "id": "invariants",
-      "version": "8245f20ba8a3",
+      "version": "7da1cbb6e720",
+      "capability": 420,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -381,7 +388,8 @@
     },
     {
       "id": "doctor",
-      "version": "ec6824d54aa2",
+      "version": "9528668c51a8",
+      "capability": 510,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -411,7 +419,8 @@
     },
     {
       "id": "init",
-      "version": "c6a5d27f5947",
+      "version": "6b8905e56e18",
+      "capability": 160,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -469,7 +478,8 @@
     },
     {
       "id": "index",
-      "version": "a8aba429fb78",
+      "version": "a1775b219ab7",
+      "capability": 760,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -499,7 +509,8 @@
     },
     {
       "id": "learn",
-      "version": "0c3fc1895d56",
+      "version": "57dcfa6af354",
+      "capability": 150,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -531,7 +542,8 @@
     },
     {
       "id": "process",
-      "version": "12cae47e6e2d",
+      "version": "314ca51a1309",
+      "capability": 640,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -570,7 +582,8 @@
     },
     {
       "id": "index-search",
-      "version": "d501f4434770",
+      "version": "a2be39a295a0",
+      "capability": 700,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -615,7 +628,8 @@
     },
     {
       "id": "slice",
-      "version": "0709b6bd2bc2",
+      "version": "715a79a90ad9",
+      "capability": 710,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -669,7 +683,8 @@
     },
     {
       "id": "find",
-      "version": "1f5e5d073d55",
+      "version": "388a31264170",
+      "capability": 700,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -693,6 +708,10 @@
           "shard": {
             "type": "string",
             "description": "filter by architectural shard"
+          },
+          "layer": {
+            "type": "string",
+            "description": "filter by repository layer"
           },
           "path": {
             "type": "string",
@@ -751,6 +770,11 @@
             "style": "value"
           },
           {
+            "name": "layer",
+            "flag": "--layer",
+            "style": "value"
+          },
+          {
             "name": "path",
             "flag": "--path",
             "style": "value"
@@ -786,7 +810,8 @@
     },
     {
       "id": "do",
-      "version": "8575a045f2b3",
+      "version": "ba2145884de4",
+      "capability": 250,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -836,7 +861,8 @@
     },
     {
       "id": "pick",
-      "version": "02394540bd68",
+      "version": "0865cfc4f3a8",
+      "capability": 140,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -866,7 +892,8 @@
     },
     {
       "id": "decide",
-      "version": "b3ffc775f170",
+      "version": "90f9ec666617",
+      "capability": 650,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -905,7 +932,8 @@
     },
     {
       "id": "decide-engine",
-      "version": "70705c69c130",
+      "version": "f6eddc05a6b5",
+      "capability": 650,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -960,7 +988,8 @@
     },
     {
       "id": "pipeline",
-      "version": "d87eb168dee8",
+      "version": "eccc540a8926",
+      "capability": 400,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1011,7 +1040,8 @@
     },
     {
       "id": "judge",
-      "version": "597066f6f9d6",
+      "version": "3e56cd81b8e3",
+      "capability": 650,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1041,7 +1071,7 @@
           },
           "state": {
             "type": "string",
-            "description": "the state the student rung answers from; - reads stdin"
+            "description": "the state the student step answers from; - reads stdin"
           },
           "to": {
             "type": "string",
@@ -1098,7 +1128,8 @@
     },
     {
       "id": "revise",
-      "version": "f86184ea0841",
+      "version": "683a0bc8fa26",
+      "capability": 810,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1146,7 +1177,8 @@
     },
     {
       "id": "propose",
-      "version": "16d426829476",
+      "version": "b97ddf46b6a1",
+      "capability": 810,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1185,7 +1217,8 @@
     },
     {
       "id": "links",
-      "version": "20c29d441879",
+      "version": "ab58e68b46d6",
+      "capability": 730,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1215,7 +1248,8 @@
     },
     {
       "id": "model",
-      "version": "14d1f51528df",
+      "version": "b36dc9de461a",
+      "capability": 650,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1254,7 +1288,8 @@
     },
     {
       "id": "intake",
-      "version": "35b58ff9bfbb",
+      "version": "2a83921d0939",
+      "capability": 610,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1305,7 +1340,8 @@
     },
     {
       "id": "shell",
-      "version": "3d89d144512f",
+      "version": "5b65886d9d6f",
+      "capability": 440,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1356,7 +1392,8 @@
     },
     {
       "id": "delegate",
-      "version": "b86020b0baa0",
+      "version": "fe3715c77c15",
+      "capability": 630,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1395,7 +1432,8 @@
     },
     {
       "id": "handoff",
-      "version": "0b137fbf2728",
+      "version": "822f385e5d9f",
+      "capability": 630,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1455,7 +1493,8 @@
     },
     {
       "id": "cadence",
-      "version": "35589cbb9318",
+      "version": "90e159d094a0",
+      "capability": 640,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1494,7 +1533,8 @@
     },
     {
       "id": "schedtargets",
-      "version": "bccb739fb323",
+      "version": "e3b4c0c6c02a",
+      "capability": 420,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1533,7 +1573,8 @@
     },
     {
       "id": "mind",
-      "version": "20613bff41c6",
+      "version": "d580c0d4d6a4",
+      "capability": 600,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1656,7 +1697,8 @@
     },
     {
       "id": "polyglot",
-      "version": "c6f94c84bbb6",
+      "version": "301fddd453df",
+      "capability": 110,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1732,7 +1774,8 @@
     },
     {
       "id": "bridge",
-      "version": "bd634da7e9ce",
+      "version": "31195d797c27",
+      "capability": 720,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1878,8 +1921,67 @@
       "mcp": null
     },
     {
+      "id": "design",
+      "version": "45baef7e5780",
+      "capability": 900,
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "description": "a tool the bare command lists, such as discover or inspect"
+          },
+          "args": {
+            "type": "string",
+            "description": "the tool's arguments as one JSON object"
+          },
+          "verify": {
+            "type": "boolean",
+            "description": "run the module's static checks; exit 1 on a FAIL"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the design record as JSON"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/design",
+      "cli": {
+        "argv": [
+          "design"
+        ],
+        "inputs": [
+          {
+            "name": "tool",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "args",
+            "flag": "--args",
+            "style": "value"
+          },
+          {
+            "name": "verify",
+            "flag": "--verify",
+            "style": "switch"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
       "id": "ask",
-      "version": "87919bc73cc0",
+      "version": "70a217f5936e",
+      "capability": 740,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1949,7 +2051,8 @@
     },
     {
       "id": "sweep",
-      "version": "13f77e67deb3",
+      "version": "99acc061bd2b",
+      "capability": 700,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -1998,7 +2101,8 @@
     },
     {
       "id": "role",
-      "version": "59776d916518",
+      "version": "92a3d0f9ad0d",
+      "capability": 640,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2037,7 +2141,8 @@
     },
     {
       "id": "resume",
-      "version": "6ce790c8af8a",
+      "version": "871c5a920bf7",
+      "capability": 820,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2076,7 +2181,8 @@
     },
     {
       "id": "run",
-      "version": "b374768ae303",
+      "version": "6fd355265ba0",
+      "capability": 450,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2118,7 +2224,8 @@
     },
     {
       "id": "completion",
-      "version": "7311a0f2398b",
+      "version": "516e4a2b21c7",
+      "capability": 750,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2155,7 +2262,8 @@
     },
     {
       "id": "steps",
-      "version": "dbd0bfcefd7d",
+      "version": "0d49ca88f479",
+      "capability": 600,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2267,7 +2375,8 @@
     },
     {
       "id": "failures",
-      "version": "9ed63bfdaac4",
+      "version": "ce91a979916e",
+      "capability": 800,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2288,6 +2397,10 @@
           "match": {
             "type": "string",
             "description": "an error text: the shapes whose declared signature it matches (exit 1 when none does)"
+          },
+          "open": {
+            "type": "boolean",
+            "description": "only the shapes no check stops yet, and what would close each"
           },
           "draft": {
             "type": "string",
@@ -2337,6 +2450,11 @@
             "name": "match",
             "flag": "--match",
             "style": "value"
+          },
+          {
+            "name": "open",
+            "flag": "--open",
+            "style": "switch"
           },
           {
             "name": "draft",
@@ -2391,7 +2509,8 @@
     },
     {
       "id": "successes",
-      "version": "d3876651444c",
+      "version": "fc24855f35da",
+      "capability": 800,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2472,7 +2591,8 @@
     },
     {
       "id": "md",
-      "version": "e4d7951c4f13",
+      "version": "c6b24db3617d",
+      "capability": 420,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2520,7 +2640,8 @@
     },
     {
       "id": "landed",
-      "version": "f277bc30c807",
+      "version": "bf55dfa27397",
+      "capability": 480,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2562,7 +2683,8 @@
     },
     {
       "id": "brainstorm",
-      "version": "6fd1fa1f57fb",
+      "version": "0381d2c18d40",
+      "capability": 650,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2613,7 +2735,8 @@
     },
     {
       "id": "inspect",
-      "version": "964af2616ffd",
+      "version": "d5f616762fc1",
+      "capability": 460,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2657,7 +2780,8 @@
     },
     {
       "id": "data",
-      "version": "06d29ecf9ac1",
+      "version": "69a3e1beeab2",
+      "capability": 470,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2757,7 +2881,8 @@
     },
     {
       "id": "task",
-      "version": "ffe68abe5f98",
+      "version": "501f88a167dd",
+      "capability": 620,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2823,7 +2948,8 @@
     },
     {
       "id": "port",
-      "version": "c4835b0ecb7c",
+      "version": "2b98bd49274e",
+      "capability": 130,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -2876,7 +3002,7 @@
           },
           "sweep": {
             "type": "boolean",
-            "description": "perform a fast semantic sweep: tiers, shards, pointers, tunnels"
+            "description": "also list the files, modules and docs this path touches"
           },
           "hook": {
             "type": "boolean",
@@ -2987,7 +3113,8 @@
     },
     {
       "id": "why",
-      "version": "d7d514c85644",
+      "version": "d6e7a2cddf06",
+      "capability": 500,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3017,7 +3144,8 @@
     },
     {
       "id": "gate",
-      "version": "ff2b9425a570",
+      "version": "12468de654a9",
+      "capability": 430,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3102,7 +3230,8 @@
     },
     {
       "id": "route",
-      "version": "77b07c4a0c28",
+      "version": "cb07a940dece",
+      "capability": 130,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3159,7 +3288,8 @@
     },
     {
       "id": "compile",
-      "version": "40939c4abea6",
+      "version": "22ddc26a4e22",
+      "capability": 620,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3175,6 +3305,10 @@
           "labels": {
             "type": "boolean",
             "description": "print only the labels this program files under, one per line"
+          },
+          "plan": {
+            "type": "boolean",
+            "description": "print the execution plan: the contract, its refusals and each gate's argv"
           }
         },
         "required": [
@@ -3202,6 +3336,11 @@
             "name": "labels",
             "flag": "--labels",
             "style": "switch"
+          },
+          {
+            "name": "plan",
+            "flag": "--plan",
+            "style": "switch"
           }
         ]
       },
@@ -3209,7 +3348,8 @@
     },
     {
       "id": "plan",
-      "version": "0fae3bbcebc9",
+      "version": "4f6db89f27ab",
+      "capability": 600,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3299,7 +3439,8 @@
     },
     {
       "id": "mind.classify",
-      "version": "6433f5bf61ff",
+      "version": "2607f7975a08",
+      "capability": 610,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3350,7 +3491,8 @@
     },
     {
       "id": "mind.plan",
-      "version": "c7cef0f078f8",
+      "version": "a51007c8a21c",
+      "capability": 600,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3401,7 +3543,8 @@
     },
     {
       "id": "mind.route",
-      "version": "c8817ee7e947",
+      "version": "6597d4dce59e",
+      "capability": 670,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3452,7 +3595,8 @@
     },
     {
       "id": "mind.health",
-      "version": "cb020d763673",
+      "version": "d37d80c7cfdf",
+      "capability": 510,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3481,7 +3625,8 @@
     },
     {
       "id": "mind.receipts",
-      "version": "1b640ee99e99",
+      "version": "4402373fbbc6",
+      "capability": 410,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3530,7 +3675,8 @@
     },
     {
       "id": "mind.search",
-      "version": "21a94e4fe406",
+      "version": "8547458fb857",
+      "capability": 700,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3579,7 +3725,8 @@
     },
     {
       "id": "bridge.discover",
-      "version": "42dfd876a7a2",
+      "version": "0ec6bb340b33",
+      "capability": 720,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3637,7 +3784,8 @@
     },
     {
       "id": "bridge.retrieve",
-      "version": "6317fb09695b",
+      "version": "e1a8151f8b1b",
+      "capability": 720,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3744,7 +3892,8 @@
     },
     {
       "id": "bridge.read",
-      "version": "edbebba63fbb",
+      "version": "9692c86adee1",
+      "capability": 720,
       "effect": "undeclared",
       "input_schema": {
         "type": "object",
@@ -3823,7 +3972,8 @@
     },
     {
       "id": "headron",
-      "version": "1585e6c4fed8",
+      "version": "57d13b5308e6",
+      "capability": 750,
       "effect": "read",
       "input_schema": {
         "type": "object",
@@ -3891,6 +4041,631 @@
           "additionalProperties": false
         }
       }
+    }
+  ],
+  "capabilities": [
+    {
+      "capability": 100,
+      "name": "language.identify",
+      "description": "Identify language and route from file content and directory structure.",
+      "evidence": "headron.route-result/1",
+      "pathway": "language",
+      "verification": "polyglot_tests",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 110,
+      "name": "project.boundary",
+      "description": "Identify project boundary and build root from manifests and lockfiles.",
+      "evidence": "headron.boundary-result/1",
+      "pathway": "domains",
+      "verification": "polyglot_tests",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 120,
+      "name": "dialect.identify",
+      "description": "Distinguish dialect and language variants (e.g. JSON vs JSONC, TS vs TSX).",
+      "evidence": "headron.dialect-result/1",
+      "pathway": "language",
+      "verification": "polyglot_tests",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 130,
+      "name": "route.resolve",
+      "description": "Resolve the pack, card, lane, tier and gates that govern a path.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "domains",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 140,
+      "name": "language.choose",
+      "description": "Choose a language along a declared axis.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "language",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 150,
+      "name": "language.learn",
+      "description": "Load the guide, card and tools one language needs.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "language",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 160,
+      "name": "repo.init",
+      "description": "Set up a repository: machine, languages, checks and agent wiring.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "domains",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 200,
+      "name": "code.compile_or_typecheck",
+      "description": "Compile, type-check, or statically analyze code using adopted native tools.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 210,
+      "name": "code.format",
+      "description": "Check or apply code formatting according to adopted repository style.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 220,
+      "name": "tests.execute",
+      "description": "Execute applicable test suites using discovered native test runners.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 225,
+      "name": "tests.for_file",
+      "description": "Plan required checks and report measured test dependencies for a file.",
+      "evidence": "headron.tests-for-file/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 230,
+      "name": "security.analyze",
+      "description": "Run security analysis, vulnerability scans, and secret scanning.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 240,
+      "name": "fuzz.execute",
+      "description": "Run fuzz targets against native fuzzing engines.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 250,
+      "name": "pack.action",
+      "description": "Run or print a language pack's build, test or run action for a file.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 300,
+      "name": "deps.resolve",
+      "description": "Resolve and validate package dependencies from lockfiles and manifests.",
+      "evidence": "headron.deps-result/1",
+      "pathway": "domains",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 310,
+      "name": "boundary.trace",
+      "description": "Trace cross-language contracts across API schemas, databases, and bindings.",
+      "evidence": "headron.cross-contract-result/1",
+      "pathway": "domains",
+      "verification": "polyglot_tests",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 400,
+      "name": "evidence.produce",
+      "description": "Produce structured verification evidence and gate status records.",
+      "evidence": "headron.receipt/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 410,
+      "name": "proof.validate",
+      "description": "Validate cryptographic verification receipts and provenance signatures.",
+      "evidence": "headron.proof-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 420,
+      "name": "contract.check",
+      "description": "Check a declared contract: atlas, invariants, Markdown, scheduled targets.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "contract",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 430,
+      "name": "gate.resolve",
+      "description": "Name the one command a gate runs for a file.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 440,
+      "name": "shell.check",
+      "description": "Refuse a shell command whose verdict or effect differs from what its writer reads.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 450,
+      "name": "run.observe",
+      "description": "Run a command or agent and record what changed while it ran.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 460,
+      "name": "file.inspect",
+      "description": "Read an office or archive file into findings and a receipt without extracting it.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 470,
+      "name": "data.check",
+      "description": "Read tables, check one against a schema and trace a report's numbers.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 480,
+      "name": "branch.landed",
+      "description": "Answer whether every change on a branch is in its base.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 500,
+      "name": "result.explain",
+      "description": "Generate deterministic explanations of verification and capability states.",
+      "evidence": "headron.explanation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 510,
+      "name": "environment.check",
+      "description": "Report local prerequisites and the health of the planning service.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 600,
+      "name": "plan.gates",
+      "description": "Plan the gates and ordered steps a task and change class need.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 610,
+      "name": "task.intake",
+      "description": "Turn a prompt or change into a task: file, role, change class and gates.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 620,
+      "name": "task.contract",
+      "description": "Compile, open, close, run or inspect a .headron task contract.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 630,
+      "name": "task.handoff",
+      "description": "Bound what a handoff to another agent must carry.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 640,
+      "name": "process.describe",
+      "description": "Describe a process, role or session clock: steps, limits and when to stop.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 650,
+      "name": "decision.explain",
+      "description": "Answer a declared decision or judgment with its options, bar and proof.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 670,
+      "name": "agent.route",
+      "description": "Route a change to the agent that should make it.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "reasoning",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 700,
+      "name": "index.search",
+      "description": "Search the repository index; every hit carries its citation.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "knowledge",
+      "verification": "index_check",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 710,
+      "name": "code.slice",
+      "description": "Cut the smallest whole-statement slice that answers for named symbols.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "knowledge",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 720,
+      "name": "source.retrieve",
+      "description": "Find a keyless public source and retrieve one answer with evidence.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "knowledge",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 730,
+      "name": "release.links",
+      "description": "List this release's addresses and what each companion reads.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "knowledge",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 740,
+      "name": "knowledge.answer",
+      "description": "Answer a plain question from policy, evidence and capabilities.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "knowledge",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 750,
+      "name": "capability.discover",
+      "description": "List every operation, tool and command this release offers.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "knowledge",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 760,
+      "name": "docs.generate",
+      "description": "Regenerate the generated documents or show their drift.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "language",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 800,
+      "name": "memory.failures",
+      "description": "Recall recorded agent failures and the moves that replaced them.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "memory",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 810,
+      "name": "claims.revise",
+      "description": "Trace and draft revisions for refuted claims and what rests on them.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "memory",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 820,
+      "name": "work.resume",
+      "description": "Say where interrupted work stands and the one next action.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "memory",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
+      "capability": 900,
+      "name": "design.route",
+      "description": "Route design work: intake, briefs, page and contrast checks.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "domains",
+      "verification": "design_module",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    }
+  ],
+  "pathways": [
+    {
+      "id": "domains",
+      "tip": "focus the task",
+      "capabilities": [
+        110,
+        130,
+        160,
+        300,
+        310,
+        900
+      ]
+    },
+    {
+      "id": "language",
+      "tip": "translate, summarize, write",
+      "capabilities": [
+        100,
+        120,
+        140,
+        150,
+        760
+      ]
+    },
+    {
+      "id": "reasoning",
+      "tip": "plan and run steps",
+      "capabilities": [
+        500,
+        600,
+        610,
+        620,
+        630,
+        640,
+        650,
+        670
+      ]
+    },
+    {
+      "id": "memory",
+      "tip": "choose what is remembered",
+      "capabilities": [
+        800,
+        810,
+        820
+      ]
+    },
+    {
+      "id": "knowledge",
+      "tip": "find and read sources",
+      "capabilities": [
+        700,
+        710,
+        720,
+        730,
+        740,
+        750
+      ]
+    },
+    {
+      "id": "verification",
+      "tip": "checks and receipts",
+      "capabilities": [
+        200,
+        210,
+        220,
+        225,
+        230,
+        240,
+        250,
+        400,
+        410,
+        420,
+        430,
+        440,
+        450,
+        460,
+        470,
+        480,
+        510
+      ]
     }
   ]
 }

@@ -1,27 +1,22 @@
 #!/usr/bin/env python3
-"""Atlas primitives: the declared rosters, the file readers and the router.
+"""Atlas primitives: the declared lists, the file readers and the router.
 
 WHY THIS IS SEPARATE (1.3.0). scripts/atlas.py crossed its own MAX_CODE_LINES cap while gaining
 machine-readable output, and the answer to a file hitting its cap is to split it by concern, not
-to raise the cap on the guard that caught it. The arrows point one way: this module reads
-atlas.yaml and the tree and knows nothing about the contract; atlasgen.py generates documents
-from it; atlas.py enforces the contract and owns the CLI.
+to raise the cap on the guard that caught it. The file readers and parsers are atlasparse.py and the git
+readers atlasgit.py, both re-exported here. The arrows point one way: this module reads atlas.yaml and
+the tree and knows nothing about the contract; atlasgen.py generates documents from it; atlas.py enforces the contract and owns the CLI.
 """
 
 from __future__ import annotations
 
-import ast
 import contextlib
-import copy
-import functools
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
-import time
-from collections.abc import Hashable
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NoReturn
@@ -45,6 +40,27 @@ try:
     import tomllib  # noqa: E402, F401 — asked here, after the refusal it needs, so a 3.9 interpreter is named, not crashed
 except ModuleNotFoundError:
     refuse_below_floor("tomllib")
+
+
+# THE TWO PARTS BELOW THE CONTRACT, each named once here so all the modules that read them through atlascore keep one
+# import. A part imports nothing from this module, so the arrow cannot turn into a cycle.
+import atlasparse  # noqa: E402
+from atlasgit import changed_paths as changed_paths  # noqa: E402
+from atlasgit import diff_names as diff_names  # noqa: E402
+from atlasgit import files_under as files_under  # noqa: E402
+from atlasgit import git_run as git_run  # noqa: E402
+from atlasgit import ls_files as ls_files  # noqa: E402
+from atlasgit import worktree as worktree  # noqa: E402
+from atlasparse import StrictLoader as StrictLoader  # noqa: E402
+from atlasparse import nodes_of as nodes_of  # noqa: E402
+from atlasparse import parse_jsonc as parse_jsonc  # noqa: E402
+from atlasparse import parsed_python as parsed_python  # noqa: E402
+from atlasparse import portable_yaml as portable_yaml  # noqa: E402
+from atlasparse import python_refusal as python_refusal  # noqa: E402
+from atlasparse import settled_after as settled_after  # noqa: E402
+from atlasparse import strict_yaml as strict_yaml  # noqa: E402
+from atlasparse import text_of as text_of  # noqa: E402
+from atlasparse import walked as walked  # noqa: E402
 
 
 # ROOT, resolved for the four ways this code runs.
@@ -93,333 +109,13 @@ def toolchain() -> dict[str, str]:
     return pins
 
 
-def worktree() -> Path:
-    """The git repository a command ACTS ON — not always the atlas it READS its policy from.
-
-    ROOT answers "where are the rules"; this answers "whose tree is changing". Here they are one path.
-    From another repository an agent routes through this atlas and lands in ITS OWN tree: every git
-    command in a landing runs here, never at ROOT. Refuses outside a git repository rather than falling
-    back to ROOT, because a fallback would retarget a push at the atlas — `none` is a real answer.
-    """
-    out = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        cwd=Path.cwd(),  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=600,
-    ).stdout.strip()
-    if not out:
-        raise ValueError(
-            f"REFUSED: {Path.cwd()} is not inside a git repository, so there is no tree to "
-            "act on. Run this from the repository you mean to change; the atlas it reads its "
-            "policy from is a separate question, answered by HEADRON_ROOT."
-        )
-    return Path(out).resolve()
-
-
 def read(path: str) -> str:
     return text_of(ROOT / path)
-
-
-_TEXTS: dict[tuple[str, str], tuple[tuple[int, int, int, int], str]] = {}
-_TEXT_BYTES = [0]
-_TEXT_CAP_BYTES = 64 * 1024 * 1024
-_SETTLED_NS = 2_000_000_000  # a whole-second stamp: the filesystem's clock may be that coarse
-_SETTLED_FINE_NS = 50_000_000  # a sub-second stamp: 5x a 100 Hz kernel tick, the coarsest fine clock
-
-
-def settled_after(seen: os.stat_result) -> int:
-    """How long a file must sit unwritten before a stat stamp can stand for its bytes.
-
-    A stamp with sub-second digits came from a clock no coarser than a kernel tick (Linux stamps from
-    the jiffy clock, APFS in nanoseconds), so a later write lands on a later stamp once one tick has
-    passed. Only a whole-second stamp (FAT, HFS+, some network mounts) needs the full two seconds.
-    """
-    fine = seen.st_mtime_ns % 1_000_000_000 or seen.st_ctime_ns % 1_000_000_000
-    return _SETTLED_FINE_NS if fine else _SETTLED_NS
-
-
-def text_of(path: Path, errors: str = "strict") -> str:
-    """A file's UTF-8 text, off the disk only when the file moved.
-
-    MEASURED: one contract run opened files 13,313 times to read 1,213 of them, each instrument reading
-    the tree for itself. The answer is keyed on the stat rather than held by name, so a plant is a new key.
-
-    A FILE WRITTEN TOO RECENTLY IS NOT HELD. A coarse clock gives two same-size writes one mtime, and a
-    held answer would then outlive the second write: git calls this the racy index, and the cure is the
-    same. ctime counts too because `os.utime` can set an mtime back and cannot set a ctime.
-
-    THE WINDOW FOLLOWS THE CLOCK (MEASURED, 3.65): a flat two seconds left every plant and restore of
-    atlas.yaml un-held for two seconds, and in that window every atlas() call re-read 300 KB and
-    re-hashed it as the parse key: 123,961 calls, 15.5 s of one core shard. See `settled_after`.
-    """
-    seen = path.stat()
-    stamp = (seen.st_mtime_ns, seen.st_ctime_ns, seen.st_size, seen.st_ino)
-    key = (str(path), errors)
-    hit = _TEXTS.get(key)
-    if hit and hit[0] == stamp:
-        return hit[1]
-    text = path.read_text(encoding="utf-8", errors=errors)
-    if time.time_ns() - max(seen.st_mtime_ns, seen.st_ctime_ns) > settled_after(seen):
-        if _TEXT_BYTES[0] + len(text) > _TEXT_CAP_BYTES:
-            _TEXTS.clear()
-            _TEXT_BYTES[0] = 0
-        _TEXTS[key] = (stamp, text)
-        _TEXT_BYTES[0] += len(text)
-    return text
-
-
-# THE C SCANNER WHERE libyaml IS PRESENT, the pure-Python one where it is not. Only the scanner and
-# parser change: the refusal below lives in construct_mapping, which is Python under both, so the
-# duplicate-key guarantee is identical. MEASURED at 2.27.0 — YAML parsing was 73% of a check().
-_SAFE_BASE: Any = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # libyaml when this machine has it
-
-
-class _RefusesDuplicates(yaml.constructor.SafeConstructor):
-    """A YAML loader that REFUSES a duplicate key instead of keeping the last one.
-
-    THE COLLISION THIS PREVENTS, MEASURED: adding `'.fs': forth` beneath `'.fs': fsharp` moved
-    every F# file to the Forth pack. PyYAML keeps the LAST duplicate key, reports nothing, and the
-    diff reads as an addition — so the router answered confidently with the wrong pack and no
-    instrument could see it. The defect is not in the router; it is in a parser that PICKS A WINNER
-    where the document is ambiguous. A parser that refuses cannot be fooled, and it protects every
-    mapping in the file — routes, instruments, runners, labels, task profiles — not the one place a
-    collision happened to be noticed.
-    """
-
-    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Hashable, Any]:
-        seen: set[object] = set()
-        for key_node, value_node in node.value:
-            key = self.construct_object(key_node, deep=deep)
-            # A FLOW VALUE SPLIT ON A COMMA (3.3.0): in `{k: a, b}` the comma ends the value and `b`
-            # becomes a key with nothing after it. Six declarations lost half their text that way.
-            if node.flow_style and value_node.tag.endswith(":null") and value_node.value == "":
-                raise ValueError(
-                    f"{key!r} has no value at line {key_node.start_mark.line + 1} — a flow "
-                    "value split on a comma; quote the value that holds it"
-                )
-            if key in seen:
-                mark = key_node.start_mark
-                raise ValueError(
-                    f"{key!r} is declared more than once at line {mark.line + 1} — "
-                    "YAML would keep the last one silently, so the earlier value is "
-                    "gone with no error and no warning"
-                )
-            seen.add(key)
-        return super().construct_mapping(node, deep)
-
-
-class StrictLoader(_RefusesDuplicates, _SAFE_BASE):
-    """The strict loader on libyaml when installed: what every read in this repository uses."""
-
-
-class PortableLoader(_RefusesDuplicates, yaml.SafeLoader):
-    """The same refusals on the PURE-Python parser, which a machine without libyaml falls back to."""
-
-
-def portable_yaml(text: str, where: str) -> object:
-    """Parse `text` the way a machine WITHOUT libyaml would (3.50.0): the two parsers disagree on some plain
-    scalars, so a value a writer emits must read back under both. Uncached: only short values come here."""
-    try:
-        return yaml.load(text, Loader=PortableLoader)  # noqa: S506 — a SafeLoader subclass
-    except ValueError as exc:
-        raise ValueError(f"{where}: {exc}") from None
 
 
 def read_jsonc(path: str) -> Any:
     """JSONC from a file. The parsing lives in `parse_jsonc` so it can be FUZZED without a file."""
     return parse_jsonc(text_of(ROOT / path))
-
-
-def parse_jsonc(text: str) -> object:
-    """JSON with // and /* */ comments, parsed with STRING STATE respected.
-
-    WHY IT IS NOT A REGEX, measured the moment it was needed: `re.sub(r"//.*$", "", line)` deletes
-    the rest of any line containing `//` — including the one inside "https://example". A host task
-    config with a URL in it then fails to parse, which is the FRIENDLY outcome; the unfriendly one
-    is a config that still parses after a comment-strip silently truncated a value.
-
-    Editor configuration is JSONC by convention, so everything in this tree that reads a host's
-    config reads it through here rather than writing that regex again.
-    """
-    # A TRAILING COMMA IS LEGAL IN JSONC AND NOT IN JSON, and editors write them. It is dropped IN THIS
-    # SCAN, never by a regex over the finished text — FOUND BY THE FUZZ TARGET ON ITS FIRST RUN: a
-    # `re.sub(r",(\s*[}\]])", ...)` also rewrote `"[1, 2,]"` INSIDE a string literal. At a closing
-    # bracket outside any string, comments are already gone and strings were emitted whole, so a comma
-    # that is the last non-blank character emitted is a real trailing comma (#27: one scanner, not two).
-    out: list[str] = []
-    in_string = False
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if in_string:
-            out.append(char)
-            if char == "\\" and index + 1 < len(text):
-                out.append(text[index + 1])  # an escaped char is consumed whole, quote included
-                index += 2
-                continue
-            if char == '"':
-                in_string = False
-            index += 1
-            continue
-        if text[index : index + 2] == "//":
-            index = text.find("\n", index)
-            if index < 0:
-                break
-            continue
-        if text[index : index + 2] == "/*":
-            end = text.find("*/", index + 2)
-            index = len(text) if end < 0 else end + 2
-            continue
-        if char in "}]":
-            back = len(out) - 1
-            while back >= 0 and out[back] in " \t\r\n":
-                back -= 1
-            if back >= 0 and out[back] == ",":
-                del out[back]
-        in_string = char == '"'
-        out.append(char)
-        index += 1
-    return json.loads("".join(out), object_pairs_hook=_unique_keys)
-
-
-def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """A DUPLICATE KEY IS REFUSED, never resolved: `json` keeps the last one silently, so the
-    earlier value is a setting somebody wrote and nothing reads (rule 4: refuse, never pick)."""
-    seen: dict[str, object] = {}
-    for key, value in pairs:
-        if key in seen:
-            raise ValueError(f"duplicate key {key!r}")
-        seen[key] = value
-    return seen
-
-
-_PARSED: dict[bytes, object] = {}
-_PARSED_BYTES = [0]
-_PARSED_CAP_BYTES = 32 * 1024 * 1024
-
-
-def strict_yaml(text: str, where: str) -> Any:
-    """Parse YAML, refusing duplicate keys. Every YAML read in this repository goes through here.
-
-    CACHED BY CONTENT, NEVER BY NAME. MEASURED at 2.27.0: one check() parsed ~37 files 671 times,
-    and parsing was 73% of its wall clock. A name-keyed cache is the trap packmanifest.reset_caches
-    records — a planted defect read against the cached bytes passes while changing nothing. A key
-    derived from the TEXT cannot serve stale data: editing the file changes the key, so a mutation
-    test sees its mutation and needs no reset discipline to stay honest.
-
-    A deep copy is returned, so one caller editing its result cannot rewrite another's. The store
-    is bounded in BYTES of source text, and cleared rather than rotated, because a cache only ever
-    costs a re-parse when emptied.
-    """
-    key = hashlib.blake2b(text.encode("utf-8"), digest_size=16).digest()
-    hit = _PARSED.get(key)
-    if hit is None:
-        try:
-            hit = yaml.load(text, Loader=StrictLoader)
-        except ValueError as exc:
-            raise ValueError(f"{where}: {exc}") from None
-        if _PARSED_BYTES[0] + len(text) > _PARSED_CAP_BYTES:
-            _PARSED.clear()
-            _PARSED_BYTES[0] = 0
-        _PARSED[key] = hit
-        _PARSED_BYTES[0] += len(text)
-    return copy.deepcopy(hit)
-
-
-_TREES: dict[bytes, ast.Module | None] = {}
-_TREE_BYTES = [0]
-
-
-def parsed_python(text: str, where: str) -> ast.Module | None:
-    """The syntax tree for `text`, or None when it does not parse. CACHED BY CONTENT, NEVER BY NAME.
-
-    MEASURED at 3.34.0. Six instruments walk the same Python sources in one contract run — three
-    forbidden_calls rows, the instrument reachability closure, the orphan sweep and the shape cap — and
-    each parsed every file again. The profile put callshape alone at 0.89s of a 4.37s run, almost all of
-    it re-parsing what the previous row had just parsed.
-
-    Same contract as strict_yaml, for the same reason: a key derived from the TEXT cannot serve stale
-    data to a mutation test, whereas a name-keyed cache silently would. Unlike strict_yaml this returns
-    the SHARED tree rather than a copy — an ast.Module is large, deep-copying it would give back the cost
-    the cache exists to remove, and every caller here only ever walks it. A caller that intends to MUTATE
-    a tree must parse its own; nothing in this tree does.
-
-    None on a SyntaxError, never a raise: a file that does not parse is the parse check's finding, which
-    runs first and reports it once. An instrument that crashed on it would hide that finding behind its
-    own traceback, which is `a_guard_that_crashes_on_another_guards_input` — four sightings here.
-    """
-    key = hashlib.blake2b(text.encode("utf-8"), digest_size=16).digest()
-    if key in _TREES:
-        return _TREES[key]
-    try:
-        tree = ast.parse(text, where)
-    except (SyntaxError, ValueError):
-        tree = None
-    if _TREE_BYTES[0] + len(text) > _PARSED_CAP_BYTES:
-        _TREES.clear()
-        _WALKS.clear()
-        _KINDS.clear()
-        _TREE_BYTES[0] = 0
-    _TREES[key] = tree
-    _TREE_BYTES[0] += len(text)
-    return tree
-
-
-def python_refusal(text: str, where: str) -> str | None:
-    """Why this text is not Python, naming the line. Only a file that fails pays a second parse."""
-    if parsed_python(text, where) is not None:
-        return None
-    try:
-        ast.parse(text, filename=where)
-    except (SyntaxError, ValueError) as exc:
-        return f"{exc.__class__.__name__} at line {getattr(exc, 'lineno', '?')}"
-    return None
-
-
-_WALKS: dict[int, tuple] = {}
-_KINDS: dict[int, tuple] = {}
-
-
-def _breadth_first(root: ast.AST) -> tuple:
-    """ast.walk's nodes in ast.walk's order, by a list that grows as it is read. MEASURED at 3.62.0: 0.102 s
-    against 0.18 s over the 365,033 nodes one check walks, identical order and identity across 174 trees."""
-    nodes = [root]
-    for node in nodes:
-        for field in node._fields:
-            value = getattr(node, field, None)
-            if isinstance(value, list):
-                nodes.extend([item for item in value if isinstance(item, ast.AST)])
-            elif isinstance(value, ast.AST):
-                nodes.append(value)
-    return tuple(nodes)
-
-
-def walked(node: ast.AST) -> tuple:
-    """Every node under `node`, walked ONCE per shared tree (3.50.0).
-
-    MEASURED: one contract run called ast.walk over a million times — seven instruments re-walking the
-    trees parsed_python already shares, about a quarter of the run. Keyed by identity, which is safe only
-    because the key's node is held in the value (an id is never reused while it lives) and the trees are
-    the shared, content-keyed, never-mutated ones; cleared with them."""
-    hit = _WALKS.get(id(node))
-    if hit is None or hit[0] is not node:
-        hit = _WALKS[id(node)] = (node, _breadth_first(node))
-    return hit[1]
-
-
-def nodes_of(node: ast.AST, kind: type) -> tuple:
-    """Every node of exactly class `kind` under `node`, in walked's order: one sort per shared tree, where each
-    instrument asked every node its class. Keyed and cleared as `walked` is. Exact, so name `ast.Try` and
-    `ast.TryStar` apart; no class the parser builds subclasses another it builds."""
-    hit = _KINDS.get(id(node))
-    if hit is None or hit[0] is not node:
-        kinds: dict[type, list] = {}
-        for sub_node in walked(node):
-            kinds.setdefault(type(sub_node), []).append(sub_node)
-        hit = _KINDS[id(node)] = (node, {found: tuple(nodes) for found, nodes in kinds.items()})
-    return hit[1].get(kind, ())
 
 
 # What an agent asks at every step: these answer from the kept parse. A command that judges a tree parses it.
@@ -440,10 +136,10 @@ def _slot(argv: list[str]) -> Path | None:
 
 def _kept_parse(source: str, slot: Path) -> Any:
     """atlas.yaml as strict_yaml parses it, kept as JSON in `slot`. MEASURED: 25 ms of YAML against 1 ms of JSON,
-    in every call an agent's hook makes. The seal covers the TEXT, this file, PyYAML's version and the answer, so a
+    in every call an agent's hook makes. The seal covers the TEXT, the parser file, PyYAML's version and the answer, so a
     changed policy or parser, or half a write, is parsed again; only a parse JSON gives back exactly is kept, and a
     slot that cannot be used costs a parse. No new trust: whoever can write `slot` can write the bytecode beside it."""
-    made_from = b"\0".join((yaml.__version__.encode(), Path(__file__).read_bytes(), source.encode()))
+    made_from = b"\0".join((yaml.__version__.encode(), Path(atlasparse.__file__).read_bytes(), source.encode()))
 
     def seal(body: bytes) -> bytes:
         return hashlib.sha256(made_from + b"\0" + body).hexdigest().encode()
@@ -509,7 +205,7 @@ def shebang_dialect(path_value: str) -> tuple[str, dict]:
     """(interpreter, its atlas.yaml/routing_policy/shebang_dialects row), or ("", {}) when no row names it.
 
     A SUFFIX NAMES A FAMILY; THE SHEBANG NAMES WHO RUNS IT (3.43.0). The first fix taught only the
-    enforcement rung, so `headron gate` and the edit hook kept printing `bash -n` for a `.sh` under
+    enforcement step, so `headron gate` and the edit hook kept printing `bash -n` for a `.sh` under
     `#!/bin/zsh` — a gate that could never pass on correct zsh. One reader now serves the router, every
     gate record and the parse check, so no caller can read the suffix alone again.
     """
@@ -650,100 +346,6 @@ def _git_index() -> Path | None:
 
 
 _TRACKED: dict[tuple[int, int], list[Path]] = {}
-
-
-def changed_paths(tree: Path, *, expand_untracked: bool = False) -> list[str]:
-    """Every path the working tree changed, from `git status -z`: ONE parser for every caller (agentrun's
-    scope gate and verify's fast loop each sliced `ln[3:]`, mangling a rename's origin and a quoted name).
-    A git that cannot answer REFUSES — an empty list passes every scope. A rename yields its new path only."""
-    done = subprocess.run(
-        ["git", "status", "--porcelain=v1", "-z", *(["--untracked-files=all"] if expand_untracked else [])],
-        cwd=tree,
-        capture_output=True,  # noqa: S607
-        text=True,
-        check=False,
-        timeout=60,
-    )
-    if done.returncode:
-        raise SystemExit(f"git status failed in {tree}: {done.stderr.strip()}")
-    fields, out = iter(done.stdout.split("\0")), set()
-    for field in fields:
-        if len(field) > 3:
-            out.add(field[3:])
-            if field[0] in "RC":
-                next(fields, None)  # the origin arrives as its own field, with no status prefix
-    return sorted(out)
-
-
-def git_run(cwd: Path | None, *args: str, errors: str = "strict", timeout: float = 600) -> subprocess.CompletedProcess:
-    """`git <args>` in `cwd` (None: the caller's), captured: ONE runner, one timeout, for every module.
-
-    A non-zero exit is returned, not raised. A hung git still raises TimeoutExpired. `errors` is the decode policy:
-    a reader of diffs or user content passes "replace", so a non-UTF-8 byte in a staged file is not a crash."""
-    return subprocess.run(  # noqa: S603
-        ["git", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        errors=errors,
-        check=False,
-        timeout=timeout,  # noqa: S607
-    )
-
-
-def diff_names(tree: Path, *revs: str) -> list[str]:
-    """Every path `git diff revs` names, NUL-split: ONE parser for every caller (one split on whitespace, so a
-    path with a space became two). A git that cannot answer RAISES ValueError with its own words — an empty
-    list passes every scope, so each caller decides out loud whether to refuse or fall back."""
-    done = git_run(tree, "diff", "--name-only", "-z", *revs)
-    if done.returncode:
-        raise ValueError(done.stderr.strip()[:300])
-    return sorted(f for f in done.stdout.split("\0") if f)
-
-
-def ls_files(
-    tree: Path, *pathspec: str, flags: tuple[str, ...] = (), env: dict | None = None, timeout: float = 600
-) -> list[str]:
-    """Every path `tree` tracks, NUL-split: ONE reader for every caller. A git that cannot answer REFUSES —
-    the inline copies this replaced split it differently, and two returned [] outside a repository."""
-    done = subprocess.run(
-        ["git", "ls-files", "-z", *flags, "--", *pathspec],
-        cwd=tree,
-        env=env,
-        capture_output=True,  # noqa: S607
-        text=True,
-        errors="surrogateescape",
-        check=False,
-        timeout=timeout,
-    )
-    if done.returncode:
-        raise SystemExit(f"git ls-files failed in {tree}: {done.stderr.strip()}")
-    # ONE ROW PER PATH (3.54.0): mid-merge, an unmerged path is listed once per stage, and a README
-    # regenerated then counted four phantom documents and linked one file three times.
-    return list(dict.fromkeys(p for p in done.stdout.split("\0") if p))
-
-
-def files_under(root: Path) -> list[Path]:
-    """Every file that belongs to `root`: git's tracked and untracked-unignored set, else a walk that never
-    enters a directory holding its own `.git`. NESTED WORKTREES (3.51.0): copies under
-    `.claude/worktrees/` were read by `root.rglob` as this tree's source, and a planted-suite case failed
-    on files no branch held. A worktree or clone inside the tree is another tree, never this one's files."""
-    try:
-        # GIT_DIR / GIT_WORK_TREE would answer for ANOTHER repository and skip the fallback: `root` alone decides
-        own = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
-        rel = ls_files(root, flags=("--cached", "--others", "--exclude-standard"), env=own)
-    except (SystemExit, FileNotFoundError):
-        found = []
-        for here, dirs, files in os.walk(root):
-            dirs[:] = sorted(d for d in dirs if d != ".git" and not os.path.lexists(os.path.join(here, d, ".git")))
-            found += [Path(here, f) for f in files]
-        return sorted(found)
-    nested = functools.lru_cache(maxsize=None)(lambda d: d != root and os.path.lexists(d / ".git"))
-    return sorted(
-        p
-        for p in (root / r for r in rel)
-        if p.is_file() and not any(map(nested, p.parents[: len(p.relative_to(root).parts) - 1]))
-    )
 
 
 def tracked() -> list[Path]:

@@ -118,6 +118,12 @@ def _ledger_scope_problems() -> list[str]:
         rc, said, _ = _atlas_from(ROOT, verb, "a_shape_nobody_recorded")
         if rc != 2 or "a_shape_nobody_recorded" not in said:
             problems.append(f"{verb} did not refuse an unknown id: rc={rc} {said[:120]!r}")
+    ledger = atlas.atlas().get("agent_failure_modes") or {}
+    rc, said, _ = _atlas_from(ROOT, "failures", "--open", "--json")
+    held = json.loads(said)["failures"] if rc == 0 else {}
+    bare = {key for key, spec in ledger.items() if not spec.get("enforced_by")}
+    if not bare <= set(held) or any(held[key]["guard"] != "none" or not held[key]["closed_by"] for key in bare):
+        problems.append(f"failures --open left out a shape no check stops: rc={rc} {sorted(bare - set(held))[:3]}")
     rc, said, _ = _atlas_from(ROOT, "successes", "a_shape_nobody_recorded", "--for", "scripts/atlas.py")
     if rc != 2:
         problems.append(f"successes dropped an unknown id because --for came with it: rc={rc} {said[:120]!r}")
@@ -188,7 +194,7 @@ def json_cases() -> None:
     raised = "raise ValueError(f\"REFUSED: unknown {kind} {name!r}; one of: {', '.join(names)}\")"
     for rel, old, new_ in (
         ("scripts/boundedinput.py", raised, 'print(f"unknown {kind}: {name}")'),
-        ("scripts/sweep.py", "if not target_path.exists():", "if False:"),
+        ("scripts/atlas.py", "print(said, file=sys.stderr)", "print(said)"),
     ):
         with mutated(rel, lambda s, o=old, n=new_: s.replace(o, n, 1)):
             if not _json_problems():
@@ -244,7 +250,7 @@ def refusal_cases() -> None:
         )
     )
     for rel, old, new_ in (
-        ("scripts/atlas.py", 'if not str(refused).startswith("REFUSED: "):', "if True:"),
+        ("scripts/atlas.py", 'isinstance(error, ValueError) and str(error).startswith("REFUSED: ")', "False"),
         ("scripts/port.py", "if (tree / rel).is_dir() and not", "if False and not"),
     ):
         with mutated(rel, lambda s, o=old, n=new_: s.replace(o, n, 1)):

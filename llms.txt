@@ -14,6 +14,8 @@
 pip install headron && headron doctor
 headron port <file>                # before: route, gates, lessons
 headron verify --receipt out.json  # after: PASS / FAIL / NOT RUN per gate
+headron plan <file> --change source_change --headron --objective "<done when>" > ../t.headron
+headron compile ../t.headron     # what is wrong with it, or nothing
 ```
 <!-- END generated: install-pip -->
 
@@ -30,17 +32,11 @@ Run `headron <command>`; from source, `python scripts/atlas.py port <file>`. JSO
 - `intake [<prompt>]`: a prompt as a task: file, role, change class, gates, next; or the questions it lacks
 - `resume`: where interrupted work stands, and the one next action
 - `port [<target>]`: route, tier, gates, lessons, next commands for a file or tree
-- `find <query>`: search: embeddings, prefixes, pointers
-- `route <path>`: pack, card, manifest, lane and the rule that resolved a path
+- `find <query>`: find a file, command, rule or doc by what it does
 - `gate <path> [<gate>]`: the one command a gate runs for a file
-- `plan <path>`: the gates a task and change class need for a path
-- `steps <path>`: ordered plan for one runtime, entry to return
-- `pipeline <path>`: one file end to end: ingest, classify, verify, exit
-- `shell [<cmd>]`: refuse shell whose verdict or effect differs from what its writer reads
 - `failures [<id>]`: mistakes agents made here, each with its guard
-- `landed <branch>`: is every branch change in the base? Ask before deleting
-- `check`: the whole contract
-- `verify`: every done gate once: PASS, FAIL or NOT RUN, by exit code
+- `check`: every rule this repository must keep
+- `verify`: run each required check once: PASS, FAIL or NOT RUN, by exit code
 - `doctor`: local prerequisites; packprobe checks language tools
 - `commands`: every command and instrument, as text or JSON
 
@@ -56,17 +52,17 @@ Run `headron <command>`; from source, `python scripts/atlas.py port <file>`. JSO
 - **use**: run `headron gate <file>`. Hooks are optional.
 - **install**: README's quickstart; in a clone, `python -m pip install --require-hashes -r scripts/requirements.lock.txt`.
 - **open**: load only your runtime's entry file, then `headron port <path>`; if the route misses, search by keyword.
-- **run**: `headron verify` for your change; `headron check` for the whole contract.
+- **run**: `headron verify` for your change; `headron check` for every rule.
 - **pull**: pin a release tag, never main; to update a clone, `git pull --ff-only` then `headron check`.
 - **report**: run `failures <id> --draft '<text>'`, then `skills/headron/SKILL.md`.
 
 ## Files
 
 - [简体中文](translations/llms-zh.txt) · [日本語](translations/llms-ja.txt) · [한국어](translations/llms-ko.txt)
-- [docs/MODULES.md](docs/MODULES.md): find a module and its dependencies
-- [tools/receipt.schema.json](tools/receipt.schema.json): validate a receipt
-- [docs/MODEL.md](docs/MODEL.md): operating model
-- [llms-install.md](llms-install.md): install as an MCP server
-- [atlas.yaml](atlas.yaml): single source of truth
-- [docs/INDEX.md](docs/INDEX.md): every document
-- [SECURITY.md](SECURITY.md): security policy
+- [find a module and its dependencies](docs/MODULES.md)
+- [validate a receipt](tools/receipt.schema.json)
+- [operating model](docs/MODEL.md)
+- [install as an MCP server](llms-install.md)
+- [single source of truth](atlas.yaml)
+- [every document](docs/INDEX.md)
+- [security policy](SECURITY.md)

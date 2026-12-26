@@ -24,16 +24,20 @@ the shape a reader relies on — a living note is current by construction, a rec
 
 from __future__ import annotations
 
+import io
 import re
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
-from atlascore import ROOT, atlas, ls_files, resolved_once, strict_yaml, text_of
+from atlascore import ROOT, atlas, git_run, ls_files, resolved_once, strict_yaml, text_of
 
 NARRATION = re.compile(
     r"(?<!~)~~(?!~)[^~\n]+~~(?!~)|^\s*(?:UPDATE|EDIT|Update|Edit)\b[^:\n]{0,40}:|\((?:was|formerly) [^)]{1,60}\)", re.M
 )
+NOT_PROSE = re.compile(r"(?ms)^(```|~~~).*?^\1|`[^`\n]*`|\]\([^)\n]*\)|<!--.*?-->")
+LINE_STARTS = frozenset({tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING})
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
@@ -45,10 +49,11 @@ def policy(tree: Path) -> dict:
             *(base.get("generated") or []),
             *(f"^{re.escape(str(g))}$" for g in atlas().get("generated_files") or []),
         ]
+        return base
+    base.pop("plain_words", None)  # house words are this repository's own, never a consumer's
     own = tree / ".atlas.yaml"
-    if tree != resolved_once(ROOT) and own.is_file():
-        local = (strict_yaml(text_of(own), ".atlas.yaml") or {}).get("markdown_policy") or {}
-        base.update(local)
+    if own.is_file():
+        base.update((strict_yaml(text_of(own), ".atlas.yaml") or {}).get("markdown_policy") or {})
     return base
 
 
@@ -65,7 +70,7 @@ def tracked_md(tree: Path) -> list[str]:
 
 def size_errors(tree: Path, files: list[str], spec: dict) -> list[str]:
     """A living note over its cap is split; a record over its cap is rotated. The oversize map is a
-    ratchet: it names today's bytes, may only fall, and refuses a number the file no longer needs."""
+    one-way limit: it names today's bytes, may only fall, and refuses a number the file no longer needs."""
     errors: list[str] = []
     living, record = int(spec.get("living_max_bytes") or 16384), int(spec.get("record_max_bytes") or 131072)
     oversize = {str(k): int(v) for k, v in (spec.get("oversize") or {}).items()}
@@ -74,10 +79,12 @@ def size_errors(tree: Path, files: list[str], spec: dict) -> list[str]:
         if kind == "living" and rel in oversize:
             if size > oversize[rel]:
                 errors.append(
-                    f"{rel}: {size} B grew past its oversize ratchet {oversize[rel]} B — split it into its subtree"
+                    f"{rel}: {size} B grew past its oversize one-way limit {oversize[rel]} B — split it into its subtree"
                 )
             elif size < oversize[rel]:
-                errors.append(f"{rel}: {size} B — lower markdown_policy/oversize to {size} (a ratchet only falls)")
+                errors.append(
+                    f"{rel}: {size} B — lower markdown_policy/oversize to {size} (a one-way limit only falls)"
+                )
         elif kind == "living" and size > living:
             errors.append(
                 f"{rel}: {size} B is a bloated living note (cap {living} B) — split it into linked files "
@@ -106,6 +113,47 @@ def narration_errors(tree: Path, files: list[str], spec: dict) -> list[str]:
                 f"{rel}: narration in a living note ({hit.group(0).strip()[:50]!r}) — rewrite the "
                 "line as it is now; the past belongs to git"
             )
+    return errors
+
+
+def notes_of(source: str) -> str:
+    """The prose of a Python file: its comments and every string that stands as a statement (a docstring)."""
+    kept, starts = [], True
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT or (token.type == tokenize.STRING and starts):
+            kept.append(token.string)
+        if token.type not in (tokenize.COMMENT, tokenize.NL):
+            starts = token.type in LINE_STARTS
+    return "\n".join(kept)
+
+
+def ledger_prose() -> str:
+    """What the failure ledger and the success moves say, as every agent reads them."""
+    entries = [
+        *(atlas().get("agent_failure_modes") or {}).values(),
+        *(atlas().get("agent_success_patterns") or {}).values(),
+    ]
+    return "\n".join(str(value) for entry in entries if isinstance(entry, dict) for value in entry.values())
+
+
+def word_errors(tree: Path, files: list[str], spec: dict) -> list[str]:
+    """House words cost every new reader a glossary trip: prose says the plain term; code spans and links are names."""
+    plain = {str(k): str(v) for k, v in (spec.get("plain_words") or {}).items()}
+    if not plain:
+        return []
+    words = "|".join(map(re.escape, plain))
+    house = re.compile(rf"""(?i)(?<![\w./-])({words})s?(?![\w"=(-]|'(?!s\b)|[./]\w)""")
+    prose = {rel: text_of(tree / rel, errors="replace") for rel in files if md_class(rel, spec) == "living"}
+    for rel in ls_files(tree, "*.py"):
+        source = text_of(tree / rel, errors="replace")
+        if house.search(source):  # most files hold none, and only the rest are worth a tokenizer
+            prose[rel] = notes_of(source)
+    if tree == resolved_once(ROOT):
+        prose["atlas.yaml"] = ledger_prose()
+    errors = []
+    for rel, text in prose.items():
+        found = sorted({hit.group(1).lower() for hit in house.finditer(NOT_PROSE.sub("", text))})
+        errors += [f"{rel}: house word {word!r} in prose — write {plain[word]!r}" for word in found]
     return errors
 
 
@@ -158,10 +206,9 @@ def flow_errors(tree: Path, files: list[str], spec: dict) -> list[str]:
 def preservation_errors(tree: Path, spec: dict, base: str | None) -> list[str]:
     """A record only grows. Staged (or since `base`), a record with a removed line is refused — except the
     one line atlas.yaml/version_sites declares for it, which every release rewrites by design."""
-    diff = ["git", "diff", "-U0", "--no-renames"] + (["--cached"] if base is None else [base])
-    out = subprocess.run(
-        [*diff, "--", "*.md"], cwd=tree, capture_output=True, text=True, check=False, timeout=600
-    ).stdout
+    out = git_run(tree, "diff", "-U0", "--no-renames", base or "--cached", "--", "*.md", errors="replace")
+    if out.returncode:
+        return [f"markdown records NOT compared: {out.stderr.strip()[:200]}"]
     sites = (
         {str(k): re.compile(str(v)) for k, v in (atlas().get("version_sites") or {}).items()}
         if tree == resolved_once(ROOT)
@@ -169,7 +216,7 @@ def preservation_errors(tree: Path, spec: dict, base: str | None) -> list[str]:
     )
     removed: dict[str, int] = {}
     rel = ""
-    for line in out.splitlines():
+    for line in out.stdout.splitlines():
         if line.startswith("+++ ") or line.startswith("--- "):
             rel = line[6:] if line.startswith("--- a/") else rel
             continue
@@ -183,8 +230,8 @@ def preservation_errors(tree: Path, spec: dict, base: str | None) -> list[str]:
     # owner approved. Any other content still refuses, and the next edit makes a new blob, so it expires.
     sanctioned = {str(k): str(v) for k, v in (spec.get("rewrites") or {}).items()}
     for rel in [r for r in removed if r in sanctioned]:
-        blob = ["git", "rev-parse", f":{rel}"] if base is None else ["git", "hash-object", rel]
-        got = subprocess.run(blob, cwd=tree, capture_output=True, text=True, check=False, timeout=60).stdout.strip()
+        blob = ["rev-parse", f":{rel}"] if base is None else ["hash-object", rel]
+        got = git_run(tree, *blob, timeout=60).stdout.strip()
         if got == sanctioned[rel]:
             del removed[rel]
     return [
@@ -216,6 +263,7 @@ def tree_errors(tree: Path) -> list[str]:
     return (
         size_errors(tree, files, spec)
         + narration_errors(tree, files, spec)
+        + word_errors(tree, files, spec)
         + flow_errors(tree, files, spec)
         + diagram_errors(tree, files)
     )

@@ -17,14 +17,16 @@ import sys
 import tempfile
 import uuid
 from pathlib import Path
+from unittest import mock
 
 import gaterunner
 from resilience import wait_until
+from testgroups import scratch_git
 
 HERE = Path(__file__).resolve().parent
 
 
-def _alive(token: str) -> bool:
+def alive(token: str) -> bool:
     return subprocess.run(["pgrep", "-f", token], capture_output=True, check=False, timeout=10).returncode == 0
 
 
@@ -40,11 +42,11 @@ def test_sigterm_stops_the_gate_group() -> None:
     )
     runner = subprocess.Popen([sys.executable, "-c", code], cwd=HERE, env={**os.environ, "PYTHONPATH": str(HERE)})
     try:
-        assert wait_until(lambda: _alive(token), timeout=30, interval=0.1), "the gate never started"
+        assert wait_until(lambda: alive(token), timeout=30, interval=0.1), "the gate never started"
         runner.send_signal(signal.SIGTERM)
         assert runner.wait(timeout=30) == 143, runner.returncode
-        wait_until(lambda: not _alive(token), timeout=5, interval=0.1)
-        assert not _alive(token), "the gate outlived its terminated runner: orphaned"
+        wait_until(lambda: not alive(token), timeout=5, interval=0.1)
+        assert not alive(token), "the gate outlived its terminated runner: orphaned"
     finally:
         if runner.poll() is None:
             runner.kill()
@@ -160,13 +162,31 @@ def test_handler_scoped_and_caller_kept() -> None:
         signal.signal(signal.SIGTERM, previous)
 
 
+def test_a_hook_cannot_point_a_check_at_its_own_repository() -> None:
+    """MEASURED: a commit hook ran a test file; its fixture's `git init` and commits went into the committer's clone."""
+    with tempfile.TemporaryDirectory() as tmp:
+        hooked, planted = Path(tmp) / "hooked", Path(tmp) / "planted"
+        for repo in (hooked, planted):
+            repo.mkdir()
+            scratch_git(repo, "init", "-q")
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(hooked / ".git")}):
+            asked = ["git", "rev-parse", "--absolute-git-dir"]
+            for env in (None, dict(os.environ)):
+                said = gaterunner.run(asked, cwd=planted, timeout=30, env=env).stdout.strip()
+                assert Path(said).resolve() == (planted / ".git").resolve(), said
+
+
+CASES = (
+    test_sigterm_stops_the_gate_group,
+    test_sigterm_stops_every_running_graph_node,
+    test_a_signal_while_the_gate_starts_is_not_lost,
+    test_handler_scoped_and_caller_kept,
+    test_a_hook_cannot_point_a_check_at_its_own_repository,
+)
+
+
 def run_cases() -> None:
-    for case in (
-        test_sigterm_stops_the_gate_group,
-        test_sigterm_stops_every_running_graph_node,
-        test_a_signal_while_the_gate_starts_is_not_lost,
-        test_handler_scoped_and_caller_kept,
-    ):
+    for case in CASES:
         case()
         print(f"  ok    {case.__name__}")
 

@@ -17,7 +17,7 @@ Labels are orthogonal filters. A single issue should normally have one `kind/*`,
 `kind/*`, `lang/*` (one per language route), `area/*`, `runtime/*`, `mcp/*`, `risk/*` and
 `status/*`. Every label in them is declared in
 [config/github-labels.json](../../config/github-labels.json); this page states no list, because a
-second roster is the one thing that can disagree with the catalog.
+second list is the one thing that can disagree with the catalog.
 
 ## Routing examples
 
@@ -39,7 +39,7 @@ Avoid labels that merely restate the title. Prefer labels that enable filtering,
 
 Repository topics are declared in [config/github-controls.json](../../config/github-controls.json)
 and compared to the live repository by `python scripts/ghaudit.py`. This page states no list:
-a second roster of topics is the one thing that can disagree with the declaration.
+a second list of topics is the one thing that can disagree with the declaration.
 
 Topics are repository-level discovery metadata, not substitutes for issue labels.
 
@@ -66,6 +66,6 @@ route resolves to fails as debris, and a label outside every declared namespace 
 definitions in GitHub remains an administrative step — the catalog is the declaration, and a label
 that exists here and not there is a finding for whoever syncs them.
 
-That two-way check is the pattern this repository applies to every roster — a one-directional
+That two-way check is the pattern this repository applies to every list — a one-directional
 check proves a route has a label and never that a label has a route, and the second direction is
 what catches something added through a UI or left behind by a deletion.

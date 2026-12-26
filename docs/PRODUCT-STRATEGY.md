@@ -2,33 +2,28 @@
 
 **Repository contract: v3.70.0**
 
-Headron is an open-source verification foundation for AI-assisted engineering. It provides local verification, contracts, receipts, agent integrations, and a read-only MCP interface. The local core does not require an account.
+Headron is three products. One is open source; two are commercial.
 
-Headron Workspace is a separate desktop app and runtime that can consume the public core. Mind API is a separate hosted service intended to provide verification planning to supported clients. Planned capabilities are not evidence that a service or integration is available; consult the [public site](https://headron.tech/) for current product information.
+| Product | What it is | Licence | Its job |
+|---|---|---|---|
+| **Headron** | The language, SDK, CLI, verification and developer tools in this repository | Open source, MIT | Adoption |
+| **Headron Cloud** | The workspace, connected agents, orchestration and hosted services | Commercial | Revenue |
+| **Headron Mind** | Context, reasoning and computation, through an API and MCP | Commercial | Intelligence |
 
-## Open-core boundary
+## Which side a part is on
 
-The platform separates open-source engine capabilities from private hosted and enterprise infrastructure:
+- **It states, checks or proves: Headron, open.** Writing a contract, running a check, verifying a receipt or a bundle,
+  the published file formats, and the clients that call a hosted service. Nobody has to trust a proof they cannot check
+  themselves.
+- **It works out what to do next as a service: Headron Mind.** Hosted planning, context and reasoning.
+- **It runs work for a team: Headron Cloud.** Accounts, shared history, connected apps and hosted agents.
 
-| Capability | Open source (MIT, `HLIntel/Headron`) | Private / Hosted (private organizations) |
-|---|---|---|
-| Core verification engine | Deterministic gates, invariants, and local verifier | None |
-| Evidence & receipts | Tamper-evident receipts and signature validators | Cross-repository audit retention |
-| Agent connectivity | Local MCP server, CLI, and client protocol schemas | Hosted Mind planning and quota metering |
-| GitHub integration | GitHub Action and GitHub App integration layer | Hosted webhook worker, private keys, and installation token vault |
-| Coordination & UI | None (headless and non-interactive) | Headron Workspace (multi-repo workspace and approvals) |
+Headron keeps its own local planning, such as `route_context`, `plan_file_steps` and the `headron mind` commands. They
+read a repository's declared rules and answer from them, with no account or key. Headron Mind, the product, is the
+hosted service.
 
-Rule of thumb: anything that runs on the user's machine or defines an open format is open source. Anything that requires a long-lived secret, billing, tenant isolation, or managed infrastructure is private.
-
-## The five capability packages
-
-The platform organizes capabilities into five distinct modules:
-
-1. **Headron Core (`headron-core`):** Deterministic verification engine, contract evaluator, change-class gating, and mutation defense.
-2. **Headron Workspace:** Agent coordination workspace, execution telemetry, human-in-the-loop approvals, and multi-repo orchestration.
-3. **Headron Mind (`headron-mind`):** Contextual intelligence, graph planning, risk projection, and execution optimization.
-4. **Headron Proof (`headron-proof`):** Tamper-evident execution receipts, cryptographic proof chaining, and policy certificates.
-5. **Headron Connect (`headron-connect`):** Unified gateway across MCP, CLI, REST API, GitHub Apps, and OAuth.
+No local check or proof depends on Cloud or Mind. The [public site](https://headron.tech/) lists what is available today
+and its price; a plan described here is not evidence that it is.
 
 ## The five-step loop
 

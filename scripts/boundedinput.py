@@ -1,5 +1,6 @@
 """Input a command refuses: oversized or undecodable stdin, a path with no route, a name nobody declared."""
 
+import os
 import sys
 from collections.abc import Iterable
 from typing import IO
@@ -18,6 +19,28 @@ def read_stdin(stream: IO[bytes] | IO[str] | None = None, limit: int = MAX_INPUT
         return raw.decode("utf-8") if isinstance(raw, bytes) else raw
     except UnicodeDecodeError as exc:
         raise SystemExit("stdin is not valid UTF-8") from exc
+
+
+def fault(error: Exception) -> str | None:
+    """One line for an input no command could read: a file absent, unreadable, undecodable, malformed or nested too
+    deep. None for anything else, a defect that must keep its traceback. ONE boundary, called by `atlas.main`:
+    a traceback exits 1, which is a FAIL verdict nothing measured. HEADRON_DEBUG=1 keeps every traceback."""
+    if os.environ.get("HEADRON_DEBUG") == "1" or isinstance(error, BrokenPipeError):
+        return None
+    if isinstance(error, OSError) and error.filename is not None:
+        return f"cannot read {str(error.filename)[:200]!r}: {error.strerror}"
+    if isinstance(error, UnicodeDecodeError):
+        return f"input is not {error.encoding}: {error.reason} at byte {error.start}"
+    if isinstance(error, RecursionError):
+        return "input is nested too deeply to read"
+    kind = type(error)
+    if kind.__module__.startswith("yaml.") or kind.__name__ in (
+        "JSONDecodeError",
+        "HeadronSyntaxError",
+        "UnreadableYaml",
+    ):
+        return " ".join(str(error).split())[:300]
+    return None
 
 
 def routed(path_value: str, language: str | None) -> str:

@@ -24,7 +24,7 @@ the ask, and it does all of landing or none of it.
 
 PUSH AND MERGE ARE ONE STEP (2.27.0). Measured across this repository's own sessions: work was
 reported "pushed" while it sat unmerged behind a pull request nothing would ever merge, and the
-owner found it by reading a stale landing page. A pushed lane with no armed merge is STRANDED —
+owner found it by reading a stale landing page. A pushed branch with no armed merge is STRANDED —
 it looks finished from the terminal and is invisible on the page. So a pushed, unmerged branch
 must carry an armed auto-merge, and `--land` pushes, opens the pull request and arms it together.
 The required checks are the gate: auto-merge waits on them, so nothing lands on red.
@@ -47,7 +47,7 @@ import cilocal
 import crosscache
 import pinguard
 import yaml
-from atlascore import ROOT, atlas, git_run, resolved_once, strict_yaml, text_of, worktree
+from atlascore import ROOT, atlas, diff_names, git_run, resolved_once, strict_yaml, text_of, worktree
 from cilocal import close_landing, merged_head, post_local_ci, record_landing, refuse, replay_local_ci, tag_rescue
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
@@ -56,11 +56,11 @@ from landregen import policy_refused, push_refused, regenerate_derived, update_o
 
 
 def merged_by_patch(branch: str, base_ref: str) -> bool:
-    """Is every commit on `branch` already in `base_ref` as an equivalent patch? (A squash-merged lane.)
+    """Is every commit on `branch` already in `base_ref` as an equivalent patch? (A squash-merged branch.)
 
-    `git branch -d` asks about ANCESTRY, which a squash merge destroys: the lane's commit is nowhere in the
+    `git branch -d` asks about ANCESTRY, which a squash merge destroys: the branch's commit is nowhere in the
     base's history even though its whole diff is. `git cherry` prints '-' for a patch the base already has
-    and '+' for one it does not, so a lane is finished when it holds at least one commit and no '+'.
+    and '+' for one it does not, so a branch is finished when it holds at least one commit and no '+'.
     """
     return _carries(_git("cherry", base_ref, branch))
 
@@ -71,7 +71,7 @@ def _carries(cherry: str) -> bool:
 
 
 def finished_lane(branch: str, base_ref: str) -> bool:
-    """Ahead=0 by ancestry, or every patch already in the base — the two shapes a landed lane leaves."""
+    """Ahead=0 by ancestry, or every patch already in the base — the two shapes a landed branch leaves."""
     return _git("rev-list", "--count", f"{base_ref}..{branch}") == "0" or merged_by_patch(branch, base_ref)
 
 
@@ -85,10 +85,10 @@ def live_cwds() -> set[str] | None:
 
 
 def tree_kept(path: str, branch: str, base_ref: str, live: set[str] | None, idle_hours: float) -> str | None:
-    """Why a lane's worktree stays, or None when it is finished AND abandoned and removing it loses nothing.
+    """Why a branch's worktree stays, or None when it is finished AND abandoned and removing it loses nothing.
 
     FORGOTTEN TREES (3.50.0): --sync printed "FINISHED, remove it from its own session" and nobody did; a
-    rebase-landed lane was not even printed, since ancestry cannot see it. Seven sat for hours. Each test
+    rebase-landed branch was not even printed, since ancestry cannot see it. Seven sat for hours. Each test
     below is a way the removal could destroy something; every one refuses rather than guesses."""
     root = os.path.realpath(path)
     stamp = subprocess.run(
@@ -112,7 +112,7 @@ def tree_kept(path: str, branch: str, base_ref: str, live: set[str] | None, idle
 def carried_by(branch: str, refs: list[str], cherry: Callable[[str, str], str] | None = None) -> str | None:
     """The first of `refs` already holding every patch on `branch`, else None.
 
-    WHY. Two open pull requests sat DIRTY with auto-merge armed while main, or another open lane, already
+    WHY. Two open pull requests sat DIRTY with auto-merge armed while main, or another open branch, already
     carried every change they held: nothing would ever merge them and nothing said so. `--sync` names them.
     """
     cherry = cherry or (lambda b, r: _git("cherry", r, b))
@@ -124,7 +124,7 @@ def unlanded_commits(branch: str, base_ref: str) -> list[str]:
 
     WHY CONTENT AND NOT NAMES (3.42.0). Two pull requests were closed as "already on main" because every file
     they touched existed on main; one carried a landing fix never released, the other a freshness gate. A file
-    list says where a change went, never whether it arrived. `git cherry` compares patches, and a lane
+    list says where a change went, never whether it arrived. `git cherry` compares patches, and a branch
     squashed from several commits (which no single patch matches) is landed when merging it into the base
     would change nothing: `merge-tree` writes the base's own tree. A conflict counts as unlanded.
     """
@@ -136,7 +136,7 @@ def unlanded_commits(branch: str, base_ref: str) -> list[str]:
     return ahead
 
 
-STRANDED_AT = 25  # unlanded commits past which a lane is read as forked from a replaced history
+STRANDED_AT = 25  # unlanded commits past which a branch is read as forked from a replaced history
 
 
 def landed(branch: str, base_ref: str) -> int:
@@ -158,10 +158,10 @@ def landed(branch: str, base_ref: str) -> int:
     for line in rest[:STRANDED_AT]:
         print(f"  unlanded {line}")
     if len(rest) >= STRANDED_AT:
-        # A LANE ON A REPLACED HISTORY (3.45.0): hundreds of "unlanded" commits mean the branch forked from
+        # A BRANCH ON A REPLACED HISTORY (3.45.0): hundreds of "unlanded" commits mean the branch forked from
         # a history the base no longer has — it can never merge, and closing it strands its real change.
         print(
-            f"  STRANDED — {len(rest)} commits the base lacks: this lane is built on a replaced history. "
+            f"  STRANDED — {len(rest)} commits the base lacks: this branch is built on a replaced history. "
             "Port its own change by patch onto the current base now; never close it before that lands"
         )
     print(
@@ -181,11 +181,11 @@ def _is_atlas() -> bool:
 
 
 def _own_checkout() -> Path | None:
-    """A lane of this atlas landed via the pinned runtime (3.55.0), judged as a CONSUMER before: the json pack's
+    """A branch of this atlas landed via the pinned runtime (3.55.0), judged as a CONSUMER before: the json pack's
     bare `ajv` refused a release the atlas gates pass. Its own scripts judge it. None for ROOT and consumers."""
     try:
         tree = _tree()
-    except ValueError:  # outside any repository there is no lane
+    except ValueError:  # outside any repository there is no branch
         return None
     if tree == resolved_once(ROOT) or not (tree / "scripts" / "branchstate.py").is_file():
         return None
@@ -199,14 +199,14 @@ def _own_checkout() -> Path | None:
 
 
 def _git(*args: str) -> str:
-    done = git_run(_tree(), *args)
+    done = git_run(_tree(), *args, errors="replace")
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
 def merge_method(base_ref: str, head_ref: str) -> str:
-    """Squash a lane that carries a merge commit; rebase every other lane.
+    """Squash a branch that carries a merge commit; rebase every other branch.
 
-    MEASURED 3.61.0: a published lane is updated by `git merge origin/<base>`, and the base ruleset
+    MEASURED 3.61.0: a published branch is updated by `git merge origin/<base>`, and the base ruleset
     requires linear history, so `gh pr merge --rebase` was refused "Base branch was modified" with an
     unchanged base, retried, and escalated as two writers. The ruleset allows rebase and squash only.
     """
@@ -231,9 +231,9 @@ def branches() -> list[dict]:
         # AGAINST ITS OWN UPSTREAM WHERE THERE IS ONE, against the base where there is not: a branch nothing tracks
         # holds ALL of its work unpushed, and comparing it to the base is the only honest reading of that.
         reference = upstream or f"origin/{base}"
-        # WHAT NO REMOTE HOLDS, not what the upstream lacks: a lane that merged the base counted main's own
-        # commits as its unpushed work. A LANDED LANE HOLDS NOTHING UNPUSHED (3.50.0): by ancestry, a
-        # rebase-landed lane read as forgotten forever, and seven kept the session-end gate red.
+        # WHAT NO REMOTE HOLDS, not what the upstream lacks: a branch that merged the base counted main's own
+        # commits as its unpushed work. A LANDED BRANCH HOLDS NOTHING UNPUSHED (3.50.0): by ancestry, a
+        # rebase-landed branch read as forgotten forever, and seven kept the session-end gate red.
         dates = _git("log", "--format=%ct", f"{reference}..{name}", "--not", "--remotes=origin").splitlines()
         oldest = min((int(date) for date in dates if date.isdigit()), default=0)
         rows.append(
@@ -351,7 +351,7 @@ def landing_verdict(pushed: bool, merged: bool, pr: dict | None, forge_ok: bool)
     if not pr.get("autoMergeRequest"):
         return f"STRANDED: pull request #{pr.get('number')} is open and nothing will merge it"
     # ARMED IS NOT ENOUGH (3.50.0). main requires a branch up to date with it, and auto-merge never
-    # rebases: the first lane to merge left every other armed lane BEHIND, waiting forever while this
+    # rebases: the first branch to merge left every other armed branch BEHIND, waiting forever while this
     # line printed "armed". DIRTY waits the same way, on a conflict nobody was told about.
     status = str(pr.get("mergeStateStatus") or "").upper()
     if status == "BEHIND" and not pr.get("queue"):  # a merge queue tests the rebased result itself
@@ -367,7 +367,7 @@ def _pull_request(branch: str) -> tuple[dict | None, bool]:
     """(the branch's OPEN pull request or None, whether the forge answered at all).
 
     OPEN ONLY — FOUND ON THIS MECHANISM'S FIRST RUN. `gh pr view <branch>` answers with the most
-    recent pull request for that NAME, merged ones included, so a lane reused after its first
+    recent pull request for that NAME, merged ones included, so a branch reused after its first
     merge was matched to the dead request: no new one was opened, auto-merge was "armed" on a
     merged request as a no-op, and `ok` printed over it. The verdict line caught it, which is why
     land() now exits on the verdict rather than on its steps.
@@ -414,7 +414,7 @@ def _unreported(rollup: list[dict], rules: list[dict]) -> list[str]:
     return [n for n in need if n not in seen]
 
 
-# CI'S CHEAP STEPS RUN FIRST (3.50.0). A lane passed this suite locally and its PR went red on
+# CI'S CHEAP STEPS RUN FIRST (3.50.0). A branch passed this suite locally and its PR went red on
 # `ruff format --check`, a step only CI ran; the re-land cost another full suite. "{python}" is this interpreter.
 # atlas_test.py removed from local gates (3.58.0): the planted suite takes ~14 minutes and is already
 # enforced by CI required checks; the local land should be fast so a writer does not queue behind it.
@@ -503,14 +503,14 @@ def _verified(clean: Path, gates: list[list[str]]) -> bool:
 def clean_checkout_errors(gates: list[list[str]] | None = None, head: str | None = None) -> str | None:
     """Run the gates in a throwaway checkout of HEAD; None when all pass, else which one failed.
 
-    WHY (3.4.0). A lane landed after its clean-checkout run printed clean=1: the gate lives in the landing.
+    WHY (3.4.0). A branch landed after its clean-checkout run printed clean=1: the gate lives in the landing.
     With no gates given: this atlas's own gates when landing the atlas, else the gates it routes for the
     consumer's changed files. A gate whose tool is missing refuses the landing and names the tool.
     """
     import tempfile
 
     # A PASS IS A FACT ABOUT A TREE (3.50.0). A land refused after its suite passed re-ran the whole suite
-    # on the identical tree, behind every other lane's on the machine lock. Only a PASS is remembered.
+    # on the identical tree, behind every other branch's on the machine lock. Only a PASS is remembered.
     head = head or _git("rev-parse", "HEAD")
     if not head:
         return "cannot resolve the commit to verify"
@@ -525,7 +525,7 @@ def clean_checkout_errors(gates: list[list[str]] | None = None, head: str | None
                 gates = [[sys.executable if a == "{python}" else a for a in g] for g in CLEAN_GATES]
             if gates is None:
                 base = str((atlas().get("branch_policy") or {}).get("default_base") or "main")
-                changed = [f for f in _git("diff", "--name-only", f"origin/{base}...{head}").split("\n") if f]
+                changed = diff_names(_tree(), f"origin/{base}...{head}")
                 placed, notes = consumer_gates(clean, changed, consumer_pin() or "source_change", f"origin/{base}")
                 for note in notes:
                     print(f"  not run  {note}")
@@ -576,7 +576,7 @@ def _land_once(branch: str) -> int:
         print(f"land: the fetch failed — nothing changed; {(fetch.stderr or fetch.stdout).strip()[:300]}")
         return 1
     # A counted case without its shard pin refused only after the full suite (CASE COUNT MOVED, twice):
-    # pinguard reads the lane's own diff and refuses in seconds, before the rebase and the run.
+    # pinguard reads the branch's own diff and refuses in seconds, before the rebase and the run.
     pins = pinguard.verdict(_git("diff", "-U0", f"origin/{base}...HEAD", "--", "scripts/"))
     if pins and os.environ.get("HEADRON_PINS_HELD") != "1":
         print(f"land: {pins}")
@@ -598,7 +598,7 @@ def _land_once(branch: str) -> int:
             return refuse("diverged")
     failed = update_onto(base, published, _tree(), subprocess.run, _git)
     if failed:  # HAND (65): a conflict is the same on every retry, so land never retries it
-        return refuse(failed)  # "merge" on a published lane, "rebase" on an unpublished one
+        return refuse(failed)  # "merge" on a published branch, "rebase" on an unpublished one
     regen = (
         (regenerate_derived(base, _tree(), subprocess.run, _git) or policy_refused(base, _tree(), _git))
         if _is_atlas()
@@ -672,7 +672,7 @@ LAND_NOT_RUN_RETRIES = 3  # a held suite may clear, but repeated waiting is not 
 def land(branch: str) -> int:
     """Land, and on failure fetch, rebase and try ONCE more — branch_policy/push_conflict_rule.
 
-    MEASURED at 2.28.0: another lane merged mid-landing, the merge step failed "Base branch was
+    MEASURED at 2.28.0: another branch merged mid-landing, the merge step failed "Base branch was
     modified", and landing stopped with nothing armed. Every step is idempotent, so repeating the
     sequence is safe, and the rule's `escalate_after: one failed retry` is the bound: a second failure
     is two writers, not a race. A rebase conflict or a failing gate (65) is the commit itself, so it
@@ -687,13 +687,13 @@ def land(branch: str) -> int:
         and time.monotonic() < deadline
         and _suite_host_free(deadline - time.monotonic())
     ):
-        print("land: the machine's planted suite finished — landing again")
+        print("land: a check never finished — the machine is free, so landing again; units that passed are kept")
         first = _land_once(branch)
         attempts += 1
     if first in (0, 65, 75):  # 65 needs a hand, 75 NOT RUN: neither is a second writer, so no retry (3.49.0)
         if first == 75:
             print(
-                f"land: NOT RUN — the suite lock stayed taken or retry bound {LAND_NOT_RUN_RETRIES} was reached; nothing was pushed"
+                f"land: NOT RUN — a check never finished, the suite lock stayed taken, or retry bound {LAND_NOT_RUN_RETRIES} was reached; nothing was pushed, and landing again runs only what has not passed"
             )
         return record_landing(first, attempts)
     print("land: failed once — fetching, rebasing and retrying ONCE, per push_conflict_rule")
@@ -714,13 +714,13 @@ def _suite_host_free(wait: float = 1800.0) -> bool:
 
 
 def sync() -> int:
-    """After a merge: pull the default branch into its worktree and clear the finished lanes.
+    """After a merge: pull the default branch into its worktree and clear the finished branches.
 
-    THE PULL SIDE, which had no mechanism at all: a merged lane left its local branch, its gone
+    THE PULL SIDE, which had no mechanism at all: a merged branch left its local branch, its gone
     upstream and a main worktree behind origin, and each was cleaned by hand when noticed. Every
     step here REFUSES rather than forcing — `git merge --ff-only` will not create a merge, and
     `git branch -d` will not delete a branch holding unmerged work, which is the guard.
-    A lane's worktree is removed only when `tree_kept` finds no reason to keep it; else the reason prints.
+    A branch's worktree is removed only when `tree_kept` finds no reason to keep it; else the reason prints.
     """
     base = str((atlas().get("branch_policy") or {}).get("default_base") or "main")
     fetched = subprocess.run(
@@ -728,7 +728,7 @@ def sync() -> int:
     )
     if fetched.returncode != 0:
         print(f"  FAIL fetch --prune origin: {(fetched.stderr or fetched.stdout).strip()[:200]}")
-        print("  REFUSED cleanup: remote refs are stale, so no lane or worktree can be judged safely")
+        print("  REFUSED cleanup: remote refs are stale, so no branch or worktree can be judged safely")
         return 1
     lines = _git("worktree", "list", "--porcelain").split("\n")
     trees = [
@@ -756,7 +756,7 @@ def sync() -> int:
         )
         print(f"  {'ok ' if done.returncode == 0 else 'FAIL'} fast-forward {base} at {path}")
     # RELEASES HAVE ONE OWNER. A VERSION change on main is tagged and published by release.yml;
-    # branch synchronization only refreshes refs and clears finished local/remote lanes.
+    # branch synchronization only refreshes refs and clears finished local/remote branches.
     version = _git("show", f"origin/{base}:VERSION")
     if _is_atlas():
         print("  ok  release tags and artifacts are owned by .github/workflows/release.yml")
@@ -778,7 +778,7 @@ def sync() -> int:
         if done.returncode == 0:
             print(f"  ok  {branch}")
             continue
-        # A SQUASH-MERGED LANE SHARES NO COMMIT WITH THE BASE (3.24.0), so `git branch -d` reads it as unmerged
+        # A SQUASH-MERGED BRANCH SHARES NO COMMIT WITH THE BASE (3.24.0), so `git branch -d` reads it as unmerged
         # and --sync kept it forever, printing "holds work not in the default branch" about work that WAS in it.
         # `git cherry` compares PATCHES, not ancestry: every line '-' means the base already carries that change.
         if merged_by_patch(branch, base_ref):
@@ -836,7 +836,7 @@ def sync() -> int:
     hooks = _git("config", "--get", "core.hooksPath")
     if hooks != ".githooks":
         print(
-            "  NOTE core.hooksPath is not .githooks, so a bare push of a lane is not refused "
+            "  NOTE core.hooksPath is not .githooks, so a bare push of a branch is not refused "
             "here — `git config core.hooksPath .githooks`"
         )
     live, idle = live_cwds(), float(bound().get("max_age_hours", 2))
@@ -892,7 +892,7 @@ def main(argv: list[str] | None = None) -> int:
         return sync()
     if argv and "--land" in argv:
         lane = _own_checkout()
-        if lane is not None:  # the lane's own gates and its own landing code, never the pinned runtime's
+        if lane is not None:  # the branch's own gates and its own landing code, never the pinned runtime's
             enter_lane(lane, "branchstate.py", argv)
         return land(_git("rev-parse", "--abbrev-ref", "HEAD"))
     if argv and "--rekick" in argv:
@@ -928,7 +928,7 @@ def main(argv: list[str] | None = None) -> int:
     trees = worktree_report()
     print(f"worktrees: {trees['counts']} (kinds declared: {', '.join(trees['kinds_declared'])})")
     print("SCOPE: it REPORTS unless asked. `--land` pulls, rebases, pushes, opens the pull request")
-    print("       and arms auto-merge; `--sync` pulls the default branch and clears finished lanes.")
+    print("       and arms auto-merge; `--sync` pulls the default branch and clears finished branches.")
     return 1 if problems else 0
 
 
@@ -961,7 +961,7 @@ def worktree_report() -> dict:
         elif line.strip() == "detached":
             current["detached"] = True
     # CLASSIFIED BY WHAT A WORKTREE HOLDS, NEVER BY WHERE IT SITS. The first version matched
-    # branch_policy/worktree_pattern against the path and put every real lane in "unclassified":
+    # branch_policy/worktree_pattern against the path and put every real branch in "unclassified":
     # that pattern is `../headron-software-wt/<language>-<topic>` and nothing on this machine is laid
     # out that way, because the worktrees are created by a harness that chooses its own directory.
     # A path is a rendering; the BRANCH is the identity (code-quality §3). The stale pattern is

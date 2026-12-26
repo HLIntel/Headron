@@ -1,0 +1,59 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild build -scheme Kit-Package -destination "platform=iOS Simulator,name=Nope" -derivedDataPath /work/dd2
+
+Resolve Package Graph
+<date> 02:18:35.161 xcodebuild[17106:166152839] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+
+
+Resolved source packages:
+  Kit: /work/sd
+
+<date> 02:19:35.322 xcodebuild[17106:166152839] Writing error result bundle to /tmp/ResultBundle_<date>_02-19-0035.xcresult
+xcodebuild: error: Unable to find a device matching the provided destination specifier:
+		{ platform:iOS Simulator, OS:latest, name:Nope }
+
+	The requested device could not be found because no available devices matched the request.
+
+	Destinations compatible with the "Kit-Package" scheme:
+		{ platform:macOS, arch:arm64, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:x86_64, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:arm64, variant:Mac Catalyst, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:x86_64, variant:Mac Catalyst, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:arm64, variant:DriverKit, id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:arm64, variant:Designed for [iPad,iPhone], id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:arm64_32, variant:Designed for [iPad,iPhone], id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:macOS, arch:arm64e.x1, variant:Designed for [iPad,iPhone], id:00000000-0000-0000-0000-000000000000, name:My Mac }
+		{ platform:DriverKit, name:Any DriverKit Host }
+		{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device }
+		{ platform:iOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder, name:Any iOS Simulator Device }
+		{ platform:macOS, name:Any Mac }
+		{ platform:macOS, variant:Mac Catalyst, name:Any Mac }
+		{ platform:tvOS, id:dvtdevice-DVTiOSDevicePlaceholder-appletvos:placeholder, name:Any tvOS Device }
+		{ platform:tvOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-appletvsimulator:placeholder, name:Any tvOS Simulator Device }
+		{ platform:visionOS, id:dvtdevice-DVTiOSDevicePlaceholder-xros:placeholder, name:Any visionOS Device }
+		{ platform:visionOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-xrsimulator:placeholder, name:Any visionOS Simulator Device }
+		{ platform:watchOS, id:dvtdevice-DVTiOSDevicePlaceholder-watchos:placeholder, name:Any watchOS Device }
+		{ platform:watchOS Simulator, id:dvtdevice-DVTiOSDeviceSimulatorPlaceholder-watchsimulator:placeholder, name:Any watchOS Simulator Device }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPad (A16) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPad (A16) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPad Air 11-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPad Air 11-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPad Air 13-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPad Air 13-inch (M4) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPad Pro 11-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPad Pro 11-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPad Pro 13-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPad Pro 13-inch (M5) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPad mini (A17 Pro) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPad mini (A20 Pro) }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPhone 17 }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPhone 17 }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPhone 17e }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPhone 17e }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPhone 18 Pro }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPhone 18 Pro }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPhone 18 Pro Max }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPhone 18 Pro Max }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.0, name:iPhone Air }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPhone Air }
+		{ platform:iOS Simulator, arch:arm64, id:00000000-0000-0000-0000-000000000000, OS:27.2, name:iPhone Duo }

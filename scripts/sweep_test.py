@@ -9,20 +9,28 @@ closed_by: this file
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import json
+import os
+import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # noqa: E402
 
 import atlasindex  # noqa: E402
+import dirscope  # noqa: E402
 import port  # noqa: E402
 import sweep  # noqa: E402
+import syntaxtree  # noqa: E402
 from atlascore import ROOT, parsed_python  # noqa: E402
 
 
 def test_shard_of():
-    """Verify paths map to their declared architectural shards."""
+    """The published search areas. These values are a contract with programs outside this repository: never repoint one."""
     assert sweep.shard_of("atlas.yaml") == "core"
     assert sweep.shard_of("scripts/atlas.py") == "core"
     assert sweep.shard_of("scripts/mind.py") == "mind"
@@ -37,13 +45,33 @@ def test_shard_of():
     assert sweep.shard_of("skills/headron/SKILL.md") == "adapters"
     assert sweep.shard_of("docs/wiki/CODE-ROUTING.md") == "docs"
     assert sweep.shard_of("README.md") == "docs"
+    frozen = json.loads((ROOT / "tools/atlas-output.schema.json").read_text(encoding="utf-8"))["$defs"]["shard"]["enum"]
+    assert tuple(frozen) == dirscope.SHARDS
 
 
-def test_structural_fingerprint():
+def test_layer_of():
+    """A file's label is the one atlas.yaml/layers declares, for each layer and for a path outside the repository's."""
+    for path, layer in {
+        "atlas.yaml": "base",
+        "scripts/atlascore.py": "base",
+        "scripts/verify.py": "checks",
+        "scripts/mind_test.py": "checks",
+        "scripts/mind.py": "cli",
+        "scripts/headron_mcp.py": "field",
+        "integrations/headronist/README.md": "field",
+        "languages/python/tools.yaml": "packs",
+        "skills/headron/SKILL.md": "hosts",
+        "README.md": "docs",
+        "src/unknown.zz": "none",
+    }.items():
+        assert sweep.layer_of(path) == layer, path
+
+
+def test_shape_tokens():
     """The AST shape tokens fused into each index chunk (folded in from the retired microcode module)."""
     tree = parsed_python("async def fetch(url: str) -> dict:\n    return await client.get(url)\n", "<test>")
     assert tree is not None
-    tokens = atlasindex.structural_fingerprint(tree)
+    tokens = syntaxtree.shape_of(tree)
     for token in ("ast_asyncfunctiondef", "sig_async", "sig_typed", "sig_args_1", "call_get"):
         assert token in tokens, token
 
@@ -53,8 +81,9 @@ def test_repo_topology():
     top = sweep.repo_topology(ROOT)
     assert top["total_files"] > 100
     assert "backend" in top["tiers"]
-    assert "core" in top["shards"]
-    assert "verification" in top["shards"]
+    assert "core" in top["shards"] and set(top["shards"]) <= set(dirscope.SHARDS)
+    assert "base" in top["layers"]
+    assert "checks" in top["layers"]
     assert "python" in top["top_routes"]
 
 
@@ -84,7 +113,7 @@ def test_format_sweep():
     text = sweep.format_sweep(rec)
     assert "Headron Semantic Sweep" in text
     assert "tiers:" in text
-    assert "shards:" in text
+    assert "layers:" in text
     assert "instant search:" in text
 
 
@@ -93,7 +122,7 @@ def test_search_single_letter():
     hits = atlasindex.search("m", limit=5)
     assert len(hits) > 0
     assert any("symbol_letter" in h["found_by"] or "path_letter" in h["found_by"] for h in hits)
-    assert all("shard" in h and "tier" in h for h in hits)
+    assert all("shard" in h and "layer" in h and "tier" in h for h in hits)
 
 
 def test_search_prefix():
@@ -118,188 +147,240 @@ def test_search_pointer():
     assert any("mind.py" in h["path"] for h in hits)
 
 
-def test_search_finds_path_terms_without_body_overlap():
-    """Framework names in directories remain discoverable with an existing index."""
+@contextlib.contextmanager
+def _planted(files: dict[str, str]) -> Iterator[Path]:
+    """A tree of these files, indexed as this repository is; what is tracked is what the disk holds."""
+    import tempfile
     from unittest.mock import patch
 
-    record = {
-        "path": "models/agent-framework/README.md",
-        "lines": [1, 1],
-        "symbols": ["Overview"],
-        "checksum": "digest",
-        "route": "docs",
-        "last_verified_contract": "test",
-        "tokens": {"overview": 1},
-        "norm": 1.0,
-    }
-    with (
-        patch.object(atlasindex, "_get_cached_records", return_value=[record]),
-        patch.object(atlasindex, "_identifiers", return_value=set()),
-        patch.object(atlasindex, "_enrich_hit", return_value={}),
-    ):
-        hits = atlasindex.search("agent framework")
-        assert hits and hits[0]["path"] == record["path"]
-        assert "path" in hits[0]["found_by"]
+    def listed() -> list[Path]:
+        return sorted(p for p in root.rglob("*") if p.is_file() and ".agent" not in p.parts)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        for name, text in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text, encoding="utf-8")
+        with (
+            patch.object(atlasindex, "ROOT", root),
+            patch.object(atlasindex, "tracked", side_effect=listed),
+            patch.object(atlasindex, "_INDEX", None),
+        ):
+            yield root
+
+
+def _paths(query: str, **asked: Any) -> list[str]:
+    return [hit["path"] for hit in atlasindex.search(query, **asked)]
+
+
+def _forget() -> None:
+    """What a new process knows: nothing but the store."""
+    atlasindex._INDEX = None
+
+
+def test_search_finds_path_terms_without_body_overlap():
+    """Framework names in directories remain discoverable."""
+    with _planted({"models/agent-framework/README.md": "# Overview\n", "other.md": "# Other\n"}):
+        assert _paths("agent framework") == ["models/agent-framework/README.md"]
         assert not atlasindex.search("agent framework", exact_only=True)
         assert not atlasindex.search("agent framework -models")
 
 
+def test_words_reach_the_identifier_made_of_them():
+    """A question in plain words finds the compound name, and a rare word outweighs a common one."""
+    source = "def command_verdict(line):\n    return line\n\n\ndef other(line):\n    return line\n"
+    with _planted({"a.py": source, "b.md": "# command\ncommand command\n"}):
+        top = atlasindex.search("the verdicts for a command")[0]
+        assert top["symbols"] == ["command_verdict"] and top["found_by"] == "bm25", top
+
+
+def test_structure_is_asked_only_by_code():
+    """Code finds code of its shape though they share no word; plain words never wake the structural arm."""
+    shaped = "async def alpha(one, two) -> int:\n    return await one.fetch(two)\n"
+    with _planted({"a.py": shaped, "b.py": "def beta(one):\n    return one\n"}):
+        hits = atlasindex.search("async def zulu(x, y) -> str:\n    return await x.fetch(y)")
+        assert hits[0]["symbols"] == ["alpha"] and "structure" in hits[0]["found_by"], hits
+        assert [h["symbols"] for h in atlasindex.search("ast_asyncfunctiondef")] == [["alpha"]]
+        assert all("structure" not in h["found_by"] for h in atlasindex.search("beta function"))
+
+
 def test_search_citation_freshness():
     """Never attach live lines to an index citation for different file content."""
-    import tempfile
-    from unittest.mock import patch
-
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        path = root / "target.py"
-        source = "original indexed source\n"
+    source = "original indexed source\n"
+    with _planted({"target.md": source}) as root:
+        path = root / "target.md"
+        record = {"path": "target.md", "lines": [1, 1], "checksum": hashlib.sha256(source.encode()).hexdigest()}
+        current = atlasindex.source_status(record, with_snippet=True)
+        assert current["freshness"] == "current"
+        assert "original indexed source" in current["snippet"]
+        path.write_text("new live source\n", encoding="utf-8")
+        assert atlasindex.source_status(record, with_snippet=True) == {"freshness": "stale"}
+        path.unlink()
+        assert atlasindex.source_status(record, with_snippet=True) == {"freshness": "missing"}
         path.write_text(source, encoding="utf-8")
-        record = {"path": "target.py", "lines": [1, 1], "checksum": atlasindex._checksum(source)}
-        with patch.object(atlasindex, "ROOT", root):
-            current = atlasindex.source_status(record, with_snippet=True)
-            assert current["freshness"] == "current"
-            assert "original indexed source" in current["snippet"]
-            path.write_text("new live source\n", encoding="utf-8")
-            assert atlasindex.source_status(record, with_snippet=True) == {"freshness": "stale"}
-            path.unlink()
-            assert atlasindex.source_status(record, with_snippet=True) == {"freshness": "missing"}
-            path.write_text(source, encoding="utf-8")
-            record.update(
-                symbols=["target"], route="test", last_verified_contract="test", tokens={"target": 1}, norm=1.0
-            )
-            with (
-                patch.object(atlasindex, "_get_cached_records", return_value=[record]),
-                patch.object(atlasindex, "_identifiers", return_value=set()),
-            ):
-                assert atlasindex.search("target", with_snippet=True)[0]["freshness"] == "current"
-                path.write_text("changed\n", encoding="utf-8")
-                hit = atlasindex.search("target", with_snippet=True)[0]
-                assert hit["freshness"] == "stale" and "snippet" not in hit
+        held = atlasindex.current()
+        assert atlasindex.search("target", with_snippet=True)[0]["freshness"] == "current"
+        path.write_text("changed\n", encoding="utf-8")
+        from unittest.mock import patch
+
+        with patch.object(atlasindex, "current", return_value=held):  # the file moved after the index was read
+            hit = atlasindex.search("target", with_snippet=True)[0]
+        assert hit["freshness"] == "stale" and "snippet" not in hit
 
 
 def test_find_refuses_empty_index():
     """A missing index is not evidence that a query has no matches."""
     from contextlib import redirect_stderr
     from io import StringIO
-    from unittest.mock import patch
 
     errors = StringIO()
-    with patch.object(atlasindex, "_get_cached_records", return_value=[]), redirect_stderr(errors):
+    with _planted({}), redirect_stderr(errors):
         assert atlasindex.find_main(["missing", "--json"]) != 0
     assert "python scripts/atlasindex.py build" in errors.getvalue()
 
 
-def test_cold_store_builds_before_answering():
-    """A fresh checkout has no store: the first read builds it, never answers with silence."""
-    import tempfile
-
-    with tempfile.TemporaryDirectory() as tmp:
-        _cold_store_cases(Path(tmp))
-
-
-def _cold_store_cases(tmp_path: Path) -> None:
-    from unittest.mock import patch
-
-    record = {"tokens": ["alpha"]}
-    with (
-        patch.object(atlasindex, "_RECORDS_CACHE", None),
-        patch.object(atlasindex, "STORE", str(tmp_path / "absent")),
-        patch.object(atlasindex, "load", side_effect=[[], [record]]),
-        patch.object(atlasindex, "build") as build,
-    ):
-        assert atlasindex._get_cached_records() == [record]
-        assert build.call_count == 1
-    (tmp_path / "chunks.jsonl").write_text("", encoding="utf-8")
-    with (
-        patch.object(atlasindex, "_RECORDS_CACHE", None),
-        patch.object(atlasindex, "STORE", str(tmp_path)),
-        patch.object(atlasindex, "load", return_value=[]),
-        patch.object(atlasindex, "build") as build,
-    ):
-        assert atlasindex._get_cached_records() == []
-        assert build.call_count == 0, "an existing empty store is verify()'s to name, not rebuilt on every read"
-
-
-def test_warm_store_rebuilds_when_stale():
-    """A warm store answers like a cold one: changed or never-indexed tracked files rebuild it first.
+def test_every_read_answers_from_the_tree_as_it_is():
+    """A cold, a stale and a damaged store each answer like a fresh one, in this process and in the next.
 
     Measured at 3.63.0: a long-lived checkout at the same SHA as a fresh clone cited 4 changed
     files as `stale` and had never indexed 7 tracked files (a skill added that day among them),
     because the store was built only when missing. A fresh clone answered correctly.
     """
-    import tempfile
+    with _planted({"kept.md": "# kept\nalpha\n"}) as root:
+        for forget in (lambda: None, _forget):
+            assert _paths("alpha") == ["kept.md"], "a fresh checkout answered with silence"
+            (root / "added.md").write_text("# added\nbeta\n", encoding="utf-8")
+            forget()
+            assert _paths("beta") == ["added.md"], "a file added since was invisible"
+            stamp = (root / "kept.md").stat()
+            (root / "kept.md").write_text("# kept\ngamma\n", encoding="utf-8")
+            os.utime(root / "kept.md", ns=(stamp.st_atime_ns, stamp.st_mtime_ns))  # same size, same mtime
+            forget()
+            assert _paths("gamma") == ["kept.md"] and not _paths("alpha"), "changed bytes answered as they were"
+            (root / "added.md").unlink()
+            forget()
+            assert not _paths("beta"), "a deleted file was cited"
+            (root / "kept.md").write_text("# kept\nalpha\n", encoding="utf-8")
+            forget()
+        atlasindex.build()
+        for damaged in sorted((root / atlasindex.STORE).iterdir()):
+            whole = damaged.read_bytes()
+            for bad in (whole[: len(whole) // 2], b"", whole.replace(b"kept", b"kelp")):
+                damaged.write_bytes(bad)
+                _forget()
+                assert _paths("alpha") == ["kept.md"], f"{damaged.name} damaged gave another answer"
+                assert not atlasindex.verify(), "a damaged store was served and never repaired"
 
-    with tempfile.TemporaryDirectory() as tmp:
-        _warm_store_cases(Path(tmp).resolve())
+
+def test_verify_names_what_moved():
+    """`verify` reads the store as it is and repairs nothing, so the gate can fail."""
+    with _planted({"kept.md": "# kept\n", "gone.md": "# gone\n"}) as root:
+        assert any("empty" in p for p in atlasindex.verify())
+        atlasindex.build()
+        assert not atlasindex.verify()
+        (root / "kept.md").write_text("# kelp\n", encoding="utf-8")
+        (root / "gone.md").unlink()
+        (root / "new.md").write_text("# new\n", encoding="utf-8")
+        found = " | ".join(atlasindex.verify())
+        for words in ("kept.md changed since", "gone.md is indexed and no longer", "new.md is tracked and not indexed"):
+            assert words in found, found
 
 
-def _warm_store_cases(root: Path) -> None:
+def test_a_rebuild_chunks_only_what_changed():
+    """One changed file costs one file; a store other code made is worth nothing."""
     from unittest.mock import patch
 
-    kept, added = root / "kept.md", root / "added.md"
-    kept.write_text("# kept\nalpha\n", encoding="utf-8")
-    added.write_text("# added\nbeta\n", encoding="utf-8")
-    current = {
-        "path": "kept.md",
-        "checksum": atlasindex._checksum(kept.read_text(encoding="utf-8")),
-        "tokens": ["alpha"],
-    }
-
-    def cached(records: list[dict], files: list[Path]) -> int:
-        with (
-            patch.object(atlasindex, "_RECORDS_CACHE", None),
-            patch.object(atlasindex, "ROOT", root),
-            patch.object(atlasindex, "tracked", return_value=files),
-            patch.object(atlasindex, "load", return_value=records),
-            patch.object(atlasindex, "build") as build,
-        ):
-            atlasindex._get_cached_records()
-            return build.call_count
-
-    assert cached([current], [kept]) == 0, "a current store is read, not rebuilt"
-    assert cached([current], [kept, added]) == 1, "a tracked file the store never indexed rebuilds it"
-    assert cached([dict(current, checksum="0" * 64)], [kept]) == 1, "a changed file rebuilds the store"
-    with (
-        patch.object(atlasindex, "_RECORDS_CACHE", None),
-        patch.object(atlasindex, "ROOT", root),
-        patch.object(atlasindex, "tracked", return_value=[kept]) as tracked,
-    ):
+    files = {f"f{n}.py": f"def name{n}():\n    return {n}\n" for n in range(6)}
+    with _planted(files) as root, patch.object(atlasindex, "parts_of", wraps=atlasindex.parts_of) as chunked:
         atlasindex.build()
-        assert {r["path"] for r in atlasindex._get_cached_records()} == {"kept.md"}
-        tracked.return_value = [kept, added]
-        assert {r["path"] for r in atlasindex._get_cached_records()} == {"kept.md", "added.md"}
-        kept.write_text("# kept\nchangedword\n", encoding="utf-8")
-        assert "changedword" in {t for r in atlasindex._get_cached_records() for t in r["tokens"]}
-        tracked.return_value = [added]
-        assert {r["path"] for r in atlasindex._get_cached_records()} == {"added.md"}
-    with patch.object(atlasindex, "ROOT", root), patch.object(atlasindex, "tracked", return_value=[kept, added]):
-        assert any("added.md" in p and "not indexed" in p for p in atlasindex.verify([current]))
-    with (
-        patch.object(atlasindex, "_RECORDS_CACHE", None),
-        patch.object(atlasindex, "ROOT", root),
-        patch.object(atlasindex, "tracked", return_value=[]) as tracked,
-    ):
+        assert chunked.call_count == len(files)
+        chunked.reset_mock()
+        (root / "f3.py").write_text("zebra = 1\n", encoding="utf-8")
+        _forget()
         atlasindex.build()
-        assert atlasindex._get_cached_records() == []
-        tracked.return_value = [added]
-        assert {r["path"] for r in atlasindex._get_cached_records()} == {"added.md"}
-
-
-def test_build_replaces_store_atomically():
-    """Readers in other processes never load a half-written store: build replaces it atomically."""
-    import tempfile
-    from unittest.mock import patch
-
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp).resolve()
-        with (
-            patch.object(atlasindex, "ROOT", root),
-            patch.object(atlasindex, "tracked", return_value=[]),
-            patch.object(atlasindex.atomicfile, "write_text", wraps=atlasindex.atomicfile.write_text) as write,
-        ):
+        assert [call.args[0] for call in chunked.call_args_list] == ["f3.py"]
+        chunked.reset_mock()
+        _forget()
+        atlasindex.build()
+        assert not chunked.call_count, "an unchanged tree was chunked again"
+        with patch.object(atlasindex, "MADE_BY", "another chunker"):
+            _forget()
             atlasindex.build()
-        assert write.call_count == 1 and write.call_args[0][0] == root / atlasindex.STORE / "chunks.jsonl"
-        assert [p.name for p in (root / atlasindex.STORE).iterdir()] == ["chunks.jsonl"]
+        assert chunked.call_count == len(files), "a store another chunker built was reused"
+
+
+def test_an_updated_index_equals_a_fresh_one():
+    """Edits, additions, deletions and the merges they cause leave the chunks and the RANKING a clean build gives.
+
+    The words are few and shared, so a stale count, length or total moves a score."""
+    import random
+    from unittest.mock import patch
+
+    pick = random.Random(11)
+    words = ["alpha", "beta", "gamma", "delta", "alpha_beta", "gammaDelta"]
+
+    def text() -> str:
+        return "".join(
+            f"def {pick.choice(words)}{n}(x):\n    return x.{pick.choice(words)}('{' '.join(pick.choices(words, k=5))}')\n"
+            for n in range(pick.randint(1, 4))
+        )
+
+    def answers() -> list:
+        asked = [*words, "alpha gamma", "x.beta(1)"]
+        return [*(atlasindex.search(query, limit=50) for query in asked), atlasindex.load()]
+
+    merges = 0
+    with (
+        _planted({f"d/f{n}.py": text() for n in range(12)}) as root,
+        patch.object(atlasindex, "_enrich_hit", return_value={}),
+    ):
+        with patch.object(atlasindex, "_merged", wraps=atlasindex._merged) as merged:
+            for step in range(40):
+                path = root / "d" / f"f{pick.randrange(16)}.py"
+                if path.exists() and pick.random() < 0.25:
+                    path.unlink()
+                else:
+                    path.write_text(text(), encoding="utf-8")
+                if step % 3 == 0:
+                    _forget()
+                updated = answers()
+                with (
+                    patch.object(atlasindex, "_INDEX", None),
+                    patch.object(atlasindex, "store_dir", return_value=root / ".agent" / f"fresh{step}"),
+                ):
+                    assert answers() == updated, f"step {step}: an updated index answers unlike a fresh one"
+            merges = merged.call_count
+        kept = [p.name for p in (root / atlasindex.STORE).glob("segment-*")]
+    assert merges >= 2 and len(kept) <= atlasindex.MAX_TAIL_SEGMENTS + 1, (merges, kept)
+
+
+def test_the_store_is_written_whole_and_a_lost_segment_is_chunked_again():
+    """The manifest is replaced after every segment it names, and a neighbour's sweep costs time, not files."""
+    from unittest.mock import patch
+
+    order = []
+    real = atlasindex.atomicfile.write_bytes
+
+    def write(path: Path, data: bytes) -> None:
+        order.append(Path(path).name.split("-")[0])
+        real(path, data)
+
+    with _planted({"a.md": "# a\nalpha\n", "b.md": "# b\nbeta\n"}) as root:
+        with patch.object(atlasindex.atomicfile, "write_bytes", side_effect=write):
+            atlasindex.build()
+        assert order == ["segment", "manifest.json"], order
+        for path in (root / atlasindex.STORE).glob("segment-*"):
+            path.unlink()
+        _forget()
+        assert _paths("beta") == ["b.md"] and not atlasindex.verify()
+
+
+def test_the_store_reads_as_no_secret():
+    """SIGHTED: `"tokens.json":"<64 hex>"` in the store made this repository's own secret scan refuse."""
+    with _planted({"auth_token.json": '{"a": 1}\n', "secret_key.md": "# b\nbeta\n"}) as root:
+        atlasindex.build()
+        for path in (root / atlasindex.STORE).iterdir():
+            assert not re.search(rb'(token|secret|key)[^"]{0,20}"\s*:\s*"[0-9a-f]{40}', path.read_bytes()), path.name
 
 
 def test_port_sweep_integration():
@@ -349,7 +430,7 @@ def _best_search_ms(cold: bool) -> tuple[float, list]:
 
     best, hits = float("inf"), []
     for _ in range(3):
-        with patch.object(atlasindex, "_RECORDS_CACHE", None) if cold else contextlib.nullcontext():
+        with patch.object(atlasindex, "_INDEX", None) if cold else contextlib.nullcontext():
             t0 = time.process_time()
             hits = atlasindex.search("mind", limit=5)
             best = min(best, (time.process_time() - t0) * 1000)
@@ -391,37 +472,47 @@ def test_search_speed_and_cache():
     )
 
 
-def test_build_stores_what_a_reader_would_compute():
-    """The store holds each chunk's counts and norm, so a cold reader weighs only the terms it was asked."""
-    import tempfile
+def test_plain_questions_reach_the_file_that_answers():
+    """Recall at 5 over questions nobody wrote for this test: what each recorded failure looks like, against the module
+    whose guard refuses it, and what each instrument proves, against its script.
+
+    MEASURED on all of them when BM25 replaced TF-IDF cosine: 0.52 against 0.28, and 0.96 against 0.28. The floors sit
+    below the measurement, so they catch a scorer that stopped working and not one reworded sentence."""
     from unittest.mock import patch
 
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp).resolve()
-        (root / "a.md").write_text("# a\nalpha alpha beta\n", encoding="utf-8")
-        (root / "b.md").write_text("# b\nbeta gamma\n", encoding="utf-8")
-        with (
-            patch.object(atlasindex, "ROOT", root),
-            patch.object(atlasindex, "tracked", return_value=[root / "a.md", root / "b.md"]),
-            patch.object(atlasindex, "_RECORDS_CACHE", None),
-            patch.object(atlasindex, "load", wraps=atlasindex.load) as load,
-        ):
-            atlasindex.build()
-            records = atlasindex._get_cached_records()
-            assert atlasindex._get_cached_records() is records and load.call_count == 1
-        counts = [r["tokens"] for r in records]
-        assert counts[0]["alpha"] == 2 * counts[0]["beta"] and "alpha" not in counts[1], counts
-        idf = atlasindex._idf(counts)
-        for record in records:
-            assert record["norm"] == sum((idf[t] * c) ** 2 for t, c in record["tokens"].items()) ** 0.5
-        assert atlasindex._idf(counts, {"alpha", "beta", "absent"}) == {t: idf[t] for t in ("alpha", "beta")}
+    policy = atlasindex.atlas()
+    guards = [
+        (
+            str(row.get("looks_like") or ""),
+            {f"scripts/{str(ref).split('.')[0]}.py" for ref in row.get("enforced_by") or []},
+        )
+        for row in policy["agent_failure_modes"].values()
+    ]
+    asked = {
+        "failures": ([(q, {f for f in files if (ROOT / f).is_file()}) for q, files in guards], 0.40),
+        "instruments": ([(row["proves"], {row["script"]}) for row in policy["instruments"].values()], 0.85),
+    }
+    index = atlasindex.current()
+    with (
+        patch.object(atlasindex, "current", return_value=index),
+        patch.object(atlasindex, "_enrich_hit", return_value={}),
+    ):
+        for name, (pairs, floor) in asked.items():
+            pairs = [(q, files) for q, files in pairs if q and files][::3]
+            found = 0
+            for question, files in pairs:
+                hits = list(dict.fromkeys(_paths(question, limit=15, path_filter="scripts/")))[:5]
+                found += bool(files & set(hits))
+            assert found / len(pairs) >= floor, f"{name}: {found} of {len(pairs)} questions reached their file"
 
 
 def test_search_filters():
-    """Verify tier, shard, and exclude filters narrow search accurately."""
-    hits = atlasindex.search("mind", limit=5, shard="mind", tier="backend")
+    """Verify tier, layer, and exclude filters narrow search accurately."""
+    hits = atlasindex.search("mind", limit=5, layer="cli", tier="backend")
     assert len(hits) > 0
-    assert all(h["shard"] == "mind" and h["tier"] == "backend" for h in hits)
+    assert all(h["layer"] == "cli" and h["tier"] == "backend" for h in hits)
+    hits = atlasindex.search("mind", limit=5, shard="mind", tier="backend")
+    assert hits and all(h["shard"] == "mind" and h["tier"] == "backend" for h in hits)
 
     hits_no_test = atlasindex.search("mind", limit=5, exclude="test")
     assert all("test" not in h["path"] for h in hits_no_test)
@@ -438,15 +529,16 @@ def test_sweep_line_mode():
     """Verify sweep line mode format."""
     rec = sweep.sweep_record(ROOT)
     top = rec["topology"]
-    line = f"○ sweep {rec['version']} │ files={top['total_files']} tiers={len(top['tiers'])} shards={len(top['shards'])} tunnels={len(rec['tunnels'])}"
+    line = f"○ sweep {rec['version']} │ files={top['total_files']} tiers={len(top['tiers'])} shards={len(top['shards'])} tunnels={len(rec['tunnels'])} layers={len(top['layers'])}"
     assert "○ sweep" in line
-    assert "shards=" in line
+    assert "shards=" in line and "layers=" in line
 
 
 def main() -> int:
     tests = [
         test_shard_of,
-        test_structural_fingerprint,
+        test_layer_of,
+        test_shape_tokens,
         test_repo_topology,
         test_repo_semantics,
         test_sweep_record,
@@ -458,14 +550,18 @@ def main() -> int:
         test_search_finds_path_terms_without_body_overlap,
         test_search_citation_freshness,
         test_find_refuses_empty_index,
-        test_cold_store_builds_before_answering,
-        test_warm_store_rebuilds_when_stale,
-        test_build_replaces_store_atomically,
+        test_words_reach_the_identifier_made_of_them,
+        test_structure_is_asked_only_by_code,
+        test_every_read_answers_from_the_tree_as_it_is,
+        test_verify_names_what_moved,
+        test_a_rebuild_chunks_only_what_changed,
+        test_an_updated_index_equals_a_fresh_one,
+        test_the_store_is_written_whole_and_a_lost_segment_is_chunked_again,
         test_port_sweep_integration,
         test_port_agent_frame_says_what_a_directory_proves,
         test_search_timing_takes_the_best_sample,
         test_search_speed_and_cache,
-        test_build_stores_what_a_reader_would_compute,
+        test_plain_questions_reach_the_file_that_answers,
         test_search_filters,
         test_search_snippet,
         test_sweep_line_mode,

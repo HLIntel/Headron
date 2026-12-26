@@ -21,7 +21,7 @@ from typing import Any
 
 import receipt as R
 import receiptvectors as V
-import ronbundle as B
+import ronformat as B
 
 RUN, FAILED, LOG = "receipts/run.json", "receipts/fail.json", "evidence/test.log"
 ZERO = "0" * 64

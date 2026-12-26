@@ -42,3 +42,19 @@ test("provides workspace-scoped servers and refreshes when folders change", () =
   assert.notEqual(servers[0].label, servers[1].label);
   assert.equal(context.subscriptions.length, 3);
 });
+
+test("warns and registers nothing when the editor has no MCP provider API", () => {
+  for (const lm of [undefined, {}]) {
+    const warnings = [];
+    const vscode = { lm, window: { showWarningMessage(text) { warnings.push(text); } } };
+    const module = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(require.resolve("./extension.js"), "utf8"), {
+      module, require() { return vscode; },
+    });
+    const context = { subscriptions: [] };
+    module.exports.activate(context);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /headron-mcp/);
+    assert.equal(context.subscriptions.length, 0);
+  }
+});

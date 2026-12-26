@@ -12,13 +12,15 @@ MODES
   --range A..B    author and committer, message, and added lines of every commit in A..B
                   (no argument: A is the merge-base of origin/main and HEAD)
   --tree          tracked paths, symlink targets and readable content, including binary-marked files
+  --publish [REF] every commit REF reaches (default HEAD), at the bar for a repository about to become public:
+                  the --range rules, and links or ids of the private workspace a commit was made in
 
 RULES (findings omit filenames and redact matched values)
   identity  an author or committer email that is not a GitHub noreply address
   email     an email address outside the placeholder domains and noreply addresses
   home      a /Users/<name> or /home/<name> path outside the placeholder names
-  secret    a key shape: AWS, GitHub, Stripe, Slack, Google, Clerk, OpenAI, Anthropic,
-            npm, PyPI, Docker, Vercel, generic API keys, or a PEM private key
+  secret    a key shape: AWS, GitHub, GitLab, Stripe, Slack, Google, Clerk, OpenAI, Anthropic,
+            Hugging Face, npm, PyPI, Docker, Vercel, SendGrid, DigitalOcean, Shopify, generic API keys, or a PEM private key
   name      a term from the personal denylist (see DENYLIST below)
 
 ESCAPE. A line that carries the marker `privacy: allow` excuses benign fixture paths and placeholder
@@ -46,6 +48,7 @@ import time
 from pathlib import Path
 
 from atlascore import git_run, ls_files, text_of
+from leaks import PATTERNS
 
 PLACEHOLDER_EMAIL_DOMAINS = {
     "example.com",
@@ -56,24 +59,34 @@ PLACEHOLDER_EMAIL_DOMAINS = {
     "localhost",
 }
 PUBLIC_CONTACT_EMAILS = {local + "@" + "headron.tech" for local in ("support", "enterprise")}
+# Mailboxes coding agents sign their own commits with: each names a product, never a person.
+AGENT_EMAILS = {"@".join(pair) for pair in (("cursoragent", "cursor.com"), ("junie", "jetbrains.com"))}
 PLACEHOLDER_HOMES = {"u", "user", "you", "example", "runner", "home", "name"}
 ESCAPE = "privacy: allow"
 
 SECRET_SHAPES = [
-    ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("AWS access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
     ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b")),
     ("GitHub fine-grained token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{60,}\b")),
     ("Stripe key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{10,}\b")),
     ("Slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
     ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
     ("Clerk secret", re.compile(r"\bsk_(?:live|test)_[0-9A-Za-z]{20,}\b")),
-    ("PEM private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY")),
+    ("PEM private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY")),
     ("OpenAI key", re.compile(r"\b(?:oai-|sk-(?:proj|svcacct|admin)-)[A-Za-z0-9_-]{20,}")),
     ("Anthropic key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
     ("Generic API key", re.compile(r"(?:api[_-]?key|apikey)\s*[=:]\s*['\"][A-Za-z0-9_\-]{20,}['\"]")),
     ("npm token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")),
     ("PyPI token", re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}\b")),
-    ("Docker token", re.compile(r"\bdckrpat_[A-Za-z0-9_]{20,}\b")),
+    ("Docker token", re.compile(r"\bdckr_pat_[A-Za-z0-9_-]{20,}")),
+    ("Stripe webhook secret", re.compile(r"\bwhsec_[A-Za-z0-9+/]{32,}")),
+    ("Slack webhook", re.compile(r"hooks\.slack\.com/services/T[A-Z0-9]{8,}/B[A-Z0-9]{8,}/[A-Za-z0-9]{20,}")),
+    ("OpenAI legacy key", re.compile(r"\bsk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}\b")),
+    ("GitLab token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    ("Hugging Face token", re.compile(r"\bhf_[A-Za-z]{34}\b")),
+    ("SendGrid key", re.compile(r"\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}")),
+    ("DigitalOcean token", re.compile(r"\bdo[opr]_v1_[a-f0-9]{64}\b")),
+    ("Shopify token", re.compile(r"\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b")),
     ("Vercel token", re.compile(r"\bvercel_[A-Za-z0-9_]{20,}\b")),
 ]
 EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]{2,}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
@@ -144,6 +157,7 @@ def is_noreply(email: str) -> bool:
     return (
         (domain == "noreply.github.com" or domain.endswith(".noreply.github.com"))
         or local == "noreply"
+        or email.lower() in AGENT_EMAILS
         or domain in {"github.com", "anthropic.com", "cursor.com"}
         and (
             local.startswith("noreply")
@@ -275,6 +289,64 @@ def mode_tree(names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
             raise SystemExit(2) from None
 
 
+def publish_shapes() -> list[tuple[str, re.Pattern[str]]]:
+    """What a public reader must not find in history, beyond the rules every commit already meets."""
+    kinds = ("workspace link or id", "vendor account or request id")
+    return [(kind, re.compile(PATTERNS[kind])) for kind in kinds] + [
+        ("workspace session id", re.compile(r"\bsession_01[A-Za-z0-9]{10,}"))
+    ]
+
+
+def mode_publish(ref: str, names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
+    """Every commit `ref` reaches. Streamed: a whole history is larger than one bounded diff.
+
+    Findings are kept once per commit and kind, so a list of a thousand lines still names each commit to fix."""
+    tip = git("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").strip()
+    if git("rev-parse", "--is-shallow-repository").strip() != "false":
+        sys.stderr.write("privacy_guard: shallow clone; its older commits cannot be checked\n")
+        raise SystemExit(2)
+    shapes, kept = publish_shapes(), dict.fromkeys(findings)
+
+    def scan(where: str, text: str) -> None:
+        found: list[str] = []
+        # The marker excuses a fixture line, never a message; scan_line reads it only under `change:`.
+        scan_line("change:" if where.endswith("content") else where, text, names, found)
+        kept.update(dict.fromkeys(f"{where}: {f.split(': ', 1)[1]}" for f in found))
+        kept.update(dict.fromkeys(f"{where}: {kind}" for kind, rx in shapes if rx.search(text)))
+
+    fields = "%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e"
+    for record in git("log", f"--format={fields}", "--no-color", tip).split("\x1e"):
+        if not record.strip():
+            continue
+        sha, an, ae, cn, ce, body = (record.lstrip("\n").split("\x00") + [""] * 6)[:6]
+        found: list[str] = []
+        for email in (ae, ce):
+            check_identity(f"{sha[:10]} author", email, found)
+        kept.update(dict.fromkeys(found))
+        for field in (an, cn, *body.splitlines()):
+            scan(f"{sha[:10]} message", field)
+    # `-c core.quotePath=false` keeps a path readable; `+++ ` before any hunk is the path, after one it is content.
+    command = ["git", "-c", "core.quotePath=false", "log", "-p", "--text", "-U0", "--no-color", "--no-ext-diff"]
+    command += ["--no-renames", "--diff-merges=first-parent", "--format=%x1e%H", tip]
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # noqa: S603, S607
+    assert proc.stdout is not None
+    sha, in_hunk = "", False
+    for raw in proc.stdout:
+        if raw.startswith(b"\x1e"):
+            sha, in_hunk = raw[1:11].decode(), False
+        elif raw.startswith(b"diff --git "):
+            in_hunk = False
+            scan(f"{sha} path", raw.decode("utf-8", "replace"))
+        elif raw.startswith(b"@@"):
+            in_hunk = True
+        elif in_hunk and raw.startswith(b"+"):
+            scan(f"{sha} content", raw[1:].decode("utf-8", "replace"))
+    if proc.wait():
+        sys.stderr.write("privacy_guard: git log failed; history not checked\n")
+        raise SystemExit(2)
+    findings[:] = list(kept)
+
+
 def default_base() -> str | None:
     """Find the merge base of origin/main and HEAD using centralized git_run()."""
     try:
@@ -306,18 +378,20 @@ def main(argv: list[str]) -> int:
     if {"-h", "--help"} & set(argv):  # a script with no parser would RUN on --help
         print(__doc__)
         return 0
-    if not argv or argv[0] not in {"--staged", "--range", "--tree"}:
-        sys.stderr.write(__doc__ or "usage: privacy_guard.py --staged | --range [A..B] | --tree\n")
+    if not argv or argv[0] not in {"--staged", "--range", "--tree", "--publish"} or argv[2:]:
+        sys.stderr.write(__doc__ or "usage: privacy_guard.py --staged | --range [A..B] | --tree | --publish [REF]\n")
         return 2
     names = load_denylist()
     if os.environ.get("HEADRON_PRIVACY_REQUIRE_DENY") == "1" and not names:
         sys.stderr.write("privacy_guard: required denylist missing or empty; name rule not checked\n")
         return 2
     if names is None:
-        sys.stderr.write("privacy_guard: name rule OFF (no denylist file; set HEADRON_PRIVACY_DENY)\n")
+        sys.stderr.write("privacy_guard: COVERAGE: name rule NOT RUN (no denylist file; set HEADRON_PRIVACY_DENY)\n")
     findings: list[str] = []
     if argv[0] == "--staged":
         mode_staged(names, findings)
+    elif argv[0] == "--publish":
+        mode_publish(argv[1] if len(argv) > 1 else "HEAD", names, findings)
     elif argv[0] == "--range":
         try:
             spec = _range_commits(argv)

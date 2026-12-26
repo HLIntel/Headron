@@ -42,7 +42,7 @@ def _busy_steps(probe: str) -> list[str]:
 def _fork_probe_waits() -> None:
     """A printed line releases the harness to plant its next edit, so the probe must be waiting by then.
 
-    SECOND SIGHTING: the probe read atlas.yaml after printing, met it half-written and died on a broken pipe.
+    SECOND OCCURRENCE: the probe read atlas.yaml after printing, met it half-written and died on a broken pipe.
     """
     import mcp_test
 

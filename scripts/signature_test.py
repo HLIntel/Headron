@@ -23,7 +23,7 @@ def run(module: ModuleType) -> None:
     with module.mutated("atlas.yaml", lambda s: s.replace(header, header + "    still_open: 'a stray key'\n", 1)):
         module.case(
             "a failure row key outside the closed set is refused",
-            "a sighting written to a key that no count sums, so it drops out of every summary",
+            "an occurrence written to a key that no count sums, so it drops out of every summary",
             True,
             "still_open",
             by=REFUSAL,

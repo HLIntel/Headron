@@ -1,0 +1,15 @@
+   Compiling kit v0.1.0 (/tmp/fl/c)
+error[E0425]: cannot find value `c` in this scope
+ --> src/lib.rs:2:9
+  |
+2 |     a + c
+  |         ^
+  |
+help: a local variable with a similar name exists
+  |
+2 -     a + c
+2 +     a + a
+  |
+
+For more information about this error, try `rustc --explain E0425`.
+error: could not compile `kit` (lib) due to 1 previous error

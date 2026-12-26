@@ -1,0 +1,59 @@
+name: Open VSX publish
+
+# THE EXTENSION IS TESTED, PACKAGED ONCE AND THAT ONE FILE IS PUBLISHED, so what the dry run lists is
+# what users install.
+# MANUAL ONLY. A push or a schedule must never publish a listing; a person reads the dry run first.
+# OVSX_PAT is a repository secret, from an open-vsx.org account that signed the Publisher Agreement.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test and package only; do not publish"
+        type: boolean
+        default: true
+      create_namespace:
+        description: "First publish only: create the HLIntel namespace"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openvsx-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the VS Code extension to Open VSX
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: models/vscode/extension
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Test the extension
+        run: node --test extension.test.js
+
+      - name: Package and list the contents
+        run: |
+          set -euo pipefail
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies --out "$RUNNER_TEMP/headron.vsix"
+          unzip -l "$RUNNER_TEMP/headron.vsix"
+
+      - name: Create the namespace (first publish only)
+        if: ${{ !inputs.dry_run && inputs.create_namespace }}
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx@1.5.0 create-namespace HLIntel
+
+      - name: Publish (skipped on dry run)
+        if: ${{ !inputs.dry_run }}
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx@1.5.0 publish "$RUNNER_TEMP/headron.vsix"

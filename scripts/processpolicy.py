@@ -4,7 +4,7 @@ from atlascore import atlas
 
 
 def _profile_fields(name: str) -> dict:
-    """The task profile's fields, split by the roster each one resolves against."""
+    """The task profile's fields, split by the list each one resolves against."""
     profile = (atlas().get("task_profiles") or {}).get(name) or {}
     if not isinstance(profile, dict):  # pragma: no cover - declcheck refuses this shape
         return {"tools": [str(x) for x in profile or []]}
@@ -18,7 +18,7 @@ def _profile_fields(name: str) -> dict:
 
 
 def process_record(name: str) -> dict:
-    """One named process, joined from the four rosters that describe it, as a record.
+    """One named process, joined from the four lists that describe it, as a record.
 
     THE EXTERNAL REFERENCE. A consuming repository should depend on the id `implementation` and on
     gate ids, never on a paragraph of README that can be re-worded without notice. Everything a
@@ -39,7 +39,7 @@ def process_record(name: str) -> dict:
         "atlas_version": str(atlas().get("version")),
         "process": str(name),
         "task_profile": str(spec.get("task_profile")),
-        # THE PROFILE'S FIELDS, EACH FROM ITS OWN ROSTER (3.61.0). This key was one flat list, so a
+        # THE PROFILE'S FIELDS, EACH FROM ITS OWN LIST (3.61.0). This key was one flat list, so a
         # caller was handed a focused and a semantic context as TOOLS. They are neither.
         **_profile_fields(str(spec.get("task_profile"))),
         "change_class": str(spec.get("change_class")),
@@ -57,7 +57,7 @@ def process_condition_errors() -> list[str]:
     """Every stop and escalate condition names a FUNCTION that decides it, or a closer that owns it.
 
     Found at 2.27.0: `reproduction_not_obtained` was a stop condition nothing decided — the same
-    shape as a gate resolving to silence, in a second roster. Three states, as for gate roles: a
+    shape as a gate resolving to silence, in a second list. Three states, as for gate roles: a
     decider that resolves, a named closer, or refused. A condition nobody owns never fires.
     """
     from agentpolicy import _resolves

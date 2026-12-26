@@ -493,7 +493,16 @@ def test_route_deep_attributes():
     c = Classification("source_change", 1, (), "hash", False, files=("scripts/mind.py",))
     r = route(c)
     assert r.tier == "backend"  # dirscope.tier_of: a .py suffix under no declared path pattern
-    assert r.shard in ("core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs")
+    assert r.layer in atlas()["layers"]
+    # Programs outside this repository match on these: `shard`, and the edges built from it, keep their values.
+    assert (r.shard, r.to_dict()["shard"], r.to_dict()["layer"]) == ("mind", "mind", "cli")
+    assert {"enables:mind", "fast_tracks:telemetry"} <= set(r.edges)
+    assert route(Classification("source_change", 1, (), "hash", False)).shard == "core"
+    # Every layer the files touch counts, not the first file's: a base file listed last still reaches the CLI's checks.
+    wide = route(Classification("source_change", 1, (), "hash", False, files=("docs/CHAT.md", "scripts/receipt.py")))
+    assert (wide.shard, wide.layer, wide.layers) == ("docs", "docs", ("base", "docs"))
+    assert {"markdown", "code_shape", "published_surface", "front_package"} <= set(wide.checks)
+    assert wide.edges[1:3] == ("enables:docs", "enables:verification")
     assert r.system_mode == "reflex"  # Low risk + 1 file = reflex depth
     assert r.blast_radius >= 1
     assert len(r.invariants) >= 2
@@ -665,9 +674,9 @@ def test_mind_search():
     # A gate's own script keeps its edges by stem.
     assert "depends_on:contract" in _resolve_edges("core", "source_change", ("scripts/cidrift.py",))
     # A file that shares a word with a route is not that route.
-    base = {"depends_on:source_change", "enables:core"}
-    assert set(_resolve_edges("core", "source_change", ("docs/HEADRON.md",))) == base
-    assert set(_resolve_edges("core", "source_change", ("docs/media/headron-banner.jpg",))) == base
+    base = {"depends_on:source_change", "enables:docs"}
+    assert set(_resolve_edges("docs", "source_change", ("docs/HEADRON.md",))) == base
+    assert set(_resolve_edges("docs", "source_change", ("docs/media/headron-banner.svg",))) == base
     # Same input, same order, whatever the process hash seed.
     many = ("scripts/cidrift.py", "scripts/impact.py", "languages/bash/README.md")
     code = f"import mind; print(mind._resolve_edges('verification', 'source_change', {many!r}))"

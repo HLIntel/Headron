@@ -44,7 +44,7 @@ def main() -> int:
         raise SystemExit(f"FAIL forbidden path\n  expected isolate, got {verdicts}")
     case(
         "classify_diff isolates a diff touching a forbidden path",
-        "a classifier that allows a diff touching a forbidden call roster",
+        "a classifier that allows a diff touching a forbidden call list",
     )
 
     # Classify a diff with external dependency scope.
@@ -118,32 +118,32 @@ def main() -> int:
         raise SystemExit("FAIL non-forbidden path")
     case("forbidden_path_touched allows a non-forbidden path", "a checker that flags a safe path")
 
-    # A file outside the roster is not flagged.
+    # A file outside the list is not flagged.
     if reflex.forbidden_path_touched("docs/README.md"):
         raise SystemExit("FAIL non-roster file")
     case(
-        "forbidden_path_touched ignores files outside the roster",
-        "a checker that flags files not in any forbidden call roster",
+        "forbidden_path_touched ignores files outside the list",
+        "a checker that flags files not in any forbidden call list",
     )
 
     # A row's exemption holds for that row alone, and a suffix exempts the way a named file does.
     for path, spared, judged in (
         ("scripts/resilience.py", "bare_sleep", "subprocess_without_timeout"),
-        ("scripts/atlascore.py", "yaml_loader_bypass", "subprocess_without_timeout"),
+        ("scripts/atlasparse.py", "yaml_loader_bypass", "subprocess_without_timeout"),
         ("scripts/cli_test.py", "yaml_loader_bypass", "bare_sleep"),
     ):
         covering = reflex.rules_covering(path)
         if spared in covering or judged not in covering:
             raise SystemExit(f"FAIL {path} exemption: {spared} spared, {judged} judged, read {covering}")
-    case("a row's exemption spares that row alone", "a roster reader that ignores exempt_suffix or one exempted file")
+    case("a row's exemption spares that row alone", "a list reader that ignores exempt_suffix or one exempted file")
 
-    # A roster is a directory and its Python files, never a prefix of a name.
+    # A list is a directory and its Python files, never a prefix of a name.
     for path in ("scripts_old/atlas.py", "scripts/sub/atlas.py", "scripts/README.md", "xresilience.py"):
         if reflex.forbidden_path_touched(path):
-            raise SystemExit(f"FAIL {path} read as in a roster")
+            raise SystemExit(f"FAIL {path} read as in a list")
     if "bare_sleep" not in reflex.rules_covering("scripts/xresilience.py"):
         raise SystemExit("FAIL a file named like an exempted one inherited its exemption")
-    case("a roster reads a directory and its Python files, not a prefix", "a reader the call walk would disagree with")
+    case("a list reads a directory and its Python files, not a prefix", "a reader the call walk would disagree with")
 
     expected = 13
     if len(CASES) != expected:

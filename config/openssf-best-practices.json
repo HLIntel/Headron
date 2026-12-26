@@ -13,7 +13,7 @@
       "id": "interact",
       "answer": "Met",
       "evidence": ".github/pull_request_template.md",
-      "note": "the template asks for verification evidence per layer and a breakage-review checklist"
+      "note": "the template asks for a verification verdict with its receipt, and a breakage-review checklist"
     },
     {
       "id": "contribution",
@@ -55,13 +55,13 @@
       "id": "repo_track",
       "answer": "Met",
       "evidence": "docs/GIT-WORKTREES.md",
-      "note": "git, with lane rules"
+      "note": "git, with topic branch rules"
     },
     {
       "id": "repo_interim",
       "answer": "Met",
       "evidence": "docs/wiki/BRANCH-WORKTREES.md",
-      "note": "every change lands through a lane and a pull request"
+      "note": "every change merges through a topic branch and a pull request"
     },
     {
       "id": "version_unique",
@@ -127,7 +127,7 @@
       "id": "tests_are_added",
       "answer": "Met",
       "evidence": "docs/ENGINEERING-CONCEPTS.md",
-      "note": "the second sighting of a shape requires a mutation-tested guard"
+      "note": "the second occurrence of a shape requires a mutation-tested guard"
     },
     {
       "id": "warnings",

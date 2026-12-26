@@ -367,19 +367,19 @@ bot_defense:
   axes: [cost_to_legitimate_users, cost_to_the_scraper, false_positive_rate, operational_burden]
   choose_when:
     robots_policy: only well-behaved crawlers matter — robots.txt states intent and binds nobody, so it is never the control
-    rate_limit: abuse is volume — per-address and per-token budgets answering 429 with Retry-After; the first rung that refuses anything
+    rate_limit: abuse is volume — per-address and per-token budgets answering 429 with Retry-After; the first step that refuses anything
     challenge: scrapers rotate addresses past the rate limit — a managed challenge or proof-of-work raises every request's cost, paid mostly by clients that make thousands
     bot_score: traffic is large enough that a provider's learned bot score beats hand-written rules
-    authenticated_only: the content has value only to signed-in users — the one rung that actually denies
+    authenticated_only: the content has value only to signed-in users — the one step that actually denies
   failure_mode: robots.txt treated as a control — a crawler that ignores it takes the whole site while the logs show the Disallow line was set
   verified_by: replay a crawl that ignores robots.txt at ten times the rate limit from rotating addresses; count requests served above the declared budget, which must be zero
   source: https://www.rfc-editor.org/rfc/rfc9309.html
   source_verified: false
   uncertain: RFC 9309 section 2.5 states robots.txt is not access authorization — egress to the RFC editor was blocked from the authoring sandbox at 3.47.0; re-fetch before quoting
   evidence:
-    data: 'UNMEASURED here: this tree serves no public site. RFC 9309 (https://www.rfc-editor.org/rfc/rfc9309.html) is the standard the robots rung rests on, and it names itself advisory.'
-    trend: 'AI-training crawlers made the robots rung insufficient on its own; challenge and proof-of-work rungs became default in small sites'' stacks.'
-    human: 'INFERRED: every rung above rate_limit is paid by legitimate users too — a challenge on every page taxes the readers the site exists for.'
+    data: 'UNMEASURED here: this tree serves no public site. RFC 9309 (https://www.rfc-editor.org/rfc/rfc9309.html) is the standard the robots step rests on, and it names itself advisory.'
+    trend: 'AI-training crawlers made the robots step insufficient on its own; challenge and proof-of-work steps became default in small sites'' stacks.'
+    human: 'INFERRED: every step above rate_limit is paid by legitimate users too — a challenge on every page taxes the readers the site exists for.'
 crawler_etiquette:
   decides: how an agent's own crawler fetches pages it does not own
   options: [api_first, sitemap_incremental, polite_html, headless_browser]
@@ -388,7 +388,7 @@ crawler_etiquette:
     api_first: the site offers an API or a feed — always before parsing HTML, and under the API's own limits
     sitemap_incremental: the site publishes sitemaps with lastmod — fetch only what changed, revalidating with ETag and If-Modified-Since
     polite_html: no API — honour robots.txt, send a User-Agent that names a contact, one connection per host, and back off on 429 or 503 for at least Retry-After
-    headless_browser: the content renders only client-side — the most expensive rung, under the same per-host budget
+    headless_browser: the content renders only client-side — the most expensive step, under the same per-host budget
   failure_mode: a crawler that retries a 429 at once — the target escalates to banning the egress address, and every agent behind the same router loses the site
   verified_by: point it at a local server that answers 429 with Retry-After of five seconds; the next request must wait at least five seconds and per-host concurrency must never exceed one
   source: https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after

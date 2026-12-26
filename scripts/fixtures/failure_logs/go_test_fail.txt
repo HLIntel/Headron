@@ -1,0 +1,6 @@
+--- FAIL: TestArea (0.00s)
+    --- FAIL: TestArea/square (0.00s)
+        kit_test.go:8: Area(2, 5) = 7, want 10
+FAIL
+FAIL	kit	0.003s
+FAIL

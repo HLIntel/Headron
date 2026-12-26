@@ -3,6 +3,13 @@
 const vscode = require("vscode");
 
 function activate(context) {
+  // Open VSX serves VS Code forks, and a fork may lack this API: say so instead of failing activation.
+  if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function" || !vscode.McpStdioServerDefinition) {
+    vscode.window.showWarningMessage(
+      "Headron: this editor has no MCP provider API. Add the `headron-mcp` command in its own MCP settings.",
+    );
+    return;
+  }
   const changed = new vscode.EventEmitter();
   const provider = {
     onDidChangeMcpServerDefinitions: changed.event,

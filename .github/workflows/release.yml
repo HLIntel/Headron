@@ -4,7 +4,7 @@ name: Release
 # artifact with no author. This builds one deterministic tarball of the routing surface — the part
 # a consumer actually fetches — attests where it came from, and attaches both to the release.
 # A MERGE THAT BUMPS VERSION RELEASES ITSELF (3.14.1). Tagging lived in `branchstate --sync`, which an
-# auto-merged lane never runs: 3.8.0 through 3.14.0 all merged green and none was released, so the
+# auto-merged branch never runs: 3.8.0 through 3.14.0 all merged green and none was released, so the
 # contract badge still read v3.7.0. A push to main that changes VERSION now creates the tag here.
 on:
   push:

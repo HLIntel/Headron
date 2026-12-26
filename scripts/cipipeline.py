@@ -162,6 +162,15 @@ JOBS: tuple[Job, ...] = (
                 ('export PATH="${HEADRON_CI_TEMP}:${PATH}"\ngitleaks dir --no-banner --redact .\n'),
                 timeout_s=480,
             ),
+            Step(
+                "Scan the tree for secrets, as this version does",
+                "python3 scripts/secretscan.py",
+                timeout_s=480,
+                why=(
+                    "FIRST, ON THE BARE CHECKOUT (done_set: secret_scan): after the build steps the directory also holds "
+                    "downloaded dependencies and build output, which are not this repository's content."
+                ),
+            ),
             PYTHON,
             install(timeout_s=480),
             Step(
@@ -237,14 +246,14 @@ JOBS: tuple[Job, ...] = (
                 "Refuse an undeclared weakening, judged by the base's copy",
                 (
                     'judge="$(mktemp -d)" && base="${HEADRON_BASE:-origin/main}" && '
-                    "for f in weakening.py atlascore.py; do "
+                    "for f in weakening.py atlascore.py atlasparse.py atlasgit.py; do "
                     'git show "$base:scripts/$f" > "$judge/$f" 2>/dev/null || cp "scripts/$f" "$judge/$f"; done && '
                     'python "$judge/weakening.py" --root . --base "$base"; rc=$?; rm -rf "$judge"; exit $rc'
                 ),
                 timeout_s=120,
                 why=(
                     "THE DIFF DOES NOT JUDGE ITSELF (failure mode a_check_edited_by_the_diff_it_checks). The base's "
-                    "weakening.py and atlascore.py read both commits as data; the head's copy runs only when the base has none."
+                    "weakening.py, atlascore.py and its two parts read both commits as data; the head's copy runs only when the base has none."
                 ),
             ),
         ),
@@ -308,7 +317,12 @@ JOBS: tuple[Job, ...] = (
     Job(
         "exercises",
         pipeline="atlas",
-        budget_s=600,
+        budget_s=900,
+        why=(
+            "A HANG LIMIT, NOT A TARGET; each step keeps its own. MEASURED at contract 3.70.0, width 3: the plugin, design "
+            "and leftover-test steps took this job to 584s of 600, then a busy machine timed it out inside the "
+            "enforcement step, which takes 125s of five cores alone. It runs beside the mutation shards, not after them."
+        ),
         steps=(
             PYTHON,
             install(timeout_s=600),
@@ -334,6 +348,35 @@ JOBS: tuple[Job, ...] = (
                 "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt pytest -q -p no:cacheprovider scripts/adaptive_scheduling_test.py scripts/bridge_test.py scripts/crosscache_test.py scripts/economic_benchmark_test.py scripts/gaterunner_test.py scripts/help_cap_auth_test.py scripts/help_dispatch_test.py scripts/help_intent_test.py scripts/help_provenance_test.py scripts/isolation_test.py scripts/mind_test.py scripts/multimodel_bench_test.py scripts/polyglot_plan_test.py scripts/sweep_test.py scripts/taskimage_portable_test.py scripts/workflow_runner_test.py",
                 timeout_s=300,
                 why="Each was written and then run by nothing; orphans.unrun_tests refuses the next one (done_set: case_modules).",
+            ),
+            Step(
+                "Install, typecheck, build and test the Obsidian plugin",
+                "npm ci --ignore-scripts --no-audit --no-fund --prefer-offline && npm run check",
+                timeout_s=300,
+                cwd="integrations/obsidian",
+                tools=("node", "npm"),
+                why=(
+                    "The plugin's own suite was red here with nothing running it. Its packages stay installed for the "
+                    "steps below, so they typecheck the plugin and run its verifier instead of skipping both."
+                ),
+            ),
+            Step(
+                "Run every test no other step starts",
+                "python scripts/orphans.py --run-rest",
+                timeout_s=300,
+                why="A new test runs here with no list to join (done_set: case_modules).",
+            ),
+            Step(
+                "Refuse a dropped or changed published value",
+                "python scripts/surface.py",
+                timeout_s=60,
+                why="Compares the declared surface with the merge-base (done_set: published_surface).",
+            ),
+            Step(
+                "Run the design module's tests and static checks",
+                "uvx --from pytest==8.3.5 --with-requirements scripts/requirements.lock.txt --with jsonschema==4.26.0 pytest -q -p no:cacheprovider scripts/design_test.py integrations/headronist/tests",
+                timeout_s=300,
+                why="integrations/headronist is gated with the code that calls it (done_set: design_module).",
             ),
             Step("Exercise every example the runner can build", "python scripts/exrun.py --jobs 4", timeout_s=600),
             GO,
@@ -361,7 +404,7 @@ JOBS: tuple[Job, ...] = (
             ),
             Step("Hold every Markdown file to its class", "python scripts/mdshape.py", timeout_s=600),
             Step(
-                "Run the enforcement rung Headron ships, on Headron itself",
+                "Run the enforcement step Headron ships, on Headron itself",
                 "python scripts/enforce.py check --tracked",
                 timeout_s=600,
             ),

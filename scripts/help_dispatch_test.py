@@ -46,7 +46,7 @@ def test_unauthorized_execution_query():
 def test_credential_redaction_in_help_pipeline():
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        secret_query = "check " + "gh" + "p_" + "A" * 36 + " in python boundary"
+        secret_query = "".join(("check gh", "p_", "A" * 36)) + " in python boundary"
         res = dispatch_help(secret_query, project_root=root)
         assert res["redactions_applied"] >= 1
         assert "ghp_" not in res["query"]

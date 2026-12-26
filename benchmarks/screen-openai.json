@@ -47,7 +47,7 @@
     "terminal": 1
    },
    "error_samples": {
-    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-Eurw3LZ6iqAV77FyyyUqKs5FRwXcP', 'object': 'cha"
+    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object': 'cha"
    }
   },
   "openai:gpt-5.4-nano": {
@@ -82,7 +82,7 @@
     "terminal": 5
    },
    "error_samples": {
-    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-Eurtbwx7keAFUjS0364N1CNhWw0A3', 'object': 'cha"
+    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object': 'cha"
    }
   },
   "openai:gpt-5.6-luna": {
@@ -117,7 +117,7 @@
     "terminal": 4
    },
    "error_samples": {
-    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-Eurupou2FzN48X68tYvlO4Y4HZNmY', 'object': 'cha"
+    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object': 'cha"
    }
   },
   "openai:gpt-5.6-sol": {
@@ -152,7 +152,7 @@
     "terminal": 1
    },
    "error_samples": {
-    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-Eus0GYMF5DEfGTIirDWai8eCMIzAm', 'object': 'cha"
+    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object': 'cha"
    }
   },
   "openai:gpt-5.6-terra": {
@@ -216,7 +216,7 @@
     "terminal": 4
    },
    "error_samples": {
-    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-EursToCbuUnD0sFURytQ1jmcrsrt6', 'object': 'cha"
+    "terminal": "openai returned a non-answer: carried nothing at choices.0.message.content \u2014 {'id': 'chatcmpl-<redacted>', 'object': 'cha"
    }
   },
   "openai:gpt-6.1-terra": {

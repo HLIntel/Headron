@@ -6,7 +6,7 @@ WHY THIS EXISTS (2.9.0). `atlas.yaml/task_profiles/autonomous_agent` named five 
 one of them. An agent that never opened CLAUDE.md was subject to none of them, and from outside
 a declared control and an enforced control print the same word. That is the same shape this
 repository already refuses three times over: an invariant with no check, an instrument with no
-closer, a roster with no count.
+closer, a list with no count.
 
 WHAT IT DECIDES AND WHAT IT CANNOT. Every function here is PURE: it takes a contract, a subject
 and the declaration, and returns a verdict naming the control that refused. It therefore proves
@@ -34,6 +34,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple, cast
 
+import agentvocab
+import conditions
 from atlascore import ROOT, atlas, read, resolved_once, route_targets, strict_yaml, text_of
 from packmanifest import entry_commands, manifest_schema, validate
 from processpolicy import process_errors as process_errors
@@ -103,8 +105,7 @@ def contract_errors(contract: object) -> list[str]:
     errors += _effects().contract_effect_errors(contract)
     import dirscope  # noqa: PLC0415 — same one direction as _never_writable above
     errors += dirscope.contract_scope_errors(contract)
-    import agentvocab  # noqa: PLC0415 — resolves the words, does not decide the verdicts
-    errors += agentvocab.contract_vocabulary_errors(contract)
+    errors += agentvocab.contract_vocabulary_errors(contract) + conditions.errors(contract)
     if contract.get("status") == "planned" and "outcome" in contract:
         errors.append("contract: status is 'planned' and an outcome is already present — the "
                       "runner writes that field, and a plan carrying one is a result in disguise")
@@ -116,7 +117,7 @@ def _never_writable() -> list[str]:
 
     This used to import the generator to get the second half, which was correct until the
     generator became development-only: a consumer validating a task contract would then have
-    crashed on a module that is not in their wheel. One roster, in the declaration, read by the
+    crashed on a module that is not in their wheel. One list, in the declaration, read by the
     generator and by this without either importing the other.
     """
     import dirscope  # noqa: PLC0415 — one direction: dirscope reads the atlas, not this module
@@ -126,9 +127,19 @@ def _never_writable() -> list[str]:
 
 
 def contract_hash(contract: dict) -> str:
-    """The identity an approval token binds to. Canonical JSON, so key order cannot change it."""
+    """The identity an approval and a run's receipt bind to: the contract at its commit. Canonical JSON, so key order
+    cannot change it. `status` and `outcome` are the runner's, so running a contract does not change which one it is:
+    status is hashed as it was planned (a finished run's receipt used to name a contract nobody had written)."""
     body = {k: v for k, v in sorted(contract.items()) if k != "outcome"}
+    if "status" in body:
+        body["status"] = "planned"
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def contract_id(contract: dict) -> str:
+    """Which contract this is, whatever commit it is opened at: a program, its graph, its .head and its .ron all give
+    the same one. Worked out from the contract, never stored in it, so the two cannot disagree."""
+    return contract_hash({k: v for k, v in contract.items() if k not in ("status", "base_commit")})
 
 
 def receipt(contract: dict, base: str | None, head: str) -> dict:
@@ -202,7 +213,7 @@ def _path_shaped(text: str) -> bool:
 
 
 def argument_paths(argv: list[str]) -> list[tuple[str, str]]:
-    """(path, why) for every argument the sandbox must judge — the roster declared in argument_paths.
+    """(path, why) for every argument the sandbox must judge — the list declared in argument_paths.
 
     Returns the paths, never a verdict: the decider is `path_verdict`, which the sandbox control
     already names, so there is ONE implementation of "is this path allowed" and not a second one
@@ -341,7 +352,7 @@ def shell_verdict(cmd: str, platform: str = sys.platform) -> Verdict:
                        f"a backtick inside {where} is command substitution: the shell runs it and "
                        "substitutes its output, usually empty, so the text is GONE and nothing warns. "
                        "Use single quotes or a quoted heredoc (<<'EOF')")
-    for row in policy().get("shell_shapes") or []:  # the regex-decided shapes are DATA, one row per sighting
+    for row in policy().get("shell_shapes") or []:  # the regex-decided shapes are DATA, one row per occurrence
         if re.search(str(row["pattern"]), _row_judges(row, cmd)) and _row_applies(row, cmd, platform):
             return Verdict(False, "audit", str(row["reason"]))
     return Verdict(True, "audit", f"{len(statements)} statement(s): none of the {shell_shape_count()} silent shapes")
@@ -423,7 +434,7 @@ def approval_verdict(contract: dict, action: str, token: object, now: int,
     rules = policy().get("approval") or {}
     needed = set(rules.get("required_for") or []) | set(contract.get("approval_required") or [])
     if action not in needed:
-        return Verdict(True, "approval", f"{action!r} is in no approval roster")
+        return Verdict(True, "approval", f"{action!r} is in no approval list")
     if not isinstance(token, dict):
         return Verdict(False, "approval", f"{action!r} requires approval and no token was presented")
     expected = {
@@ -467,7 +478,7 @@ def scope_verdict(contract: dict, changed_files: list[str]) -> Verdict:
 
 
 def required_gates(contract: dict) -> list[str]:
-    """The change class's gates plus every modifier's. A modifier only ever ADDS."""
+    """The change class's gates plus every modifier's and every domain's. Both only ever ADD."""
     profiles = (atlas().get("verification_policy") or {}).get("profiles") or {}
 
     def own(name: str, seen: tuple = ()) -> list[str]:  # a class's gates after the ones it extends
@@ -503,6 +514,11 @@ def required_gates(contract: dict) -> list[str]:
         for gate in (modifiers.get(str(name)) or {}).get("adds") or []:
             if gate not in gates:
                 gates.append(str(gate))
+    for name in agentvocab.domain_closure(contract.get("domains") or []):
+        domain = atlas()["domains"][name]
+        for gate in required_gates({"change_class": domain.get("change"), "task_profile": domain["task"]}):
+            if gate not in gates:
+                gates.append(gate)
     return gates
 
 
@@ -510,7 +526,7 @@ def required_gates(contract: dict) -> list[str]:
 
 
 def _resolves(reference: str) -> bool:
-    """Does `module.function` name a callable in this tree? The whole point of the roster."""
+    """Does `module.function` name a callable in this tree? The whole point of the list."""
     module_name, _, attribute = str(reference).partition(".")
     try:
         return callable(getattr(importlib.import_module(module_name), attribute, None))
@@ -632,7 +648,7 @@ _MANIFESTS: dict[str, dict] = {}
 
 
 def reset_manifest_cache() -> None:
-    """Forget every manifest read during one check. Called at the top of `atlas.check`."""
+    """Forget every manifest read during one check. Called at the top of `atlascheck.check`."""
     _MANIFESTS.clear()
 
 
@@ -718,10 +734,10 @@ def gate_resolution(route: str, gate: str) -> dict:
 def gate_command(route: str, gate: str) -> tuple[list[str] | None, str]:
     """The argv that RUNS a gate for one route, or None and the reason it cannot be run.
 
-    THIS IS WHAT MAKES THE MANIFESTS LOAD-BEARING. Before it, `verification_policy` named gates and
+    THIS IS WHAT MAKES THE MANIFESTS ESSENTIAL. Before it, `verification_policy` named gates and
     the packs named tools and nothing joined them, so "unit_tests passed" was satisfied by an agent
     saying so. The join is declared in atlas.yaml/gate_tools; change a pack's test runner and the
-    gate resolves to the new one, with no second roster to update.
+    gate resolves to the new one, with no second list to update.
 
     It is the tuple view of `gate_resolution`, which carries the third state a caller deciding
     whether to RUN something does not need. Two lookups would agree only until one was edited.
@@ -757,9 +773,9 @@ def _role_command(route: str, role: str) -> tuple[list[str] | None, str]:
 
 
 def claim_errors() -> list[str]:
-    """The claim ladder is ordered and every rung names its owner and what proves it.
+    """The claim ladder is ordered and every step names its owner and what proves it.
 
-    A pack that claims a rung asserts every rung below it, so the order is load-bearing rather
+    A pack that claims a step asserts every step below it, so the order is essential rather
     than presentational: `passed` without `available` is a claim about a tool nobody found.
     """
     errors: list[str] = []
@@ -767,10 +783,10 @@ def claim_errors() -> list[str]:
     for name, spec in rungs.items():
         for field in ("means", "owner", "proven_by"):
             if not str((spec or {}).get(field) or "").strip():
-                errors.append(f"tool_claims/{name} declares no {field} — a rung with no owner is "
+                errors.append(f"tool_claims/{name} declares no {field} — a step with no owner is "
                               "the collapse this ladder exists to undo")
     if list(rungs)[:1] != ["declared"]:
-        errors.append("tool_claims must begin at 'declared': a rung below the one a manifest "
+        errors.append("tool_claims must begin at 'declared': a step below the one a manifest "
                       "actually makes would be asserted by every pack for free")
     for manifest in sorted((ROOT / "languages").rglob("tools.yaml")):
         data = cast("dict[str, Any] | None", strict_yaml(text_of(manifest), str(manifest)))
@@ -779,10 +795,10 @@ def claim_errors() -> list[str]:
             continue
         if claimed not in rungs:
             errors.append(f"{manifest.parent.name}: verification.status '{claimed}' is not a "
-                          "declared rung of tool_claims")
+                          "declared step of tool_claims")
         elif claimed != "declared" and not ((data or {}).get("verification") or {}).get("environment"):
             errors.append(f"{manifest.parent.name}: claims '{claimed}' with no environment — every "
-                          "rung above 'declared' is a fact about a MACHINE, not about a pack")
+                          "step above 'declared' is a fact about a MACHINE, not about a pack")
     return errors
 
 
@@ -791,7 +807,7 @@ def action_command(route: str, action: str, path_value: str | None) -> tuple[lis
 
     THE SAME JOIN AS A GATE, POINTED AT A PERSON INSTEAD OF AT CI. A pack declares its formatter
     once; the gate resolves it for verification and this resolves it for use, and neither holds a
-    second roster. A pack that changes its test runner changes both in the same edit.
+    second list. A pack that changes its test runner changes both in the same edit.
     """
     spec = (atlas().get("pack_actions") or {}).get(str(action))
     if not isinstance(spec, dict):
@@ -858,7 +874,7 @@ def gate_tool_errors() -> list[str]:
         named |= {str(g) for g in (modifier or {}).get("adds") or []}
     for tier in tiers.values():
         named |= {str(g) for g in tier or [] if str(g) not in tiers}
-    # A TASK PROFILE REQUIRES GATES TOO (3.61.0). Until the roster was typed its members were free
+    # A TASK PROFILE REQUIRES GATES TOO (3.61.0). Until the list was typed its members were free
     # text, so only a class, tier or modifier could name a gate; `diff_review` and a readiness probe
     # are required by a TASK rather than by what the change touches, and declcheck reads that field.
     for profile in (atlas().get("task_profiles") or {}).values():
@@ -881,7 +897,7 @@ def dispatch_cwd(cwd: str, home: str | None = None) -> list[str]:
 
     WHY THIS IS A CONTRACT CHECK AND NOT A PREFERENCE. An agent that snapshots or indexes its working
     directory once per turn charges the SIZE OF THE cwd to every turn, and charges it to the model's
-    apparent latency — so nothing about the prompt, the token count or the tool roster predicts it.
+    apparent latency — so nothing about the prompt, the token count or the tool list predicts it.
     MEASURED on one such agent, ONE prompt, three directories: a home directory with a stale snapshot
     lock took 114.9s; the same home directory with the lock removed took 300.1s; a project directory
     took 10.0s. Thirty times, same prompt and same model. Three diagnoses were tried and refuted first

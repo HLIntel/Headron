@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What this repository HANDS OVER before it is asked anything — measured, and ratcheted.
+"""What this repository HANDS OVER before it is asked anything — measured, and size-limited.
 
 WHY (2.10.0). Measured on this tree: 159 markdown files, 45% of the bytes. That number alone is
 rhetoric in both directions. 78 of those files are language packs no session opens until a route
@@ -11,7 +11,7 @@ count in this contract stays green.
 SO THE INSTRUMENT MEASURES THE ENTRY, NOT THE TREE. Two paths are declared in
 `atlas.yaml/context_policy/entry_paths` — what an agent runtime loads automatically, and what a
 person opens first — each with a byte budget set to its own measured size. The budget is a
-RATCHET: it may fall and never rise, so the only way to add to an entry document is to take
+ONE-WAY LIMIT: it may fall and never rise, so the only way to add to an entry document is to take
 something out of it, and `atlas.py check` refuses a raise rather than leaving it to review.
 
 WHAT IT DOES NOT PROVE: that the bytes on the entry path are the RIGHT bytes. A small entry
@@ -22,28 +22,15 @@ and a human reviewer are for.
 
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sys
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, cast
 
-from atlascore import (
-    ROOT,
-    atlas,
-    nodes_of,
-    parsed_python,
-    read,
-    resolved_once,
-    route_for,
-    route_targets,
-    text_of,
-    tracked,
-    walked,
-)
-from importgraph import import_nodes, statement_imports
+from atlascore import ROOT, atlas, parsed_python, read, resolved_once, route_for, route_targets, text_of, tracked
+from importgraph import statement_imports
+from syntaxfacts import facts
 
 
 def tokens(size: int) -> int:
@@ -176,12 +163,12 @@ def footprint_errors() -> list[str]:
     if not str(declared.get("raised_for") or "").strip():
         errors.append(
             "context_policy/install_footprint names nothing in raised_for — a ceiling "
-            "that can move without saying what moved it is not a ratchet, it is a number"
+            "that can move without saying what moved it is not a one-way limit, it is a number"
         )
     if state["bytes"] > ceiling:
         errors.append(
             f"the harness is {state['bytes']} bytes against a ceiling of {ceiling} — the "
-            "ratchet only falls; split something out or point at it instead of shipping it"
+            "one-way limit only falls; split something out or point at it instead of shipping it"
         )
     elif ceiling - state["bytes"] > slack:
         errors.append(
@@ -190,19 +177,6 @@ def footprint_errors() -> list[str]:
             "the ceiling, or the next import is absorbed rather than refused"
         )
     return errors + third_party_errors()
-
-
-def _catches_import_error(node: ast.Try) -> bool:
-    caught = [h.type for h in node.handlers if h.type is not None]
-    names = [getattr(t, "id", "") for c in caught for t in getattr(c, "elts", [c])]
-    return bool({"ImportError", "ModuleNotFoundError"} & set(names))
-
-
-@lru_cache(maxsize=4096)
-def _guarded_nodes(tree: ast.Module) -> frozenset[int]:
-    """Every node inside a try that catches ImportError. Once per shared tree: a plant is a new tree."""
-    tries = [t for t in nodes_of(tree, ast.Try) if _catches_import_error(t)]
-    return frozenset(id(n) for t in tries for stmt in t.body for n in walked(stmt))
 
 
 def third_party_errors(root: Path = ROOT, declared: dict | None = None) -> list[str]:
@@ -216,21 +190,16 @@ def third_party_errors(root: Path = ROOT, declared: dict | None = None) -> list[
         declared = ((atlas().get("context_policy") or {}).get("install_footprint") or {}).get("third_party") or {}
     local, used, errors = {p.stem for p in (root / "scripts").glob("*.py")}, set(), []
     for path in sorted((root / "scripts").glob("*.py")):
-        if (tree := parsed_python(text_of(path), str(path))) is None:
-            continue
-        guarded = _guarded_nodes(tree)
-        for node in import_nodes(tree):
-            for top in sorted(
-                {n.split(".")[0] for n in statement_imports(node)} - local - set(sys.stdlib_module_names)
-            ):
+        for line, names, level, guarded in facts(text_of(path)).get("imports", ()):
+            for top in sorted({n.split(".")[0] for n in names if not level} - local - set(sys.stdlib_module_names)):
                 used.add(top)
-                where, role = f"scripts/{path.name}:{node.lineno}", declared.get(top)
+                where, role = f"scripts/{path.name}:{line}", declared.get(top)
                 if role not in ("runtime", "optional"):
                     errors.append(
                         f"{where} imports {top}, absent from install_footprint/third_party: "
                         "a fresh install meets it as a crash"
                     )
-                elif role == "optional" and id(node) not in guarded:
+                elif role == "optional" and not guarded:
                     errors.append(
                         f"{where} imports optional {top} outside a try that catches ImportError: "
                         "its absence crashes instead of narrowing"
@@ -266,7 +235,7 @@ def _ratchet_errors(name: str, measured: list[str], ceiling: Any, why: object) -
         return [f"context_policy/{name} states no reason, which makes it a number rather than an obligation"]
     if len(measured) > int(ceiling):
         return [
-            f"{len(measured)} {name} against a declared {ceiling} — the ratchet only falls: "
+            f"{len(measured)} {name} against a declared {ceiling} — the one-way limit only falls: "
             + ", ".join(measured)[:300]
         ]
     if len(measured) < int(ceiling):
@@ -337,7 +306,7 @@ def wheel_import_errors() -> list[str]:
 
 
 def generated_attribute_errors() -> list[str]:
-    """Every generated file is MARKED generated in .gitattributes, so the two rosters cannot drift.
+    """Every generated file is MARKED generated in .gitattributes, so the two lists cannot drift.
 
     Not cosmetic: a generated file read as hand-written is reviewed line by line, and counted as
     source it misreports what the repository is made of — which is how a routing table with a
@@ -375,7 +344,7 @@ def mcp_schema_tax(tool_lists: dict[str, list]) -> dict:
     while the larger bill sat outside its window.
 
     TAKES THE TOOL LISTS AS AN ARGUMENT. This repository cannot spawn a consumer's servers, and must
-    not try: the roster is theirs, the credentials are theirs, and a probe that reaches out would make
+    not try: the list is theirs, the credentials are theirs, and a probe that reaches out would make
     a measurement depend on a network. The caller drives `tools/list` and passes what came back.
     """
     per = {name: len(json.dumps(tools)) for name, tools in sorted(tool_lists.items())}
@@ -392,7 +361,7 @@ def mcp_schema_tax(tool_lists: dict[str, list]) -> dict:
 
 
 def mcp_tax_errors(tool_lists: dict[str, list], cap_tokens: int | None = None) -> list[str]:
-    """Refuse a server whose schema exceeds the declared per-server band. A ratchet, like the others.
+    """Refuse a server whose schema exceeds the declared per-server band. A one-way limit, like the others.
 
     `cap_tokens` defaults to atlas.yaml/context_policy/mcp_server_tokens. A cap of 0 or absent is
     itself the finding: nothing would bound a cost paid on every request.
@@ -422,7 +391,7 @@ def skill_cost_errors() -> list[str]:
     An entry path is paid once a session; a skill's body is lazy, but its description is loaded into every
     request of every session that installs the skill. This repository ships `skills/` and a consumer
     symlinks it, so a description lengthened here is paid by them forever — and found only in THEIR budget,
-    which is where it was found. A ratchet, like every other budget: it may fall and never rise.
+    which is where it was found. A one-way limit, like every other budget: it may fall and never rise.
     """
     import re  # noqa: PLC0415
 
@@ -449,7 +418,7 @@ def skill_cost_errors() -> list[str]:
 
 
 def per_turn_errors() -> list[str]:
-    """A host's per-turn packet is held to a ratchet, measured UNFITTED on the declared probe (3.55.0).
+    """A host's per-turn packet is held to a one-way limit, measured UNFITTED on the declared probe (3.55.0).
 
     `intake --brief` fits itself under the budget at run time, so a host never pays more than declared; the
     fitting is also what would hide growth. The probe is measured with nothing dropped: over the budget, or
@@ -469,7 +438,7 @@ def per_turn_errors() -> list[str]:
     )
     if not budget or not probe or not str(row.get("raised_for") or "").strip():
         return [
-            "context_policy/per_turn_bytes needs a probe, a budget_bytes and a raised_for — a ratchet that cannot be re-measured is not one"
+            "context_policy/per_turn_bytes needs a probe, a budget_bytes and a raised_for — a one-way limit that cannot be re-measured is not one"
         ]
     size = with_brief(digest(probe), probe, fit=False)["brief"]["bytes"]
     if size > budget:
@@ -500,7 +469,7 @@ def entry_cost_errors() -> list[str]:
         if not str(row.get("raised_for") or "").strip():
             errors.append(
                 f"context_policy/entry_paths/{name} names nothing in raised_for — a "
-                "budget that can move without saying what moved it is not a ratchet"
+                "budget that can move without saying what moved it is not a one-way limit"
             )
         if not row["budget"]:
             errors.append(
@@ -510,7 +479,7 @@ def entry_cost_errors() -> list[str]:
         elif row["bytes"] > row["budget"]:
             errors.append(
                 f"entry path '{name}' is {row['bytes']} bytes against a budget of "
-                f"{row['budget']} — largest parts: {_largest_parts(row)} — the ratchet only falls: take something OUT of the "
+                f"{row['budget']} — largest parts: {_largest_parts(row)} — the one-way limit only falls: take something OUT of the "
                 "entry path, or move it behind a route"
             )
         elif row["budget"] - row["bytes"] > row["slack"]:

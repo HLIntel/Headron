@@ -21,8 +21,10 @@ bounded by the host, per `atlas.yaml/agent_policy/sandbox_requirements`.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
+import math
 import os
 import platform
 import shlex
@@ -30,19 +32,26 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import agentaudit
 import agenteffects
 import agentpolicy
+import chiplet
+import extension
+import gaterunner
 import headronlang
+import microprogram
 from atlascore import ROOT, atlas, changed_paths, diff_names, git_run, resolved_once, route_for
 
 # WORKER ISOLATION (folded in from the isolation module, its only importer). proves: execution subprocesses run
 # inside bounded capability profiles; sensitive credentials and ambient tokens are stripped from the
 # worker environment; with network denied, every proxy spelling points at a dead port and a known network
-# client (curl, wget, ssh, scp, nc), by bare name or by path, is refused before launch. does_not_prove:
+# client (curl, wget, ssh, scp, nc), by bare name or by path, is refused before launch; what a check started ends
+# with it, a detached process too where the kernel gives a process namespace (`gaterunner.containment`). does_not_prove:
 # network isolation (a program that ignores proxy variables, raw sockets, an unlisted binary, a client
 # behind `sh -c` or `env` still reaches the network); kernel-level containment. closed_by: isolation_test.py
 SENSITIVE_PREFIXES = ("AWS_", "GITHUB_TOKEN", "GH_TOKEN", "NVIDIA_", "GROQ_", "OPENAI_", "ANTHROPIC_")
@@ -52,6 +61,8 @@ SENSITIVE_SUFFIXES = ("_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_PAT", "_APIKEY
 PROXY_VARS = ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
 PROXY_EXEMPT = frozenset({"no_proxy", "NO_PROXY"})
 DEAD_PROXY = "http://127.0.0.1:0"
+TIMED_OUT, OUTPUT_LIMIT = 124, 125  # what a check the runner stopped is recorded as, whatever it exited with
+STEP_SECONDS = 600
 SAFE_ENV_VARS = frozenset(
     {
         "PATH",
@@ -75,8 +86,7 @@ class WorkerCapabilities:
 
     allow_network: bool = False
     read_only: bool = False
-    timeout_s: int = 600
-    allow_ambient_env: bool = False
+    timeout_s: float = 600
 
 
 class CapabilityViolation(PermissionError):
@@ -125,15 +135,13 @@ def verify_command_capabilities(argv: list[str], capabilities: WorkerCapabilitie
     return None
 
 
-def run_isolated(
-    argv: list[str], cwd: Path, capabilities: WorkerCapabilities | None = None, extra_env: dict[str, str] | None = None
-) -> subprocess.CompletedProcess:
-    """Run a subprocess within the declared capability envelope."""
-    caps = capabilities or WorkerCapabilities()
+def worker_environment(
+    argv: list[str], caps: WorkerCapabilities, extra_env: dict[str, str] | None = None
+) -> dict[str, str]:
+    """The environment `argv` runs in under these capabilities, or CapabilityViolation if it may not run."""
     violation = verify_command_capabilities(argv, caps)
     if violation:
         raise CapabilityViolation(violation)
-
     env = isolated_environment(allow_network=caps.allow_network)
     if extra_env:
         for k, v in extra_env.items():
@@ -141,8 +149,129 @@ def run_isolated(
                 env[k] = v
         if not caps.allow_network:
             deny_network(env)
+    return env
 
-    return subprocess.run(argv, cwd=str(cwd), capture_output=True, check=False, timeout=caps.timeout_s, env=env)
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+@dataclass(frozen=True)
+class Step:
+    """One command asked of a `Budget`: what it did, or why it did not run. Every field is a plain JSON value."""
+
+    argv: list[str]
+    ran: bool
+    exit_code: int = -1
+    why: str = ""  # why it did not run, or why the runner stopped it; "" when it ended by itself
+    control: str = ""  # the control that refused it
+    stopped: str = ""  # "time" or "output"
+    started_at: str = ""
+    ended_at: str = ""
+    output: str = ""  # the end of stdout and stderr, in the order they were written
+    output_bytes: int = 0
+    output_sha256: str = ""  # of all the output read, not only the part kept
+    containment: str = ""
+
+    @property
+    def passed(self) -> bool:
+        return self.ran and self.exit_code == 0
+
+
+class Budget:
+    """One contract's limits over every command run for it: the single way a contract's checks are started.
+
+    Each command is asked of the contract's controls first, then gets only what the commands before it left: of
+    wall-clock time, counted from when this object was made, and of output, counted while it is written. One that
+    reaches either limit is stopped there and does not pass. `used` is what was spent, by budget name.
+    """
+
+    def __init__(self, contract: dict) -> None:
+        self.contract = contract
+        self.ceilings = agentpolicy.effective_budgets(contract)
+        self.used = {"tool_calls": 0, "wall_clock_seconds": 0, "output_bytes": 0}
+        self._began = time.monotonic()
+
+    def left(self) -> tuple[float, int]:
+        """Seconds and output bytes not yet spent, the clock brought up to date in `used`."""
+        elapsed = time.monotonic() - self._began
+        self.used["wall_clock_seconds"] = math.ceil(elapsed)
+        return self.ceilings["wall_clock_seconds"] - elapsed, self.ceilings["output_bytes"] - self.used["output_bytes"]
+
+    def admit(self, argv: list[str]) -> agentpolicy.Verdict:
+        """May this command start? THREE VERDICTS, NOT ONE: whether the program is allowed, whether what running it
+        DOES is (`git` is an ordinary allowance, `git push` reaches a reader outside), and whether the budgets hold."""
+        self.used["tool_calls"] += 1
+        self.left()
+        for verdict in (
+            agentpolicy.command_verdict(self.contract, argv),
+            agenteffects.effect_verdict(self.contract, argv),
+        ):
+            if not verdict.allowed:
+                return verdict
+        return agentpolicy.budget_verdict(self.contract, self.used)
+
+    def compute(self, program: object, units: chiplet.Units) -> chiplet.Run:
+        """A chiplet program under what the commands left, and charged to them: computing here is one more call.
+
+        It starts no process, so units with effects are refused; a bad program raises chiplet.Refused, still charged."""
+        self.used["tool_calls"] += 1
+        seconds, output = self.left()
+        verdict = agentpolicy.budget_verdict(self.contract, self.used)
+        if not verdict.allowed:
+            raise chiplet.Refused([verdict.reason])
+        done = chiplet.run_program(program, units, chiplet.Budget(wall_s=seconds, payload_bytes=max(output, 0)))
+        self.used["output_bytes"] += done.output_bytes
+        self.left()
+        return done
+
+    def run(
+        self,
+        argv: list[str],
+        cwd: Path,
+        *,
+        execute: bool = True,
+        extra_env: dict[str, str] | None = None,
+        starting: Callable[[], object] = lambda: None,
+    ) -> Step:
+        """The command under every limit; with `execute` off, only the verdict on it. It writes nothing itself."""
+        verdict = self.admit(argv)
+        if not verdict.allowed:
+            return Step(argv, False, why=verdict.reason, control=verdict.control)
+        if not execute:
+            return Step(argv, False)
+        seconds, output = self.left()
+        seconds = min(STEP_SECONDS, max(seconds, 0.001))
+        started = _now()
+        starting()
+        try:
+            env = worker_environment(argv, WorkerCapabilities(), extra_env)
+            done = gaterunner.capture(
+                argv, cwd=cwd, timeout=seconds, env=env, merge=True, contain=True, max_output=max(output, 0)
+            )
+        except CapabilityViolation as err:
+            return Step(argv, False, why=str(err), control="worker_isolation")
+        except OSError as err:  # not installed, or not executable: it did not run, and the step says why
+            return Step(argv, False, why=f"{argv[0]}: {err.strerror or type(err).__name__}")
+        self.used["output_bytes"] += done.output_bytes
+        self.left()
+        code, why = {
+            "time": (TIMED_OUT, f"stopped after {seconds:.0f} seconds, the time it had left"),
+            "output": (OUTPUT_LIMIT, f"stopped past {output} bytes of output, what it had left"),
+        }.get(done.stopped, (done.returncode, ""))
+        return Step(
+            argv,
+            True,
+            code,
+            why,
+            stopped=done.stopped,
+            started_at=started,
+            ended_at=_now(),
+            output=done.stdout,
+            output_bytes=done.output_bytes,
+            output_sha256=done.output_sha256[0],
+            containment=gaterunner.containment(),
+        )
 
 
 def workspace_report() -> dict:
@@ -150,7 +279,7 @@ def workspace_report() -> dict:
 
     Named by `agent_policy/sandbox_requirements/workspace_lifetime/observed_by`, so the contract
     refuses if this function is renamed or deleted — a row observed by nothing is the blind spot
-    the roster exists to make unrepresentable.
+    the list exists to make unrepresentable.
     """
     scratch = Path(tempfile.gettempdir()).resolve()
     return {
@@ -167,9 +296,7 @@ def environment_fingerprint() -> dict:
     that both say a gate passed can be told apart when their toolchains differ. Everything in the
     digest is something that changes the meaning of an exit code.
     """
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False, timeout=600
-    )
+    head = git_run(ROOT, "rev-parse", "HEAD")
     facts = {
         "os": platform.system(),
         "release": platform.release().split("-", 1)[0],
@@ -232,7 +359,7 @@ def run_gates(
     contract: dict,
     stream: Path,
     execute: bool,
-    budget: dict,
+    budget: Budget,
     *,
     incremental: bool = False,
     cached_nodes: dict | None = None,
@@ -243,6 +370,7 @@ def run_gates(
     gate depend on 35 toolchains being present; with it off the rows still say what WOULD run,
     which is the part that rots. An absent tool is reported, never skipped.
 
+    `budget` bounds the run: a gate it stops ran and did not pass, and its row says which limit stopped it.
     """
     import crosscache  # noqa: PLC0415
     import obligations  # noqa: PLC0415
@@ -266,46 +394,41 @@ def run_gates(
             row["command"] = f"unrunnable: {why}"
         else:
             row["command"] = shlex.join(argv)
-            # THREE VERDICTS, NOT ONE. `command_verdict` answers whether the PROGRAM is allowed;
-            # `effect_verdict` answers what running it DOES, which is a different question — `git`
-            # is an ordinary allowance and `git push` reaches a reader outside this repository.
-            verdict = agentpolicy.command_verdict(contract, argv)
-            if verdict.allowed:
-                verdict = agenteffects.effect_verdict(contract, argv)
-            budget["tool_calls"] = int(budget.get("tool_calls", 0)) + 1
-            allowed = verdict.allowed and agentpolicy.budget_verdict(contract, budget).allowed
-            if not allowed:
-                reason = verdict.reason if not verdict.allowed else "budget exhausted"
+            begun = {"gate": gate, "argv": agentaudit.digest(argv)}
+            step = budget.run(
+                argv,
+                ROOT,
+                execute=execute,
+                starting=functools.partial(agentaudit.append, stream, "command_started", begun),
+            )
+            row.update({"ran": step.ran, "exit_code": step.exit_code})
+            if step.control:
                 # THE CONTROL TRAVELS WITH THE ROW. It used to be re-attached downstream by matching
                 # the word "refused:" and labelling every one `narrow_tools` — a denial attributed
                 # by RENDERING, which was right while there was one refusing control and wrong the
                 # moment there were two (code-quality §3).
-                row["command"] = f"refused: {reason}"
-                row["control"] = verdict.control if not verdict.allowed else "budget"
-                agentaudit.append(stream, "policy_denied", {"gate": gate, "reason": reason})
-            elif execute:
-                agentaudit.append(stream, "command_started", {"gate": gate, "argv": agentaudit.digest(argv)})
-                try:
-                    done = run_isolated(argv, cwd=ROOT)
-                    row.update({"ran": True, "exit_code": done.returncode})
-                    agentaudit.append(
-                        stream,
-                        "command_finished",
-                        {
-                            "gate": gate,
-                            "exit_code": done.returncode,
-                            "stdout": agentaudit.digest(done.stdout),
-                            "stderr": agentaudit.digest(done.stderr),
-                        },
+                row.update({"command": f"refused: {step.why}", "control": step.control})
+                agentaudit.append(stream, "policy_denied", {"gate": gate, "reason": step.why})
+            elif step.ran:
+                output = {"sha256": step.output_sha256, "bytes": step.output_bytes}
+                finished = {"gate": gate, "exit_code": step.exit_code, "output": output}
+                if step.stopped:
+                    row["stopped"] = finished["stopped"] = step.stopped
+                agentaudit.append(stream, "command_finished", finished)
+                if step.passed:
+                    crosscache.put_cached_node(
+                        agentpolicy.contract_hash(contract), gate, obligations.tree(ROOT), row, command=argv
                     )
-                    if done.returncode == 0:
-                        crosscache.put_cached_node(
-                            agentpolicy.contract_hash(contract), gate, obligations.tree(ROOT), row, command=argv
-                        )
-                except CapabilityViolation as err:
-                    row["command"] = f"refused: {err}"
-                    row["control"] = "worker_isolation"
-                    agentaudit.append(stream, "policy_denied", {"gate": gate, "reason": str(err)})
+            elif step.why:
+                row["command"] = f"unrunnable: {step.why}"
+        agentaudit.append(stream, "gate_result", {k: row[k] for k in ("gate", "ran", "exit_code")})
+        rows.append(row)
+    for name in contract.get("invariants") or []:  # each reads the repository and runs nothing, so none is a tool call
+        row = {"gate": name, "ran": False, "exit_code": -1}
+        row["command"] = obligations.invariant_check(name, contract)
+        if execute:
+            held = microprogram.run(name, {"root": str(ROOT), "base": contract.get("base_commit")})
+            row |= {"ran": True, "exit_code": 0 if held.status == "ok" else 1}
         agentaudit.append(stream, "gate_result", {k: row[k] for k in ("gate", "ran", "exit_code")})
         rows.append(row)
     return rows
@@ -331,6 +454,9 @@ def execute_contract(
     problems = agentpolicy.contract_errors(contract)
     if problems:
         return {"refusals": problems}, 2
+    runner = extension.load("parts")
+    if execute and contract.get("ensure") and not runner:
+        return {"refusals": ["contract.ensure: this build reads a condition and cannot hold one, so nothing ran"]}, 2
     stream = agentaudit.stream_path(str(contract["task_id"]))
     agentaudit.append(
         stream,
@@ -344,15 +470,24 @@ def execute_contract(
     drift = plan_drift(contract)
     agentaudit.append(stream, "plan_resolved", {"drift": drift, "gates": agentpolicy.required_gates(contract)})
     environment = environment_fingerprint()
-    budget: dict[str, int] = {"tool_calls": 0}
-    started = time.monotonic()
+    budget, began_ns = Budget(contract), time.time_ns()
     rows = run_gates(contract, stream, execute, budget, incremental=incremental, cached_nodes=cached_nodes)
+    if execute:
+        for text, holds, seen in runner.hold(contract, ROOT, began_ns) if runner else ():
+            code = -1 if holds is None else int(not holds)
+            row = {"gate": f"ensure {text}", "ran": holds is not None, "exit_code": code}
+            rows.append({**row, "command": f"condition: {seen}"})
+    else:
+        rows += [
+            {"gate": f"ensure {text}", "ran": False, "exit_code": -1, "command": "condition: read after the gates run"}
+            for text in contract.get("ensure") or []
+        ]
     touched = changed_files()
     exercised = sorted(
         {
             e
             for row in rows
-            if not str(row["command"]).startswith(("unrunnable:", "refused:"))
+            if not str(row["command"]).startswith(("unrunnable:", "refused:", "condition:"))
             for e in agenteffects.argv_effects(shlex.split(str(row["command"])))
         }
     )
@@ -364,6 +499,9 @@ def execute_contract(
         for name, row in ((agentpolicy.policy().get("sandbox_requirements") or {}).items())
         if str((row or {}).get("observed_by")) == "host"
     )
+    held = gaterunner.containment()
+    if held != gaterunner.NAMESPACE:
+        unobserved = sorted([*unobserved, "processes"])
     denials = [] if scope.allowed else [{"control": scope.control, "reason": scope.reason}]
     denials += [{"control": "plan", "reason": d} for d in drift]
     denials += [
@@ -382,7 +520,8 @@ def execute_contract(
         "changed_files": touched,
         "scope_expanded": not scope.allowed,
         "gates": rows,
-        "budgets_used": {**budget, "wall_clock_seconds": max(1, int(time.monotonic() - started))},
+        "budgets_used": budget.used,
+        "containment": held,
         "denials": denials,
         "effects_exercised": exercised,
         "audit_stream": agentaudit.stream_path(str(contract["task_id"])).relative_to(ROOT).as_posix(),
@@ -435,7 +574,10 @@ def main(argv: list[str] | None = None) -> int:
         for _, move in knowledge.moves_for(key):
             print(f"     do {' '.join(str(move.get('move') or '').split())}")
     for row in outcome["gates"]:
-        print(f"  gate {row['gate']:<28} ran={str(row['ran']):<5} exit={row['exit_code']:<4} {row['command']}")
+        print(
+            f"  gate {row['gate']:<28} ran={str(row['ran']):<5} exit={row['exit_code']:<4} {row['command']}"
+            + (f"  stopped: its {row['stopped']} budget was spent" if "stopped" in row else "")
+        )
     for denial in outcome["denials"]:
         print(f"  DENIED [{denial['control']}] {denial['reason']}")
     print(
@@ -458,7 +600,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{', '.join(outcome['effects_exercised']) or 'none'} "
         f"({len(outcome['effects_exercised'])} of {len(record.get('effects') or [])} declared)"
     )
-    print(f"  workspace isolated: {workspace['isolated']}")
+    print(f"  workspace isolated: {workspace['isolated']} | a check's processes held by: {outcome['containment']}")
     print(
         f"  UNOBSERVED by this runner ({len(outcome['sandbox_unobserved'])} host rows): "
         + ", ".join(outcome["sandbox_unobserved"])

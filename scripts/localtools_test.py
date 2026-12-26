@@ -12,14 +12,10 @@ from types import ModuleType
 
 from localtools import SHEBANG_DEPTH, find_tool, local_bin_dirs, program_identity
 from resilience import wait_until
+from testgroups import scratch_git as _git
 
 TOOL = "headron-localtools-probe"
 HERE = Path(__file__).resolve().parent
-
-
-def _git(repo: Path, *args: str) -> None:
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=env, timeout=60)  # noqa: S603, S607
 
 
 def _repo(top: Path) -> Path:
@@ -93,7 +89,7 @@ def no_repository_refused_case(top: Path) -> None:
 
 
 def run_sites_case(top: Path) -> None:
-    """The verdicts, not the finder: with tsc nowhere on PATH, the commit rung and the verify gate both run the stub."""
+    """The verdicts, not the finder: with tsc nowhere on PATH, the commit step and the verify gate both run the stub."""
     repo = _repo(top)
     import enforce
 

@@ -3,7 +3,7 @@
 
 A document that restates the source of truth drifts from it silently, and the reader cannot tell a
 current copy from a stale one. So each restatement is written between markers by `index --write`,
-and `atlas.py check` fails on any difference: the repository's copy of its own rosters is derived,
+and `atlas.py check` fails on any difference: the repository's copy of its own lists is derived,
 never maintained.
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ import mergegen
 import textguard
 from atlascore import ROOT, atlas, label_for, read, rel, route_for, route_targets, routes, strict_yaml, text_of, tracked
 from entryglance import glance_facts, glance_lines
+from extension import load as load_part
 from packmanifest import MANIFEST_SCHEMA, declared_entries, manifest_schema
 
 
@@ -104,30 +105,25 @@ def lanes_block() -> str:
 
 
 BUILD_RULES = (
-    ("No count typed into prose.", "Generate it, or name the instrument that prints it."),
-    ("No calendar date.", "Stamp a claim with its contract version; only an external project's own date-shaped "
-     "version (`atlas.yaml/external_versions`) is exempt."),
-    ("No tool name in prose.", "Tools live in `languages/<route>/tools.yaml`; documents name *gates*."),
-    ("Refuse rather than invent.", "`none` is a real answer; a parser that picks a winner on ambiguous input is "
-     "worse than one that errors."),
-    ("Every limit names its closer.", "All {instruments} instruments carry `proves`, `does_not_prove` and "
-     "`closed_by`; an empty closer fails."),
-    ("Never raise a cap to fit your code.", "`code_shape` and `context_policy` ratchets only fall: split the "
-     "function or shrink the entry path."),
-    ("A change ends when the artifact parses.", "Every tracked source and JSON file must parse; that check runs first."),
-    ("A control with no enforcer is refused.", "Controls, sandbox rows and gates each name their deciding function "
-     "(`atlas.yaml/agent_policy`)."),
+    ("No typed counts.", "Generate the number, or name the instrument that prints it."),
+    ("No calendar dates.", "Stamp a claim with its contract version; exempt: `atlas.yaml/external_versions`."),
+    ("No tool names in prose.", "They live in `languages/<route>/tools.yaml`; documents name *gates*."),
+    ("Refuse rather than guess.", "`none` is an answer; ambiguous input is an error."),
+    ("Every limit says what covers it.", "An instrument carries `proves`, `does_not_prove` and `closed_by`."),
+    ("Caps only fall.", "Split the function or shorten the page; never raise `code_shape` or `context_policy`."),
+    ("Every tracked source and JSON file parses.", "That check runs first."),
+    ("Every control names the function that enforces it.", "See `atlas.yaml/agent_policy`."),
 )
 # The verbs llms.txt lists, in the order an agent reaches for them (task first: intake, resume); usage and help come from the parser.
-LLMS_VERBS = ("intake", "resume", "port", "find", "route", "gate", "plan", "steps", "pipeline", "shell", "failures", "landed",
+LLMS_VERBS = ("intake", "resume", "port", "find", "gate", "failures",
               "check", "verify", "doctor", "commands")
 
 
-def _rule_lines(instruments: int) -> list[str]:
+def _rule_lines() -> list[str]:
     import textwrap  # noqa: PLC0415
 
     return [ln for i, (title, detail) in enumerate(BUILD_RULES, 1) for ln in textwrap.wrap(
-        f"{i}. **{title}** {detail.format(instruments=instruments)}", width=101, subsequent_indent="   ",
+        f"{i}. **{title}** {detail}", width=101, subsequent_indent="   ",
         break_long_words=False, break_on_hyphens=False)]
 
 
@@ -144,31 +140,30 @@ def _verb_lines() -> list[str]:
 
 
 def _start_block() -> list[str]:
-    """Install, port, verify. In an install block, so installcheck.py runs the first line."""
+    """Install, port, verify, then a whole task: written, opened, closed. In an install block, so installcheck.py runs
+    the first line."""
     return ["<!-- BEGIN generated: install-pip -->", *__import__("installcheck").install_block("install-pip").splitlines()[:-1],
             "headron port <file>                # before: route, gates, lessons",
             "headron verify --receipt out.json  # after: PASS / FAIL / NOT RUN per gate",
+            'headron plan <file> --change source_change --headron --objective "<done when>" > ../t.headron',
+            *getattr(__import__("extension").load("parts"), "START", ["headron compile ../t.headron     # what is wrong with it, or nothing"]),
             "```", "<!-- END generated: install-pip -->"]
 
 
 def agents_md() -> str:
     """The one agent contract. CLAUDE.md points here; llms.txt is the reader with no shell."""
     version = read("VERSION").strip()
-    gates = list(((atlas().get("verification_policy") or {}).get("profiles") or {}))
-    instruments = list(atlas().get("instruments") or {})
     lines = [
         f"# AGENTS.md — {(atlas().get('identity') or {}).get('project_name', 'Headron')}, contract v{version}",
         "",
         "**GENERATED by `python scripts/atlas.py index --write`; `atlas.py check` fails on any hand",
         "edit.** It comes from `atlas.yaml`, `VERSION` and the tree: change the declaration, not this file.",
         "",
-        "Pair: [Headronist-Design](https://github.com/HLIntel/Headronist-Design) is the design registry; neither imports the other at runtime.",
+        "Design: `headron design`, from [integrations/headronist](integrations/headronist/README.md); that module never imports Core.",
         "",
         "## Start here",
         "",
         *_start_block(),
-        "",
-        "Load what the route names first. If it misses, search the tree by keyword.",
         "",
         "## Changing Headron itself",
         "",
@@ -176,7 +171,6 @@ def agents_md() -> str:
         "",
         "```bash",
         "python scripts/atlas.py gate  <path> <gate>    # the ONE command a gate runs",
-        "python scripts/atlas.py plan  <path> --task <task> --change <class> [--modifier <m>] --json",
         "python scripts/atlas.py check                  # exit code IS the verdict; doctor: can it run here",
         "```",
         "",
@@ -186,7 +180,7 @@ def agents_md() -> str:
         "",
         "## Rules that fail the build",
         "",
-        *_rule_lines(len(instruments)),
+        *_rule_lines(),
         "",
         "## Mistakes made here before, by an agent",
         "",
@@ -196,7 +190,7 @@ def agents_md() -> str:
         "",
         "## Before you claim a change is done",
         "",
-        "Pick the change class (" + ", ".join(f"`{gate}`" for gate in gates) + ") and satisfy its",
+        "Pick the change class (`change_classes` in `.agent/bootstrap.json`) and satisfy its",
         "gates, then judge `python scripts/verify.py` **by its exit code**, never by output.",
         "",
         "Both suites seed a real defect per rule and assert their own case counts: new rule, new seeded",
@@ -241,7 +235,7 @@ def pyproject_field(key: str) -> str:
 def llms_txt() -> str:
     """Build the guide from the commands and documents that ship with Headron."""
     def link(path: str, note: str) -> str:
-        return f"- [{path}]({path}): {note}" if (ROOT / path).exists() else ""
+        return f"- [{note}]({path})" if (ROOT / path).exists() else ""
 
     ident = atlas()["identity"]
     lines = [
@@ -255,6 +249,7 @@ def llms_txt() -> str:
         "",
         *_start_block(),
         "",
+        *getattr(load_part("programs"), "GUIDE", ()),
         'Read-only MCP: use `["port", "<file>"]` and `["proof", "<file>"]`.',
         "",
         "## No shell",
@@ -298,12 +293,12 @@ def llms_txt() -> str:
 
 
 def instruments_block() -> str:
-    """The instrument roster, rendered FROM atlas.yaml/instruments.
+    """The instrument list, rendered FROM atlas.yaml/instruments.
 
     Every limit names its closer, because that is what atlas.yaml enforces. A table of limits
     with no closers is a list of excuses that ages into a list of defects.
     """
-    # TWO COLUMNS, NOT FOUR. The `closed_by` field is the load-bearing one and it is ENFORCED —
+    # TWO COLUMNS, NOT FOUR. The `closed_by` field is the essential one and it is ENFORCED —
     # check() refuses an instrument that leaves it empty — so restating all 20 closers here spent
     # ~4 KB of the landing page re-rendering something a machine already guarantees. The limit
     # stays where it is checked; the page names it and says where to read it.
@@ -332,12 +327,13 @@ def headline_block() -> str:
     states = f.get("field_verify_check_verdicts")
     checks = f"**{sum(states.values()):,}** [recorded checks](docs/RESULTS.md#field-history), failures included · " if states else ""
     return (f"{checks}**{f['gates']}** verification gates · **{f['languages']}** languages\n\n"
-            "[Quickstart](#quickstart) · [Documentation](docs/INDEX.md) · [MCP](#mcp-server) · [Evidence](#recorded-results)")
+            "[Quickstart](#quickstart) · [How it works](#how-it-works) · [Agents and MCP](#agent-entry-points) · "
+            "[Results](#recorded-results) · [Documentation](docs/INDEX.md)")
 
 
 def runtime_entry_block() -> str:
     """What each runtime loads by itself, measured. Bounded by runtimes, which arrive rarely — unlike a
-    roster that grows by a row per pack, this one earns its place on the ratcheted landing page."""
+    list that grows by a row per pack, this one earns its place on the size-limited landing page."""
     from contextcost import loaded_size, tokens
     rows = ["| runtime | loads by itself | ~tokens |", "|---|---|---|"]
     for entry in atlas().get("runtime_entry") or []:
@@ -445,12 +441,12 @@ def runtime_block() -> str:
         # (`openai_codex`, folder `openai`) with no adapter link at all.
         path = declared_adapter.get(runtime) or f"models/{runtime}/README.md"
         adapter = f"[{Path(path).parent.name}](../{path})" if (ROOT / path).exists() else "—"
-        # A runtime with no route or role is only a link: one line, so another agent costs this ratcheted page no row.
+        # A runtime with no route or role is only a link: one line, so another agent costs this size-limited page no row.
         if adapter != "—" and tasks == role == "—":
             entry_only.append(f"[{runtime}](../{path})")
         else:
             rows.append(f"| `{runtime}` | {tasks} | {role} | {adapter} |")
-    # A hand-written roster here once named seven runtimes and omitted the two verification ones.
+    # A hand-written list here once named seven runtimes and omitted the two verification ones.
     table, links = "\n".join(rows), " · ".join(entry_only)
     return f"Derived from `atlas.yaml/model_routes`, `runtime_roles` and `runtime_entry`.\n\n{table}\n\nEntry only: {links}."
 
@@ -478,7 +474,7 @@ def landed_states_block() -> str:
     """The landing states as a state diagram, from atlas.yaml/branch_policy/landed_states (3.50.0).
 
     MERMAID WHERE THE SHAPE IS A GRAPH, and only generated: a state machine reads at a glance as edges
-    and costs fewer bytes than the prose that walks it; a flat roster stays a table, which a diff reads.
+    and costs fewer bytes than the prose that walks it; a flat list stays a table, which a diff reads.
     """
     states = list(atlas()["branch_policy"]["landed_states"])
     edges = "\n".join(f"  {a} --> {b}" for a, b in zip(["[*]", *states], [*states, "[*]"], strict=True))
@@ -510,7 +506,7 @@ def scorecard_floors_block() -> str:
     """Every declared Scorecard floor, from config/github-controls.json.
 
     The floors were hand-copied into CERTIFICATION.md, which is the one thing that can disagree
-    with a ratchet — the page's own argument is that the floors live in the declaration and only
+    with a one-way limit — the page's own argument is that the floors live in the declaration and only
     move up. A second copy could move down without anybody noticing.
     """
     card = json.loads(read("config/github-controls.json")).get("scorecard") or {}
@@ -529,7 +525,7 @@ def gate_detail_block() -> str:
 
     VERIFY.md used to name tools — `pyright`, `staticcheck`, `npm test` — none of which matched the
     manifests that own those roles, and it covered four routes while being the canonical
-    verification document for all of them. Naming a tool in prose is how that happens: the roster
+    verification document for all of them. Naming a tool in prose is how that happens: the list
     lives in each pack's tools.yaml, so this block names the GATE and never the tool.
     """
     policy = atlas().get("verification_policy") or {}
@@ -561,8 +557,8 @@ def examples_block() -> str:
     """Every example, routed and with its runner — the hand-written table had gone stale at 6 of 11."""
     runners = atlas().get("example_runners") or {}
     rows = ["| example | route | how it runs |", "|---|---|---|"]
-    # exrun's roster, never a second one: a table that picked its own files listed 4 exrun never runs.
-    from exrun import examples  # noqa: PLC0415
+    # exrun's list, never a second one: a table that picked its own files listed 4 exrun never runs.
+    from packmanifest import examples  # noqa: PLC0415
     for path in examples():
         name = path.relative_to(ROOT).as_posix()
         route = route_for(str(path))
@@ -584,7 +580,6 @@ def packages_block() -> str:
         ("what CI actually installs", "`scripts/requirements.lock.txt`",
          "hash-pinned and installed with `--require-hashes`; the contract asserts the pin sits "
          "inside the range above"),
-        ("quality extra", "`ruff`", "`pyproject.toml` `[project.optional-dependencies]`"),
         ("language toolchains", "declared per pack, installed by nobody here",
          "`languages/<route>/tools.yaml`; run `python scripts/packprobe.py --mode smoke`"),
     ]
@@ -690,6 +685,7 @@ GENERATED_FILES: dict[str, Callable[[], str]] = {
     "tools/mcp-tools.json": lambda: __import__("headron_mcp").manifest(),
     "tools/operations.json": lambda: __import__("operations_file").operations_text(),
     ".agent/facts.json": public_facts,
+    ".agent/modules.json": lambda: __import__("importgraph").module_map(),
     "Brewfile": brewfile,
     "llms.txt": llms_txt,
     "docs/CHAT.md": chatskill.chat_md,
@@ -703,7 +699,7 @@ GENERATED_FILES: dict[str, Callable[[], str]] = {
 GENERATED_FILES.update({path: functools.partial(i18n.guide, path, _verb_lines) for path in i18n.GUIDES})
 # THE PER-DIRECTORY READS, DERIVED FROM directory_scopes RATHER THAN LISTED BESIDE IT. Typing these
 # into GENERATED_FILES or into atlas.yaml/generated_files would be a second declaration of the scope
-# roster, free to disagree with it — `a_derived_roster_written_out_by_hand`, already committed here.
+# list, free to disagree with it — `a_derived_roster_written_out_by_hand`, already committed here.
 GENERATED_FILES.update({
     reference_path: functools.partial(dirscope.reference, reference_path.split("/", 1)[0])
     for reference_path in sorted(dirscope.generated_references())
@@ -717,7 +713,7 @@ BLOCKS: dict[str, tuple[tuple[str, ...], Callable[[], str]]] = {
     "manifest-contract": (("languages/PACK-TOOLS-SPEC.md",), manifest_contract_block),
     # README ONLY: on one entry path with MODEL.md, a reader paid twice; duplicate_prose_errors refuses it.
     "language-lanes": (("docs/wiki/LANGUAGE-LANES.md",), lanes_block),
-    # NOT README: this roster grows by one row per instrument, and the landing page is on a ratcheted
+    # NOT README: this list grows by one row per instrument, and the landing page is on a size-limited
     # entry path. A table sized by the instrument count has no place in what every reader is handed first.
     "instruments": (("docs/INSTRUMENTS.md",), instruments_block),
     **__import__("importgraph").DOC_BLOCKS,
@@ -725,20 +721,22 @@ BLOCKS: dict[str, tuple[tuple[str, ...], Callable[[], str]]] = {
     "agreement-edges": (("docs/CERTIFICATION.md",), lambda: __import__("agreement").edges_block()),
     "runtime-entry": (("models/README.md",), runtime_entry_block),
     "measured-benefits": (("README.md",), measured_block),
+    "own-tests": (("docs/RESULTS.md",), lambda: __import__("abtest").own_tests_block()),
     "model-details": (("docs/RESULTS.md",), lambda: __import__("abtest").model_details()),
-    # NEITHER IS ON README, a ratcheted landing page. The headline links the history, so its total is never read as passes.
+    # NEITHER IS ON README, a size-limited landing page. The headline links the history, so its total is never read as passes.
     "field-history": (("docs/RESULTS.md",), lambda: __import__("abtest").field_history_block()),
     "headline": (("README.md",), headline_block),
     "badges": (("README.md",), lambda: f"**Contract {read('VERSION').strip()}** · MIT · verdicts carry receipts: `headron verify --receipt <file>`"),
     **{k: (("README.md",), lambda f=f: f()) for k, f in __import__("knowledgecli").README_BLOCKS.items()},
     **{k: ((p,), lambda f=f: f()) for k, (p, f) in __import__("knowledgecli").ELSEWHERE_BLOCKS.items()},
-    # NOT README: a roster that grows by a row per pack, on a ratcheted landing page. It
+    # NOT README: a list that grows by a row per pack, on a size-limited landing page. It
     # belongs on the page whose job is choosing a language.
     "language-roster": (("languages/ATLAS.md",), language_roster_block),
     "headron-surface": (("docs/HEADRON-LANGUAGE.md",), lambda: __import__("headronlang").surface_reference()),
+    **getattr(__import__("extension").load("parts"), "BLOCKS", {}),
     "headron-places": (("docs/HEADRON-LANGUAGE.md",), dirscope.places_block),
     "mechanism-harvest": (("docs/LANGUAGE-SPEC.md",), lambda: __import__("declcheck").mechanism_block()),
-    # NOT README: another roster that grows by a row per package, on a ratcheted entry path.
+    # NOT README: another list that grows by a row per package, on a size-limited entry path.
     "packages": (("docs/PACKAGE-CATALOG.md",), packages_block),
     "examples-index": (("examples/README.md",), examples_block),
     "build-order": (("docs/systems/BACKEND-ARCHITECTURE.md",), build_order_block),
@@ -775,9 +773,11 @@ def missing_path_errors() -> list[str]:
     FOUND AT 2.30.0: atlas.yaml sent toolchain installs to "the scheduled polyglot workflow", and no
     such workflow existed — a mechanism named in prose, read as covered, implemented nowhere. Links
     were checked; backticked paths were not. A path outside this tree is written `<your repo>/...`.
+    A module carried with its own AGENTS.md names paths from its own root, so those are read from there too.
     """
     from atlascore import tracked  # noqa: PLC0415
     names = {rel(p) for p in tracked()}
+    agents = {p for p in tracked() if p.name == "AGENTS.md"}
     # SEGMENTS SPLIT ON "/", which no segment may contain, so matching is linear. The first version nested
     # a quantified group over a class holding ".", and CodeQL flagged exponential backtracking (2.30.0).
     pattern = re.compile(r"`([\w.-]+(?:/[\w.-]+)+)`")
@@ -786,11 +786,12 @@ def missing_path_errors() -> list[str]:
     for path in tracked():
         if path.suffix.lower() not in {".md", ".yaml", ".txt"} or not path.is_file():
             continue
+        bases = (path.parent, ROOT, *(d for d in path.parents if d != ROOT and d / "AGENTS.md" in agents))
         for m in pattern.finditer(text_of(path, errors="replace")):
             target = m.group(1)
             if Path(target).suffix not in kinds:
                 continue
-            if target not in names and not (path.parent / target).exists() and not (ROOT / target).exists():
+            if target not in names and not any((base / target).exists() for base in bases):
                 errors.append(f"{rel(path)} names `{target}`, which does not exist")
     return errors
 
@@ -843,7 +844,7 @@ def relative_link_errors() -> list[str]:
 
     A generated block is rendered into whichever file registers it, and a relative link is correct
     only for the document it was WRITTEN in. Moving the instruments table to docs/ broke its link
-    to atlas.yaml; moving the language roster to languages/ broke its link to languages/README.md.
+    to atlas.yaml; moving the language list to languages/ broke its link to languages/README.md.
     Both were caught by the link checker AFTER the move, which is late — the block is the thing
     that is portable, so the constraint belongs on the block.
 
@@ -910,7 +911,7 @@ def rendered(name: str, gap: str = "\n") -> str:
 
 # THE MISTAKES LIST IS BOUNDED IN BYTES, because it sits in the most expensive text this repository
 # has: the entry every runtime loads every session. It grew one line per recurring shape and pushed
-# that entry over its ratchet at 2.27.0 — an unbounded list on a paid surface. Most-sighted first;
+# that entry over its one-way limit at 2.27.0 — an unbounded list on a paid surface. Most-sighted first;
 # the rest are named by count and reachable where they live.
 MISTAKES_BUDGET_BYTES = 250  # lowered to bring AGENTS.md under the fleet entry cap: `headron failures` lists all
 

@@ -17,6 +17,7 @@ from pathlib import Path
 import headron_mcp
 import mcp_bridge
 from atlascore import ROOT, text_of
+from capability_catalog import capability_of, registry_errors, registry_record
 from commands import RUN_BY_NAME, argument_bindings, command_table
 from mcp_tools import FEATURED, MIND_API, TOOL, UNOFFERED
 
@@ -24,6 +25,7 @@ from mcp_tools import FEATURED, MIND_API, TOOL, UNOFFERED
 def _operation(ident: str, cli: dict | None, mcp: dict | None, inputs: dict | str, output: str, **more: str) -> dict:
     """One operation. `version` fingerprints its contract, so it moves exactly when the contract does."""
     body = {
+        "capability": capability_of(ident),
         "effect": more.pop("effect", "undeclared"),
         "input_schema": inputs,
         "output_schema": output,
@@ -36,7 +38,7 @@ def _operation(ident: str, cli: dict | None, mcp: dict | None, inputs: dict | st
 
 
 def _record_refs() -> dict[str, str]:
-    """verb -> the declared schema of its `--json` record, by the two rules commands.output_schema_errors reads."""
+    """verb -> the declared schema of its `--json` record, by the two rules agreement.output_schema_errors reads."""
     refs = {}
     for path in sorted((ROOT / "tools").glob("*.schema.json")):
         schema = json.loads(text_of(path))
@@ -108,7 +110,7 @@ def operations() -> dict:
     generic = headron_mcp._generic_schema()
     # The generic tool has no CLI verb and exists only on the read-only route, so that route's effect is its own.
     fallback = _operation(TOOL, None, tool(TOOL, generic), generic, "undeclared", effect=effect)
-    return {"schema": "headron-operations/1", "operations": [*rows, fallback]}
+    return {"schema": "headron-operations/1", "operations": [*rows, fallback], **registry_record()}
 
 
 def operations_text() -> str:
@@ -118,9 +120,11 @@ def operations_text() -> str:
 
 def operations_errors(path: Path | None = None) -> list[str]:
     path = path or ROOT / "tools" / "operations.json"
-    if path.is_file() and text_of(path) == operations_text():
-        return []
-    return ["tools/operations.json drift: run operations_file.py --write"]
+    held = operations()
+    found = registry_errors([op["id"] for op in held["operations"]])
+    if path.is_file() and text_of(path) == json.dumps(held, indent=2) + "\n":
+        return found
+    return [*found, "tools/operations.json drift: run operations_file.py --write"]
 
 
 def main(argv: list[str] | None = None) -> int:

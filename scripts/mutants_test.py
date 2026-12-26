@@ -13,6 +13,7 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+from unittest import mock
 
 import mutants
 
@@ -62,6 +63,21 @@ def test_refuses_a_failing_control() -> None:
     assert not control and [name for name, _ in results] == ["control"], results
 
 
+def test_a_timed_out_row_gets_one_longer_try() -> None:
+    answers = ["SURVIVED", mutants.TIMED_OUT, "SURVIVED", mutants.TIMED_OUT, mutants.TIMED_OUT, "ERROR"]
+    rows = [(name, "return 1", "return 2") for name in ("slow", "hung", "crashed")]
+    with tempfile.TemporaryDirectory() as scratch, mock.patch.object(mutants, "_run", side_effect=answers) as run:
+        (Path(scratch) / "t.py").write_text(TARGET)
+        _, results = mutants._score(None, "", (), "t.py", "t_test.py", "return 1", rows)
+    short, long = mutants.TIMEOUT_S, mutants.CONTROL_TIMEOUT_S
+    assert results == [("slow", "SURVIVED"), ("hung", mutants.TIMED_OUT), ("crashed", "ERROR")], results
+    limits = [call.args[2] for call in run.call_args_list]
+    assert limits == [long, short, long, short, long, short], limits
+    with tempfile.TemporaryDirectory() as scratch:
+        (Path(scratch) / "hang.py").write_text("import time\ntime.sleep(30)")
+        assert mutants._run(Path(scratch), "hang.py", 1) == mutants.TIMED_OUT
+
+
 def test_reads_escapes() -> None:
     with tempfile.TemporaryDirectory() as scratch:
         top = Path(scratch)
@@ -98,6 +114,7 @@ def main() -> int:
     cases: tuple[Callable[[], None], ...] = (
         test_scores_only_a_named_failure,
         test_refuses_a_failing_control,
+        test_a_timed_out_row_gets_one_longer_try,
         test_reads_escapes,
         test_receipt_conformance_table_is_all_killed,
     )

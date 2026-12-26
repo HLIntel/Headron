@@ -285,7 +285,7 @@ def verified_image(task_id: str, state: dict, files: dict[str, bytes], repo: Pat
             and receipt == outcome.get("receipt")
             and gitobject.is_oid(receipt.get("head"))
             and _git(repo, "rev-parse", receipt["head"] + "^{tree}") == tree
-            and receipt.get("contract") == agentpolicy.contract_hash({**contract, "status": "verified"})
+            and receipt.get("contract") == agentpolicy.contract_hash(contract)
         )
     except (KeyError, TypeError, ValueError, UnicodeError, Refused):
         return False

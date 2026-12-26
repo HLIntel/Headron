@@ -15,11 +15,10 @@ from types import ModuleType
 from typing import Any, cast
 
 import atlas_rules_test
+import atlascheck
 import safeedit
 
 T: Any = None  # the running atlas_test module, bound by run()
-# THE ONE LIST of independent planted groups: the suite runs it, and impact.py selects from it.
-PLANTED_GROUPS = ("readiness_test", "importgraph_test", "pointers_test", "atomicfile_test", "localtools_test", "gitobject_test", "claude_hook_test", "handoff_test", "schedtargets_test", "shell_test", "judge_test", "agents_test", "seats_test", "cilocal_test", "identity_test", "floor_test", "enforce_test", "model_test", "consumer_test", "shebang_test", "vanish_test", "fetch_test", "signature_test", "deps_test", "facts_test", "artifact_edges_test", "bounds_test", "receipt_test", "receiptsign_test", "upstream_test", "timeout_test", "edit_version_test", "slot_test", "own_checkout_test", "agentbench_test", "clihelp_test", "gatetools_test", "refusal_test", "verifyrun_test", "runtime_test", "githubapp_test", "exrun_test", "impact_test", "decide_test", "pipeline_test", "reflex_test", "claims_test", "propose_test", "mind_action_test", "microprogram_test", "taskimage_test", "weakening_test", "help_tests_test", "help_protocol_test", "symslice_test", "landregen_test", "pinguard_test", "ghaudit_test")
 
 
 def run(module: ModuleType, part: int | None = None) -> None:
@@ -63,7 +62,7 @@ def run(module: ModuleType, part: int | None = None) -> None:
         evidence_cases()
         cadence_cases()
         delegation_cases()
-    from testgroups import micro_shreds, run_group
+    from testgroups import PLANTED_GROUPS, micro_shreds, run_group
 
     groups = PLANTED_GROUPS if part is None else micro_shreds(PLANTED_GROUPS, part, 2)
     for planted in groups:
@@ -78,10 +77,9 @@ def parse_budget_cases() -> None:
     #     check() parsed ~37 files 671 times; 315 of those came from a new coverage rule that looked
     #     up a manifest per (pack, role) pair. The bound is DERIVED, not typed: a check parses each
     #     tracked YAML file at most once, so there is no number here to go stale.
-    import atlascore as _core
+    import atlasparse as _core
     import yaml as _y
-    _yaml_files = len([p for p in _core.tracked() if p.suffix in (".yaml", ".yml")])
-
+    _yaml_files = len([p for p in atlascheck.tracked() if p.suffix in (".yaml", ".yml")])
     def _cold_parses() -> int:
         seen = [0]
         real: Callable[..., object] = _y.load
@@ -95,7 +93,7 @@ def parse_budget_cases() -> None:
             _core._PARSED_BYTES[0] = 0
             atlas.atlas.cache_clear()
             with contextlib.redirect_stdout(io.StringIO()):
-                atlas.check()
+                atlascheck.check()
         finally:
             _y.load = real
         return seen[0]
@@ -139,7 +137,7 @@ def editorconfig_cases() -> None:
 
 
 def landing_cases() -> None:
-    """Push and merge are one step: a lane nothing will merge (unarmed, BEHIND a strict base, DIRTY) is refused."""
+    """Push and merge are one step: a branch nothing will merge (unarmed, BEHIND a strict base, DIRTY) is refused."""
     from branchstate import landing_verdict
     armed = {"number": 7, "state": "OPEN", "autoMergeRequest": {"mergeMethod": "REBASE"}}
     open_unarmed = {"number": 7, "state": "OPEN", "autoMergeRequest": None}
@@ -177,9 +175,9 @@ def landing_cases() -> None:
             assert not _bs.landing("lane")["committed"], "a dirty tree read committed=True"
         finally:
             _bs._land_once, _bs._git, _bs._suite_host_free = real
-    CASES.append((f"landing: {len(table)} states, a pushed lane with nothing armed is STRANDED",
+    CASES.append((f"landing: {len(table)} states, a pushed branch with nothing armed is STRANDED",
                   "work reported pushed while nothing would ever merge it"))
-    print(f"  ok    landing: {len(table)} states classified, the stranded lane refused")
+    print(f"  ok    landing: {len(table)} states classified, the stranded branch refused")
 
 
 def anti_silent_cases() -> None:
@@ -240,7 +238,7 @@ def hooks_active_cases() -> None:
 
 
 def prepush_cases() -> None:
-    """A lane is never pushed bare: the hook refuses it, and admits only what cannot strand."""
+    """A branch is never pushed bare: the hook refuses it, and admits only what cannot strand."""
     import os as _os
     hook = ROOT / ".githooks" / "pre-push"
     sha, zero = "a" * 40, "0" * 40
@@ -267,14 +265,14 @@ def prepush_cases() -> None:
             got = subprocess.run(["sh", str(hook), "origin", "url"], input=line + "\n", env=env, cwd=repo,
                                  capture_output=True, text=True, check=False, timeout=60).returncode
             assert got == want, f"pre-push on {line.split()[2]!r} with {extra or 'no env'}: exit {got}, wanted {want}"
-    CASES.append((f"pre-push: bare lane and failed landing gate refused, {len(table) - 3} legitimate pushes admitted",
-                  "a lane pushed with nothing to merge it — stranded, looking finished"))
-    print("  ok    pre-push: bare lane refused; --land, delete, main and tags admitted")
+    CASES.append((f"pre-push: bare branch and failed landing gate refused, {len(table) - 3} legitimate pushes admitted",
+                  "a branch pushed with nothing to merge it — stranded, looking finished"))
+    print("  ok    pre-push: bare branch refused; --land, delete, main and tags admitted")
     prepush_forge_cases()
 
 
 def prepush_forge_cases() -> None:
-    """A plain push of an existing lane is admitted only as a fast-forward of an OPEN pull request."""
+    """A plain push of an existing branch is admitted only as a fast-forward of an OPEN pull request."""
     import os as _os
     import tempfile
     hook = ROOT / ".githooks" / "pre-push"
@@ -300,7 +298,7 @@ def prepush_forge_cases() -> None:
             (ff, {"GH_OPEN": "0"}, 1),
             (ff, {"GH_FAIL": "1"}, 1),
             (non_ff, {"GH_OPEN": "1"}, 1),
-            (f"refs/heads/feat/x {new} refs/heads/feat/x {zero}", {"GH_OPEN": "1"}, 1),  # a new lane is never this path
+            (f"refs/heads/feat/x {new} refs/heads/feat/x {zero}", {"GH_OPEN": "1"}, 1),  # a new branch is never this path
         ]
         for line, extra, want in table:
             env = {k: v for k, v in _os.environ.items() if k != "ATLAS_LANDING"} | extra | {"PATH": f"{bindir}:{_os.environ['PATH']}"}
@@ -308,7 +306,7 @@ def prepush_forge_cases() -> None:
                                  capture_output=True, text=True, check=False, timeout=600).returncode
             assert got == want, f"pre-push forge case {extra or 'no env'} on {line.split()[2]!r}: exit {got}, wanted {want}"
     CASES.append(("pre-push: a plain push is admitted only as a fast-forward of an open pull request",
-                  "a lane moved with no pull request to show it, or force-moved — invisible or unsafe"))
+                  "a branch moved with no pull request to show it, or force-moved — invisible or unsafe"))
     print("  ok    pre-push: fast-forward admitted only with an open pull request; force and forge outage refused")
 
 
@@ -350,9 +348,9 @@ def accident_ledger_cases() -> None:
 
 
 def precommit_cases() -> None:
-    """A red fast rung refuses the commit: plant a duplicate definition, run the hook, expect 1."""
+    """A red fast step refuses the commit: plant a duplicate definition, run the hook, expect 1."""
     hook = ROOT / ".githooks" / "pre-commit"
-    # A HERMETIC IDENTITY: the hook's privacy rung reads the next commit's author, and a host with no
+    # A HERMETIC IDENTITY: the hook's privacy step reads the next commit's author, and a host with no
     # user.email (a fresh VPS) would refuse the clean tree for the machine, not for the tree. The address
     # is joined at run time, as privacy_guard_test.py does: the public-tree scan reads every literal.
     who = "t", "t" + chr(64) + "users.noreply.github.com"
@@ -360,11 +358,11 @@ def precommit_cases() -> None:
     with mutated("scripts/doctor.py", lambda s: s + "\n\ndef main():\n    return 0\n"):
         red = subprocess.run(["sh", str(hook)], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=600)
     clean = subprocess.run(["sh", str(hook)], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=600)
-    assert red.returncode == 1 and "REFUSED" in red.stderr, f"a red rung did not refuse the commit: {red.returncode}"
+    assert red.returncode == 1 and "REFUSED" in red.stderr, f"a red step did not refuse the commit: {red.returncode}"
     assert clean.returncode == 0, f"the hook refused a clean tree: {clean.stderr[:200]}"
-    CASES.append(("pre-commit: a red fast rung refuses the commit; a clean tree passes",
-                  "a commit landed on a red rung because a script printed the verdict and did not gate on it"))
-    print("  ok    pre-commit: red rung refused, clean tree admitted")
+    CASES.append(("pre-commit: a red fast step refuses the commit; a clean tree passes",
+                  "a commit landed on a red step because a script printed the verdict and did not gate on it"))
+    print("  ok    pre-commit: red step refused, clean tree admitted")
 
 
 def decision_cases() -> None:
@@ -487,7 +485,7 @@ def gate_operand_cases() -> None:
                   "a pasteable command that passes on zero files, or rewrites the repository"))
     print("  ok    a per-file gate prints its operand, and the formatter gate is check-only")
     with mutated("atlas.yaml", lambda t: t.replace("safeedit.replace_once refusing 0 or", "atlascore.replace_once refusing 0 or", 1)):
-        case("a parser rule naming an enforcer nothing defines FAILS", "a roster row that names a function and passes on the name",
+        case("a parser rule naming an enforcer nothing defines FAILS", "a list row that names a function and passes on the name",
              True, "names an enforcer nothing defines", by='inv:parsers_refuse_rather_than_guess')
 
 
@@ -495,7 +493,7 @@ def native_agent_tool_cases() -> None:
     """A RUNTIME KEEPS ITS OWN TOOLS (3.8.0): Headron adds to an agent's layer and never subtracts from it."""
     with mutated("atlas.yaml", lambda t: t.replace("    cursor: {tool_config: [.cursor/mcp.json", "    cursorx: {tool_config: [.cursor/mcp.json", 1)):
         case("a runtime with no native-tools declaration FAILS native_agent_tools_are_kept",
-             "a runtime added to the roster whose tools nobody said it keeps", True, "declares nothing for runtime cursor", by='inv:native_agent_tools_are_kept')
+             "a runtime added to the list whose tools nobody said it keeps", True, "declares nothing for runtime cursor", by='inv:native_agent_tools_are_kept')
     with mutated("atlas.yaml", lambda t: t.replace("  install_writes: [git_hooks/pre-commit, git_hooks/pre-commit.legacy]", "  install_writes: [git_hooks/pre-commit, .claude/settings.json]", 1)):
         case("an install writing a runtime's tool configuration FAILS native_agent_tools_are_kept",
              "an install that quietly rewrites the agent's own permissions", True, "inside a runtime's tool configuration", by='inv:native_agent_tools_are_kept')
@@ -521,7 +519,7 @@ def verify_cases() -> None:
     passed = verify.run_gate({"id": "y", "argv": ["python", "-c", "print('FAIL looks bad but exits 0')"]})
     crashed = verify.run_gate({"id": "c", "argv": ["python", "-c", "print('- WRONG ROUTE: expected'); raise ValueError('the cause')"]})
     said = verify.run_gate({"id": "s", "argv": ["python", "-c", "print('- WRONG ROUTE: expected'); print('FAIL the real one'); raise SystemExit(1)"]})
-    counted = verify.run_gate({"id": "n", "argv": ["python", "-c", "print('FAIL empty roster, expected'); print('CASE COUNT MOVED: the cause'); raise SystemExit(1)"]})
+    counted = verify.run_gate({"id": "n", "argv": ["python", "-c", "print('FAIL empty list, expected'); print('CASE COUNT MOVED: the cause'); raise SystemExit(1)"]})
     if "the real one" not in said["why"] or "the cause" not in counted["why"]:
         raise SystemExit(f"FAIL verify blamed {said['why']!r} / {counted['why']!r}, not the suite's own last verdict line")
     # A STATUS WORD IS NOT AN ALARM: a failed gate's why once named a file its last SKIP line happened to list.
@@ -646,7 +644,7 @@ def declaration_cases() -> None:
         ("a model route naming a host FAILS", "a host listed as a model",
          "  vscode: interactive_ide_agent_host\n", "  vscode: multi_agent_host\n", "a host is not a model", 'inv:declarations_are_read'),
         ("a front_end read split on a comma FAILS", "a declaration half missing once loaded",
-         '  reads:\n  - "headron-commands/1 (the roster)"\n',
+         '  reads:\n  - "headron-commands/1 (the list)"\n',
          "  reads: [tools/atlas-output.schema.json (route, gate)]\n  reads_was:\n  - headron-commands/1\n",
          "a flow value split on a comma", 'inv:declarations_are_read'),
         ("a drift_review tier split over one FAILS", "hot and cold covering more than the tree",
@@ -795,7 +793,7 @@ def flag_feed_cases() -> None:
     if not ran.get("isError") or "verify" not in ran["content"][0]["text"]:
         raise SystemExit(f"FAIL the MCP route still offers verify: {ran}")
     if (marker.read_bytes() if marker.is_file() else None) != before:
-        raise SystemExit("FAIL the read-only MCP verify overwrote the lane's last verdict")
+        raise SystemExit("FAIL the read-only MCP verify overwrote the branch's last verdict")
     CASES.append(("check --json carries each finding with its severity; MCP verify is refused, not run",
                   "an agent regex-parsing a printed list; a read-only route that plants defects in the tree"))
     print("  ok    check --json carries each finding with its severity; MCP verify is refused, not run")
@@ -837,7 +835,7 @@ def edit_route_cases() -> None:
     original = (ROOT / target).read_bytes()
     # THE PLACE MOVES WITH THE PATH (3.36.0). This borrows the reference contract and points it at
     # `examples/`, so it must carry what THAT place declares — `contract_scope_errors` refused it
-    # the first time the scope roster shipped, which is the rule working rather than the rule being
+    # the first time the scope list shipped, which is the rule working rather than the rule being
     # wrong: a contract keeping the proofs of the directory it used to edit proves the wrong thing.
     contract = {**json.loads((ROOT / "tools/agent-task.example.json").read_text()), "task_id": "edit-route-probe",
                 "allowed_paths": [target], "budgets": {"files_changed": 1, "lines_changed": 3},
@@ -867,8 +865,7 @@ def edit_route_cases() -> None:
     if not done or outside or "sandbox" not in why_out or over or "budget" not in why_over \
             or events.count("policy_denied") != 2 or "file_changed" not in events or not refused_ro:
         raise SystemExit(f"FAIL the edit route: done={done} out={why_out} over={why_over} events={events}")
-    hits = atlasindex.search("typechecker", 10)
-    if "compiler_or_typechecker" not in atlasindex._identifiers() or not hits:
+    if "compiler" not in atlasindex.terms_of("compiler_or_typechecker") or not atlasindex.search("typechecker", 10):
         raise SystemExit("FAIL a plain-words query does not reach the declared identifier that contains it")
     CASES.append(("the edit route writes only inside the contract, refuses sandbox and budget, audits all, never under read-only",
                   "an agent's own shell writing wherever it likes, with the controls on the honour system"))
@@ -909,9 +906,9 @@ def role_cases() -> None:
     state = json.loads(out.stdout)
     if out.returncode != 0 or not state.get("next") or "branch" not in state:
         raise SystemExit(f"FAIL headron resume did not name a next action: {out.stdout[:200]}")
-    CASES.append(("headron resume rebuilds the lane state and names one next action",
+    CASES.append(("headron resume rebuilds the branch state and names one next action",
                   "an agent picking up interrupted work from memory instead of from the tree"))
-    print("  ok    headron resume rebuilds the lane state and names one next action")
+    print("  ok    headron resume rebuilds the branch state and names one next action")
 
 
 def intake_loop_cases() -> None:
