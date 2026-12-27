@@ -1,5 +1,5 @@
 {
-  "contract": "3.70.0",
+  "contract": "3.70.1",
   "schema": 2,
   "schemas": {
     "tools/agent-task.schema.json": "d3dece7c2b017143",
@@ -105,7 +105,7 @@
     "toolchain": "50216c32653c014d",
     "topologies": "4e83682924e1021b",
     "verification_policy": "ba396cc203e76637",
-    "version": "678bcc93ab9bf025",
+    "version": "7f5c1c7fce30fcaf",
     "version_sites": "d726f204bd49a24f",
     "worktree_policy": "4189b7544a992b94"
   }
