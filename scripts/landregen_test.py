@@ -191,17 +191,49 @@ def draft_publish_cases(cases: list) -> None:
         or creates[0][creates[0].index("--head") + 1] != "HLIntel:copilot/contract-efficiency-slice"
         or creates[0][creates[0].index("--title") + 1] != "Add draft publish path"
         or "--base" not in queries[0]
+        or queries[0][queries[0].index("--head") + 1] != "copilot/contract-efficiency-slice"
         or queries[0][queries[0].index("--base") + 1] != "main"
         or bodies != ["## Summary\n\n- Add contract efficiency\n- Add draft publish path\n"]
     ):
         raise SystemExit(f"FAIL draft PR lacks explicit summary arguments: {creates}, bodies={bodies}")
+    calls.clear()
+    existing_pr = {
+        "number": 99,
+        "isDraft": True,
+        "headRefName": "copilot/contract-efficiency-slice",
+        "baseRefName": "main",
+        "headRepository": {"nameWithOwner": "HLIntel/Headron"},
+    }
+
+    def gh_reuse(*args: str):
+        calls.append(["gh", *args])
+        if args[:2] == ("repo", "view"):
+            return subprocess.CompletedProcess(
+                args, 0, '{"nameWithOwner":"HLIntel/Headron","defaultBranchRef":{"name":"main"}}\n', ""
+            )
+        if args[:2] == ("pr", "list"):
+            return subprocess.CompletedProcess(args, 0, json.dumps([existing_pr]), "")
+        return subprocess.CompletedProcess(args, 1, "", "unexpected GitHub operation")
+
+    fakes["_gh"] = gh_reuse
+    for name, value in fakes.items():
+        setattr(branchstate, name, value)
+    try:
+        reused = draftpublish.publish_draft("copilot/contract-efficiency-slice")
+    finally:
+        for name, value in real.items():
+            setattr(branchstate, name, value)
+    reused_queries = [argv for argv in calls if argv[:3] == ["gh", "pr", "list"]]
+    reused_creates = [argv for argv in calls if argv[:3] == ["gh", "pr", "create"]]
+    if reused or len(reused_queries) != 1 or reused_creates or any(argv[:3] == ["gh", "pr", "merge"] for argv in calls):
+        raise SystemExit(f"FAIL draft publishing did not reuse the matching open PR: {calls}")
     cases.append(
         (
-            "draft publish runs fast gates, binds the push to the verified head, opens a draft PR, and never merges",
+            "draft publish runs fast gates, binds the push to the verified head, creates or reuses the matching draft PR, and never merges",
             "a no-merge publish path that bypasses verification or silently arms auto-merge",
         )
     )
-    print("  ok    draft publish binds fast verification to a draft PR and never merges")
+    print("  ok    draft publish creates or reuses a matching draft PR and never merges")
 
 
 def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base: bool = False) -> tuple:

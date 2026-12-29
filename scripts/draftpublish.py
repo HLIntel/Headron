@@ -122,7 +122,7 @@ def publish_draft(branch: str) -> int:
         "--repo",
         repo,
         "--head",
-        f"{repo.split('/', 1)[0]}:{branch}",
+        branch,
         "--base",
         base,
         "--state",
