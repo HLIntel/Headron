@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-211 modules and 698 imports between them, read from the source; 124 test modules are left out of the rows. `atlascore` is left out of the imports column, because 140 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 97 rows are the modules at least 2 others use; the other 114, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md). The mark is the layer, low to high: ▁base ▂kernel ▃checks ▅cli ▇field.
+212 modules and 700 imports between them, read from the source; 124 test modules are left out of the rows. `atlascore` is left out of the imports column, because 140 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 97 rows are the modules at least 2 others use; the other 115, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md). The mark is the layer, low to high: ▁base ▂kernel ▃checks ▅cli ▇field.
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -54,6 +54,7 @@
 | ▃ [agreement](../scripts/agreement.py) | The agreement graph: which file implements… | 3 | atlasinv, commands, mcp_tools | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
 | ▃ [atlasgen](../scripts/atlasgen.py) | Every document section and file GENERATED… | 3 | abtest, atomicfile, chatskill, commands, contextcost, dirscope, entryglance, exrun, extension, hostgen, i18n, knowledgecli, mergegen, packmanifest, textguard | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
 | ▃ [atlasinv](../scripts/atlasinv.py) | The hard invariants: one function per… | 3 | agentpolicy, atlasgen, cacheinv, callshape, cidrift, closureinv, contextcost, declcheck, extension, failureledger, intakeinv, knowledge, langbar, leaks, nativetools, orphans, packmanifest, plantcheck, roster, schemainv, scoreboard, syntaxfacts, toolchaininv, treeformat, yamlshape | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
+| ▃ [branchstate](../scripts/branchstate.py) | Unpushed work, bounded by what actually… | 3 | atomicfile, cilocal, consumergates, crosscache, dirscope, doctor, draftpublish, gaterunner, ghaudit, landregen, pinguard, verify | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +9 |
 | ▂ [chiplet](../scripts/chiplet.py) | One program, one executor: how a… | 3 | receipt | [chiplet_test](../scripts/chiplet_test.py), [isolation_test](../scripts/isolation_test.py) |
 | ▃ [cidrift](../scripts/cidrift.py) | Drift guard: every script CI runs is a… | 3 | cipipeline | [cilocal_test](../scripts/cilocal_test.py) |
 | ▃ [cievents](../scripts/cievents.py) | A CI run's failures as they happen: the… | 3 | resilience | [cilocal_test](../scripts/cilocal_test.py) |
@@ -78,7 +79,6 @@
 | ▅ [atlas](../scripts/atlas.py) | Atlas router + repository contract | 2 | agentpolicy, boundedinput, branchstate, capability_catalog, commands, consumergates, decide_cli, dirscope, gateplace, headronlang, knowledge, knowledgecli, microprogram, onboard, presentation, verify, verifyinputs, workflow_runner | [agents_test](../scripts/agents_test.py), [atlas_test](../scripts/atlas_test.py) +6 |
 | ▂ [atlasindex](../scripts/atlasindex.py) | A retrieval index that obeys the policy this… | 2 | atomicfile, bm25, contentcache, dirscope, graph, syntaxtree | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_test](../scripts/atlas_test.py) +4 |
 | ▁ [bm25](../scripts/bm25.py) | BM25, the one ranking formula: what a term… | 2 |  |  |
-| ▃ [branchstate](../scripts/branchstate.py) | Unpushed work, bounded by what actually… | 2 | atomicfile, cilocal, consumergates, crosscache, dirscope, doctor, gaterunner, ghaudit, landregen, pinguard, verify | [atlas_gate_adoption_test](../scripts/atlas_gate_adoption_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +9 |
 | ▃ [callshape](../scripts/callshape.py) | forbidden_calls_are_refused: "no module… | 2 | agentpolicy, syntaxfacts | [atlas_rules_test](../scripts/atlas_rules_test.py), [atomicfile_test](../scripts/atomicfile_test.py) +2 |
 | ▃ [changeproof](../scripts/changeproof.py) | `headron mind --micro change.verify [base]`:… | 2 | changerules, chiplet, effects, microresult, surfacerules, weakening | [changeproof_test](../scripts/changeproof_test.py) |
 | ▃ [computation_contract](../scripts/computation_contract.py) | Machine-readable and enforced outer… | 2 | calculation, compute_compose | [computation_contract_test](../scripts/computation_contract_test.py) |

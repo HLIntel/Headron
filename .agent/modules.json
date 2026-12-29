@@ -8,7 +8,7 @@
   "▇": "field"
  },
  "only_falls": {
-  "lazy_imports": 241
+  "lazy_imports": 242
  },
  "modules": {
   "abtest": "▃ agentbench agentpolicy contextcost providers resilience testgroups | agent_test bounds_test facts_test",
@@ -40,7 +40,7 @@
   "bm25": "▁  | ",
   "boundedinput": "▁  | readiness_test",
   "brainstorm": "▅  | atlas_rules_test",
-  "branchstate": "▃ atomicfile cilocal consumergates crosscache dirscope doctor gaterunner ghaudit landregen pinguard verify | atlas_gate_adoption_test atlas_guards_test atlas_landing_test atlas_rules_test atlas_test cli_test consumer_test handoff_test landregen_test own_checkout_test schedtargets_test",
+  "branchstate": "▃ atomicfile cilocal consumergates crosscache dirscope doctor draftpublish gaterunner ghaudit landregen pinguard verify | atlas_gate_adoption_test atlas_guards_test atlas_landing_test atlas_rules_test atlas_test cli_test consumer_test handoff_test landregen_test own_checkout_test schedtargets_test",
   "bridge": "▇ atomicfile mind_verifier packmanifest resilience | bridge_test",
   "cacheinv": "▃  | edge_cases_test",
   "cadence": "▅  | atlas_guards_test",
@@ -80,6 +80,7 @@
   "dirscope": "▁ knowledge | atlas_rules_test atlas_test cli_test consumer_test sweep_test",
   "doctor": "▃ agentpolicy agreement githubapp | atlas_test bounds_test",
   "domain_reconcile": "▃ calculation | ",
+  "draftpublish": "▃ branchstate | landregen_test",
   "economic_benchmark": "▃  | economic_benchmark_test",
   "edges": "▃ atlascheck atlasgen atlasinv atomicfile impact packmanifest roster testgroups | atlas_rules_test atlas_test decide_test timeout_test vanish_test",
   "effects": "▂  | effects_test microboundary_test microcache_test",

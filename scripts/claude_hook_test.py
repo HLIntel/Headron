@@ -23,6 +23,7 @@ def run(module: ModuleType | None) -> None:
         ("git push --no-verify origin feat/x", True),  # skips the hook itself
         ("git commit --no-verify -m wip", True),  # skips the fast steps
         ("ATLAS_LANDING=1 git push origin feat/x", True),  # a hand-set landing is not a landing
+        ("ATLAS_DRAFT_PUBLISH=1 git push origin feat/x", True),  # draft authorization is not shell-settable
         ("ls -la && git push -u origin feat/x", True),  # refused inside a chain
         ("python scripts/branchstate.py --land", False),  # the only branch path
         ("git push --dry-run origin feat/x", False),
@@ -38,7 +39,7 @@ def run(module: ModuleType | None) -> None:
             "an agent runtime that pushes a branch bare or skips the hook with --no-verify",
         )
     )
-    print("  ok    claude hook: bare, forced, --no-verify and hand-set landings refused; --land admitted")
+    print("  ok    claude hook: bare, forced, --no-verify and hand-set publish markers refused")
 
     # Exit 1 is a pass to Claude Code, so the stdin the adapter cannot read must exit 2, and what is simply not ours 0.
     stdin = sys.stdin

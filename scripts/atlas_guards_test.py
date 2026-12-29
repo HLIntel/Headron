@@ -240,6 +240,9 @@ def hooks_active_cases() -> None:
 def prepush_cases() -> None:
     """A branch is never pushed bare: the hook refuses it, and admits only what cannot strand."""
     import os as _os
+
+    from landregen_test import draft_push_cases
+
     hook = ROOT / ".githooks" / "pre-push"
     sha, zero = "a" * 40, "0" * 40
     table = [
@@ -249,6 +252,7 @@ def prepush_cases() -> None:
         (f"refs/heads/main {sha} refs/heads/main {zero}", {}, 0),                     # the ruleset's job
         (f"refs/tags/v1 {sha} refs/tags/v1 {zero}", {}, 0),                           # not a branch
     ]
+    draft_push_cases(table, sha, zero)
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=60)
@@ -261,53 +265,16 @@ def prepush_cases() -> None:
         for replayed, w in ((sha, 0), ("b" * 40, 7)):  # the commit the full replay passed is not re-gated
             table.append((table[1][0], {"ATLAS_LANDING": "1", "ATLAS_REPLAYED": replayed, "TEST_GATE_EXIT": "7"}, w))
         for line, extra, want in table:
-            env = {k: v for k, v in _os.environ.items() if k not in ("ATLAS_LANDING", "ATLAS_REPLAYED", "TEST_GATE_EXIT")} | extra
+            env = {k: v for k, v in _os.environ.items() if k not in ("ATLAS_LANDING", "ATLAS_REPLAYED", "ATLAS_DRAFT_PUBLISH", "ATLAS_DRAFT_HEAD", "ATLAS_DRAFT_BRANCH", "TEST_GATE_EXIT")} | extra
             got = subprocess.run(["sh", str(hook), "origin", "url"], input=line + "\n", env=env, cwd=repo,
                                  capture_output=True, text=True, check=False, timeout=60).returncode
             assert got == want, f"pre-push on {line.split()[2]!r} with {extra or 'no env'}: exit {got}, wanted {want}"
     CASES.append((f"pre-push: bare branch and failed landing gate refused, {len(table) - 3} legitimate pushes admitted",
                   "a branch pushed with nothing to merge it — stranded, looking finished"))
     print("  ok    pre-push: bare branch refused; --land, delete, main and tags admitted")
-    prepush_forge_cases()
+    from landregen_test import draft_prepush_forge_cases
 
-
-def prepush_forge_cases() -> None:
-    """A plain push of an existing branch is admitted only as a fast-forward of an OPEN pull request."""
-    import os as _os
-    import tempfile
-    hook = ROOT / ".githooks" / "pre-push"
-    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
-    with tempfile.TemporaryDirectory() as d:
-        bindir = Path(d) / "bin"
-        bindir.mkdir()
-        gh = bindir / "gh"
-        gh.write_text('#!/bin/sh\n[ "${GH_FAIL:-0}" = "1" ] && exit 1\necho "${GH_OPEN:-0}"\n')
-        gh.chmod(0o755)
-        repo = Path(d) / "repo"
-        repo.mkdir()
-        subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=60)
-        for msg in ("base", "tip"):
-            subprocess.run([*git, "-C", str(repo), "commit", "-q", "--allow-empty", "-m", msg], check=True, timeout=60)
-        old, new = (subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True,
-                                   text=True, check=True, timeout=60).stdout.strip() for ref in ("HEAD~1", "HEAD"))
-        zero = "0" * 40
-        ff = f"refs/heads/feat/x {new} refs/heads/feat/x {old}"    # remote at old, local at new: fast-forward
-        non_ff = f"refs/heads/feat/x {old} refs/heads/feat/x {new}"  # remote at new, local rewound: not an ancestor
-        table = [
-            (ff, {"GH_OPEN": "1"}, 0),
-            (ff, {"GH_OPEN": "0"}, 1),
-            (ff, {"GH_FAIL": "1"}, 1),
-            (non_ff, {"GH_OPEN": "1"}, 1),
-            (f"refs/heads/feat/x {new} refs/heads/feat/x {zero}", {"GH_OPEN": "1"}, 1),  # a new branch is never this path
-        ]
-        for line, extra, want in table:
-            env = {k: v for k, v in _os.environ.items() if k != "ATLAS_LANDING"} | extra | {"PATH": f"{bindir}:{_os.environ['PATH']}"}
-            got = subprocess.run(["sh", str(hook), "origin", "url"], input=line + "\n", env=env, cwd=repo,
-                                 capture_output=True, text=True, check=False, timeout=600).returncode
-            assert got == want, f"pre-push forge case {extra or 'no env'} on {line.split()[2]!r}: exit {got}, wanted {want}"
-    CASES.append(("pre-push: a plain push is admitted only as a fast-forward of an open pull request",
-                  "a branch moved with no pull request to show it, or force-moved — invisible or unsafe"))
-    print("  ok    pre-push: fast-forward admitted only with an open pull request; force and forge outage refused")
+    draft_prepush_forge_cases(ROOT, CASES)
 
 
 def process_condition_cases() -> None:

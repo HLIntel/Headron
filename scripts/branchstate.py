@@ -22,12 +22,8 @@ instrument that did it unasked would be exactly the kind of unattended side effe
 controls exist to refuse. By default this REPORTS, and the exit code is the verdict. `--land` IS
 the ask, and it does all of landing or none of it.
 
-PUSH AND MERGE ARE ONE STEP (2.27.0). Measured across this repository's own sessions: work was
-reported "pushed" while it sat unmerged behind a pull request nothing would ever merge, and the
-owner found it by reading a stale landing page. A pushed branch with no armed merge is STRANDED —
-it looks finished from the terminal and is invisible on the page. So a pushed, unmerged branch
-must carry an armed auto-merge, and `--land` pushes, opens the pull request and arms it together.
-The required checks are the gate: auto-merge waits on them, so nothing lands on red.
+PUBLISH WITH PROOF. `--land` runs the full contract and arms auto-merge; `--publish-draft` runs
+fast gates and opens an unarmed draft for review. Full verification remains required before merge.
 """
 
 from __future__ import annotations
@@ -52,6 +48,7 @@ from cilocal import close_landing, merged_head, post_local_ci, record_landing, r
 from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
 from dirscope import consumer_pin
+from draftpublish import publish_draft
 from landregen import policy_refused, push_refused, regenerate_derived, update_onto
 
 
@@ -895,6 +892,8 @@ def main(argv: list[str] | None = None) -> int:
         if lane is not None:  # the branch's own gates and its own landing code, never the pinned runtime's
             enter_lane(lane, "branchstate.py", argv)
         return land(_git("rev-parse", "--abbrev-ref", "HEAD"))
+    if argv and "--publish-draft" in argv:
+        return publish_draft(_git("rev-parse", "--abbrev-ref", "HEAD"))
     if argv and "--rekick" in argv:
         from ghaudit import rekick  # noqa: PLC0415 — the forge's Actions runs, audited where the forge is
 

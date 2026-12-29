@@ -68,7 +68,7 @@ def _push_refusal(root: Path, args: list[str]) -> str | None:
     zero = _absent(root)
     local = zero if "--delete" in args else _git(root, "rev-parse", src)
     line = f"refs/heads/{src} {local} refs/heads/{branch} {zero}\n"
-    env = {k: v for k, v in os.environ.items() if k != "ATLAS_LANDING"}
+    env = {k: v for k, v in os.environ.items() if k not in ("ATLAS_LANDING", "ATLAS_DRAFT_PUBLISH")}
     run = subprocess.run(
         ["sh", str(root / ".githooks" / "pre-push"), "origin", "origin"],
         input=line,
@@ -84,8 +84,10 @@ def _push_refusal(root: Path, args: list[str]) -> str | None:
 
 def refusal(command: str, root: Path) -> str | None:
     """The reason to refuse this shell command, or None. Only git segments are judged."""
-    if re.search(r"(^|[\s;&|])ATLAS_LANDING=", command):
-        return "ATLAS_LANDING is set by branchstate.py --land only; a shell that sets it skips the landing path."
+    if re.search(r"(^|[\s;&|])ATLAS_(?:LANDING|DRAFT_PUBLISH)=", command):
+        return (
+            "landing authorization is set by branchstate.py only; a shell that sets it skips the verified publish path."
+        )
     for segment in SEPARATORS.split(command):
         try:
             words = shlex.split(segment, comments=True)

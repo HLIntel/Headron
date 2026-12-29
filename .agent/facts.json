@@ -85,7 +85,7 @@
     "field_verify_runs": 2052,
     "gate_classes": 7,
     "gates": 64,
-    "harness_py": 335,
+    "harness_py": 336,
     "install_kib": 18,
     "install_modules": 1,
     "instruments": 96,

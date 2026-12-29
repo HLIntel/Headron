@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import subprocess
 import tempfile
 import types
@@ -21,6 +22,186 @@ from testgroups import scratch_git
 def real_pushes(calls: Sequence[Sequence[str]]) -> list:
     """The pushes that send something: a landing's dry run asks the remote first and publishes nothing."""
     return [c for c in calls if list(c[:2]) == ["git", "push"] and "--dry-run" not in c]
+
+
+def draft_push_cases(table: list, sha: str, zero: str) -> None:
+    """The pre-push hook admits only a matching verified draft ref."""
+    line = f"refs/heads/feat/x {sha} refs/heads/feat/x {zero}"
+    table.extend(
+        [
+            (line, {"ATLAS_DRAFT_PUBLISH": "1", "ATLAS_DRAFT_HEAD": sha, "ATLAS_DRAFT_BRANCH": "feat/x"}, 0),
+            (line, {"ATLAS_DRAFT_PUBLISH": "1", "ATLAS_DRAFT_HEAD": "b" * 40, "ATLAS_DRAFT_BRANCH": "feat/x"}, 1),
+        ]
+    )
+
+
+def draft_prepush_forge_cases(root: Path, cases: list) -> None:
+    """A plain push is admitted only as a fast-forward of an open pull request."""
+    hook = root / ".githooks" / "pre-push"
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    with tempfile.TemporaryDirectory() as directory:
+        bindir = Path(directory) / "bin"
+        bindir.mkdir()
+        gh = bindir / "gh"
+        gh.write_text('#!/bin/sh\n[ "${GH_FAIL:-0}" = "1" ] && exit 1\necho "${GH_OPEN:-0}"\n')
+        gh.chmod(0o755)
+        repo = Path(directory) / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, timeout=60)
+        for message in ("base", "tip"):
+            subprocess.run(
+                [*git, "-C", str(repo), "commit", "-q", "--allow-empty", "-m", message], check=True, timeout=60
+            )
+        old, new = (
+            subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", ref], capture_output=True, text=True, check=True, timeout=60
+            ).stdout.strip()
+            for ref in ("HEAD~1", "HEAD")
+        )
+        zero = "0" * 40
+        ff = f"refs/heads/feat/x {new} refs/heads/feat/x {old}"
+        non_ff = f"refs/heads/feat/x {old} refs/heads/feat/x {new}"
+        table = [
+            (ff, {"GH_OPEN": "1"}, 0),
+            (ff, {"GH_OPEN": "0"}, 1),
+            (ff, {"GH_FAIL": "1"}, 1),
+            (non_ff, {"GH_OPEN": "1"}, 1),
+            (f"refs/heads/feat/x {new} refs/heads/feat/x {zero}", {"GH_OPEN": "1"}, 1),
+        ]
+        for line, extra, expected in table:
+            clean_env = {
+                key: value
+                for key, value in os.environ.items()
+                if key
+                not in (
+                    "ATLAS_LANDING",
+                    "ATLAS_DRAFT_PUBLISH",
+                    "ATLAS_DRAFT_HEAD",
+                    "ATLAS_DRAFT_BRANCH",
+                    "GH_OPEN",
+                    "GH_FAIL",
+                )
+            }
+            env = clean_env | extra | {"PATH": f"{bindir}:{os.environ['PATH']}"}
+            result = subprocess.run(
+                ["sh", str(hook), "origin", "url"],
+                input=line + "\n",
+                env=env,
+                cwd=repo,
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=600,
+            )
+            assert result.returncode == expected, (
+                f"pre-push forge case {extra or 'no env'} on {line.split()[2]!r}: "
+                f"exit {result.returncode}, wanted {expected}"
+            )
+    cases.append(
+        (
+            "pre-push: a plain push is admitted only as a fast-forward of an open pull request",
+            "a branch moved with no pull request to show it, or force-moved — invisible or unsafe",
+        )
+    )
+    print("  ok    pre-push: fast-forward admitted only with an open pull request; force and forge outage refused")
+
+
+def draft_publish_cases(cases: list) -> None:
+    """Draft publishing runs fast gates and never arms or invokes a merge."""
+    calls: list[list[str]] = []
+    bodies: list[str] = []
+    head = "a" * 40
+
+    def command(argv: Sequence[str], **_kwargs: object):
+        calls.append(list(argv))
+        if argv[1:3] == ["show-ref", "--verify"]:
+            return subprocess.CompletedProcess(argv, 1, "", "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    def git(*args: str) -> str:
+        if args[:2] == ("rev-list", "--count") and "--merges" not in args:
+            return "1" if "origin/main.." in args[-1] else "0"
+        if args[:3] == ("rev-parse", "--verify", "--quiet"):
+            return "origin/main"
+        if args[:2] == ("rev-parse", "HEAD"):
+            return head
+        if args[:1] == ("log",):
+            return "Add contract efficiency\nAdd draft publish path"
+        return ""
+
+    def gh(*args: str):
+        calls.append(["gh", *args])
+        if args[:2] == ("repo", "view"):
+            return subprocess.CompletedProcess(
+                args, 0, '{"nameWithOwner":"HLIntel/Headron","defaultBranchRef":{"name":"main"}}\n', ""
+            )
+        if args[:2] == ("pr", "list"):
+            return subprocess.CompletedProcess(args, 0, "[]\n", "")
+        if args[:2] == ("pr", "create"):
+            body_path = Path(args[args.index("--body-file") + 1])
+            bodies.append(body_path.read_text(encoding="utf-8"))
+            return subprocess.CompletedProcess(args, 0, "https://github.com/HLIntel/Headron/pull/1\n", "")
+        return subprocess.CompletedProcess(args, 1, "", "unexpected GitHub operation")
+
+    import draftpublish
+
+    fakes = {
+        "subprocess": types.SimpleNamespace(run=command, TimeoutExpired=subprocess.TimeoutExpired),
+        "_own_checkout": lambda: None,
+        "_git": git,
+        "_tree": lambda: Path.cwd(),
+        "_is_atlas": lambda: True,
+        "tag_rescue": lambda *_: "rescue-tag",
+        "update_onto": lambda *_: None,
+        "clean_checkout_errors": lambda gates, got_head: "wrong fast gate" if not gates or got_head != head else None,
+        "push_refused": lambda *_: None,
+        "_gh": gh,
+        "pinguard": types.SimpleNamespace(verdict=lambda *_: None),
+        "regenerate_derived": lambda *_: None,
+        "policy_refused": lambda *_: None,
+    }
+    real = {name: getattr(branchstate, name) for name in fakes}
+    for name, value in fakes.items():
+        setattr(branchstate, name, value)
+    try:
+        result = draftpublish.publish_draft("copilot/contract-efficiency-slice")
+    finally:
+        for name, value in real.items():
+            setattr(branchstate, name, value)
+    pushes = [argv for argv in calls if argv[:2] == ["git", "push"]]
+    queries = [argv for argv in calls if argv[:3] == ["gh", "pr", "list"]]
+    creates = [argv for argv in calls if argv[:3] == ["gh", "pr", "create"]]
+    merges = [argv for argv in calls if argv[:3] == ["gh", "pr", "merge"]]
+    if (
+        result
+        or len(pushes) != 1
+        or len(queries) != 1
+        or len(creates) != 1
+        or merges
+        or calls.index(pushes[0]) > calls.index(queries[0])
+    ):
+        raise SystemExit(
+            f"FAIL draft publishing result={result}, pushes={pushes}, queries={queries}, creates={creates}, merges={merges}"
+        )
+    expected = ("--draft", "--repo", "--base", "--head", "--title", "--body-file")
+    if (
+        any(flag not in creates[0] for flag in expected)
+        or creates[0][creates[0].index("--repo") + 1] != "HLIntel/Headron"
+        or creates[0][creates[0].index("--base") + 1] != "main"
+        or creates[0][creates[0].index("--head") + 1] != "HLIntel:copilot/contract-efficiency-slice"
+        or creates[0][creates[0].index("--title") + 1] != "Add draft publish path"
+        or "--base" not in queries[0]
+        or queries[0][queries[0].index("--base") + 1] != "main"
+        or bodies != ["## Summary\n\n- Add contract efficiency\n- Add draft publish path\n"]
+    ):
+        raise SystemExit(f"FAIL draft PR lacks explicit summary arguments: {creates}, bodies={bodies}")
+    cases.append(
+        (
+            "draft publish runs fast gates, binds the push to the verified head, opens a draft PR, and never merges",
+            "a no-merge publish path that bypasses verification or silently arms auto-merge",
+        )
+    )
+    print("  ok    draft publish binds fast verification to a draft PR and never merges")
 
 
 def _updated(published: bool, hook: str = "", conflict: bool = False, holds_base: bool = False) -> tuple:
