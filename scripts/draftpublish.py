@@ -56,8 +56,11 @@ def publish_draft(branch: str) -> int:
         return state.refuse("base")
     if state._is_atlas():
         regen = state.regenerate_derived(base, state._tree(), state.subprocess.run, state._git)
-        if regen or (policy_issue := state.policy_refused(base, state._tree(), state._git)):
-            return state.refuse("gate", regen or policy_issue)
+        if regen:
+            return state.refuse("gate", regen)
+        policy_issue = state.policy_refused(base, state._tree(), state._git)
+        if policy_issue:
+            return state.refuse("gate", policy_issue)
     if state._git("rev-list", "--count", f"origin/{base}..{branch}") == "0":
         print("draft publish: nothing to publish — branch already matches its base")
         return 0

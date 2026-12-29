@@ -6628,8 +6628,9 @@ branch_policy:
     why: a pushed branch with nothing armed to merge it looks finished from the terminal and is
       invisible on the landing page; it was reported done while stranded, and found by the owner
     gate: the required status checks — draft publication cannot merge; full verification remains required before readiness
-    enforced_by: branchstate.publish_draft, which creates a draft and never arms a merge
-    enforced_by_ref: branchstate.publish_draft
+    enforced_by: branchstate.landing_verdict, which evaluates merge readiness; branchstate.publish_draft
+      creates a draft and never arms a merge
+    enforced_by_ref: branchstate.landing_verdict
   unpushed_bound:
     max_commits: 5
     max_age_hours: 2
