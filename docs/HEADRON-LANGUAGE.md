@@ -45,12 +45,20 @@ program that validates and says nothing.
 | `lines_changed <value>` | `budget { … }` | `budgets.lines_changed` |
 | `retries <value>` | `budget { … }` | `budgets.retries` |
 | `output_bytes <value>` | `budget { … }` | `budgets.output_bytes` |
+| `context_bytes <value>` | `budget { … }` | `budgets.context_bytes` |
+| `files_read <value>` | `budget { … }` | `budgets.files_read` |
+| `read_bytes <value>` | `budget { … }` | `budgets.read_bytes` |
+| `compute_steps <value>` | `budget { … }` | `budgets.compute_steps` |
 | `tool_calls <value>` | `delegate { … }` | `delegate_budget.tool_calls` |
 | `wall_clock_seconds <value>` | `delegate { … }` | `delegate_budget.wall_clock_seconds` |
 | `files_changed <value>` | `delegate { … }` | `delegate_budget.files_changed` |
 | `lines_changed <value>` | `delegate { … }` | `delegate_budget.lines_changed` |
 | `retries <value>` | `delegate { … }` | `delegate_budget.retries` |
 | `output_bytes <value>` | `delegate { … }` | `delegate_budget.output_bytes` |
+| `context_bytes <value>` | `delegate { … }` | `delegate_budget.context_bytes` |
+| `files_read <value>` | `delegate { … }` | `delegate_budget.files_read` |
+| `read_bytes <value>` | `delegate { … }` | `delegate_budget.read_bytes` |
+| `compute_steps <value>` | `delegate { … }` | `delegate_budget.compute_steps` |
 | a bare name | `uses { … }` | `uses` |
 | a bare name | `skills { … }` | `skills` |
 | a bare name | `prove { … }` | `required_gates` |

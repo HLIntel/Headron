@@ -88,7 +88,18 @@ PAIR_BLOCKS: dict[str, dict[str, str]] = {
     "effects": {"network": "network", "side_effects": "acceptance.side_effects"},
     "budget": {
         name: f"budgets.{name}"
-        for name in ("tool_calls", "wall_clock_seconds", "files_changed", "lines_changed", "retries", "output_bytes")
+        for name in (
+            "tool_calls",
+            "wall_clock_seconds",
+            "files_changed",
+            "lines_changed",
+            "retries",
+            "output_bytes",
+            "context_bytes",
+            "files_read",
+            "read_bytes",
+            "compute_steps",
+        )
     },
     # The ceiling handed DOWN. Same axes as `budget`, read from that table rather than repeated, so
     # a new budget axis cannot exist on one side of a delegation and not the other.
@@ -96,7 +107,18 @@ PAIR_BLOCKS: dict[str, dict[str, str]] = {
 }
 PAIR_BLOCKS["delegate"] = {
     name: f"delegate_budget.{name}"
-    for name in ("tool_calls", "wall_clock_seconds", "files_changed", "lines_changed", "retries", "output_bytes")
+    for name in (
+        "tool_calls",
+        "wall_clock_seconds",
+        "files_changed",
+        "lines_changed",
+        "retries",
+        "output_bytes",
+        "context_bytes",
+        "files_read",
+        "read_bytes",
+        "compute_steps",
+    )
 }
 # ABSENT IS NOT ZERO, so these are never left out: an omitted list and an empty one read the same
 # from outside, and one of them means nobody decided. The notation omits the block; the record does

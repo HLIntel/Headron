@@ -92,6 +92,28 @@ def measure() -> dict[str, dict]:
     return report
 
 
+def entry_accounting(tier: str = "E1") -> dict:
+    """A measured entry snapshot, with estimated and provider values kept separate."""
+    entry = measure()
+    files = sorted({str(row[0]).split(" (", 1)[0] for report in entry.values() for row in (report.get("files") or [])})
+    context_bytes = sum(max(int(report.get("bytes") or 0), 0) for report in entry.values())
+    return {
+        "tier": tier,
+        "instruction_bytes_loaded": context_bytes,
+        "estimated_tokens": tokens(context_bytes),
+        "provider_reported_tokens": None,
+        "files_inspected": len(files),
+        "context_bytes_selected": context_bytes,
+        "capabilities_discovered": 0,
+        "capabilities_selected": 0,
+        "entry_latency_ms": None,
+        "context_expansion_events": [],
+        "cache_hits": 0,
+        "routing_uncertainty": False,
+        "fallback_used": False,
+    }
+
+
 def lazy_bytes() -> tuple[int, int]:
     """Everything reachable ONLY after a route, so the entry cost has something to be read against."""
     entry = {

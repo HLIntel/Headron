@@ -5949,6 +5949,10 @@ agent_policy:
     lines_changed: 600
     retries: 3
     output_bytes: 1000000
+    context_bytes: 32768
+    files_read: 20
+    read_bytes: 262144
+    compute_steps: 64
 
   # WHAT A TASK MAY DO, AS A KIND RATHER THAN AS A PATH OR A COMMAND NAME. `network` was the only
   # effect a contract could name, and `acceptance/side_effects` was the only thing that said

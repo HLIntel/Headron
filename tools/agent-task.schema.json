@@ -156,6 +156,22 @@
         },
         "output_bytes": {
           "$ref": "#/$defs/budget"
+        },
+        "context_bytes": {
+          "$ref": "#/$defs/budget",
+          "description": "Observed context selected for one task. The runtime may refuse a read that would cross this ceiling."
+        },
+        "files_read": {
+          "$ref": "#/$defs/budget",
+          "description": "Observed repository files inspected. Refused when a mediated read would cross the ceiling."
+        },
+        "read_bytes": {
+          "$ref": "#/$defs/budget",
+          "description": "Observed bytes read under repository-mediated inspection."
+        },
+        "compute_steps": {
+          "$ref": "#/$defs/budget",
+          "description": "Enforced chiplet graph nodes after duplicate-node merging."
         }
       }
     },
@@ -234,6 +250,18 @@
           "maximum": 1000000
         },
         "output_bytes": {
+          "$ref": "#/$defs/budget"
+        },
+        "context_bytes": {
+          "$ref": "#/$defs/budget"
+        },
+        "files_read": {
+          "$ref": "#/$defs/budget"
+        },
+        "read_bytes": {
+          "$ref": "#/$defs/budget"
+        },
+        "compute_steps": {
           "$ref": "#/$defs/budget"
         }
       },

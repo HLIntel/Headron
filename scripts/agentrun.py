@@ -31,6 +31,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -189,8 +190,9 @@ class Budget:
     def __init__(self, contract: dict) -> None:
         self.contract = contract
         self.ceilings = agentpolicy.effective_budgets(contract)
-        self.used = {"tool_calls": 0, "wall_clock_seconds": 0, "output_bytes": 0}
+        self.used = dict.fromkeys(self.ceilings, 0)
         self._began = time.monotonic()
+        self._lock = threading.RLock()
 
     def left(self) -> tuple[float, int]:
         """Seconds and output bytes not yet spent, the clock brought up to date in `used`."""
@@ -211,6 +213,31 @@ class Budget:
                 return verdict
         return agentpolicy.budget_verdict(self.contract, self.used)
 
+    def _reserve(self, resources: dict[str, int]) -> agentpolicy.Verdict:
+        """Atomically reserve positive consumption on any declared resource axes."""
+        if any(value < 0 for value in resources.values()):
+            return agentpolicy.Verdict(False, "budget", "resource consumption cannot be negative")
+        with self._lock:
+            projected = dict(self.used)
+            for name, value in resources.items():
+                projected[name] = int(projected.get(name, 0)) + value
+            verdict = agentpolicy.budget_verdict(self.contract, projected)
+            if verdict.allowed:
+                self.used.update({name: projected[name] for name in resources})
+            return verdict
+
+    def observe_context(self, bytes_selected: int) -> agentpolicy.Verdict:
+        """Reserve selected context bytes under the shared monotonic task budget."""
+        return self._reserve({"context_bytes": bytes_selected})
+
+    def observe_read(self, bytes_read: int, files: int = 1) -> agentpolicy.Verdict:
+        """Observe or reserve repository reads under the shared task budget."""
+        return self._reserve({"files_read": files, "read_bytes": bytes_read})
+
+    def reserve_compute(self, steps: int) -> agentpolicy.Verdict:
+        """Atomically reserve merged chiplet nodes against the parent task."""
+        return self._reserve({"compute_steps": steps})
+
     def compute(self, program: object, units: chiplet.Units) -> chiplet.Run:
         """A chiplet program under what the commands left, and charged to them: computing here is one more call.
 
@@ -220,6 +247,18 @@ class Budget:
         verdict = agentpolicy.budget_verdict(self.contract, self.used)
         if not verdict.allowed:
             raise chiplet.Refused([verdict.reason])
+        compiled = chiplet.compile_program(
+            program,
+            units,
+            chiplet.Budget(
+                wall_s=seconds,
+                payload_bytes=max(output, 0),
+                steps=max(self.ceilings["compute_steps"] - self.used["compute_steps"], 0),
+            ),
+        )
+        compute_verdict = self.reserve_compute(len(compiled.nodes))
+        if not compute_verdict.allowed:
+            raise chiplet.Refused([compute_verdict.reason])
         done = chiplet.run_program(program, units, chiplet.Budget(wall_s=seconds, payload_bytes=max(output, 0)))
         self.used["output_bytes"] += done.output_bytes
         self.left()
