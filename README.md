@@ -171,10 +171,10 @@ To contribute: [CONTRIBUTING.md](CONTRIBUTING.md); agents: [`AGENTS.md`](AGENTS.
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
 
-**Contract 3.70.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
+**Contract 3.70.1** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
 
 <!-- END generated: badges -->
 
 Built by **HLIntel LLC**, public on purpose ([about](docs/ABOUT.md)). [Versioning](docs/VERSIONING.md).
 
-Updated: contract v3.70.0
+Updated: contract v3.70.1
