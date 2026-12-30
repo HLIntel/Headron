@@ -8,7 +8,7 @@ import os
 import subprocess
 import tempfile
 import types
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -106,7 +106,7 @@ def draft_prepush_forge_cases(root: Path, cases: list) -> None:
     print("  ok    pre-push: fast-forward admitted only with an open pull request; force and forge outage refused")
 
 
-def _draft_publish_fakes(calls: list[list[str]], head: str, gh_fn) -> dict:
+def _draft_publish_fakes(calls: list[list[str]], head: str, gh_fn: Callable[..., subprocess.CompletedProcess]) -> dict:
     """Build fake branchstate hooks for draft publishing tests."""
 
     def command(argv: Sequence[str], **_kwargs: object):
