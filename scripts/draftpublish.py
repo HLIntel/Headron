@@ -7,16 +7,11 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 
-def publish_draft(branch: str) -> int:
-    """Push one verified feature head and leave its pull request draft and unarmed."""
-    import branchstate as state
-
-    lane = state._own_checkout()
-    if lane is not None:
-        state.enter_lane(lane, "branchstate.py", ["--publish-draft"])
-    base = str((state.atlas().get("branch_policy") or {}).get("default_base") or "main")
+def _prepare_draft(branch: str, base: str, state: Any) -> int | str:
+    """Validate tree, sync with origin/base, run fast gates, and return verified head SHA or exit code."""
     if not branch or branch == base or branch == "HEAD":
         print(f"draft publish: refusing empty or base branch {branch!r}")
         return 2
@@ -54,6 +49,11 @@ def publish_draft(branch: str) -> int:
     if not state._git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{base}"):
         print(f"draft publish: base branch origin/{base} is unavailable — REFUSING")
         return state.refuse("base")
+    return _verify_draft_head(branch, base, state)
+
+
+def _verify_draft_head(branch: str, base: str, state: Any) -> int | str:
+    """Regenerate derived files, check policy/push/fast gates, and return verified head SHA or exit code."""
     if state._is_atlas():
         regen = state.regenerate_derived(base, state._tree(), state.subprocess.run, state._git)
         if regen:
@@ -80,16 +80,20 @@ def publish_draft(branch: str) -> int:
     if refused:
         print(f"draft publish: fast gates failed or were NOT RUN — {refused}")
         return 75 if refused.startswith("NOT RUN") else state.refuse("gate", refused)
+    return head
 
+
+def _resolve_repo(base: str, state: Any) -> str | None:
+    """Resolve and validate the GitHub repository nameWithOwner for `base`."""
     repository = state._gh("repo", "view", "--json", "nameWithOwner,defaultBranchRef")
     if repository.returncode:
         print("draft publish: GitHub repository identity is unavailable — REFUSING")
-        return 2
+        return None
     try:
         identity = json.loads(repository.stdout)
     except json.JSONDecodeError:
         print("draft publish: GitHub returned malformed repository identity — REFUSING")
-        return 2
+        return None
     repo = identity.get("nameWithOwner") if isinstance(identity, dict) else None
     default_ref = identity.get("defaultBranchRef") if isinstance(identity, dict) else None
     if (
@@ -99,23 +103,12 @@ def publish_draft(branch: str) -> int:
         or default_ref.get("name") != base
     ):
         print("draft publish: repository identity or default base does not match the verified target — REFUSING")
-        return 2
-    if state._git("rev-parse", "HEAD") != head or state._git("status", "--porcelain"):
-        print("draft publish: commit or worktree changed after verification — REFUSING")
-        return state.refuse("gate", "draft commit or worktree changed after verification")
-    env = {**os.environ, "ATLAS_DRAFT_PUBLISH": "1", "ATLAS_DRAFT_HEAD": head, "ATLAS_DRAFT_BRANCH": branch}
-    pushed = state.subprocess.run(
-        ["git", "push", "-u", "origin", f"{head}:refs/heads/{branch}"],
-        cwd=state._tree(),
-        capture_output=True,
-        text=True,
-        check=False,
-        env=env,
-        timeout=600,
-    )
-    if pushed.returncode:
-        print("draft publish: push failed — " + (pushed.stderr or pushed.stdout).strip()[-1000:])
-        return 1
+        return None
+    return repo
+
+
+def _find_open_pr(repo: str, branch: str, base: str, state: Any) -> tuple[int, dict | None]:
+    """Query an existing open PR for `(repo, branch, base)`; returns `(status_code, pr_or_none)`."""
     query = state._gh(
         "pr",
         "list",
@@ -135,13 +128,13 @@ def publish_draft(branch: str) -> int:
             "draft publish: push succeeded, but pull request lookup failed — "
             + (query.stderr or query.stdout).strip()[-500:]
         )
-        return 2
+        return 2, None
     try:
         matches = json.loads(query.stdout or "[]")
     except json.JSONDecodeError:
         print("draft publish: push succeeded, but GitHub returned malformed pull request data — REFUSING")
-        return 2
-    if (
+        return 2, None
+    invalid = (
         not isinstance(matches, list)
         or len(matches) > 1
         or any(
@@ -152,11 +145,19 @@ def publish_draft(branch: str) -> int:
             or row["headRepository"].get("nameWithOwner") != repo
             for row in matches
         )
-    ):
+    )
+    if invalid:
         print("draft publish: push succeeded, but pull request lookup did not match the requested branch — REFUSING")
-        return 2
-    if matches:
-        pr = matches[0]
+        return 2, None
+    return 0, matches[0] if matches else None
+
+
+def _ensure_draft_pr(repo: str, branch: str, base: str, head: str, state: Any) -> int:
+    """Reuse an open PR (converting to draft if needed) or create a new draft PR."""
+    status, pr = _find_open_pr(repo, branch, base, state)
+    if status:
+        return status
+    if pr is not None:
         if not pr.get("isDraft"):
             result = state._gh("pr", "ready", "--undo", "--repo", repo, str(pr["number"]))
             if result.returncode:
@@ -198,3 +199,36 @@ def publish_draft(branch: str) -> int:
         return 1
     print(f"draft publish: pushed {head[:12]} and created a draft PR; no merge was armed")
     return 0
+
+
+def publish_draft(branch: str, state: Any = None) -> int:
+    """Push one verified feature head and leave its pull request draft and unarmed."""
+    state = state or sys.modules["branchstate"]
+    lane = state._own_checkout()
+    if lane is not None:
+        state.enter_lane(lane, "branchstate.py", ["--publish-draft"])
+    base = str((state.atlas().get("branch_policy") or {}).get("default_base") or "main")
+    prepared = _prepare_draft(branch, base, state)
+    if isinstance(prepared, int):
+        return prepared
+    head = prepared
+    repo = _resolve_repo(base, state)
+    if repo is None:
+        return 2
+    if state._git("rev-parse", "HEAD") != head or state._git("status", "--porcelain"):
+        print("draft publish: commit or worktree changed after verification — REFUSING")
+        return state.refuse("gate", "draft commit or worktree changed after verification")
+    env = {**os.environ, "ATLAS_DRAFT_PUBLISH": "1", "ATLAS_DRAFT_HEAD": head, "ATLAS_DRAFT_BRANCH": branch}
+    pushed = state.subprocess.run(
+        ["git", "push", "-u", "origin", f"{head}:refs/heads/{branch}"],
+        cwd=state._tree(),
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        timeout=600,
+    )
+    if pushed.returncode:
+        print("draft publish: push failed — " + (pushed.stderr or pushed.stdout).strip()[-1000:])
+        return 1
+    return _ensure_draft_pr(repo, branch, base, head, state)

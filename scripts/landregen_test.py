@@ -106,11 +106,8 @@ def draft_prepush_forge_cases(root: Path, cases: list) -> None:
     print("  ok    pre-push: fast-forward admitted only with an open pull request; force and forge outage refused")
 
 
-def draft_publish_cases(cases: list) -> None:
-    """Draft publishing runs fast gates and never arms or invokes a merge."""
-    calls: list[list[str]] = []
-    bodies: list[str] = []
-    head = "a" * 40
+def _draft_publish_fakes(calls: list[list[str]], head: str, gh_fn) -> dict:
+    """Build fake branchstate hooks for draft publishing tests."""
 
     def command(argv: Sequence[str], **_kwargs: object):
         calls.append(list(argv))
@@ -129,6 +126,42 @@ def draft_publish_cases(cases: list) -> None:
             return "Add contract efficiency\nAdd draft publish path"
         return ""
 
+    return {
+        "subprocess": types.SimpleNamespace(run=command, TimeoutExpired=subprocess.TimeoutExpired),
+        "_own_checkout": lambda: None,
+        "_git": git,
+        "_tree": lambda: Path.cwd(),
+        "_is_atlas": lambda: True,
+        "tag_rescue": lambda *_: "rescue-tag",
+        "update_onto": lambda *_: None,
+        "clean_checkout_errors": lambda gates, got_head: "wrong fast gate" if not gates or got_head != head else None,
+        "push_refused": lambda *_: None,
+        "_gh": gh_fn,
+        "pinguard": types.SimpleNamespace(verdict=lambda *_: None),
+        "regenerate_derived": lambda *_: None,
+        "policy_refused": lambda *_: None,
+    }
+
+
+def _run_draft_publish_with_fakes(fakes: dict) -> int:
+    """Run draftpublish.publish_draft with patched branchstate hooks and restore them."""
+    import draftpublish
+
+    real = {name: getattr(branchstate, name) for name in fakes}
+    for name, value in fakes.items():
+        setattr(branchstate, name, value)
+    try:
+        return draftpublish.publish_draft("copilot/contract-efficiency-slice")
+    finally:
+        for name, value in real.items():
+            setattr(branchstate, name, value)
+
+
+def _check_draft_create_case() -> None:
+    """Verify draft publish creates a new draft PR with explicit summary arguments."""
+    calls: list[list[str]] = []
+    bodies: list[str] = []
+
     def gh(*args: str):
         calls.append(["gh", *args])
         if args[:2] == ("repo", "view"):
@@ -143,31 +176,7 @@ def draft_publish_cases(cases: list) -> None:
             return subprocess.CompletedProcess(args, 0, "https://github.com/HLIntel/Headron/pull/1\n", "")
         return subprocess.CompletedProcess(args, 1, "", "unexpected GitHub operation")
 
-    import draftpublish
-
-    fakes = {
-        "subprocess": types.SimpleNamespace(run=command, TimeoutExpired=subprocess.TimeoutExpired),
-        "_own_checkout": lambda: None,
-        "_git": git,
-        "_tree": lambda: Path.cwd(),
-        "_is_atlas": lambda: True,
-        "tag_rescue": lambda *_: "rescue-tag",
-        "update_onto": lambda *_: None,
-        "clean_checkout_errors": lambda gates, got_head: "wrong fast gate" if not gates or got_head != head else None,
-        "push_refused": lambda *_: None,
-        "_gh": gh,
-        "pinguard": types.SimpleNamespace(verdict=lambda *_: None),
-        "regenerate_derived": lambda *_: None,
-        "policy_refused": lambda *_: None,
-    }
-    real = {name: getattr(branchstate, name) for name in fakes}
-    for name, value in fakes.items():
-        setattr(branchstate, name, value)
-    try:
-        result = draftpublish.publish_draft("copilot/contract-efficiency-slice")
-    finally:
-        for name, value in real.items():
-            setattr(branchstate, name, value)
+    result = _run_draft_publish_with_fakes(_draft_publish_fakes(calls, "a" * 40, gh))
     pushes = [argv for argv in calls if argv[:2] == ["git", "push"]]
     queries = [argv for argv in calls if argv[:3] == ["gh", "pr", "list"]]
     creates = [argv for argv in calls if argv[:3] == ["gh", "pr", "create"]]
@@ -196,7 +205,11 @@ def draft_publish_cases(cases: list) -> None:
         or bodies != ["## Summary\n\n- Add contract efficiency\n- Add draft publish path\n"]
     ):
         raise SystemExit(f"FAIL draft PR lacks explicit summary arguments: {creates}, bodies={bodies}")
-    calls.clear()
+
+
+def _check_draft_reuse_case() -> None:
+    """Verify draft publish reuses a matching open draft PR without creating or merging."""
+    calls: list[list[str]] = []
     existing_pr = {
         "number": 99,
         "isDraft": True,
@@ -215,18 +228,17 @@ def draft_publish_cases(cases: list) -> None:
             return subprocess.CompletedProcess(args, 0, json.dumps([existing_pr]), "")
         return subprocess.CompletedProcess(args, 1, "", "unexpected GitHub operation")
 
-    fakes["_gh"] = gh_reuse
-    for name, value in fakes.items():
-        setattr(branchstate, name, value)
-    try:
-        reused = draftpublish.publish_draft("copilot/contract-efficiency-slice")
-    finally:
-        for name, value in real.items():
-            setattr(branchstate, name, value)
+    reused = _run_draft_publish_with_fakes(_draft_publish_fakes(calls, "a" * 40, gh_reuse))
     reused_queries = [argv for argv in calls if argv[:3] == ["gh", "pr", "list"]]
     reused_creates = [argv for argv in calls if argv[:3] == ["gh", "pr", "create"]]
     if reused or len(reused_queries) != 1 or reused_creates or any(argv[:3] == ["gh", "pr", "merge"] for argv in calls):
         raise SystemExit(f"FAIL draft publishing did not reuse the matching open PR: {calls}")
+
+
+def draft_publish_cases(cases: list) -> None:
+    """Draft publishing runs fast gates and never arms or invokes a merge."""
+    _check_draft_create_case()
+    _check_draft_reuse_case()
     cases.append(
         (
             "draft publish runs fast gates, binds the push to the verified head, creates or reuses the matching draft PR, and never merges",

@@ -8,7 +8,7 @@
   "▇": "field"
  },
  "only_falls": {
-  "lazy_imports": 242
+  "lazy_imports": 240
  },
  "modules": {
   "abtest": "▃ agentbench agentpolicy contextcost providers resilience testgroups | agent_test bounds_test facts_test",
@@ -80,7 +80,7 @@
   "dirscope": "▁ knowledge | atlas_rules_test atlas_test cli_test consumer_test sweep_test",
   "doctor": "▃ agentpolicy agreement githubapp | atlas_test bounds_test",
   "domain_reconcile": "▃ calculation | ",
-  "draftpublish": "▃ branchstate | landregen_test",
+  "draftpublish": "▃  | landregen_test",
   "economic_benchmark": "▃  | economic_benchmark_test",
   "edges": "▃ atlascheck atlasgen atlasinv atomicfile impact packmanifest roster testgroups | atlas_rules_test atlas_test decide_test timeout_test vanish_test",
   "effects": "▂  | effects_test microboundary_test microcache_test",
