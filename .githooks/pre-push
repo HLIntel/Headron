@@ -1,9 +1,8 @@
 #!/bin/sh
 # A BRANCH IS NEVER PUSHED BARE WITHOUT AN OPEN PULL REQUEST. A plain `git push` that creates a branch
-# opens no pull request and arms no merge, so the work sits STRANDED: finished-looking in the
-# terminal, invisible on the page. Only `python scripts/branchstate.py --land` may create a branch: it
-# pulls, rebases, pushes, opens the pull request and arms auto-merge as one step, and sets
-# ATLAS_LANDING so this hook lets it through.
+# opens no pull request, so the work sits STRANDED: finished-looking in the terminal, invisible
+# on the page. New branches may be created only by `branchstate.py --land` (full replay, PR,
+# auto-merge) or `branchstate.py --publish-draft` (fast gates, draft PR, no merge authorization).
 #
 # Also admitted: a plain push that only moves a branch already on the remote, when it is a
 # fast-forward (never a force) and the branch has an OPEN pull request. Everything else is refused.
@@ -22,6 +21,26 @@ if [ "${ATLAS_LANDING:-}" = "1" ]; then
 		done
 		[ "$other" = 0 ] && exit 0
 	fi
+	exec "$(git rev-parse --show-toplevel)/.github/ci-local.sh" fast
+fi
+if [ "${ATLAS_DRAFT_PUBLISH:-}" = "1" ]; then
+	valid=0
+	while read -r _ local_sha remote_ref _; do
+		case "$remote_ref" in
+			refs/heads/*)
+				if [ "$remote_ref" != "refs/heads/${ATLAS_DRAFT_BRANCH:-}" ] ||
+					[ "$local_sha" != "${ATLAS_DRAFT_HEAD:-}" ]; then
+					echo "pre-push: REFUSING draft publish of an unverified or unexpected branch tip." >&2
+					exit 1
+				fi
+				valid=1
+				;;
+		esac
+	done
+	[ "$valid" = 1 ] || {
+		echo "pre-push: REFUSING draft publish without its verified branch ref." >&2
+		exit 1
+	}
 	exec "$(git rev-parse --show-toplevel)/.github/ci-local.sh" fast
 fi
 # ABSENT IS ZEROS OF ANY LENGTH: 40 under SHA-1, 64 under SHA-256; gitobject.py owns this in Python.

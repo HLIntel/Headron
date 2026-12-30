@@ -225,6 +225,7 @@ def record(
         }
     elif frame == "agent":
         out["plug"] = plug(runtime)
+        out["entry_accounting"] = contextcost.entry_accounting("E1" if lens != "narrow" else "E2")
         if lens == "codebase":  # the branch, not a file: how far the default branch moved under it (3.53.0)
             out["upstream"] = upstream(tree)
     if sweep or (frame == "agent" and lens == "codebase"):

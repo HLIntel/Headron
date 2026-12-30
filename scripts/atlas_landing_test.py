@@ -34,6 +34,9 @@ def run(module: ModuleType):
         module.suite_lock,
     )
     landing_target_cases()
+    from landregen_test import draft_publish_cases
+
+    draft_publish_cases(CASES)
     merge_method_cases()
     fast_gate_cases()
     full_replay_cases()

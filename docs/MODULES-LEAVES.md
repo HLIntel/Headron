@@ -3,7 +3,7 @@
 Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-leaves (python scripts/atlas.py index --write) -->
-114 modules that at most one other module imports: 41 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
+115 modules that at most one other module imports: 41 entry points that nothing imports, and single-use helpers. The shared ones are in [MODULES.md](MODULES.md); the import diagram is in [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md).
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -23,6 +23,7 @@ Part of [MODULES](MODULES.md). What each instrument proves is in [INSTRUMENTS](I
 | ▅ [decide_cli](../scripts/decide_cli.py) | CLI commands for the decision engine and pipeline | 1 | decide, pipeline, reflex |  |
 | ▅ [delegate](../scripts/delegate.py) | The brief a delegated agent needs — `headron delegate [--task "..."]` | 1 |  | [atlas_guards_test](../scripts/atlas_guards_test.py) |
 | ▃ [doctor](../scripts/doctor.py) | doctor — can THIS machine run each instrument, and what does it cost when one cannot? | 1 | agentpolicy, agreement, githubapp | [atlas_test](../scripts/atlas_test.py), [bounds_test](../scripts/bounds_test.py) |
+| ▃ [draftpublish](../scripts/draftpublish.py) | Publish a fast-verified branch as a draft pull request, without a merge operation | 1 |  | [landregen_test](../scripts/landregen_test.py) |
 | ▃ [edges](../scripts/edges.py) | The test -> declaration edge: every planted case names the enforcer(s) its plant must trip | 1 | atlascheck, atlasgen, atlasinv, atomicfile, impact, packmanifest, roster, testgroups | [atlas_rules_test](../scripts/atlas_rules_test.py), [atlas_test](../scripts/atlas_test.py) +3 |
 | ▃ [enforce](../scripts/enforce.py) | The enforcement step at commit time, for ANY repository and ANY agent: refuse a change whose… | 1 | agentpolicy, atlasindex, atomicfile, gateplace, gaterunner, localtools, verifyinputs | [atlas_guards_test](../scripts/atlas_guards_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +4 |
 | ▃ [exrun](../scripts/exrun.py) | exrun — run every example this machine can, and say why it skipped the rest | 1 | atomicfile, contextcost, packmanifest, resilience | [exrun_test](../scripts/exrun_test.py) |

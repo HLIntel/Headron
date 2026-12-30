@@ -155,6 +155,22 @@ def effective_budgets(contract: dict) -> dict[str, int]:
     return {name: min(int(ceiling), int(asked.get(name, ceiling))) for name, ceiling in ceilings.items()}
 
 
+def resource_coverage() -> dict[str, str]:
+    """Which resource axes the reference runtime can actually enforce or observe."""
+    return {
+        "tool_calls": "enforced",
+        "wall_clock_seconds": "enforced",
+        "files_changed": "enforced",
+        "lines_changed": "enforced",
+        "retries": "enforced",
+        "output_bytes": "enforced",
+        "context_bytes": "enforced",
+        "files_read": "enforced",
+        "read_bytes": "enforced",
+        "compute_steps": "enforced",
+    }
+
+
 def _prefixed(path: str, prefixes: Any) -> str | None:
     """The first prefix covering `path`, or None. A prefix covers itself and its children only."""
     for prefix in prefixes or []:
@@ -416,10 +432,12 @@ def budget_verdict(contract: dict, projected: dict) -> Verdict:
     that notices it is over budget having already made the change that put it there.
     """
     ceilings = effective_budgets(contract)
+    coverage = resource_coverage()
     for name, ceiling in sorted(ceilings.items()):
         used = int(projected.get(name, 0))
         if used > ceiling:
             return Verdict(False, "budget", f"{name} would reach {used} against a ceiling of {ceiling} "
+                                            f"({coverage.get(name, 'unavailable')}) "
                                             "— stop and re-plan rather than expanding scope")
     return Verdict(True, "budget", f"within every one of {len(ceilings)} declared budgets")
 

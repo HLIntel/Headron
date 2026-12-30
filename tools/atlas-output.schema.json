@@ -1269,6 +1269,40 @@
             }
           }
         },
+        "entry_accounting": {
+          "type": "object",
+          "required": [
+            "tier",
+            "instruction_bytes_loaded",
+            "estimated_tokens",
+            "provider_reported_tokens",
+            "files_inspected",
+            "context_bytes_selected",
+            "capabilities_discovered",
+            "capabilities_selected",
+            "entry_latency_ms",
+            "context_expansion_events",
+            "cache_hits",
+            "routing_uncertainty",
+            "fallback_used"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "tier": {"enum": ["E0", "E1", "E2", "E3", "E4"]},
+            "instruction_bytes_loaded": {"type": "integer", "minimum": 0},
+            "estimated_tokens": {"type": "integer", "minimum": 0},
+            "provider_reported_tokens": {"type": ["integer", "null"], "minimum": 0},
+            "files_inspected": {"type": "integer", "minimum": 0},
+            "context_bytes_selected": {"type": "integer", "minimum": 0},
+            "capabilities_discovered": {"type": "integer", "minimum": 0},
+            "capabilities_selected": {"type": "integer", "minimum": 0},
+            "entry_latency_ms": {"type": ["integer", "null"], "minimum": 0},
+            "context_expansion_events": {"type": "array"},
+            "cache_hits": {"type": "integer", "minimum": 0},
+            "routing_uncertainty": {"type": "boolean"},
+            "fallback_used": {"type": "boolean"}
+          }
+        },
         "line": {
           "type": "string",
           "description": "The record as one fixed-glyph line, the form a hook prints."

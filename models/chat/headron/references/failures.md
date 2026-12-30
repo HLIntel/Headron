@@ -28,7 +28,7 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - shape: work is pushed and a pull request opened, and nothing is armed to merge it — or it is armed but DIRTY while main or another open branch already carries every patch — so it sits finished-looking
 - looks like: done, from the terminal
 - tell: the branch is pushed and its pull request is open, but nothing is armed to merge it, so it sits unmerged
-- do instead: made STRUCTURAL, not detected — .githooks/pre-push refuses a bare push of any branch, admitting only branchstate.py --land, which pulls, rebases, pushes, opens the pull request and arms auto-merge in one step; --sync arms any open request opened elsewhere, as the gh user and never as GITHUB_TOKEN, whose merges would silence every workflow on main
+- do instead: made STRUCTURAL, not detected — .githooks/pre-push refuses a bare push of any branch, admitting only branchstate.py --land (full checks, pull request and auto-merge) or --publish-draft (fast gates and an unarmed draft pull request); --sync arms any open request opened elsewhere, as the gh user and never as GITHUB_TOKEN, whose merges would silence every workflow on main
 
 ## an_interpreter_below_the_declared_floor
 
