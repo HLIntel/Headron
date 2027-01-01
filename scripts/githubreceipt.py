@@ -228,6 +228,19 @@ def action_summary(rec: Mapping, *, heading: str = "## Headron Verification") ->
     return "\n".join(lines) + "\n"
 
 
+def review_surface(rec: Mapping, *, heading: str = "## Headron Review") -> tuple[list[str], str]:
+    """A headron.review/1 record as workflow annotations and a Markdown summary: one line per reason."""
+    level = {"block": "error", "inconclusive": "warning"}.get(str(rec.get("verdict")))
+    notes = (
+        [f"::{level}::Headron review: {_escape_annotation(str(r))}" for r in rec.get("reasons") or []] if level else []
+    )
+    base, head = str(rec.get("base_commit") or "")[:12], str(rec.get("head_commit") or "")[:12]
+    lines = [heading, "", f"**Merge verdict:** `{rec.get('verdict', 'unknown')}` · `{base}..{head}`", ""]
+    lines += [f"- {str(r).replace(chr(10), ' ')[:200]}" for r in (rec.get("reasons") or [])[:40]]
+    lines += ["", f"_Review `{str(rec.get('evidence_digest') or '')[:12]}` · [Headron](https://headron.tech)._"]
+    return notes, "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args in (["-h"], ["--help"]):

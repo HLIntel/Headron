@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Case module for MCP tool naming (3.66.0), split from mcp_test.py to stay under the code cap.
+"""Case module for MCP tool naming (3.66.0) and the paths a changed-set tool reads, split from mcp_test.py to stay
+under the code cap.
 
 run() takes the RUNNING atlas_test module and registers one case into its counted CASES.
 """
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 from unittest import mock
@@ -107,3 +109,29 @@ def run(module: ModuleType) -> None:
         )
     )
     print(f"  ok    mcp names: {len(headron_mcp.RENAMED)} aliases at parity, descriptions cite listed tools")
+
+
+def check_deleted_files_ride_along() -> str:
+    """A changed set from `git diff --name-only` names the files it deleted; refusing the set for one of them failed
+    Mind on every change that removes code. Only a set where nothing exists is the wrong directory."""
+    import headron_mcp
+
+    top = Path(__file__).resolve().parent.parent
+    here, gone = str(top / "scripts" / "headron_mcp.py"), str(top / "no" / "such" / "deleted_zz.py")
+    for tool in ("classify_changed_files", "plan_changed_files"):
+        try:
+            argv, resolved = headron_mcp._mind_api_argv(tool, {"files": [here, gone]})
+        except ValueError as refused:
+            raise SystemExit(f"FAIL {tool} refused a changed set for one deleted file: {refused}") from None
+        if gone not in argv or resolved.get("files") != [here]:
+            raise SystemExit(
+                f"FAIL {tool} must pass a deleted file on and resolve only the present one: {argv} {resolved}"
+            )
+        try:
+            headron_mcp._mind_api_argv(tool, {"files": [gone]})
+        except ValueError as refused:
+            if "no listed path exists" not in str(refused):
+                raise SystemExit(f"FAIL {tool} refused an all-missing set for the wrong reason: {refused}") from None
+        else:
+            raise SystemExit(f"FAIL {tool} accepted a set where no file exists: the wrong client directory")
+    return "PASS  a changed set keeps its deleted files; a set where nothing exists is refused"

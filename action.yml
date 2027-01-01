@@ -6,7 +6,7 @@ branding:
   color: 'gray-dark'
 inputs:
   command:
-    description: 'Headron command to execute (verify, check, plan, port)'
+    description: 'Headron command to execute (verify, review, check, plan, port). review runs the checks and judges the pull request against its base'
     required: false
     default: 'verify'
   args:
@@ -49,7 +49,7 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Install Headron Software
+    - name: Install Headron Core
       shell: bash
       run: |
         python3 -m pip install --quiet "$GITHUB_ACTION_PATH"

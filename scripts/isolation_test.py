@@ -20,7 +20,9 @@ import sys
 import tempfile
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import agentrun as isolation
@@ -211,6 +213,27 @@ def test_output_is_stopped_while_it_is_written() -> None:
     assert burst["stopped"] == "output" and burst["exit_code"] == isolation.OUTPUT_LIMIT, burst
 
 
+def test_concurrent_commands_share_remaining_output() -> None:
+    contract = headronlang.load_contract(isolation.ROOT / "tools" / "agent-task.example.headron")
+    contract["budgets"] |= {"tool_calls": 2, "output_bytes": 1000}
+    contract["allowed_commands"] = [Path(sys.executable).name]
+    budget = isolation.Budget(contract)
+    invalid_values: tuple[Any, ...] = (-1, True, 1.5, "3", None, 10**5000)
+    for invalid in invalid_values:
+        assert not isolation.agentpolicy.budget_verdict(contract, {"tool_calls": invalid}).allowed
+        assert not budget.observe_context(invalid).allowed
+        assert not budget.observe_read(1, invalid).allowed
+    assert budget.used["context_bytes"] == budget.used["files_read"] == budget.used["read_bytes"] == 0
+    assert budget.observe_read(budget.ceilings["read_bytes"]).allowed
+    assert not budget.observe_read(1).allowed and budget.used["files_read"] == 1
+    argv = [sys.executable, "-c", "import time; time.sleep(0.1); print('x' * 700)"]
+    with mock.patch.object(isolation.agenteffects, "effect_verdict", return_value=mock.Mock(allowed=True)):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            rows = list(pool.map(lambda _: budget.run(argv, Path(".")), range(2)))
+    assert sum(row.passed for row in rows) == 1 and any(row.stopped == "output" for row in rows), rows
+    assert budget.used["tool_calls"] == 2
+
+
 def test_a_budget_is_shared_by_every_command() -> None:
     contract = headronlang.load_contract(isolation.ROOT / "tools" / "agent-task.example.headron")
     contract["budgets"] |= {"tool_calls": 2, "output_bytes": 1000}
@@ -240,7 +263,18 @@ def test_domain_computation_spends_the_same_budget() -> None:
         return {"schema": chiplet.SCHEMA, "nodes": [node], "output": {"$from": "sum", "port": "answer"}}
 
     budget = isolation.Budget(contract)
-    done = budget.compute(program("program:data.reconcile"), microprogram.computation)
+    resolve = mock.Mock(wraps=microprogram.computation)
+    done = budget.compute(program("program:data.reconcile"), resolve)
+    resolve.assert_called_once_with("program:data.reconcile")
+    assert budget.used["compute_steps"] == len(done.steps) == 1
+    limited = isolation.Budget({**contract, "budgets": {"compute_steps": 1}})
+    assert limited.reserve_compute(1).allowed
+    try:
+        limited.compute(program("program:data.reconcile"), microprogram.computation)
+    except chiplet.Refused as refused:
+        assert "budget of 0" in str(refused)
+    else:
+        raise AssertionError("computed after the final step was spent")
     assert done.status == "ok" and done.value == microprogram.run("data.reconcile", request).to_dict()["output"], done
     assert budget.used["tool_calls"] == 1 and budget.used["output_bytes"] == done.output_bytes > 0, budget.used
     budget.used["output_bytes"] = 100_000 - done.output_bytes + 1  # one byte short of the same answer again
@@ -274,6 +308,7 @@ if __name__ == "__main__":
     test_exit_codes_and_missing_programs_pass_through_containment()
     test_the_time_budget_bounds_the_run()
     test_output_is_stopped_while_it_is_written()
+    test_concurrent_commands_share_remaining_output()
     test_a_budget_is_shared_by_every_command()
     test_a_missing_tool_is_a_row()
     print("isolation_test: PASS")

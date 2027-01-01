@@ -149,10 +149,10 @@ def receipt(contract: dict, base: str | None, head: str) -> dict:
 
 
 def effective_budgets(contract: dict) -> dict[str, int]:
-    """The lower of the declared ceiling and the contract, per budget."""
-    ceilings = dict(policy().get("default_budgets") or {})
-    asked = dict(contract.get("budgets") or {})
-    return {name: min(int(ceiling), int(asked.get(name, ceiling))) for name, ceiling in ceilings.items()}
+    """The lower of the declared ceiling and the contract, per budget, and each reported axis the contract names."""
+    ceilings, asked = dict(policy().get("default_budgets") or {}), dict(contract.get("budgets") or {})
+    held = {name: min(int(ceiling), int(asked.get(name, ceiling))) for name, ceiling in ceilings.items()}
+    return held | {name: int(asked[name]) for name in agentvocab.REPORTED_BUDGETS if name in asked}
 
 
 def resource_coverage() -> dict[str, str]:
@@ -164,9 +164,9 @@ def resource_coverage() -> dict[str, str]:
         "lines_changed": "enforced",
         "retries": "enforced",
         "output_bytes": "enforced",
-        "context_bytes": "enforced",
-        "files_read": "enforced",
-        "read_bytes": "enforced",
+        "context_bytes": "reported by caller",
+        "files_read": "reported by caller",
+        "read_bytes": "reported by caller",
         "compute_steps": "enforced",
     }
 
@@ -434,7 +434,9 @@ def budget_verdict(contract: dict, projected: dict) -> Verdict:
     ceilings = effective_budgets(contract)
     coverage = resource_coverage()
     for name, ceiling in sorted(ceilings.items()):
-        used = int(projected.get(name, 0))
+        used = projected.get(name, 0)
+        if type(used) is not int or used < 0 or used.bit_length() > 63:
+            return Verdict(False, "budget", f"{name} requires a nonnegative signed 64-bit integer")
         if used > ceiling:
             return Verdict(False, "budget", f"{name} would reach {used} against a ceiling of {ceiling} "
                                             f"({coverage.get(name, 'unavailable')}) "

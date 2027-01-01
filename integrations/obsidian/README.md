@@ -28,7 +28,7 @@ The plugin only reads the file you choose. It writes nothing to your vault and m
 
 ## Install by hand
 
-Copy `main.js`, `manifest.json` and `styles.css` from a release into `<vault>/.obsidian/plugins/headron-receipts/`, then turn the plugin on under **Settings → Community plugins**.
+The plugin is not in Obsidian's community list yet, and Headron's releases do not carry it built. Build it here with `npm ci && npm run check`, then copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/headron-receipts/`, then turn the plugin on under **Settings → Community plugins**.
 
 ## Develop
 
@@ -39,13 +39,12 @@ npm run check
 
 `check` typechecks with every strict option on, builds `main.js` and runs the tests. The cases in `test/vectors/` come from Headron's own test vectors and are pinned by digest, so this verifier and Headron's answer the same inputs the same way.
 
-Inside the Headron tree this folder is a `git subtree` of the plugin's own repository, so its history came with it. Three things differ there:
+This folder is the plugin's home; there is no separate repository. Two things follow from that:
 
 - `python scripts/obsidian_conformance_test.py`, run from the top of the tree, compares this verifier with Headron's own on thousands of altered receipts, design receipts and bundles. Add `--write` after a format change to refresh `test/vectors/`.
-- ESLint and Obsidian's lint rules are left out, with the packages they bring. Run them in the plugin's own repository before a release.
-- The plugin's own workflow is left out: GitHub reads workflows only from the top of a repository, so it would never run here.
+- ESLint and Obsidian's lint rules are left out, with the packages they bring. Obsidian's review runs them, so run them before you submit the plugin to the community list.
 
-To release from the plugin's own repository, set the same version in `manifest.json`, `package.json` and `versions.json`, then push a tag with exactly that version, such as `0.1.0`.
+A new version needs the same number in `manifest.json`, `package.json` and `versions.json`.
 
 ## License
 

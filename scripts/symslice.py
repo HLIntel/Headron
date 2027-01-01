@@ -28,18 +28,28 @@ from atlascore import ROOT, parsed_python, text_of, walked  # noqa: E402
 SCHEMA = 1
 
 
-def _binds(node: ast.stmt) -> set[str]:
-    """The top-level names a statement binds."""
+def _binds(node: ast.AST) -> set[str]:
+    """The top-level names a statement binds, in every block it opens: a `try` that imports with a fallback, an `if`
+    that defines one of two functions. The slice then takes that whole statement, so each branch comes along."""
     if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
         return {node.name}
     if isinstance(node, ast.Import | ast.ImportFrom):
         return {(a.asname or a.name).split(".")[0] for a in node.names if a.name != "*"}
-    targets: list[ast.expr] = []
-    if isinstance(node, ast.Assign):
-        targets = list(node.targets)
-    elif isinstance(node, ast.AnnAssign | ast.AugAssign):
-        targets = [node.target]
-    return {n.id for t in targets for n in walked(t) if isinstance(n, ast.Name)}
+    if isinstance(node, ast.Lambda):
+        return set()  # its own scope
+    if isinstance(node, ast.Name):
+        return {node.id} if isinstance(node.ctx, ast.Store) else set()
+    names: set[str] = set()
+    if isinstance(node, ast.MatchAs | ast.MatchStar | ast.MatchMapping):
+        captured = node.rest if isinstance(node, ast.MatchMapping) else node.name
+        names = {captured} if captured else set()
+    if isinstance(node, ast.Assign | ast.AnnAssign | ast.AugAssign):  # `TABLE["k"] = 1` is part of what TABLE is
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        names = {n.id for t in targets for n in walked(t) if isinstance(n, ast.Name)}
+    for child in ast.iter_child_nodes(node):
+        if not (isinstance(node, ast.comprehension) and child is node.target):  # a comprehension keeps its own names
+            names |= _binds(child)
+    return names
 
 
 def _reads(node: ast.stmt) -> set[str]:

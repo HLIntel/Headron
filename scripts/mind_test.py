@@ -86,10 +86,23 @@ def test_classify_unknown_change():
     print("✓ test_classify_unknown_change")
 
 
+def test_contract_hash_reads_the_policy_not_its_version():
+    """Two policies on one version with different rules must not report the same contract hash."""
+    change = {"files": [], "change_class": "unknown", "metadata": {}}
+    base = dict(atlas())
+    with patch("mind.atlas", return_value=base):
+        first = classify(change).contract_hash
+    with patch("mind.atlas", return_value={**base, "agent_policy": {"changed": True}}):
+        changed = classify(change).contract_hash
+    assert first != changed, "contract_hash ignored a rule change within one version"
+
+    print("✓ test_contract_hash_reads_the_policy_not_its_version")
+
+
 def test_plan_distinguishes_refusal_from_classifier_failure():
     for mode in ("--plan", "--direct"):
         output = StringIO()
-        with patch("reflex.infer_classes", return_value=()), redirect_stdout(output):
+        with patch("changeclass.infer_classes", return_value=()), redirect_stdout(output):
             assert main([mode, "--json", "notes.txt"]) == 2
         record = json.loads(output.getvalue())
         assert record["error"] == "unclassified_change" and record["unknown"] is True
@@ -839,6 +852,7 @@ def run_all_tests():
         test_classification_structure,
         test_plan_vectors_match_policy,
         test_classify_unknown_change,
+        test_contract_hash_reads_the_policy_not_its_version,
         test_plan_distinguishes_refusal_from_classifier_failure,
         test_classify_source_change,
         test_classify_infers_class_from_declared_signals,

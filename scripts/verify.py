@@ -29,7 +29,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import IO, Any
+from typing import Any
 
 import atomicfile
 import impact
@@ -40,26 +40,34 @@ import refusal
 import resilience
 import verifyinputs
 from atlascore import ROOT, atlas, changed_paths, diff_names, git_run, text_of
+from consumergates import owed_checks, owed_text
 from contentcache import FRESH, Snapshot
 from dirscope import layer_gates
+from gaterunner import bounded_read
 from localtools import dependency_digest as _dependency_digest
 from localtools import find_tool, program_identity
 from mind_verifier import appended_gates, finish_verify_receipt, policy_of
 from preflight import hooks_row
 from presentation import clear_progress, colors, heading, print_row, row_sink
 from shardtree import aggregate, fan_out, pinned
-from verifyinputs import _digest, _input_names, input_digest, is_atlas_checkout, target_tree, undecided_exit
+from verifyinputs import (
+    SummaryScan,
+    _digest,
+    _input_names,
+    input_digest,
+    is_atlas_checkout,
+    target_tree,
+    undecided_exit,
+    unstable_row,
+)
 from verifyinputs import gate_dependencies as gate_dependencies
 from verifyinputs import merge_evidence as merge_evidence
 
 TIMEOUT = 900  # seconds; a gate record's `timeout_ms` overrides it for that gate alone
 # A cap leaves capacity for the gates themselves: more Python launchers than this only contend.
 DEFAULT_JOBS = min(multiprocessing.cpu_count() or 4, 8)
-SELF_REPORT = ("COVERAGE", "SCOPE", "tests:", "caps:", "install footprint", "passed,", "Headron Software contract")
+SELF_REPORT = ("COVERAGE", "SCOPE", "tests:", "caps:", "install footprint", "passed,", "Headron Core contract")
 EVIDENCE_SCHEMA = 4  # 4: every row carries its own proof scope; a schema-3 store re-measures once
-# A GATE'S OUTPUT IS READ BOUNDED (3.54.x): branchstate's runner learned this at 45 GB and a killed landing;
-# this one still held every byte in a pipe. The head carries the self-report, the tail carries the verdict.
-HEAD_BYTES, TAIL_BYTES = 64 << 10, 256 << 10
 
 
 def _tool(argv: list[str]) -> str:
@@ -67,19 +75,9 @@ def _tool(argv: list[str]) -> str:
     return argv[2] if len(argv) > 2 and argv[0] == "python" and argv[1] == "-m" else argv[0]
 
 
-def _bounded_read(stream: IO[bytes]) -> tuple[str, int]:
-    """One spooled stream as (head and tail, bytes written)."""
-    size = stream.seek(0, 2)
-    stream.seek(0)
-    if size <= HEAD_BYTES + TAIL_BYTES:
-        return stream.read().decode(errors="replace"), size
-    head = stream.read(HEAD_BYTES).decode(errors="replace")
-    stream.seek(size - TAIL_BYTES)
-    cut = f"\n[verify: {size - HEAD_BYTES - TAIL_BYTES} bytes of output not read]\n"
-    return head + cut + stream.read().decode(errors="replace"), size
-
-
-def _bounded_run(argv: list[str], cwd: Path, env: dict | None = None, timeout: float = 0) -> tuple[int, str, int]:
+def _bounded_run(
+    argv: list[str], cwd: Path, env: dict | None = None, timeout: float = 0, scan: SummaryScan | None = None
+) -> tuple[int, str, int]:
     """Run one gate with its output in files: (exit code, stdout then stderr bounded, bytes written).
 
     TWO FILES, NOT ONE: merged, a buffered stdout flushed at exit AFTER the traceback, and the cause stopped
@@ -87,7 +85,9 @@ def _bounded_run(argv: list[str], cwd: Path, env: dict | None = None, timeout: f
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         fds = {"stdin": subprocess.DEVNULL, "stdout": out, "stderr": err}  # no stdin: a gate reading it would hang
         done = subprocess.run(argv, cwd=cwd, timeout=timeout or TIMEOUT, check=False, env=env or _gate_env(), **fds)  # noqa: S603
-        (said, said_bytes), (cried, cried_bytes) = _bounded_read(out), _bounded_read(err)
+        if scan:
+            scan.read(out, err)
+        (said, said_bytes), (cried, cried_bytes) = bounded_read(out), bounded_read(err)
         return done.returncode, said + cried, said_bytes + cried_bytes
 
 
@@ -271,9 +271,11 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
         return row | {"verdict": "NOT RUN", "why": SLOT_WAIT_RAN_OUT, "reason_code": "slot_wait_timeout"}
     raw = gate.get("timeout_ms")  # the record's own budget, else TIMEOUT; declcheck refuses any bad value
     budget = raw / 1000 if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else TIMEOUT
+    # ONLY A CONSUMER'S GATE is judged by its runner's summary: the atlas's own print planted ones, and their exit decides.
+    scan = SummaryScan() if gate.get("consumer") else None
     start = time.monotonic()
     try:
-        returncode, text, size = _bounded_run([tool, *argv[1:]], cwd, env, budget)
+        returncode, text, size = _bounded_run([tool, *argv[1:]], cwd, env, budget, scan)
     except subprocess.TimeoutExpired:
         # NO VERDICT, NOT A FAIL: an overrun under load says nothing about the change. branchstate already
         # read it NOT RUN; FAIL here blamed the change and fed learn() a cause that was the machine's.
@@ -299,6 +301,9 @@ def run_gate(gate: dict, cwd: Path = ROOT, env: dict | None = None) -> dict:
             "why": f"{_tool(gate['argv'])} exited {returncode} and decided nothing: {undecided}"[:200],
             "reason_code": "undecided",
         }
+    untested = scan.untested() if scan and returncode == 0 else ""
+    if untested:
+        return row | {"verdict": "NOT RUN", "exit": 0, "why": untested[:200], "reason_code": "undecided"}
     said = [ln.strip() for ln in lines if any(k in ln for k in SELF_REPORT)]
     return row | {
         "verdict": "PASS" if returncode == 0 else "FAIL",
@@ -569,8 +574,9 @@ def consumer_rows(
             if key in ran:
                 row = ran[key]
                 row["duplicate_checks_avoided"] = row.get("duplicate_checks_avoided", 0) + 1
+                row.setdefault("covers", []).append(name)
                 continue
-            ran[key] = run_gate({"id": name, "argv": argv}, cwd=tree / home)
+            ran[key] = run_gate({"id": name, "argv": argv, "consumer": True}, cwd=tree / home)
             rows.append(ran[key])
             if on_row:
                 on_row(ran[key])
@@ -760,10 +766,7 @@ def main(argv: list[str]) -> int:
         rows += filter(None, [layershape.row(tree_root)])
         pin = consumer_pin(tree_root, argv) if need_receipt else None
         rows += [pin["row"]] if pin else []
-        if input_digest(tree_root) != tree:
-            rows.append(
-                {"id": "input_stability", "verdict": "FAIL", "why": "repository inputs changed during verification"}
-            )
+        rows += filter(None, [unstable_row(tree, input_digest(tree_root))])
         for row in rows:  # the rows no gate ran for: the sink skips those it already showed
             on_row(row)
         binding = finish_verify_receipt(receipt_to, rows, pin, tree, tree_root, changed_paths(tree_root))
@@ -776,6 +779,7 @@ def main(argv: list[str]) -> int:
             overall_start=overall_start,
             cpu_start=cpu_start,
             binding=binding,
+            owed=owed_checks(tree_root, consumer_files(tree_root, _parse_base(argv))[0], change_class, rows),
         )
     changed = "--changed" in argv
     if changed and need_receipt:
@@ -830,9 +834,7 @@ def main(argv: list[str]) -> int:
     if pin:
         on_row(pin["row"])
         rows.append(pin["row"])
-    stable = input_digest(tree_root) == tree
-    if not stable:
-        row = {"id": "input_stability", "verdict": "FAIL", "why": "repository inputs changed during verification"}
+    if row := unstable_row(tree, input_digest(tree_root)):
         rows.append(row)
         on_row(row)
     elif attempted:
@@ -896,6 +898,7 @@ def report(
     jobs: int = 1,
     binding: dict | None = None,
     cpu_start: float | None = None,
+    owed: Sequence[dict] = (),
 ) -> int:
     """Write the last verdict to `marker` and print it; the verdict is the returned code.
 
@@ -939,7 +942,7 @@ def report(
 
             agents.record_verify(rows, code, tally, binding or {}, telemetry, failed, "--changed" not in argv)
     if "--json" in argv:
-        print(json.dumps(record(rows, tally, code), indent=2))
+        print(json.dumps(record(rows, tally, code) | ({"not_run_here": owed} if owed else {}), indent=2))
         return code
     outcome = ("VERIFIED", "VERIFICATION REFUSED", "VERIFICATION INCOMPLETE")[code]
     if "--quiet" in argv:
@@ -951,6 +954,8 @@ def report(
         f"{f'; reuse spared {spared}s' if spared else ''}"
         + ("" if code == 0 else " — NOT done" + (" (incomplete: a NOT RUN is never a pass)" if code == 2 else ""))
     )
+    if owed:
+        summary += ("; " if "--line" in argv else "\n") + owed_text(list(owed))
     if "--line" in argv:
         print(f"{outcome}  {summary}")
         return code

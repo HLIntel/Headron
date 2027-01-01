@@ -98,6 +98,9 @@ is not a change. Next: [enforce it in CI](docs/CONSUMING.md).
 For larger work, a `.headron` file states the goal, scope, budget and required checks. `headron plan` writes one and
 `headron compile` says what is wrong. A `.ron` bundle carries the proof, for others to check. [The language](docs/HEADRON-LANGUAGE.md)
 
+`headron head` opens the task at one commit as a `.head`, and `headron ron` closes it into the `.ron` that answers it.
+[Walkthrough](docs/TASK-LIFECYCLE.md)
+
 ## Agent entry points
 
 [Set up](llms-install.md#clients) Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf, Cline, Zed, Junie or
@@ -161,7 +164,7 @@ To contribute: [CONTRIBUTING.md](CONTRIBUTING.md); agents: [`AGENTS.md`](AGENTS.
 
 - **Core**: this repository, free and MIT ([boundary](docs/PRODUCT-STRATEGY.md)). Plans, checks and receipts, locally.
 - **Headron Mind** is paid and hosted, and goes beyond verification. [Compare plans](https://headron.tech/pricing).
-  - **Trust**: Mind API and MCP, pull request plans, and a Workspace with ready-made agents and chat on your own keys.
+  - **Trust**: Mind API and MCP, pull request plans, and Headron Studio with ready-made agents and chat on your keys.
   - **Pro**: also custom agents in Studio, agent handoffs, shared workflows, and apps such as Linear and Notion.
 
 ## Help
@@ -171,10 +174,10 @@ To contribute: [CONTRIBUTING.md](CONTRIBUTING.md); agents: [`AGENTS.md`](AGENTS.
 
 <!-- BEGIN generated: badges (python scripts/atlas.py index --write) -->
 
-**Contract 3.70.1** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
+**Contract 3.71.0** · MIT · verdicts carry receipts: `headron verify --receipt <file>`
 
 <!-- END generated: badges -->
 
 Built by **HLIntel LLC**, public on purpose ([about](docs/ABOUT.md)). [Versioning](docs/VERSIONING.md).
 
-Updated: contract v3.70.1
+Updated: contract v3.71.0

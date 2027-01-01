@@ -23,7 +23,8 @@
     "**/.venv/**": true
   },
   "files.associations": {
-    "*.headron": "json",
+    "*.head": "json",
+    "*.headron": "properties",
     "atlas.yaml": "yaml",
     "llms.txt": "markdown"
   },

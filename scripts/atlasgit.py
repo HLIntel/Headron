@@ -17,6 +17,33 @@ import os
 import subprocess
 from pathlib import Path
 
+# git subcommands that only read. `branch` and `config` read only when they name nothing to set (git_reads).
+READ_GIT = frozenset(
+    {
+        "", "branch", "cat-file", "check-ignore", "config", "describe", "diff", "for-each-ref", "log", "ls-files",
+        "ls-tree", "merge-base", "name-rev", "rev-list", "rev-parse", "show", "status", "symbolic-ref", "var",
+    }
+)  # fmt: skip
+_READ_OPTIONS = {"branch": {"--show-current", "--list", "-a", "-r", "--contains", "--format"}, "config": {"--get"}}
+
+
+def git_reads(argv: list[str]) -> str:
+    """The subcommand of a git argv, past -C, -c and other global options, or "+<sub>" when it may write.
+
+    No subcommand (`git --version`) reads. `branch` and `config` read only with options that read and no value to
+    set: `config core.hooksPath` reads one key, `config core.hooksPath x` and `config --unset k` change it.
+    """
+    rest, takes_value = argv[1:], {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+    while rest and rest[0].startswith("-"):
+        rest = rest[2:] if rest[0] in takes_value else rest[1:]
+    sub, args = (rest[0], rest[1:]) if rest else ("", [])
+    if sub in _READ_OPTIONS:
+        options = {a for a in args if a.startswith("-")}
+        plain = [a for a in args if not a.startswith("-")]
+        limit = 1 if sub == "config" or options & {"--contains", "--format"} else 0
+        return sub if options <= _READ_OPTIONS[sub] and len(plain) <= limit else f"+{sub}"
+    return sub
+
 
 def changed_paths(tree: Path, *, expand_untracked: bool = False) -> list[str]:
     """Every path the working tree changed, from `git status -z`: ONE parser for every caller (agentrun's

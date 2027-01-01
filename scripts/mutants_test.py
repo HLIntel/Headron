@@ -61,6 +61,11 @@ def test_refuses_a_failing_control() -> None:
         failing = TEST.replace("!= 1", "!= 3")
         control, results = mutants.run_table(_fixture(Path(scratch), failing), Path(scratch))
     assert not control and [name for name, _ in results] == ["control"], results
+    assert "FAIL  f_returns_one" in results[0][1], f"the refusal hides why the control failed: {results}"
+    silent = 'print("  ok    a case\\n" * 400)\nraise SystemExit("FAIL no toolchain here")\n'
+    with tempfile.TemporaryDirectory() as scratch:
+        _, results = mutants.run_table(_fixture(Path(scratch), silent), Path(scratch))
+    assert "FAIL no toolchain here" in results[0][1], f"a cause only the exit names is lost: {results}"
 
 
 def test_a_timed_out_row_gets_one_longer_try() -> None:

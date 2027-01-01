@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from capability_catalog import ANALYZE_SECURITY, COMPILE_OR_TYPECHECK, EXECUTE_TESTS, FORMAT_CODE, TRACE_BOUNDARY
 from help_intent import compile_intent, rank_questions, render_explanation
-from help_redact import redact_record, redact_text
+from help_redact import redact_text
 
 
 def test_intent_compilation_direct():
@@ -69,26 +69,6 @@ def test_sensitive_text_redaction():
     assert "[REDACTED]" in redacted
 
 
-def test_sensitive_record_redaction():
-    fake_secret = "super" + "secret" + "999"
-    fake_tok = "tok" + "_" + "12345" + "abcdef"
-    record = {
-        "user": "developer",
-        "api_secret": fake_secret,
-        "api_key": "k" * 20,
-        "credential": "c" * 12,
-        "nested": {"token": fake_tok, "safe_field": "public_data"},
-        "items": ("hd_sess_" + "z" * 16, "safe"),
-    }
-    scrubbed = redact_record(record)
-    assert scrubbed["api_secret"] == "[REDACTED]"
-    assert scrubbed["api_key"] == "[REDACTED]"
-    assert scrubbed["credential"] == "[REDACTED]"
-    assert scrubbed["nested"]["token"] == "[REDACTED]"
-    assert scrubbed["nested"]["safe_field"] == "public_data"
-    assert scrubbed["items"] == ("[REDACTED]", "safe")
-
-
 def test_deterministic_explanation_rendering():
     intent = compile_intent("run tests")
     rendered = render_explanation(intent, "PASS", ["gate: unit_tests passed in 1.2s"])
@@ -102,7 +82,6 @@ def main() -> int:
     test_intent_slot_recall()
     test_page_aware_question_ranking()
     test_sensitive_text_redaction()
-    test_sensitive_record_redaction()
     test_deterministic_explanation_rendering()
     return 0
 

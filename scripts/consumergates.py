@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NoReturn
 
 from atlascore import ROOT, atlas
+from changeclass import infer_classes
 from verifyinputs import is_atlas_checkout, target_tree
 
 
@@ -90,6 +91,34 @@ def consumer_gates(
         elif rec.get("state") != "absent":
             notes.append(f"{rec['path']}: {rec.get('gate')} {rec.get('state')}")
     return runnable, notes
+
+
+def owed_checks(tree: Path, files: list[str], change: str, rows: list[dict]) -> list[dict]:
+    """The checks a CONSUMER's change owes that no row of this run names: [{check, paths}].
+
+    `verify` runs the caller's one class, source_change by default, so a changed lock never asked for a scan. The
+    classes here are read off each file (atlas `class_signals`), and only a gate atlas marks `outside` is named.
+    Never a verdict: whether the repository runs the check elsewhere is not something this run can read."""
+    from agentpolicy import required_gates  # noqa: PLC0415
+
+    outside = {gate for gate, spec in (atlas().get("gate_tools") or {}).items() if (spec or {}).get("outside")}
+    named = {name for row in rows for name in (row.get("id"), *row.get("covers", ()))}
+    owed: dict[str, list[str]] = {}
+    for rel in files:
+        classes = dict.fromkeys((change, *infer_classes([str(tree / rel)])))
+        for gate in dict.fromkeys(g for name in classes for g in required_gates({"change_class": name})):
+            if gate in outside and f"{gate}:{rel}" not in named:
+                owed.setdefault(gate, []).append(rel)
+    return [{"check": gate, "paths": paths} for gate, paths in owed.items()]
+
+
+def owed_text(owed: list[dict]) -> str:
+    """One line for the verdict: each check and the first file that owes it."""
+    said = []
+    for entry in owed:
+        first, *rest = entry["paths"]
+        said.append(f"{entry['check']} ({first}{f' +{len(rest)}' if rest else ''})")
+    return f"Not run here: {', '.join(said)}. Headron did not check whether this repository runs them elsewhere."
 
 
 def check_record(version: object, rc: int, errors: list[str], warnings: list[str], counts: object) -> dict:

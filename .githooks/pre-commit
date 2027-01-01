@@ -31,7 +31,7 @@ for rung in "scripts/atlas.py check" "scripts/privacy_guard.py --staged" "script
 	fi
 done
 # ONE RULER: the lint step runs the done set's pinned ruff, never whatever `ruff` a host put on PATH.
-# MEASURED: the hosted verifier's ruff 0.16.8 refused a clean tree (I001) that the pinned 0.17.3 passes,
+# MEASURED: the hosted verifier's ruff 0.16.8 refused a clean tree (I001) that the pinned 0.17.8 passes,
 # so guards-0 went red on main for the machine, not for the tree. The toolpins drift guard holds this copy to the pin.
 pin=ruff==0.17.3
 if command -v uvx >/dev/null 2>&1; then

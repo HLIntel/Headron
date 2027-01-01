@@ -74,6 +74,8 @@ ROWS: list[tuple[str, str, str | None, str | None, list[str]]] = [
 # (what the module was, what it is, the file that uses it, whether that file is stale)
 W, C, H = ".github/workflows/a.yml", "web/a.css", "web/a.html"
 FLOW = "on: push\npermissions:\n  contents: {}\njobs: {{}}\n"
+CI = "on: [push, pull_request]\njobs:\n  test:\n    steps:\n      - name: tests\n        run: |\n          pytest -q\n          echo done\n"
+SCAN = "on: pull_request\njobs:\n  scan:\n    steps:\n      - uses: gitleaks/gitleaks-action@v2\n"
 SPEC = '{{"openapi": "3.1.0", "paths": {{"/a": {{"get": {{"parameters": [{{"name": "q", "required": {}}}]}}{}}}}}}}'
 ANSWER = "openapi: 3.1.0\npaths:\n  /a:\n    get:\n      responses:\n        '200': {{schema: {{required: [{}]}}}}\n"
 ROLES = '{{"Statement": [{{"Effect": "Allow", "Action": "{}", "Resource": "arn:a"}}]}}'
@@ -107,6 +109,8 @@ ROWS += [
         ANSWER.format("a"),
         ["api_break/api.yaml:/paths//a/get/responses/200/schema/required/b"],
     ),
+    ("checks_keep_running", W, SCAN, SCAN.replace("pull_request", "workflow_dispatch"), [f"check_disabled/{W}:on"]),
+    ("checks_keep_running", W, SCAN, SCAN.replace("@v2", "@v3"), []),
     ("permissions_hold", W, FLOW.format("read"), FLOW.format("write"), [f"access_widened/{W}:contents"]),
     ("permissions_hold", W, FLOW.format("write"), FLOW.format("read"), []),
     ("permissions_hold", W, FLOW.format("read"), "on: push\njobs: {}\n", [f"access_widened/{W}:permissions"]),
@@ -309,6 +313,131 @@ def fix_cases() -> None:
             _fail(f"{rule} offered a fix that its record or its line does not carry")
 
 
+Planted = tuple[tuple[list[Change], dict[str, str], list[str]], ...]
+
+
+def _left_cases(other: str) -> Planted:
+    """A test command that is deleted, beside one that moved, was replaced or still runs."""
+    gone = CI.replace("pytest -q", "echo no tests")
+    pushed = CI.replace("[push, pull_request]", "push")
+    return (
+        ([Change(W, CI, gone)], {}, [f"{W}:pytest"]),
+        ([Change(W, CI, CI.replace("pytest -q", "pip install pytest"))], {}, [f"{W}:pytest"]),
+        ([Change(W, CI, gone)], {other: pushed}, [f"{W}:pytest"]),
+        ([Change(W, CI, gone)], {other: CI}, []),
+        ([Change(W, CI, CI.replace("pytest -q", "pytest tests/unit"))], {}, []),
+        ([Change(W, CI, CI.replace("pytest -q", "./check.sh"))], {}, []),
+        ([Change(W, CI, gone), Change(other, None, CI)], {}, []),
+        ([Change(W, CI.replace("pytest -q", "pip install pytest"), gone)], {}, []),
+    )
+
+
+def _unread_status_cases() -> Planted:
+    """`set +e` loses a failure only when nothing reads the status and another command follows."""
+    lost = [f"{W}:test:%20pytest%20-q"]
+    return tuple(
+        ([Change(W, CI, CI.replace("pytest -q\n          echo done", "\n          ".join(script)))], {}, expected)
+        for script, expected in (
+            (("set +e", "pytest -q", "echo done"), lost),
+            (("set +e", "pytest -q", "exit 0"), lost),
+            (("set +e", "pytest -q", "set -e", "echo done"), lost),
+            (("set +o errexit", "pytest -q", "echo done"), lost),
+            (("set +e", "pytest -q"), []),
+            (("set +e", "pytest -q", "rc=$?", "echo done", "exit $rc"), []),
+            (("set +e", "echo start", "set -e", "pytest -q", "echo done"), []),
+            (("set -euo pipefail", "pytest -q", "echo done"), []),
+        )
+    )
+
+
+def _path_filter_cases(other: str) -> Planted:
+    """A path filter that leaves out more files, beside one that is unchanged, wider or covered by another workflow."""
+
+    def on(limit: str, flow: str = CI) -> str:
+        return f"on: {{pull_request: {{{limit}}}}}\n" + flow.partition("\n")[2]
+
+    fired, src = [f"{W}:paths"], on("paths: ['src/**', 'lib/**']")
+    ignored, prose = on("paths-ignore: ['src/**']"), "paths-ignore: ['**.md', 'docs/**']"
+    return (
+        ([Change(W, CI, src)], {}, fired),
+        ([Change(W, CI, ignored)], {}, fired),
+        ([Change(W, src, on("paths: ['src/**']"))], {}, fired),
+        ([Change(W, src, on("paths: ['src/**', 'lib/**', '!lib/a/**']"))], {}, fired),
+        ([Change(W, CI, src)], {other: src}, fired),
+        ([Change(W, CI, src)], {other: CI}, []),
+        ([Change(W, src, src + "\n")], {}, []),
+        ([Change(W, src, CI)], {}, []),
+        ([Change(W, on("paths: ['src/app/**']"), on("paths: ['src/**']"))], {}, []),
+        ([Change(W, CI, on(prose))], {}, []),
+        ([Change(W, SCAN, on(prose, SCAN))], {}, fired),
+    )
+
+
+def checks_cases() -> None:
+    """Each way a change turns a check off, beside the nearest change that keeps it."""
+    other, leaks = ".github/workflows/b.yml", ".gitleaks.toml"
+    quiet, manual = (
+        CI.replace("pytest -q", "pytest -q || true"),
+        CI.replace("[push, pull_request]", "workflow_dispatch"),
+    )
+    ignored = CI.replace("        run:", "        continue-on-error: true\n        run:")
+    ignored_expr = CI.replace("        run:", "        continue-on-error: ${{ true }}\n        run:")
+    ignored_maybe = CI.replace("        run:", "        continue-on-error: ${{ matrix.next }}\n        run:")
+    off, uses = CI.replace("  test:\n", "  test:\n    if: ${{ false }}\n"), SCAN.replace("@v2", "@v3")
+    twice = CI.replace("echo done", "pytest -q")
+    half = CI.replace("echo done", "pytest -q || true")
+    noted = CI.replace("echo done", "# pytest -q")
+    pushed = CI.replace("[push, pull_request]", "push")
+    planted: Planted = (
+        ([Change(W, CI, manual)], {}, [f"{W}:on"]),
+        ([Change(W, CI, pushed)], {}, [f"{W}:on"]),
+        ([Change(W, pushed, manual)], {}, [f"{W}:on"]),
+        ([Change(W, pushed, CI)], {}, []),
+        ([Change(W, CI, quiet)], {}, [f"{W}:test:%20pytest%20-q"]),
+        ([Change(W, quiet, CI)], {}, []),
+        ([Change(W, quiet, quiet + "\n")], {}, []),
+        ([Change(W, None, quiet)], {}, []),
+        ([Change(W, CI, ignored)], {}, [f"{W}:test:%20tests"]),
+        ([Change(W, CI, ignored_expr)], {}, [f"{W}:test:%20tests"]),
+        ([Change(W, CI, ignored_maybe)], {}, []),
+        ([Change(W, CI, off)], {}, [f"{W}:test"]),
+        ([Change(W, CI, CI.replace("name: tests", "name: unit"))], {}, []),
+        ([Change(W, twice, CI)], {}, []),
+        ([Change(W, half, half.replace("pytest -q\n", "pytest -q || true\n"))], {}, [f"{W}:test:%20pytest%20-q"]),
+        ([Change(W, noted, noted.replace("# pytest -q", "# pytest -q || true"))], {}, []),
+        ([Change(W, CI, None)], {}, [f"{W}:on"]),
+        ([Change(W, CI, None), Change(other, None, CI)], {}, []),
+        ([Change(W, CI, None), Change(other, None, manual)], {}, [f"{W}:on"]),
+        ([Change(W, CI, None), Change(other, None, quiet)], {}, [f"{other}:test:%20pytest%20-q"]),
+        ([Change(W, SCAN, uses)], {}, []),
+        ([Change(W, SCAN, None)], {}, [f"{W}:gitleaks", f"{W}:on"]),
+        ([Change(W, SCAN, None)], {other: SCAN}, []),
+        ([Change(W, SCAN, uses + "        continue-on-error: true\n")], {}, [f"{W}:scan:%20gitleaks/gitleaks-action"]),
+        ([Change(W, CI.replace("echo done", "./no-gitleaks"), CI)], {}, []),
+        (
+            [Change(W, SCAN, SCAN.replace("- uses: gitleaks/gitleaks-action@v2", "- run: echo gitleaks is gone"))],
+            {},
+            [],
+        ),
+        ([Change(W, SCAN, CI + "# gitleaks ran here\n")], {}, [f"{W}:gitleaks"]),
+        ([Change(leaks, "a", None)], {}, [f"{leaks}:configuration"]),
+        ([Change(leaks, "a", None), Change("config/gitleaks.toml", None, "a")], {}, []),
+        ([Change(leaks, "a", "b"), Change("a.yml", "on: push", None)], {}, []),
+        *_left_cases(other),
+        *_unread_status_cases(),
+        *_path_filter_cases(other),
+    )
+    for changes, flows, expected in planted:
+        found, unread = RULES["checks_keep_running"](changes, Facts(flows=flows))
+        if sorted(f.id.removeprefix("check_disabled/") for f in found) != expected or unread:
+            _fail(f"checks_keep_running on {changes} answered {[f.told for f in found]}, expected {expected}")
+    torn = Change(W, CI, "jobs: [")
+    if RULES["checks_keep_running"]([torn], Facts(flows={W: torn.after or ""})) != ([], [W]):
+        _fail("checks_keep_running read a workflow that does not parse as clean")
+    if RULES["checks_keep_running"]([Change(W, "jobs: [", CI)], Facts(flows={W: CI})) != ([], [W]):
+        _fail("checks_keep_running compared a workflow whose old side does not parse")
+
+
 def unread_cases() -> None:
     """What a rule cannot read is named, never counted as clean."""
     for name, blind, sees in (
@@ -317,6 +446,7 @@ def unread_cases() -> None:
         ("design_tokens_resolve", "App.swift", "main.go"),
         ("api_stays_compatible", "api.proto", "infra.tf"),
         ("permissions_hold", "infra.tf", "api.proto"),
+        ("checks_keep_running", ".gitlab-ci.yml", "main.go"),
         ("callers_follow", "a.ts", P),
         ("tests_keep_strength", "main.go", "a.ts"),
     ):
@@ -432,6 +562,7 @@ def run_cases(cases: list[tuple[str, str]]) -> None:
     js_title_case(cases)
     keeps_case()
     rule_cases()
+    checks_cases()
     unread_cases()
     manifest_case()
     range_cases()

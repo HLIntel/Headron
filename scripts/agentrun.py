@@ -183,16 +183,17 @@ class Budget:
     """One contract's limits over every command run for it: the single way a contract's checks are started.
 
     Each command is asked of the contract's controls first, then gets only what the commands before it left: of
-    wall-clock time, counted from when this object was made, and of output, counted while it is written. One that
-    reaches either limit is stopped there and does not pass. `used` is what was spent, by budget name.
+    wall-clock time, counted from when this object was made, and of output, counted while it is written.
+    Calls sharing a budget take turns so two cannot spend the same output. A call that reaches either
+    limit is stopped there and does not pass. `used` is what was spent, by budget name.
     """
 
     def __init__(self, contract: dict) -> None:
+        self._lock = threading.RLock()
         self.contract = contract
         self.ceilings = agentpolicy.effective_budgets(contract)
         self.used = dict.fromkeys(self.ceilings, 0)
         self._began = time.monotonic()
-        self._lock = threading.RLock()
 
     def left(self) -> tuple[float, int]:
         """Seconds and output bytes not yet spent, the clock brought up to date in `used`."""
@@ -215,8 +216,8 @@ class Budget:
 
     def _reserve(self, resources: dict[str, int]) -> agentpolicy.Verdict:
         """Atomically reserve positive consumption on any declared resource axes."""
-        if any(value < 0 for value in resources.values()):
-            return agentpolicy.Verdict(False, "budget", "resource consumption cannot be negative")
+        if any(type(value) is not int or value < 0 for value in resources.values()):
+            return agentpolicy.Verdict(False, "budget", "resource consumption requires nonnegative integers")
         with self._lock:
             projected = dict(self.used)
             for name, value in resources.items():
@@ -242,27 +243,27 @@ class Budget:
         """A chiplet program under what the commands left, and charged to them: computing here is one more call.
 
         It starts no process, so units with effects are refused; a bad program raises chiplet.Refused, still charged."""
-        self.used["tool_calls"] += 1
-        seconds, output = self.left()
-        verdict = agentpolicy.budget_verdict(self.contract, self.used)
-        if not verdict.allowed:
-            raise chiplet.Refused([verdict.reason])
-        compiled = chiplet.compile_program(
-            program,
-            units,
-            chiplet.Budget(
+        with self._lock:
+            self.used["tool_calls"] += 1
+            seconds, output = self.left()
+            verdict = agentpolicy.budget_verdict(self.contract, self.used)
+            if not verdict.allowed:
+                raise chiplet.Refused([verdict.reason])
+            limits = chiplet.Budget(
                 wall_s=seconds,
                 payload_bytes=max(output, 0),
                 steps=max(self.ceilings["compute_steps"] - self.used["compute_steps"], 0),
-            ),
-        )
-        compute_verdict = self.reserve_compute(len(compiled.nodes))
-        if not compute_verdict.allowed:
-            raise chiplet.Refused([compute_verdict.reason])
-        done = chiplet.run_program(program, units, chiplet.Budget(wall_s=seconds, payload_bytes=max(output, 0)))
-        self.used["output_bytes"] += done.output_bytes
-        self.left()
-        return done
+            )
+
+            def reserve(steps: int) -> None:
+                result = self.reserve_compute(steps)
+                if not result.allowed:
+                    raise chiplet.Refused([result.reason])
+
+            done = chiplet.run_program(program, units, limits, reserve=reserve)
+            self.used["output_bytes"] += done.output_bytes
+            self.left()
+            return done
 
     def run(
         self,
@@ -274,43 +275,44 @@ class Budget:
         starting: Callable[[], object] = lambda: None,
     ) -> Step:
         """The command under every limit; with `execute` off, only the verdict on it. It writes nothing itself."""
-        verdict = self.admit(argv)
-        if not verdict.allowed:
-            return Step(argv, False, why=verdict.reason, control=verdict.control)
-        if not execute:
-            return Step(argv, False)
-        seconds, output = self.left()
-        seconds = min(STEP_SECONDS, max(seconds, 0.001))
-        started = _now()
-        starting()
-        try:
-            env = worker_environment(argv, WorkerCapabilities(), extra_env)
-            done = gaterunner.capture(
-                argv, cwd=cwd, timeout=seconds, env=env, merge=True, contain=True, max_output=max(output, 0)
+        with self._lock:
+            verdict = self.admit(argv)
+            if not verdict.allowed:
+                return Step(argv, False, why=verdict.reason, control=verdict.control)
+            if not execute:
+                return Step(argv, False)
+            seconds, output = self.left()
+            seconds = min(STEP_SECONDS, max(seconds, 0.001))
+            started = _now()
+            starting()
+            try:
+                env = worker_environment(argv, WorkerCapabilities(), extra_env)
+                done = gaterunner.capture(
+                    argv, cwd=cwd, timeout=seconds, env=env, merge=True, contain=True, max_output=max(output, 0)
+                )
+            except CapabilityViolation as err:
+                return Step(argv, False, why=str(err), control="worker_isolation")
+            except OSError as err:  # not installed, or not executable: it did not run, and the step says why
+                return Step(argv, False, why=f"{argv[0]}: {err.strerror or type(err).__name__}")
+            self.used["output_bytes"] += done.output_bytes
+            self.left()
+            code, why = {
+                "time": (TIMED_OUT, f"stopped after {seconds:.0f} seconds, the time it had left"),
+                "output": (OUTPUT_LIMIT, f"stopped past {output} bytes of output, what it had left"),
+            }.get(done.stopped, (done.returncode, ""))
+            return Step(
+                argv,
+                True,
+                code,
+                why,
+                stopped=done.stopped,
+                started_at=started,
+                ended_at=_now(),
+                output=done.stdout,
+                output_bytes=done.output_bytes,
+                output_sha256=done.output_sha256[0],
+                containment=gaterunner.containment(),
             )
-        except CapabilityViolation as err:
-            return Step(argv, False, why=str(err), control="worker_isolation")
-        except OSError as err:  # not installed, or not executable: it did not run, and the step says why
-            return Step(argv, False, why=f"{argv[0]}: {err.strerror or type(err).__name__}")
-        self.used["output_bytes"] += done.output_bytes
-        self.left()
-        code, why = {
-            "time": (TIMED_OUT, f"stopped after {seconds:.0f} seconds, the time it had left"),
-            "output": (OUTPUT_LIMIT, f"stopped past {output} bytes of output, what it had left"),
-        }.get(done.stopped, (done.returncode, ""))
-        return Step(
-            argv,
-            True,
-            code,
-            why,
-            stopped=done.stopped,
-            started_at=started,
-            ended_at=_now(),
-            output=done.stdout,
-            output_bytes=done.output_bytes,
-            output_sha256=done.output_sha256[0],
-            containment=gaterunner.containment(),
-        )
 
 
 def workspace_report() -> dict:

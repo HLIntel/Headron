@@ -83,7 +83,18 @@ def test_zero_baseline_says_unmeasured() -> None:
     metrics = compute_economic_metrics({"agent": {"tasks": tasks}}, ci_cycle_s=0.0, ci_runner_usd=0.0)
     assert metrics["advantages"]["direct_token_change_pct"] is None, metrics["advantages"]
     table = format_summary_table(metrics)
-    assert "unmeasured (zero baseline)" in table and "None" not in table, table
+    assert "unmeasured (zero baseline or" in table and "None" not in table, table
+
+
+def test_timed_out_run_is_not_free() -> None:
+    late = {**_run(False, False, 300.0, 0, 0.0), "tokens": None, "cost_usd": None, "timed_out": True}
+    tasks = {**TASKS, "late": {"blind": _run(True, True, 9.0, 100, 0.1), "headron": late}}
+    metrics = compute_economic_metrics({"agent": {"tasks": tasks}})
+    headron, table = metrics["arms"]["headron"], format_summary_table(metrics)
+    assert headron["total_tasks"] == 3 and headron["solved_count"] == 2, headron
+    assert headron["direct_cost_usd"] is None and headron["effective_tokens"] is None, headron
+    assert metrics["advantages"]["effective_cost_savings_pct"] is None, metrics["advantages"]
+    assert "unmeasured" in table and "None" not in table, table
 
 
 def test_empty_records_unmeasured() -> None:
@@ -115,6 +126,7 @@ def run_cases() -> None:
         test_compute_metrics_realistic,
         test_no_clean_run_is_not_cheapest,
         test_unpaired_and_errored_tasks_left_out,
+        test_timed_out_run_is_not_free,
         test_empty_records_unmeasured,
         test_sources_are_hashed,
         test_zero_baseline_says_unmeasured,

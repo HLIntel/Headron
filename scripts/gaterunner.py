@@ -37,6 +37,9 @@ from typing import IO
 # check that inherited them would act on the committer's clone: a fixture's `git init` and commits have landed there.
 GIT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
 NAMESPACE, GROUP, PROCESS = "pid_namespace", "process_group", "process"
+# A GATE'S OUTPUT IS READ BOUNDED (3.54.x): a landing held 45 GB of one gate's output and was killed.
+# The head carries the self-report, the tail carries the verdict.
+HEAD_BYTES, TAIL_BYTES = 64 << 10, 256 << 10
 # The check runs under a shell that is the namespace's first process: the kernel ends every other process there with
 # it, and a check that signals itself still behaves, which it would not as the first process.
 _INIT = ("sh", "-c", '"$@"; exit $?', "sh")
@@ -55,7 +58,7 @@ class Result:
 class _Stream:
     """One pipe of a child, read as it is written, so a limit stops the child and not the report about it."""
 
-    def __init__(self, pipe: IO[bytes], keep: int, keep_head: bool, wrote: Callable[[], bool]) -> None:
+    def __init__(self, pipe: IO[bytes], keep: int, keep_head: bool, wrote: Callable[[bytes], bool]) -> None:
         self.tail, self.count, self.ended, self._sha = bytearray(), 0, threading.Event(), hashlib.sha256()
         self._pipe, self._keep, self._keep_head, self._wrote = pipe, keep, keep_head, wrote
         threading.Thread(target=self._drain, daemon=True).start()
@@ -70,7 +73,7 @@ class _Stream:
                 else:
                     self.tail.extend(chunk)
                     del self.tail[: -self._keep]
-                if not self._wrote():
+                if not self._wrote(chunk):
                     break
         except ValueError:  # closed by `capture`, which stopped waiting for a process it could not reach
             pass
@@ -189,6 +192,18 @@ def _signals_held() -> Iterator[Callable[[], None]]:
         release()  # no child started: the signal still ends this process
 
 
+def bounded_read(stream: IO[bytes]) -> tuple[str, int]:
+    """One spooled stream as (head and tail, bytes written)."""
+    size = stream.seek(0, 2)
+    stream.seek(0)
+    if size <= HEAD_BYTES + TAIL_BYTES:
+        return stream.read().decode(errors="replace"), size
+    head = stream.read(HEAD_BYTES).decode(errors="replace")
+    stream.seek(size - TAIL_BYTES)
+    cut = f"\n[verify: {size - HEAD_BYTES - TAIL_BYTES} bytes of output not read]\n"
+    return head + cut + stream.read().decode(errors="replace"), size
+
+
 def _kill(process: subprocess.Popen) -> None:
     try:
         if os.name == "posix":
@@ -215,11 +230,15 @@ def capture(
     keep_head: bool = False,
     contain: bool = False,
     max_output: int | None = None,
+    watch: Callable[[bytes], None] | None = None,
 ) -> Result:
     """The real exit code and bounded UTF-8 tails (or heads if keep_head). A command stopped at `timeout` seconds or
-    past `max_output` bytes is stopped while it runs and says so in `stopped`, with what it had written."""
+    past `max_output` bytes is stopped while it runs and says so in `stopped`, with what it had written.
+    `watch` is handed every byte as it is read, the part not kept included; it needs `merge`, so one thread calls it."""
     if not math.isfinite(keep) or keep <= 0 or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("capture size and timeout must be finite and positive")
+    if watch and not merge:
+        raise ValueError("watch reads one merged stream")
     child_env = {k: v for k, v in (os.environ if env is None else env).items() if k not in GIT_ENV}
     # Every caller uses this runner for a check. A check that creates .pyc beside
     # source is a write, and enforcement must not manufacture its own refusal.
@@ -251,12 +270,17 @@ def capture(
                 _kill(process)
             return False
 
+        def wrote(chunk: bytes) -> bool:
+            if watch:
+                watch(chunk)
+            return within()
+
         stopped = ""
         try:
             release()
             for pipe in (process.stdout, process.stderr):
                 if pipe is not None:
-                    streams.append(_Stream(pipe, keep, keep_head, within))
+                    streams.append(_Stream(pipe, keep, keep_head, wrote))
             process.wait(timeout=max(0.001, deadline - time.monotonic()))
             if contain:  # what it left behind in its group ends with it, as a namespace would end it
                 _kill(process)
@@ -293,9 +317,10 @@ def run(
     keep: int = 65536,
     merge: bool = False,
     keep_head: bool = False,
+    watch: Callable[[bytes], None] | None = None,
 ) -> Result:
     """`capture`, for a caller with nothing to do with a stopped command: the timeout raises, and never means PASS."""
-    done = capture(argv, cwd=cwd, timeout=timeout, env=env, keep=keep, merge=merge, keep_head=keep_head)
+    done = capture(argv, cwd=cwd, timeout=timeout, env=env, keep=keep, merge=merge, keep_head=keep_head, watch=watch)
     if done.stopped:
         raise subprocess.TimeoutExpired(argv, timeout, done.stdout, done.stderr)
     return done

@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import agentpolicy
+import agentvocab
 import changerules
 import conditions
 import extension
@@ -84,42 +85,28 @@ PREFIXED: dict[str, tuple[str, str]] = {"prove": (changerules.PREFIX, "invariant
 # task may exercise. The dispatch is deterministic — a head the pair table names takes a value, and
 # anything else must be a bare word the effect list declares — so nothing here picks a winner.
 MIXED_BLOCKS: dict[str, str] = {"effects": "effects"}
+# Every budget axis, once: those the runner counts, then those only the model host can report (agentpolicy).
+BUDGET_AXES = (
+    "tool_calls",
+    "wall_clock_seconds",
+    "files_changed",
+    "lines_changed",
+    "retries",
+    "output_bytes",
+    "context_bytes",
+    "files_read",
+    "read_bytes",
+    "compute_steps",
+    *agentvocab.REPORTED_BUDGETS,
+)
 PAIR_BLOCKS: dict[str, dict[str, str]] = {
     "effects": {"network": "network", "side_effects": "acceptance.side_effects"},
-    "budget": {
-        name: f"budgets.{name}"
-        for name in (
-            "tool_calls",
-            "wall_clock_seconds",
-            "files_changed",
-            "lines_changed",
-            "retries",
-            "output_bytes",
-            "context_bytes",
-            "files_read",
-            "read_bytes",
-            "compute_steps",
-        )
-    },
+    "budget": {name: f"budgets.{name}" for name in BUDGET_AXES},
     # The ceiling handed DOWN. Same axes as `budget`, read from that table rather than repeated, so
     # a new budget axis cannot exist on one side of a delegation and not the other.
     "delegate": {},
 }
-PAIR_BLOCKS["delegate"] = {
-    name: f"delegate_budget.{name}"
-    for name in (
-        "tool_calls",
-        "wall_clock_seconds",
-        "files_changed",
-        "lines_changed",
-        "retries",
-        "output_bytes",
-        "context_bytes",
-        "files_read",
-        "read_bytes",
-        "compute_steps",
-    )
-}
+PAIR_BLOCKS["delegate"] = {name: f"delegate_budget.{name}" for name in BUDGET_AXES}
 # ABSENT IS NOT ZERO, so these are never left out: an omitted list and an empty one read the same
 # from outside, and one of them means nobody decided. The notation omits the block; the record does
 # not omit the key.
@@ -510,7 +497,7 @@ def plan(path: Path) -> dict:
 
 
 def load_contract(path: Path | str) -> dict:
-    """A task contract from any of its forms, dispatched on the SUFFIX — the one place that knows there
+    """A task contract from any of its forms, the one place that knows there
     is more than one: a program, the contract as JSON, or the `.head` a program was opened as.
 
     This is what makes the notation shipped rather than checked: `agentrun` and `sandboxgen` take a
@@ -520,14 +507,17 @@ def load_contract(path: Path | str) -> dict:
     path = Path(path)
     if path.suffix == ".headron":
         return compile_path(path)
-    if path.suffix == ".head":
+    contract = None if path.suffix == ".head" else json.loads(text_of(path))
+    if contract is None or (isinstance(contract, dict) and "head_id" in contract):
+        # The suffix is a hint and the content decides: a mail client or a browser renames `.head` to `.json`,
+        # and an opened task read as a bare contract would skip the check of its own digest.
         if (parts := extension.load("parts")) is None:
             raise HeadronSyntaxError(f"{_label(path)}: this tree reads no opened task; name its `.headron` program")
         head, findings = parts.head_record(path.read_bytes())
         if findings:
             raise HeadronSyntaxError(f"{_label(path)}: {findings[0]}")
         return head["contract"]
-    return json.loads(text_of(path))
+    return contract
 
 
 def surface_errors() -> list[str]:
@@ -699,7 +689,10 @@ DECLARED_IN: dict[str, tuple[str, str]] = {
     "allowed_commands": ("!", "agentpolicy.command_verdict"),
     "effects": ("!", "atlas.yaml/agent_policy/effect_classes — agenteffects.effect_verdict"),
     "network": ("!", "agenteffects.effect_verdict"),
-    "budgets": ("!", "agentpolicy.budget_verdict, lower of this and default_budgets"),
+    "budgets": (
+        "!",
+        "agentpolicy.budget_verdict, lower of this and default_budgets; host-reported by agenteffects.usage_verdict",
+    ),
     "approval_required": ("!", "agentpolicy.approval_verdict"),
     "ensure": ("!", "scripts/conditions.py, each line held to a number measured in the run"),
     "acceptance": (":", "atlas.yaml/verification_policy/done_set, and the place's own `proves`"),

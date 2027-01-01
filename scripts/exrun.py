@@ -43,6 +43,7 @@ import atomicfile  # noqa: E402
 import resilience  # noqa: E402
 from atlascore import ROOT, atlas, rel, route_for  # noqa: E402
 from packmanifest import examples  # noqa: E402
+from slot import pool_size  # noqa: E402
 
 STEP_TIMEOUT = 120
 FETCH_TIMEOUT = 300
@@ -215,8 +216,12 @@ def main(argv: list[str]) -> int:
     # Every run owns its temporary output and executes beside its example. Parallelism therefore
     # shortens independent compiler/runtime starts without sharing artifacts. map preserves routed
     # order, so JSON records and human output remain deterministic.
-    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        results = list(pool.map(lambda item: run_one(item[0], item[2]), work))
+    size = pool_size(args.jobs, len(work))
+    if size <= 1:
+        results = [run_one(path, steps) for path, _, steps in work]
+    else:
+        with ThreadPoolExecutor(max_workers=size) as pool:
+            results = list(pool.map(lambda item: run_one(item[0], item[2]), work))
     rows.extend(
         {"file": rel(path), "route": route, "verdict": verdict, "detail": detail}
         for (path, route, _), (verdict, detail) in zip(work, results, strict=True)

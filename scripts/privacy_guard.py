@@ -58,7 +58,7 @@ PLACEHOLDER_EMAIL_DOMAINS = {
     "example.test",
     "localhost",
 }
-PUBLIC_CONTACT_EMAILS = {local + "@" + "headron.tech" for local in ("support", "enterprise")}
+PUBLIC_CONTACT_EMAILS = {local + "@" + "headron.tech" for local in ("support", "enterprise", "signin")}
 # Mailboxes coding agents sign their own commits with: each names a product, never a person.
 AGENT_EMAILS = {"@".join(pair) for pair in (("cursoragent", "cursor.com"), ("junie", "jetbrains.com"))}
 PLACEHOLDER_HOMES = {"u", "user", "you", "example", "runner", "home", "name"}

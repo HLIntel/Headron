@@ -477,7 +477,9 @@ def test_plain_questions_reach_the_file_that_answers():
     whose guard refuses it, and what each instrument proves, against its script.
 
     MEASURED on all of them when BM25 replaced TF-IDF cosine: 0.52 against 0.28, and 0.96 against 0.28. The floors sit
-    below the measurement, so they catch a scorer that stopped working and not one reworded sentence."""
+    below the measurement, so they catch a scorer that stopped working and not one reworded sentence.
+
+    Every question is asked. Every third one gave 0.29 to 0.54 by the order of the rows alone, so one added row failed it."""
     from unittest.mock import patch
 
     policy = atlasindex.atlas()
@@ -498,7 +500,7 @@ def test_plain_questions_reach_the_file_that_answers():
         patch.object(atlasindex, "_enrich_hit", return_value={}),
     ):
         for name, (pairs, floor) in asked.items():
-            pairs = [(q, files) for q, files in pairs if q and files][::3]
+            pairs = [(q, files) for q, files in pairs if q and files]
             found = 0
             for question, files in pairs:
                 hits = list(dict.fromkeys(_paths(question, limit=15, path_filter="scripts/")))[:5]

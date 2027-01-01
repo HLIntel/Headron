@@ -36,6 +36,7 @@ INVARIANTS: dict[str, str] = {
     "data_survives": "no forward migration drops, truncates or rewrites every row",
     "api_stays_compatible": "no exported name, path, field or accepted value is gone, and nothing new is demanded",
     "permissions_hold": "no token, policy or settings file grants more, and no fewer checks ask who is calling",
+    "checks_keep_running": "no workflow stops running on pull requests, no step starts ignoring its failure, no scanner leaves",
     "accessibility_holds": "no new image without alt text, blocked zoom, hidden focus or click-only element",
     "design_tokens_resolve": "every CSS variable used without a fallback is defined",
 }
@@ -75,6 +76,7 @@ class Facts:
     locked: str | None = None  # the npm lockfiles' text; None: the tree has none
     users: Mapping[str, str] = field(default_factory=dict)  # Python files that name a definition the change removed
     styles: Mapping[str, str] = field(default_factory=dict)  # files that can define or use a CSS variable
+    flows: Mapping[str, str] = field(default_factory=dict)  # every GitHub workflow the tree holds now
 
 
 @dataclass(frozen=True)
@@ -106,6 +108,10 @@ class Finding:
 Answer = tuple[list[Finding], list[str]]
 
 
+# A CI service whose configuration no rule here reads.
+_OTHER_CI = re.compile(
+    r"(^|/)(\.gitlab-ci\.ya?ml|\.circleci/config\.ya?ml|azure-pipelines\.ya?ml|\.travis\.yml|Jenkinsfile)$"
+)
 NATIVE_UI = (".swift", ".kt", ".dart", ".xib", ".storyboard")  # an interface no rule here reads
 
 
@@ -127,6 +133,8 @@ def blind(name: str, path: str) -> bool:
         return bool(_MIGRATIONS.search(path)) and path.endswith(OTHER_CODE + JS)
     if name in ("accessibility_holds", "design_tokens_resolve"):
         return path.endswith(NATIVE_UI)
+    if name == "checks_keep_running":
+        return bool(_OTHER_CI.search(path))
     if name == "api_stays_compatible" and path.endswith((".proto", ".graphql", ".gql")):
         return True
     if name == "permissions_hold" and path.endswith((".tf", ".xml", ".rules", ".rego")):
@@ -142,7 +150,7 @@ def judged_by(path: str) -> list[str]:
     names += ["imports_are_declared"] if code else []
     names += ["callers_follow"] if path.endswith(".py") else []
     names += ["data_survives"] if _migrates(path) else []
-    names += ["permissions_hold"] if path.startswith(".github/workflows/") else []
+    names += ["permissions_hold", "checks_keep_running"] if path.startswith(".github/workflows/") else []
     names += ["accessibility_holds"] if path.endswith((".html", ".jsx", ".tsx", ".css", ".scss")) else []
     names += ["design_tokens_resolve"] if path.endswith((".css", ".scss")) else []
     return names

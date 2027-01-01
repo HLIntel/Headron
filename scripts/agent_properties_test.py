@@ -24,8 +24,11 @@ from pathlib import Path
 from types import ModuleType
 
 import agentaudit
+import agenteffects
 import agentpolicy
+import headronlang
 from agentpolicy import Verdict
+from agentvocab import REPORTED_BUDGETS
 
 SEED, TRIALS = 20260925, 200
 SEGMENTS = ["a", "ab", "abc", "docs", "docsx", "lib", "src", "x1", "t_2", "z"]
@@ -222,6 +225,60 @@ def tree_sized_cwd_refused(refuses: Callable[[str, str], bool]) -> bool:
     return True
 
 
+def _report(rng: random.Random) -> object:
+    """A usage report: usually well formed, sometimes the shapes a careless host sends."""
+    good = {k: rng.randint(0, 2000) for k in rng.sample(REPORTED_BUDGETS, rng.randint(1, len(REPORTED_BUDGETS)))}
+    bad = [{}, [1], {"tool_calls": 1}, {"input_tokens": "few"}, {"cost_microusd": -1}, {**good, "retries": 0}]
+    return good if rng.random() < 0.6 else rng.choice(bad)
+
+
+def usage_held_to_reported_ceilings(verdict: Callable[[dict, object], Verdict]) -> bool:
+    rng = random.Random(SEED + 9)
+    for _ in range(TRIALS):
+        ceilings = {
+            k: rng.randint(1, 1500) for k in rng.sample(REPORTED_BUDGETS, rng.randint(0, len(REPORTED_BUDGETS)))
+        }
+        report = _report(rng)
+        fits = (
+            isinstance(report, dict)
+            and bool(report)
+            and set(report) <= set(REPORTED_BUDGETS)
+            and all(type(v) is int and 0 <= v <= ceilings.get(k, v) for k, v in report.items())
+        )
+        if verdict({"budgets": ceilings}, report).allowed != fits:
+            return False
+    return True
+
+
+def delegate_bounded_on_every_axis(errors: Callable[[dict], list[str]]) -> bool:
+    rng = random.Random(SEED + 10)
+    for _ in range(TRIALS):
+        axes = rng.sample(headronlang.BUDGET_AXES, rng.randint(1, len(headronlang.BUDGET_AXES)))
+        own = {k: rng.randint(1, 100) for k in axes}
+        handed = {k: rng.randint(1, 120) for k in rng.sample(axes, rng.randint(1, len(axes)))}
+        contract = {"effects": ["delegate"], "budgets": own, "delegate_budget": handed}
+        if bool(errors(contract)) != any(v > own[k] for k, v in handed.items()):
+            return False
+    return True
+
+
+def every_budget_axis_compiles(parse: Callable[[str], dict]) -> bool:
+    rng = random.Random(SEED + 11)
+    for _ in range(TRIALS):
+        chosen = {k: rng.randint(1, 10**6) for k in rng.sample(headronlang.BUDGET_AXES, rng.randint(1, 4))}
+        lines = "".join(f"    {k} {v}\n" for k, v in chosen.items())
+        if parse(f'task t {{\n  objective "o"\n  budget {{\n{lines}  }}\n}}\n').get("budgets") != chosen:
+            return False
+    return True
+
+
+def _runner_axes_only(contract: dict) -> dict:
+    return {
+        **contract,
+        "delegate_budget": {k: v for k, v in contract["delegate_budget"].items() if k not in REPORTED_BUDGETS},
+    }
+
+
 def _allow_first(contract: dict, candidate: str, mode: str = "write"):
     if agentpolicy._prefixed(candidate, contract.get("allowed_paths")):
         return Verdict(True, "sandbox", "planted: allowed checked before forbidden")
@@ -255,6 +312,24 @@ PROPERTIES = [
             k: max(int(v), int((c.get("budgets") or {}).get(k, v)))
             for k, v in (agentpolicy.policy().get("default_budgets") or {}).items()
         },
+    ),
+    (
+        "host-reported usage passes only as nonnegative integers within every reported ceiling",
+        usage_held_to_reported_ceilings,
+        agenteffects.usage_verdict,
+        lambda c, u: agentpolicy.budget_verdict(c, u if isinstance(u, dict) else {}),
+    ),
+    (
+        "a delegate is never handed more than its parent holds, on any budget axis",
+        delegate_bounded_on_every_axis,
+        agenteffects.delegation_errors,
+        lambda c: agenteffects.delegation_errors(_runner_axes_only(c)),
+    ),
+    (
+        "every budget axis, counted or reported, compiles from a program into its contract",
+        every_budget_axis_compiles,
+        headronlang.parse,
+        lambda t: {"budgets": {k: v for k, v in headronlang.parse(t)["budgets"].items() if k not in REPORTED_BUDGETS}},
     ),
     (
         "the contract hash ignores key order and outcome, and moves with any value",

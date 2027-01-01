@@ -713,6 +713,10 @@ def cli_record_cases() -> None:
     for rows, body in (("rows.csv", "id\n10\n"), ("note.md", "Was 10.\n"), ("rule.json", '{"columns": {"id": {}}}')):
         (tmp / rows).write_text(body, encoding="utf-8")
     rows, note, rule = (str(tmp / name) for name in ("rows.csv", "note.md", "rule.json"))
+    contract = tmp / "agent.yaml"
+    contract.write_text(
+        "schema: headron.agent/1\nname: router\npurpose: p\ncapabilities: [route.resolve]\n", encoding="utf-8"
+    )
     data = (["read", rows], ["check", rows, "--schema", rule], ["trace", note, "--source", rows])
     data += (["calc", rows, "--formula", "=1+1"],)
     here = "scripts/doctor.py"
@@ -767,6 +771,8 @@ def cli_record_cases() -> None:
         **(cases.json_cases(tmp) if (cases := extension.load("cases")) else {}),
         "design": [["design", "--json"], ["design", "--verify", "--json"], ["design", "none", "--json"]],
         "ask": [["ask", "what does this repo do", "--json"]],
+        "review": [["review", "--base", "HEAD", "--json"]],
+        "agent": [["agent", str(contract), "--json"]],
     }  # swept above, by producer
     takes_json = {
         n for n, c in commands.command_table().items() if any("--json" in a.option_strings for a in c["arguments"])

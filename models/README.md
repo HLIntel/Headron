@@ -33,25 +33,25 @@ in [MODEL.md](../docs/MODEL.md). See [ROUTING.md](ROUTING.md) for task and host 
 <!-- BEGIN generated: runtime-entry (python scripts/atlas.py index --write) -->
 | runtime | loads by itself | ~tokens |
 |---|---|---|
-| Claude Code | `CLAUDE.md` | 166 |
-| Codex | `AGENTS.md` | 856 |
-| Cursor | `AGENTS.md` | 856 |
-| opencode | `AGENTS.md` | 856 |
-| Hermes | `.agent/bootstrap.json` | 695 |
-| any model given a link | `llms.txt` | 856 |
-| any chat assistant | `docs/CHAT.md` | 3,184 |
-| Headron Desktop | `llms.txt` | 856 |
-| Junie | `AGENTS.md` | 856 |
-| Google Antigravity | `AGENTS.md` | 856 |
-| Muse | `AGENTS.md` | 856 |
-| Gemini CLI | `AGENTS.md` | 856 |
-| goose | `AGENTS.md` | 856 |
-| Zed | `AGENTS.md` | 856 |
-| Aider | `AGENTS.md` | 856 |
-| Devin CLI | `AGENTS.md` | 856 |
-| Cline | `AGENTS.md` | 856 |
-| Windsurf | `AGENTS.md` | 856 |
-| Kilo | `AGENTS.md` | 856 |
+| Claude Code | `CLAUDE.md` | 165 |
+| Codex | `AGENTS.md` | 866 |
+| Cursor | `AGENTS.md` | 866 |
+| opencode | `AGENTS.md` | 866 |
+| Hermes | `.agent/bootstrap.json` | 694 |
+| any model given a link | `llms.txt` | 866 |
+| any chat assistant | `docs/CHAT.md` | 3,182 |
+| Headron Desktop | `llms.txt` | 866 |
+| Junie | `AGENTS.md` | 866 |
+| Google Antigravity | `AGENTS.md` | 866 |
+| Muse | `AGENTS.md` | 866 |
+| Gemini CLI | `AGENTS.md` | 866 |
+| goose | `AGENTS.md` | 866 |
+| Zed | `AGENTS.md` | 866 |
+| Aider | `AGENTS.md` | 866 |
+| Devin CLI | `AGENTS.md` | 866 |
+| Cline | `AGENTS.md` | 866 |
+| Windsurf | `AGENTS.md` | 866 |
+| Kilo | `AGENTS.md` | 866 |
 | GitHub Copilot | `.github/copilot-instructions.md` | 384 |
 
 Measured from each file on every build.

@@ -239,7 +239,8 @@ def placement(path_value: str, gate: str, argv: list[str] | None) -> dict:
         return {"argv": [*argv, path_value], "home": None}
     per_file = own and len(argv) == 1 and argv[0] in (spec.get("per_file_runners") or [])
     if per_file and (target := own_test(path_value)):
-        no_cache = ["-p", "no:cacheprovider"] if argv[0] == "pytest" else []  # A CHECK MUST NOT WRITE
+        # A CHECK MUST NOT WRITE, and only -v says which tests skipped every subtest
+        no_cache = ["-v", "-p", "no:cacheprovider"] if argv[0] == "pytest" else []
         return {
             "argv": [*argv, *no_cache, target],
             "home": None,

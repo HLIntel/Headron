@@ -49,6 +49,9 @@ program that validates and says nothing.
 | `files_read <value>` | `budget { … }` | `budgets.files_read` |
 | `read_bytes <value>` | `budget { … }` | `budgets.read_bytes` |
 | `compute_steps <value>` | `budget { … }` | `budgets.compute_steps` |
+| `input_tokens <value>` | `budget { … }` | `budgets.input_tokens` |
+| `output_tokens <value>` | `budget { … }` | `budgets.output_tokens` |
+| `cost_microusd <value>` | `budget { … }` | `budgets.cost_microusd` |
 | `tool_calls <value>` | `delegate { … }` | `delegate_budget.tool_calls` |
 | `wall_clock_seconds <value>` | `delegate { … }` | `delegate_budget.wall_clock_seconds` |
 | `files_changed <value>` | `delegate { … }` | `delegate_budget.files_changed` |
@@ -59,6 +62,9 @@ program that validates and says nothing.
 | `files_read <value>` | `delegate { … }` | `delegate_budget.files_read` |
 | `read_bytes <value>` | `delegate { … }` | `delegate_budget.read_bytes` |
 | `compute_steps <value>` | `delegate { … }` | `delegate_budget.compute_steps` |
+| `input_tokens <value>` | `delegate { … }` | `delegate_budget.input_tokens` |
+| `output_tokens <value>` | `delegate { … }` | `delegate_budget.output_tokens` |
+| `cost_microusd <value>` | `delegate { … }` | `delegate_budget.cost_microusd` |
 | a bare name | `uses { … }` | `uses` |
 | a bare name | `skills { … }` | `skills` |
 | a bare name | `prove { … }` | `required_gates` |
@@ -68,7 +74,7 @@ program that validates and says nothing.
 | a bare name | `watch { … }` | `watch` |
 | a bare name | `domain { … }` | `domains` |
 | a condition | `ensure { … }` | `ensure` |
-| `change.<invariant>`: `tests_keep_strength`, `same_under_test`, `errors_stay_visible`, `imports_are_declared`, `callers_follow`, `data_survives`, `api_stays_compatible`, `permissions_hold`, `accessibility_holds`, `design_tokens_resolve` | `prove { … }` | `invariants` |
+| `change.<invariant>`: `tests_keep_strength`, `same_under_test`, `errors_stay_visible`, `imports_are_declared`, `callers_follow`, `data_survives`, `api_stays_compatible`, `permissions_hold`, `checks_keep_running`, `accessibility_holds`, `design_tokens_resolve` | `prove { … }` | `invariants` |
 
 Refused rather than accepted: `schema`, `atlas_version` — these are DERIVED, from the schema's own `const` and from `VERSION`, and writing either one in a program is a second declaration of a value that already has one. An unknown key, a repeated key, an unclosed block and a bare word where a quoted string belongs are each refused with the line that holds them.
 <!-- END generated: headron-surface -->
@@ -115,6 +121,12 @@ A stopped command does not pass, whatever it exited with, and its row says which
 ends with it. A process that detached itself ends too where the kernel gives a process namespace; the outcome's
 `containment` says whether this machine did, and lists `processes` as unobserved where it did not.
 
+Three more axes are spent by the model host, not by a command this tree starts: `input_tokens`, `output_tokens` and
+`cost_microusd` (millionths of a US dollar). They have no default ceiling, so a contract that names one sets it, and a
+`delegate { … }` may hand down no more of it than its parent holds. Nothing here counts them: they are held when the
+host reports what it spent (`agenteffects.usage_verdict`), and a report over a ceiling, or with a word where a number
+belongs, is refused. A report is the host's word.
+
 **On a hosted service** (not built here) the same names carry over. An account's remaining allowance is one more
 ceiling, and the lowest wins, so a hosted limit can only lower a contract's. The outcome's `budgets_used` is the
 usage record: `wall_clock_seconds` is run time, `tool_calls` is checks started, `output_bytes` is output to keep.
@@ -141,6 +153,11 @@ part of the task rather than a page read once.
 
 `prove` also takes change invariants, such as `change.tests_keep_strength`: what must survive the edit, judged from the
 commit the task starts at. [HEADRON-INVARIANTS.md](HEADRON-INVARIANTS.md) lists all ten and what each cannot prove.
+
+## Opening and closing a task: `.head` and `.ron`
+
+A `.headron` program is what a person writes. `headron head` opens it at one commit as a `.head`, and `headron ron`
+closes that into a `.ron`, the proof that answers it: [TASK-LIFECYCLE.md](TASK-LIFECYCLE.md).
 
 ## What a finished program carries: the `.ron` bundle
 

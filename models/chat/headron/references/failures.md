@@ -520,6 +520,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: the failing gate reports a line the agent never edited, or passes when run inside the repository
 - do instead: copy the settings each gate reads into the scratch directory, and refuse any seed that fails a gate before an agent is spent
 
+## a_score_taken_where_the_scored_agent_can_write
+
+- shape: an agent's work is checked by running the test and settings that sit in the directory the agent was editing
+- looks like: a task counts as solved, and the bug is still in the source while the test or a new file beside it changed
+- tell: the scoring command's working directory is the one the agent was started in
+- do instead: score in a fresh copy of the task and carry across only the modules the task shipped
+
 ## a_control_arm_that_can_load_the_tool_under_test
 
 - shape: the arm meant to work without the tool runs in a host that still loads it from a plugin or server configuration
@@ -1065,6 +1072,41 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a traceback on the first broken file, from code whose docstring says a broken file is reported
 - tell: the `except` line was written from memory, and no case hands the reader a file that does not parse
 - do instead: plant one torn file for each format the reader takes, and catch the type the parser documents
+
+## a_read_error_taken_for_a_first_run
+
+- shape: a loader answers any failed read with an empty state, so a file that is damaged or briefly unreadable looks like no file at all, and the next save writes the empty state over it
+- looks like: a tidy fallback: the program starts, and the saved history is gone without an error
+- tell: one except branch covers both a missing file and a bad one, and the same path is written later
+- do instead: only a missing file is a first run; keep the unreadable bytes under another name before starting empty, stop when they cannot be kept, and give every loader the one shared reader
+
+## a_pattern_of_the_spellings_someone_listed
+
+- shape: a guard finds a construct by the spellings its author listed, so the same construct in another valid spelling passes unseen
+- looks like: a guard with passing self-tests, because the tests use the listed spellings too
+- tell: the language allows a form the pattern does not match: a bare import, a longer relative path, a resolve call
+- do instead: judge the target the construct resolves to, take the forms from the grammar rather than memory, and plant one case for each form
+
+## a_checker_green_on_a_file_it_never_opened
+
+- shape: a checker passes over the files its configuration includes, and an entry point outside that list is reported by nobody
+- looks like: a clean type check with exit code 0, while the largest file in the program holds errors
+- tell: a planted error in the entry point leaves the result unchanged
+- do instead: compare the files the checker says it read with the files the program starts from, and plant an error in an entry point once
+
+## a_floor_judged_on_a_sample_that_moves
+
+- shape: a test takes every nth row of a growing table and holds the score to a floor, so adding one row changes which rows are asked and the score moves with nothing broken
+- looks like: a change that touched no search code fails the search test by one answer
+- tell: the same code scores far apart when the sample starts at the next row
+- do instead: ask every row when that takes seconds; otherwise choose rows by a hash of their own name, and measure the spread before setting the floor
+
+## a_refusal_tested_without_its_acceptance
+
+- shape: a test covers only the input a route must refuse, so a route that is broken for every correct input still passes
+- looks like: a tested route: the refusal is asserted, and the refusal happens before the broken line
+- tell: no case in the test reaches the code after the guard
+- do instead: pair each refused case with an accepted one that asserts the result, not only the status
 
 ## a_side_of_the_change_left_unread
 

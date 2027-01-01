@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -15,6 +16,9 @@ from pathlib import Path
 from shutil import rmtree
 from threading import Event
 from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
+
+RUNNER_OUTPUT = Path(__file__).parent / "fixtures/runner_output.json"
 
 
 def javascript_placement_cases(placed: Callable[..., dict]) -> None:
@@ -31,6 +35,24 @@ def javascript_placement_cases(placed: Callable[..., dict]) -> None:
     invalid = placed({"package.json": '{"scripts":{"test":42}}', "a.ts": ""}, "a.ts", "unit_tests", ["vitest", "run"])
     if "invalid test script" not in invalid.get("why", ""):
         raise SystemExit(f"FAIL an invalid test script was accepted: {invalid}")
+
+
+def locked_graph_case(placed: Callable[..., dict]) -> None:
+    """The dependency graph is read, never written: bare `uv tree` and `cargo tree` made the lock, and verify then
+    failed the change for a file its own gate had left behind."""
+    from agentpolicy import gate_resolution
+
+    for language, tool, lock, manifest in (
+        ("python", "uv", "uv.lock", "pyproject.toml"),
+        ("rust", "cargo", "Cargo.lock", "Cargo.toml"),
+    ):
+        argv = gate_resolution(language, "dependency_graph").get("argv") or []
+        picked = placed({lock: "", f"pkgs/a/{manifest}": ""}, f"pkgs/a/{manifest}", "dependency_graph", argv)
+        if argv[:2] != [tool, "tree"] or "--locked" not in picked.get("argv", []) or not picked.get("home"):
+            raise SystemExit(f"FAIL the dependency graph is not read from the project's lock: {picked}")
+        bare = placed({manifest: ""}, manifest, "dependency_graph", argv)
+        if lock not in bare.get("why", "") or bare.get("argv"):
+            raise SystemExit(f"FAIL a project with no {lock} was run, which writes one: {bare}")
 
 
 def undecided_case(module: ModuleType | SimpleNamespace) -> None:
@@ -65,8 +87,97 @@ def undecided_case(module: ModuleType | SimpleNamespace) -> None:
     print("  ok    pytest's no-tests exit is NOT RUN in verify, as in enforce")
 
 
+def long_output_wrong() -> list[str]:
+    """What is misread when a summary sits past what verify keeps of a gate's output, or a line spans two reads."""
+    import branchstate
+    import verify
+
+    flood = "y" * 99 + "\n"
+    skipped, ran = "3 skipped in 0.01s\n", "4 passed in 0.02s\n"
+    whole = {
+        "a skipped summary after 400 KB": (flood * 4000 + skipped, True),
+        "a skipped summary before 400 KB": (skipped + flood * 4000, True),
+        "a test that ran, in the part not kept": (flood * 1500 + ran + flood * 3000 + skipped, False),
+        "a line longer than one read": ("x" * 200_000 + "\n" + skipped, True),
+        "no summary in 400 KB": (flood * 4000, False),
+    }
+    wrong = []
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        for name, (said, nothing_ran) in whole.items():
+            (root / "said.txt").write_text(said, encoding="utf-8")
+            argv = [sys.executable, "-c", "print(open('said.txt').read(), end='')"]
+            verdict = verify.run_gate({"id": "own", "argv": argv, "consumer": True}, root)["verdict"]
+            refused = str(branchstate.gate_refusal(argv, root, consumer=True) or "")
+            if (verdict == "NOT RUN") != nothing_ran:
+                wrong.append(f"{name}: verify says {verdict}")
+            if refused.startswith("NOT RUN") != nothing_ran:
+                wrong.append(f"{name}: the landing says {refused[:60] or 'PASS'}")
+    return wrong
+
+
+def skipped_only_case(module: ModuleType | SimpleNamespace) -> None:
+    """A suite whose every test is skipped exits 0, and verify and the landing both read that exit as proof."""
+    import branchstate
+    import verify
+    from agentpolicy import gate_command
+    from verifyinputs import SummaryScan, skipped_only
+
+    def go_argv(gate: str) -> list[str]:
+        return gate_command("go", gate)[0] or []
+
+    recorded = json.loads(RUNNER_OUTPUT.read_text(encoding="utf-8"))
+    idle, ran = (
+        {name: "\n".join(said) for name, said in recorded[kind].items()} for kind in ("skipped_only", "ran_some")
+    )
+    wrong = [f"{name} read as proof" for name, said in idle.items() if not skipped_only(said)]
+    wrong += [f"{name} read as nothing run" for name, said in ran.items() if skipped_only(said)]
+    # a runner's output reaches the landing in pieces: every split of it must read the same
+    for name, said in [*idle.items(), *ran.items()]:
+        raw = (said + "\n").encode()
+        for size in (1, 7, 64):
+            scan = SummaryScan()
+            for at in range(0, len(raw), size):
+                scan.feed(raw[at : at + size])
+            if scan.untested() != skipped_only(said):
+                wrong.append(f"{name} read differently in pieces of {size}")
+    wrong += long_output_wrong()
+    # a Go run says which tests were skipped only when asked to
+    wrong += [f"{gate} runs Go without -v" for gate in ("unit_tests", "race_detection") if "-v" not in go_argv(gate)]
+    if wrong:
+        raise SystemExit(f"FAIL skipped-only output is misread: {', '.join(wrong)}")
+    with tempfile.TemporaryDirectory() as scratch:
+        root = Path(scratch)
+        (root / "a.py").write_text("print('2 skipped in 0.01s')\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", scratch], check=True, timeout=60)
+        argv = ["python3", "a.py"]
+        record = {"gate": "unit_tests", "path": "a.py", "state": "runnable", "argv": argv, "cwd": "."}
+        with (
+            patch("consumergates.consumer_records", return_value=[record]),
+            patch.object(verify, "consumer_files", return_value=(["a.py"], "")),
+        ):
+            row = verify.consumer_rows(root)[0]
+        done_set = verify.run_gate({"id": "own", "argv": argv}, root)
+        landed = branchstate.gate_refusal(argv, root, consumer=True)
+        own = branchstate.gate_refusal(argv, root, consumer=False)
+    if row["verdict"] != "NOT RUN" or row.get("reason_code") != "undecided" or verify.verdict_code([row]) != 2:
+        raise SystemExit(f"FAIL verify read a suite that ran no test as {row['verdict']}: {row}")
+    if done_set["verdict"] != "PASS" or own:
+        raise SystemExit("FAIL the atlas's own done set is judged by a test runner's summary, not by its exit")
+    if not landed or not landed.startswith("NOT RUN"):
+        raise SystemExit(f"FAIL the landing took a suite that ran no test as a pass: {landed!r}")
+    module.CASES.append(
+        (
+            "a suite that skipped every test is NOT RUN, in verify and at the landing",
+            "a change that skips the failing test reading VERIFIED because the runner exited 0",
+        )
+    )
+    print("  ok    a suite that skipped every test is NOT RUN in verify and at the landing")
+
+
 def bounded_case(module: ModuleType | SimpleNamespace) -> None:
     """A gate printing past HEAD_BYTES + TAIL_BYTES is read as head and tail; its byte count is still true."""
+    import gaterunner
     import verify
 
     flood = "import sys; sys.stdout.write('SCOPE head\\n' + 'x' * 999 + '\\n'); [print('y' * 99) for _ in range(9000)]; print('FAIL the tail'); raise SystemExit(1)"
@@ -76,7 +187,7 @@ def bounded_case(module: ModuleType | SimpleNamespace) -> None:
             f"FAIL a flooding gate was misread: {row['verdict']} {row.get('why')!r} {row.get('output_bytes')}"
         )
     _, read, size = verify._bounded_run([sys.executable, "-c", flood], Path.cwd())
-    if len(read) > verify.HEAD_BYTES + verify.TAIL_BYTES + 200 or size < 900_000:
+    if len(read) > gaterunner.HEAD_BYTES + gaterunner.TAIL_BYTES + 200 or size < 900_000:
         raise SystemExit(f"FAIL verify held {len(read)} of {size} bytes of a flooding gate, not a head and a tail")
     if "SCOPE head" not in row["self_report"]:
         raise SystemExit("FAIL the head of a flooding gate's output, where its self-report is, was dropped")
@@ -594,8 +705,8 @@ def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> 
         mock.patch.object(verifyinputs, "__file__", str(Path(scratch, "scripts", "verifyinputs.py"))),
     ):
         Path(scratch, "scripts").mkdir()
-        names = ("VERSION", "scripts/verify.py", "scripts/verifyinputs.py", "scripts/contentcache.py")
-        graders = [Path(scratch, name) for name in names]
+        code = ("verify.py", "verifyinputs.py", "gaterunner.py", "contentcache.py")
+        graders = [Path(scratch, name) for name in ("VERSION", *(f"scripts/{name}" for name in code))]
         for grader in graders:
             grader.write_text("one")
         seen = [verifyinputs.verifier_identity.__wrapped__()]
@@ -604,7 +715,7 @@ def key_names_running_interpreter_case(module: ModuleType | SimpleNamespace) -> 
             seen.append(verifyinputs.verifier_identity.__wrapped__())
         with mock.patch.object(verifyinputs, "verifier_identity", lambda: "another release"):
             upgraded = verify.gate_key(gate)
-        if len(set(seen)) != 5 or upgraded == verify.gate_key(gate):
+        if len(set(seen)) != len(graders) + 1 or upgraded == verify.gate_key(gate):
             raise SystemExit("FAIL gate_key: another Headron's verifier reuses a PASS this one never gave")
     module.CASES.append(
         ("the key names the interpreter and the verifier", "a PASS from another venv or an older Headron reused here")
@@ -635,6 +746,15 @@ def input_stability_case(module: ModuleType | SimpleNamespace) -> None:
     bad, rows = trial("after")
     if good != 0 or bad == 0 or not any(r["id"] == "input_stability" and r["verdict"] == "FAIL" for r in rows):
         raise SystemExit(f"FAIL input stability: unchanged={good}, changed={bad}, rows={rows!r}")
+    with tempfile.TemporaryDirectory() as scratch:
+        root, said = Path(scratch), []
+        subprocess.run(["git", "init", "-q", scratch], check=True, timeout=60)
+        for name, text in (("a.rs", "1"), ("Cargo.lock", ""), ("a.rs", "2")):
+            before = verify.input_digest(root)
+            (root / name).write_text(text, encoding="utf-8")
+            said.append((verify.unstable_row(before, verify.input_digest(root)) or {}).get("why", ""))
+    if "verification: Cargo.lock; created" not in said[1] or not said[2].endswith("verification: a.rs"):
+        raise SystemExit(f"FAIL input stability does not name what changed: {said}")
     import receipt
 
     received = receipt.build(rows, base_commit="a" * 40, policy_digest="b" * 64, input_digest="c" * 64)
@@ -717,11 +837,79 @@ def unwritable_store_case(module: ModuleType | SimpleNamespace) -> None:
     print("  ok    a repository that cannot be written keeps its verdict and says nothing was recorded")
 
 
+def owed_checks_case(module: ModuleType | SimpleNamespace) -> None:
+    """A check the change owes and this run did not make is named beside the verdict, and never changes it."""
+    import verify
+
+    def trial(root: Path, rows: list[dict] | None, records: list[dict], *flags: str) -> tuple[int, str]:
+        with (
+            patch.object(verify, "target_tree", return_value=root),
+            patch.object(verify, "is_atlas_checkout", return_value=False),
+            patch.object(verify, "_store", return_value=root / ".git" / "last.json"),
+            patch.object(verify.layershape, "row", return_value=None),
+            patch("consumergates.consumer_records", return_value=records),
+            patch.object(verify, "run_gate", side_effect=lambda gate, cwd: gate | {"verdict": "PASS", "why": ""}),
+            contextlib.redirect_stdout(io.StringIO()) as said,
+        ):
+            if rows is None:
+                return verify.main(["--base", "HEAD", "--plain", *flags]), said.getvalue()
+            with patch.object(verify, "consumer_rows", return_value=rows):
+                return verify.main(["--base", "HEAD", "--plain", *flags]), said.getvalue()
+
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    passed = [{"id": "formatter:a", "verdict": "PASS", "argv": ["true"]}]
+    wrong: list[str] = []
+    for name, files, rows, owed in (
+        ("a manifest", {"pyproject.toml": "[project]\n"}, passed, {"dependency_review", "vulnerability_scan"}),
+        ("a credential import", {"src/a.py": "import hmac\n"}, passed, {"codeql", "secret_scan"}),
+        ("plain source", {"src/a.py": "import json\n"}, passed, set()),
+        ("prose", {"README.md": "words\n"}, passed, set()),
+        ("a declared class", {"src/b.py": "import json\n"}, passed, {"codeql", "secret_scan"}),
+        (
+            "a scan that ran",
+            {"package.json": "{}\n"},
+            [*passed, {"id": "vulnerability_scan:package.json", "verdict": "PASS", "argv": ["npm", "audit"]}],
+            {"dependency_review"},
+        ),
+        ("one scan for two files", {"package.json": "{}\n", "package-lock.json": "{}\n"}, None, {"dependency_review"}),
+    ):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch).resolve()
+            subprocess.run([*git, "init", "-q"], cwd=root, check=True, timeout=60)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], cwd=root, check=True, timeout=60)
+            for rel, text in files.items():
+                (root / rel).parent.mkdir(exist_ok=True)
+                (root / rel).write_text(text, encoding="utf-8")
+            scan = {"gate": "vulnerability_scan", "state": "runnable", "argv": ["npm", "audit"]}
+            records = [scan | {"path": rel} for rel in files]
+            declared = ["--change", "security_sensitive"] if name == "a declared class" else []
+            code, text = trial(root, rows, records, *declared)
+            _, line = trial(root, rows, records, "--line", *declared)
+            _, raw = trial(root, rows, records, "--json", *declared)
+        record = json.loads(raw)
+        named = {entry["check"] for entry in record.get("not_run_here", [])}
+        properties = json.loads((verify.ROOT / "tools/atlas-output.schema.json").read_text(encoding="utf-8"))
+        unknown = set(record) - set(properties["$defs"]["verify"]["properties"])
+        shown = [text.count("Not run here"), line.count("Not run here"), len(line.splitlines())]
+        if named != owed or unknown or (code, record["exit"]) != (0, 0) or shown != [bool(owed), bool(owed), 1]:
+            wrong.append(f"{name}: named {sorted(named)}, exit {code}, shown {shown}, unknown {sorted(unknown)}")
+        elif not all(gate in text and gate in line for gate in owed):
+            wrong.append(f"{name}: the text does not name {sorted(owed)}")
+    if wrong:
+        raise SystemExit("FAIL a verdict is silent on a check nobody ran: " + "; ".join(wrong))
+    module.CASES.append(
+        ("a dependency or credential change names the checks this run did not make", "VERIFIED read as scanned")
+    )
+    print("  ok    the verdict names an owed security check that did not run here, and keeps its exit code")
+
+
 def run(module: ModuleType | SimpleNamespace) -> None:
     for case in [
         input_identity_case,
         input_stability_case,
         undecided_case,
+        skipped_only_case,
+        owed_checks_case,
         bounded_case,
         concurrency_case,
         artifact_gate_home_case,

@@ -1,6 +1,6 @@
-# Contributing to Headron Software
+# Contributing to Headron Core
 
-Thanks for helping. Headron Software holds itself to the rules it hands agents, so a change lands the same way
+Thanks for helping. Headron Core holds itself to the rules it hands agents, so a change lands the same way
 whether a person or an agent wrote it. House words (receipt, ledger, pack, guard and the rest)
 are defined once in the [glossary](docs/VERIFY.md#glossary).
 Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
@@ -9,7 +9,7 @@ Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 <!-- BEGIN generated: install-checkout (python scripts/atlas.py index --write) -->
 ```bash
-git clone --depth 1 --branch v3.70.1 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
+git clone --depth 1 --branch v3.71.0 https://github.com/HLIntel/Headron ~/headron && uv tool install --editable ~/headron && headron doctor
 ```
 <!-- END generated: install-checkout -->
 

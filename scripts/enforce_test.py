@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 
 import callshape
 import enforce
+import orphans
 from atlascore import git_run
 
 
@@ -82,6 +83,19 @@ def index_store_case(module: ModuleType) -> None:
 
 def timeout_case(module: ModuleType) -> None:
     """A loaded machine refused a healthy 34 s test file: a timeout reruns once alone, a decided failure never does."""
+    with patch.dict(enforce.os.environ, {"HEADRON_CI_WIDTH": "3", "HEADRON_ENFORCE_WORKERS": "8"}):
+        with patch.object(enforce.os, "cpu_count", return_value=8):
+            if [enforce.pool_size(8, n) for n in (0, 1, 9)] != [0, 1, 2] or enforce.pool_size(1, 9) != 1:
+                raise SystemExit("FAIL nested enforcement exceeded its share of cores or work")
+        with (
+            patch.object(enforce.os, "cpu_count", return_value=2),
+            patch.object(enforce, "ThreadPoolExecutor", side_effect=AssertionError("unexpected pool")),
+            patch.object(enforce, "_verdict", return_value=("PASS", "")) as serial,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            paths = [Path("a.py"), Path("b.py")]
+            if enforce.check(paths) or [call.args[0] for call in serial.call_args_list] != paths:
+                raise SystemExit("FAIL serial enforcement changed file order or coverage")
     slow, bad = enforce.TimedOut("x timed out"), "a test printed: timed out"
     for first, second, want, runs in (
         (("FAIL", slow), ("PASS", "x"), 0, 2),
@@ -89,7 +103,7 @@ def timeout_case(module: ModuleType) -> None:
         (("FAIL", bad), ("PASS", "x"), 1, 1),
     ):
         answers, said = iter((first, second)), io.StringIO()
-        with patch.object(enforce, "_verdict", side_effect=lambda _: next(answers)) as ran:  # noqa: B023
+        with patch.object(enforce, "_verdict", side_effect=lambda *_: next(answers)) as ran:  # noqa: B023
             with contextlib.redirect_stdout(said):
                 code = enforce.check([Path("planted.py")])
         if (bool(code), ran.call_count) != (bool(want), runs):
@@ -200,10 +214,43 @@ def quoted_names_case(module: ModuleType) -> None:
     print("  ok    a git call that lists names git would quote is refused")
 
 
+def rest_elsewhere_case(module: ModuleType) -> None:
+    """A test left to `orphans.py --run-rest` is one that step runs; it is still parsed, and a break still refuses."""
+    left = enforce.rest_tests()
+    names = {path.stem for path in left}
+    if not names or names != set(orphans.tests_left()):
+        raise SystemExit(f"FAIL rest elsewhere: left {len(names)} test(s), the rest step runs another set")
+    with patch.object(enforce, "worktree", return_value=Path("/elsewhere")):
+        if enforce.rest_tests():
+            raise SystemExit("FAIL rest elsewhere: another repository has no rest step, and tests were left to it")
+    one, ran = sorted(left)[0], []
+    for state, want in (("PASS", 0), ("FAIL", 1)):
+        with (
+            patch.object(enforce, "check_file", return_value=(state, "planted")),
+            patch.object(enforce, "test_file", side_effect=lambda path: ran.append(path) or ("PASS", "ran")),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            if enforce.check([one], elsewhere=left) != want or ran:
+                raise SystemExit(f"FAIL rest elsewhere: a {state} file answered wrong, or its test ran twice")
+            if state == "PASS" and (enforce.check([one]) or ran.pop() != one):
+                raise SystemExit("FAIL rest elsewhere: a plain sweep left a test out")
+    module.CASES.append(
+        (
+            "a test left to the rest step is exactly one that step runs, and it is still parsed here",
+            "30 test modules ran twice in one job, and the job timed out on a busy machine",
+        )
+    )
+    print("  ok    tests left to the rest step are the ones it runs; each is still parsed")
+
+
 def run(module: ModuleType) -> None:
-    quoted_names_case(module)
-    staged_names_case(module)
-    timeout_case(module)
-    node_test_case(module)
-    tree_claim_case(module)
-    index_store_case(module)
+    for case in (
+        rest_elsewhere_case,
+        quoted_names_case,
+        staged_names_case,
+        timeout_case,
+        node_test_case,
+        tree_claim_case,
+        index_store_case,
+    ):
+        case(module)

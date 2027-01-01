@@ -9,10 +9,17 @@ runner. Two arms, same model, same prompt:
   blind   the task alone
   headron    the task plus what `headron gate` prints for the file, and "done only when each exits 0"
 SCORING IS AN EXIT CODE: the task's own test after the agent stops (solved), and Headron's gates on the
-source (gates_clean). Cost is what the CLI reports — seconds, turns, tokens, dollars — null when absent.
+source (gates_clean). Both run in a FRESH folder: the original test, settings and modules, with only the agent's
+version of the task's own modules laid over them. A file the agent added is not carried across, so a fix must live
+in a module the task shipped. An agent that runs out of time is a result, unsolved and not clean, with its cost
+unknown; only an API failure is NOT RUN. Cost is what the CLI reports — seconds, turns, tokens, dollars — null
+when absent.
 
-WHAT IT DOES NOT PROVE: three small single-file tasks written in this repository, one model, one run each.
-It is a sample, K is printed, and a difference of one task is noise.
+WHAT IT DOES NOT PROVE: a few small tasks written in this repository, one model, one run each.
+It is a sample, K is printed, and a difference of one task is noise. The agent can read the test it is scored by,
+and its module runs inside that test's process, so code written to fool the test still can. Its folder is
+not a sandbox: `python3 -c` can write outside it, to the task files scoring reads afterwards. A stalled API that
+outlasts the time limit looks the same as a slow agent.
 
   python scripts/agentbench.py [--model haiku] [--record]     spends 2 agent runs per task
 """
@@ -35,6 +42,7 @@ from atlascore import ROOT, atlas, text_of
 
 TASKS = ROOT / "benchmarks" / "agent"
 TIMEOUT = 300
+SCORE_TIMEOUT = 120
 TOOLS = "Read,Edit,Write,Bash(python3 -m pytest:*),Bash(ruff format:*),Bash(python3 -c:*)"
 
 
@@ -54,20 +62,48 @@ def format_config() -> str:
     return f"line-length = {width}\n"
 
 
+def lay_out(task: str, work: str) -> None:
+    """The task as shipped, with the settings its gates read: what the agent starts from and what it is scored in."""
+    for f in (TASKS / task).iterdir():
+        if f.is_file() and f.name != "task.json":
+            shutil.copy(f, work)
+    pathlib.Path(work, "ruff.toml").write_text(format_config(), encoding="utf-8")
+
+
+def passes(argv: list[str], work: str) -> bool:
+    """Exit 0 inside the time limit; code that hangs its own check fails it."""
+    try:
+        done = subprocess.run(argv, cwd=work, capture_output=True, timeout=SCORE_TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return False
+    return done.returncode == 0
+
+
+def score(task: str, spec: dict[str, Any], gates: list[list[str]], agent_dir: str) -> tuple[bool, bool]:
+    """(solved, gates_clean) from a fresh copy, because the agent can write to every file in its own."""
+    with tempfile.TemporaryDirectory() as fresh:
+        lay_out(task, fresh)
+        for module in pathlib.Path(fresh).glob("*.py"):
+            if module.name in spec["test"] or module.name.startswith("test_") or module.name == "conftest.py":
+                continue
+            theirs = pathlib.Path(agent_dir, module.name)
+            module.unlink()  # a module the agent deleted stays deleted, never the original in its place
+            if theirs.is_file():
+                shutil.copy(theirs, module)
+        return passes(spec["test"], fresh), all(passes(g, fresh) for g in gates)
+
+
 def seed_problem(task: str) -> str | None:
     """Why this task cannot measure an arm: before any agent, its gates must pass and its test must fail."""
     spec = json.loads(text_of(TASKS / task / "task.json"))
     with tempfile.TemporaryDirectory() as work:
-        for f in (TASKS / task).iterdir():
-            if f.is_file() and f.name != "task.json":
-                shutil.copy(f, work)
-        pathlib.Path(work, "ruff.toml").write_text(format_config(), encoding="utf-8")
+        lay_out(task, work)
         for g in gate_lines(task, spec["source"]):
-            if g[0] == "pytest" or not shutil.which(g[0]):
+            if g[0] == "pytest":
                 continue
-            if subprocess.run(g, cwd=work, capture_output=True, timeout=120, check=False).returncode:
+            if not passes(g, work):
                 return f"{task}: the untouched seed already fails `{shlex.join(g)}`"
-        if not subprocess.run(spec["test"], cwd=work, capture_output=True, timeout=120, check=False).returncode:
+        if passes(spec["test"], work):
             return f"{task}: the untouched seed already passes its test"
     return None
 
@@ -91,10 +127,8 @@ def run(task: str, arm: str, model: str) -> dict:
             + (f"\n{arm_extra}" if arm_extra else "")
         )
     with tempfile.TemporaryDirectory() as work:
-        for f in (TASKS / task).iterdir():
-            if f.is_file() and f.name != "task.json":
-                shutil.copy(f, work)
-        pathlib.Path(work, "ruff.toml").write_text(format_config(), encoding="utf-8")
+        lay_out(task, work)
+        timed_out = False
         start = time.monotonic()
         try:
             done = subprocess.run(
@@ -122,16 +156,14 @@ def run(task: str, arm: str, model: str) -> dict:
                 timeout=TIMEOUT,
                 check=False,
             )
-            out: dict[str, Any] = json.loads(done.stdout or "{}")
-        except (subprocess.TimeoutExpired, json.JSONDecodeError):
+            out: dict[str, Any] = json.loads(done.stdout)  # no output is a dead CLI, not a run
+        except subprocess.TimeoutExpired:
+            out, timed_out = {}, True
+        except json.JSONDecodeError:
             out = {"is_error": True}
         seconds = round(time.monotonic() - start, 1)
-        solved = subprocess.run(spec["test"], cwd=work, capture_output=True, timeout=120, check=False).returncode == 0
-        clean = all(
-            subprocess.run(g, cwd=work, capture_output=True, timeout=120, check=False).returncode == 0
-            for g in gates
-            if shutil.which(g[0])
-        )
+        # an agent stopped mid-edit did not finish, and an untouched seed passes its gates: neither earns a mark
+        solved, clean = (False, False) if timed_out else score(task, spec, gates, work)
     usage = out.get("usage") or {}
     return {
         "solved": solved,
@@ -141,14 +173,20 @@ def run(task: str, arm: str, model: str) -> dict:
         "tokens": (usage.get("input_tokens", 0) + usage.get("output_tokens", 0)) if usage else None,
         "cost_usd": out.get("total_cost_usd"),
         "agent_error": bool(out.get("is_error")),
+        "timed_out": timed_out,
     }
 
 
 def missing_runners(tasks: list[str]) -> list[str]:
-    """Test runners (`python -m <module>`) that cannot start here: a task test that cannot run can never pass."""
+    """Programs scoring needs that cannot start here, before an agent is paid for.
+
+    A task test whose runner (`python -m <module>`) is absent never passes, and a gate whose tool is absent
+    never ran: neither is a result."""
     missing: set[str] = set()
     for task in tasks:
-        test = json.loads(text_of(TASKS / task / "task.json"))["test"]
+        spec = json.loads(text_of(TASKS / task / "task.json"))
+        test = spec["test"]
+        missing |= {g[0] for g in gate_lines(task, spec["source"]) if g[0] != "pytest" and not shutil.which(g[0])}
         probe = "import importlib.util,sys; sys.exit(importlib.util.find_spec(sys.argv[1]) is None)"
         if (
             test[1:2] == ["-m"]
@@ -388,7 +426,7 @@ def main(argv: list[str]) -> int:
     tasks = [t for t in tasks if t in only]
     if missing := missing_runners(tasks):
         # a runner that is absent fails every task alike, so the bench would record "0 solved" for the machine, not the agent
-        print(f"agentbench: NOT RUN — the task test runner cannot start here: {', '.join(missing)}; nothing spent")
+        print(f"agentbench: NOT RUN — what scores a task cannot start here: {', '.join(missing)}; nothing spent")
         return 2
     if bad := plant_errors(tasks):
         # ratelimit's plant passed its own test in the first external freebench run: every arm "solved" it without a change
@@ -406,6 +444,8 @@ def main(argv: list[str]) -> int:
             f" · {sum(r['seconds'] for r in rows):.0f}s · ${sum(r['cost_usd'] or 0 for r in rows):.3f}"
         )
     print(f"K = {len(tasks)} tasks × {len(arms)} arms, one run each, model {model} — a sample, not an edge")
+    if late := [f"{t}/{arm}" for t in tasks for arm in arms if results[t][arm].get("timed_out")]:
+        print(f"timed out after {TIMEOUT}s, scored unsolved, cost unknown and not in the totals: {', '.join(late)}")
     errored = [f"{t}/{arm}" for t in tasks for arm in arms if results[t][arm]["agent_error"]]
     if errored:
         # an agent that never answered is not an agent that failed: its 0 solved and its clean gates (nothing was edited) say nothing
@@ -417,13 +457,14 @@ def main(argv: list[str]) -> int:
         (ROOT / "benchmarks" / "agent-latest.json").write_text(
             json.dumps(
                 {
-                    "_why": "agentbench.py: real bug-fix tasks, solved = the task's own test exits 0 after the agent stops",
+                    "_why": "agentbench.py: real bug-fix tasks, solved = the original test exits 0 on the agent's modules in a fresh copy",
                     "measured_at": str(atlas().get("version")),
                     "model": model,
                     "arms": {
                         arm: {
                             "solved": sum(results[t][arm]["solved"] for t in tasks),
                             "gates_clean": sum(results[t][arm]["gates_clean"] for t in tasks),
+                            "timed_out": sum(bool(results[t][arm].get("timed_out")) for t in tasks),
                             "attempted": len(tasks),
                         }
                         for arm in ("blind", "headron")

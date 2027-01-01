@@ -268,17 +268,17 @@ def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = Non
 # two branches adding cases to two groups change two lines, and a moved count names its group. `guards-0` and
 # `guards-1` are the cases atlas_guards_test runs itself in that half. Every number is measured, and the sums derive.
 SHARDS = ("all", "core", "guards", "guards-0", "guards-1")
-CORE_CASES = 197
+CORE_CASES = 198
 GUARD_PARTS = {
     "guards-0": 97,
     "guards-1": 98,
-    "agentbench_test": 6,
+    "agentbench_test": 8,
     "agents_test": 29,
     "artifact_edges_test": 2,
     "atomicfile_test": 0,
     "bounds_test": 6,
     "chiplet_test": 3,
-    "cilocal_test": 47,
+    "cilocal_test": 49,
     "claims_test": 11,
     "claude_hook_test": 2,
     "clihelp_test": 8,
@@ -287,12 +287,13 @@ GUARD_PARTS = {
     "decide_test": 37,
     "deps_test": 4,
     "edit_version_test": 1,
-    "enforce_test": 6,
+    "enforce_test": 7,
     "exrun_test": 5,
     "facts_test": 5,
     "failurelog_test": 5,
     "fetch_test": 4,
     "floor_test": 1,
+    "gatesteps_test": 3,
     "gatetools_test": 20,
     "ghaudit_test": 1,
     "githubapp_test": 29,
@@ -307,6 +308,7 @@ GUARD_PARTS = {
     "landregen_test": 1,
     "localtools_test": 0,
     "microprogram_test": 20,
+    "mindparts_test": 1,
     "mind_action_test": 2,
     "model_test": 6,
     "own_checkout_test": 2,
@@ -319,6 +321,7 @@ GUARD_PARTS = {
     "receiptsign_test": 14,
     "reflex_test": 13,
     "refusal_test": 5,
+    "repomap_test": 4,
     "runtime_test": 4,
     "schedtargets_test": 23,
     "seats_test": 8,
@@ -326,15 +329,15 @@ GUARD_PARTS = {
     "shell_test": 6,
     "signature_test": 3,
     "slot_test": 0,
-    "symslice_test": 3,
+    "symslice_test": 4,
     "syntaxfacts_test": 4,
-    "syntaxtree_test": 5,
+    "syntaxtree_test": 6,
     "taskimage_test": 6,
     "timeout_test": 2,
     "upstream_test": 6,
     "vanish_test": 6,
-    "verifyrun_test": 14,
-    "weakening_test": 31,
+    "verifyrun_test": 16,
+    "weakening_test": 34,
 }
 PLANTED_GROUPS = tuple(name for name in GUARD_PARTS if name.endswith("_test"))
 GUARDS_CASES = sum(GUARD_PARTS.values())

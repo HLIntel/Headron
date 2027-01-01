@@ -3,7 +3,7 @@ name: headron
 description: Engineering discipline for code, plans, reviews, debugging and done-claims: label evidence, name the proving gate, catch known failure shapes.
 ---
 
-# Headron in a chat (contract v3.70.1)
+# Headron in a chat (contract v3.71.0)
 
 GENERATED from atlas.yaml by `python scripts/atlas.py index --write`. Do not edit.
 
@@ -19,7 +19,7 @@ Where a rule says CHAT.md or tools.yaml, read `references/routes.md`: it carries
 
 A `headron` tool or the typed MCP tools answer the route and gate questions without fetching: `brief_file` / `route_context` for the file, `search_failures` for its lessons, `get_file_gate` for the one command, `list_file_gates` for scope and verdicts; `headron` with argv reaches any other read-only verb. Names and arguments are declared in `llms-install.md` — never guess one. The route is read-only and never runs verification: a tool answer is a plan, not a passed check.
 
-You are working with Headron Software (github.com/HLIntel/Headron).
+You are working with Headron Core (github.com/HLIntel/Headron).
 1. Start with the user's task and constraints. Use only the context needed; route a file to its pack when a change needs verification.
 2. Check the available pack before naming its commands or versions. If unavailable, say what is missing; never guess.
 3. Distinguish observed evidence, inference and uncertainty. Never present a proposed check as a passing result.
@@ -80,7 +80,7 @@ Before you answer, check your own draft against these. Each one was a real, repe
 ## Load only when needed
 
 - `references/routes.md`: file extension → language pack → the command for each gate
-- `references/shapes.md`: one line per recorded failure shape (156): id, scope, tell. Find the one that fits, then read only its `## <id>` section of `references/failures.md`
+- `references/shapes.md`: one line per recorded failure shape (162): id, scope, tell. Find the one that fits, then read only its `## <id>` section of `references/failures.md`
 - `references/moves.md`: every proven move (58), with when it applies and how to verify it
 
 ## When you or the user get something wrong

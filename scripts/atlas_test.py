@@ -527,7 +527,8 @@ def retrieval_cases() -> None:
     # AST's own spans, so a length-based splitter sneaking in would be caught by the boundary and
     # not by a reviewer noticing a odd-looking snippet.
     source = (ROOT / "scripts/agentpolicy.py").read_text(encoding="utf-8")
-    spans = {(n.lineno, n.end_lineno) for n in _ast.parse(source).body
+    # A decorator is part of the definition it decorates, though the AST starts the span below it.
+    spans = {(min([n.lineno, *(d.lineno for d in n.decorator_list)]), n.end_lineno) for n in _ast.parse(source).body
              if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef))}
     indexed = {tuple(r["lines"]) for r in atlasindex.load()
                if r["path"] == "scripts/agentpolicy.py" and r["symbols"] != ["<module preamble>"]}

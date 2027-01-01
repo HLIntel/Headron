@@ -690,6 +690,7 @@ INVARIANT_CHECKS = {
     "code_blobs_are_bounded": _inv_code_blobs_are_bounded,
     "schemas_share_one_verdict": schemainv._inv_schemas_share_one_verdict,
     **getattr(extension.load("parts"), "INVARIANTS", {}),
+    **getattr(extension.load("domains"), "INVARIANTS", {}),
     **getattr(extension.load("boundary"), "INVARIANTS", {}),
     "github_intake_is_routable": intakeinv._inv_github_intake_is_routable,
     "tool_surfaces_are_bounded": _inv_tool_surfaces_are_bounded,

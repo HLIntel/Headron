@@ -62,6 +62,44 @@ def shape_case() -> tuple[str, str]:
     return "closure takes decorators, defaults and imports in file order, and leaves the rest", "a reordered slice"
 
 
+BLOCKS = """\
+try:
+    import json as j
+except ImportError:
+    j = None
+
+if j:
+    def helper():
+        return j.dumps(LIMITS)
+else:
+    def helper():
+        return ""
+
+LIMITS = {}
+for key in ("a", "b"):
+    LIMITS[key] = [spare for spare in (1, 2)]
+
+spare = 0
+UNUSED = [lambda: (hidden := 1)]
+
+def main():
+    return helper()
+"""
+
+
+def block_case() -> tuple[str, str]:
+    record = symslice.slice_text(BLOCKS, ["main", "hidden"])
+    if record["included"] != ["LIMITS", "helper", "j", "key", "main", "spare"] or record["missing"] != ["hidden"]:
+        raise SystemExit(f"FAIL blocks read {record['included']} missing {record['missing']}")
+    if (alone := symslice.slice_text(BLOCKS, ["spare"])["included"]) != ["spare"]:
+        raise SystemExit(f"FAIL a comprehension's own name was read as the module's: {alone}")
+    space: dict = {}
+    exec(compile(record["source"], "<slice>", "exec"), space)  # noqa: S102 — the text above
+    if space["main"]() != '{"a": [1, 2], "b": [1, 2]}':
+        raise SystemExit(f"FAIL the slice lost a branch, or a loop that fills a table:\n{record['source']}")
+    return "a name bound inside if, try or for brings its whole statement", "a conditional helper called undefined"
+
+
 def exit_case(directory: Path) -> tuple[str, str]:
     (directory / "a.py").write_text("X = 1\n", encoding="utf-8")
     (directory / "bad.py").write_text("def (:\n", encoding="utf-8")
@@ -78,7 +116,7 @@ def exit_case(directory: Path) -> tuple[str, str]:
 
 def run(module: ModuleType | None) -> None:
     with tempfile.TemporaryDirectory(prefix="symslice-") as directory:
-        for proved in (receipt_task_case, shape_case, lambda: exit_case(Path(directory))):
+        for proved in (receipt_task_case, shape_case, block_case, lambda: exit_case(Path(directory))):
             name, kills = proved()
             print(f"  ok    {name}")
             if module is not None:

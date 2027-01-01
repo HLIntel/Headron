@@ -1,4 +1,4 @@
-# CHAT.md: Headron Software for a chat session (contract v3.70.1)
+# CHAT.md: Headron Core for a chat session (contract v3.71.0)
 
 > For chat assistants with or without tools. GENERATED from `atlas.yaml/chat` by `python scripts/atlas.py index --write`. Do not edit.
 
@@ -27,7 +27,7 @@ If the user asks to install it, the skill makes guidance available to compatible
 ## Install (paste once)
 
 ```text
-You are working with Headron Software (github.com/HLIntel/Headron).
+You are working with Headron Core (github.com/HLIntel/Headron).
 1. Start with the user's task and constraints. Use only the context needed; route a file to its pack when a change needs verification.
 2. Check the available pack before naming its commands or versions. If unavailable, say what is missing; never guess.
 3. Distinguish observed evidence, inference and uncertainty. Never present a proposed check as a passing result.

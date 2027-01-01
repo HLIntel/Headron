@@ -76,6 +76,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_chain_lane_read_as_a_model` (any): small, code, judge, cheap and deep all served codestral after their first choices returned 400, and scored 0.861 to 0.877 in one external run
 - `a_task_one_arm_could_not_see` (any): blind 0 of 8 and headron 7 of 8 on the gate-policy task moved a four-task total from 40.8% to 59.2%, while the three code tasks moved by 2 of 41
 - `a_seed_that_fails_a_check_nobody_named` (any): the failing gate reports a line the agent never edited, or passes when run inside the repository
+- `a_score_taken_where_the_scored_agent_can_write` (any): the scoring command's working directory is the one the agent was started in
 - `a_control_arm_that_can_load_the_tool_under_test` (any): the agent was started with the host's plugins and servers loaded, whatever its settings sources say
 - `a_defective_task_carrying_the_difference` (any): a slice ended before the function the answer needs
 - `a_named_mechanism_that_does_not_exist` (any): the policy says a scheduled workflow runs these examples, and the workflows directory holds no such file
@@ -154,6 +155,11 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_layout_that_follows_the_slower_of_two_signals` (any): log both values through the change: on iOS Safari window.innerHeight is back to full height about 500 ms before visualViewport.height is, and the gap lasts exactly that long
 - `a_page_transition_that_draws_both_pages_at_once` (any): a frame captured mid-navigation holds text from both pages, and the source declares @view-transition with navigation: auto
 - `a_parser_whose_own_error_nobody_catches` (any): the `except` line was written from memory, and no case hands the reader a file that does not parse
+- `a_read_error_taken_for_a_first_run` (any): one except branch covers both a missing file and a bad one, and the same path is written later
+- `a_pattern_of_the_spellings_someone_listed` (any): the language allows a form the pattern does not match: a bare import, a longer relative path, a resolve call
+- `a_checker_green_on_a_file_it_never_opened` (any): a planted error in the entry point leaves the result unchanged
+- `a_floor_judged_on_a_sample_that_moves` (any): the same code scores far apart when the sample starts at the next row
+- `a_refusal_tested_without_its_acceptance` (any): no case in the test reaches the code after the guard
 - `a_side_of_the_change_left_unread` (any): the filter that picks which text to parse runs on each side alone, not on both together
 - `a_clean_environment_that_drops_the_certificates` (any): the same command passes once `SSL_CERT_FILE` is passed through
 - `a_hint_reported_as_the_cause` (any): the reported reason tells you what to try and never says what happened

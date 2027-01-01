@@ -30,6 +30,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import BinaryIO
 
 from atlascore import ls_files, text_of
 from gaterunner import GIT_ENV
@@ -41,6 +42,7 @@ TIMEOUT_S = 60
 # MEASURED 2026-12, one row of five timed out at load 65 and refused a landing whose rows all die in 94s at load 13.
 # A timeout is never a kill: out of time twice is ERROR.
 CONTROL_TIMEOUT_S = 240
+TAIL_BYTES = 2000
 TIMED_OUT = "ERROR: timed out"
 # Ignore stdout entirely. Only an assertion or explicit FAIL originating in the named
 # test module is a kill. The subprocess writes one small record after unwinding.
@@ -52,6 +54,8 @@ sys.argv = [str(test)]
 try:
     runpy.run_path(str(test), run_name="__main__")
 except (SystemExit, AssertionError) as exc:
+    if not isinstance(exc, SystemExit) or exc.code not in (None, 0):
+        traceback.print_exc()
     frame = traceback.extract_tb(exc.__traceback__)[-1]
     if isinstance(exc, SystemExit) and exc.code in (None, 0):
         pass
@@ -89,17 +93,19 @@ def read_table(tsv: Path) -> tuple[str, str, list[tuple[str, str, str]]]:
     return f"{target.group(1)}.py", test.group(1), rows
 
 
-def _run(top: Path, test: str, timeout: int = TIMEOUT_S) -> str:
+def _run(top: Path, test: str, timeout: int = TIMEOUT_S, said: BinaryIO | None = None) -> str:
+    """The verdict of `test` run in `top`; what it printed goes to `said` when one is given."""
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONOPTIMIZE", *GIT_ENV)}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUNBUFFERED"] = "1"  # else buffered output lands after the traceback, and the tail misses the cause
     try:
         done = subprocess.run(
             [sys.executable, "-c", _RUNNER, test],
             cwd=top,
             env=env,
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=said or subprocess.DEVNULL,
+            stderr=subprocess.STDOUT,
             timeout=timeout,
             check=False,
         )
@@ -121,6 +127,12 @@ def classify(test: str, code: int, record: object) -> str:
     if code == 1 and record[1] == "FAIL":
         return "KILLED"
     return "SURVIVED" if code == 0 and record[1] == "PASS" else "ERROR"
+
+
+def _tail(said: BinaryIO) -> str:
+    """The last lines of a failed control: a refusal that hid them took three server runs to explain."""
+    said.seek(max(0, said.seek(0, os.SEEK_END) - TAIL_BYTES))
+    return said.read().decode("utf-8", "replace").strip() or "(it printed nothing)"
 
 
 def _tree_files(root: Path) -> list[str] | None:
@@ -178,7 +190,7 @@ def run_table(tsv: Path, scripts: Path = SCRIPTS) -> tuple[bool, list[tuple[str,
 def _score(
     base: Path | None, sub: str, sources: tuple, target: str, test: str, original: str, rows: list
 ) -> tuple[bool, list[tuple[str, str]]]:
-    def trial(source_text: str, timeout: int = TIMEOUT_S) -> str:
+    def trial(source_text: str, timeout: int = TIMEOUT_S, said: BinaryIO | None = None) -> str:
         with tempfile.TemporaryDirectory(prefix="headron-mutants-") as scratch:
             if base is not None:  # a whole checkout: every trial gets its own copy of the committed baseline
                 tree = Path(scratch) / "tree"
@@ -190,12 +202,17 @@ def _score(
                     if source.name != target:
                         shutil.copyfile(source, top / source.name)
             (top / target).write_text(source_text, encoding="utf-8")
-            return _run(top, test, timeout)
+            return _run(top, test, timeout, said)
 
     # The control is retried once: a land replay refused on a control that "failed" in 0 s under load
     # average 22 and passed alone. A control red twice is the tree, not the load; a row is retried only on a timeout.
-    if trial(original, CONTROL_TIMEOUT_S) != "SURVIVED" and trial(original, CONTROL_TIMEOUT_S) != "SURVIVED":
-        return False, [("control", f"ERROR: {test} does not pass unweakened here (twice)")]
+    with tempfile.TemporaryFile() as said:
+        if (
+            trial(original, CONTROL_TIMEOUT_S, said) != "SURVIVED"
+            and trial(original, CONTROL_TIMEOUT_S, said) != "SURVIVED"
+        ):
+            why = f"ERROR: {test} does not pass unweakened here (twice). It ended:\n{_tail(said)}\n "
+            return False, [("control", why)]
     results = []
     for name, old, new in rows:
         if old == new or original.count(old) != 1:

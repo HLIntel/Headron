@@ -717,6 +717,24 @@ COMMAND_ROWS: tuple[tuple[str, str, str, tuple], ...] = (
         ),
     ),
     (
+        "review",
+        "may this branch merge? Pass, block or inconclusive from its findings and checks, never a skipped check",
+        "emit the headron.review/1 record",
+        (
+            _arg("--base", default=None, help="the ref the branch merges into; origin's default branch when omitted"),
+            _arg("--checks", default=None, help="a verify receipt (`headron verify --receipt`) for this head"),
+            _arg("--verify", **_ON, help="run `headron verify --receipt` now and judge its checks"),
+            _arg("--receipt", default=None, help="write the review record to this path"),
+            _arg("--audit", default=None, help="a review record: exit 1 when it was edited after it was digested"),
+        ),
+    ),
+    (
+        "agent",
+        "check a headron.agent/1 contract: every capability it names is one this registry holds and backs",
+        "emit the verdict, findings and resolved capabilities as a record",
+        (_arg("contract", help="a headron.agent/1 file, YAML or JSON"),),
+    ),
+    (
         "brainstorm",
         "a strategic brainstorm as a checked record: diverge, pre-mortem, converge, prove",
         "emit the findings as a record",

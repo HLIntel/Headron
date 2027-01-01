@@ -343,9 +343,13 @@ def run_program(
     budget: Budget = Budget(),
     allowed: AbstractSet[str] = frozenset(),
     clock: Callable[[], float] = time.monotonic,
+    *,
+    reserve: Callable[[int], None] | None = None,
 ) -> Run:
-    """Compile, then run each node once. A node that fails blocks what needs it; every other node still answers."""
+    """Compile once. A parent can reserve the validated steps or raise before any unit runs."""
     compiled = compile_program(program, units, budget, allowed)
+    if reserve is not None:
+        reserve(len(compiled.nodes))
     began, spent = clock(), 0
     done: dict[str, Step] = {}
     for node in compiled.nodes:

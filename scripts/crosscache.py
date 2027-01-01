@@ -33,6 +33,7 @@ from localtools import dependency_digest, program_identity
 from safeedit import _git_path
 
 SCHEMA = 2
+MAX_ENTRIES = 500
 LOCK_WAIT_SECONDS = 10.0
 # Set by the shell or terminal for each command or window, so a key holding them would never repeat.
 VOLATILE = frozenset({"_", "SHLVL", "PWD", "OLDPWD", "TERM_SESSION_ID", "ITERM_SESSION_ID", "COLUMNS", "LINES"})
@@ -153,20 +154,6 @@ def _locked(repo: Path = ROOT) -> Iterator[None]:
         raise TimeoutError(f"cache write lock is held elsewhere: {lock}") from exc
 
 
-def _prune_to(entries: dict[str, Any], max_entries: int) -> int:
-    """Drop the lowest keys past the cap and return how many fell: keys are digests, so this is a
-    deterministic arbitrary eviction, not least-recently-used. A negative cap is refused, not read as
-    "drop everything and report more than there was"."""
-    if max_entries < 0:
-        raise ValueError(f"max_entries must be >= 0, got {max_entries}")
-    excess = len(entries) - max_entries
-    if excess <= 0:
-        return 0
-    for key in sorted(entries)[:excess]:
-        del entries[key]
-    return excess
-
-
 def get_cached_node(
     contract_hash: str,
     gate: str,
@@ -217,30 +204,9 @@ def put_cached_node(
             "toolchain": toolchain_identity(command),
             "environment": environment_digest(),
         }
-        _prune_to(entries, 500)
+        for key in sorted(entries)[: max(0, len(entries) - MAX_ENTRIES)]:  # digests: arbitrary, deterministic
+            del entries[key]
         _write_cache(cache, repo)
-
-
-def prune_cache(max_entries: int = 500, repo: Path = ROOT) -> int:
-    """Cap cross-session cache size by pruning excess entries deterministically."""
-    with _locked(repo):
-        cache = _read_cache(repo)
-        removed = _prune_to(cache.get("entries", {}), max_entries)
-        if removed:
-            _write_cache(cache, repo)
-    return removed
-
-
-def cache_stats(repo: Path = ROOT) -> dict[str, int]:
-    """Report execution cache entry count and byte footprint."""
-    path = cache_path(repo)
-    cache = _read_cache(repo)
-    try:
-        size = path.stat().st_size
-    except FileNotFoundError:
-        # The file may be absent, or vanish between the read and the stat: either way it holds 0 bytes.
-        size = 0
-    return {"entries": len(cache.get("entries", {})), "bytes": size}
 
 
 def dag_invalidation_set(
