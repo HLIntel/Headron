@@ -1,0 +1,6 @@
+Kit.java:2: error: cannot find symbol
+  static int area(int w, int h) { return w * hh; }
+                                             ^
+  symbol:   variable hh
+  location: class Kit
+1 error

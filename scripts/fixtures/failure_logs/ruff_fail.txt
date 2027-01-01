@@ -1,0 +1,38 @@
+I001 [*] Import block is un-sorted or un-formatted
+ --> m.py:1:1
+  |
+1 | import os
+  | ^^^^^^^^^
+2 |
+3 | def f(x):
+  |
+help: Organize imports
+  |
+2 |
+3 +
+4 | def f(x):
+  |
+
+F401 [*] `os` imported but unused
+ --> m.py:1:8
+  |
+1 | import os
+  |        ^^
+2 |
+3 | def f(x):
+  |
+help: Remove unused import: `os`
+  |
+  - import os
+1 |
+  |
+
+F821 Undefined name `undefined_name`
+ --> m.py:4:12
+  |
+3 | def f(x):
+4 |     return undefined_name + x
+  |            ^^^^^^^^^^^^^^
+
+Found 3 errors.
+[*] 2 fixable with the `--fix` option.

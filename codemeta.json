@@ -1,7 +1,7 @@
 {
   "@context": "https://w3id.org/codemeta/3.0",
   "@type": "SoftwareSourceCode",
-  "name": "Headron Software",
+  "name": "Headron Core",
   "description": "Code verification for developers and AI agents. Headron maps changed files to checks and records which checks passed, failed or never ran.",
   "codeRepository": "https://github.com/HLIntel/Headron",
   "url": "https://headron.tech",

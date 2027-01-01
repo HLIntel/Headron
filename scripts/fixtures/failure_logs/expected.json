@@ -16,5 +16,13 @@
   "xcodebuild_destination": {"exit": 70, "tool": "xcodebuild", "kind": "destination", "fix_in": "setup", "file": null, "line": null, "column": null, "test": null, "rerun": ["xcodebuild", "-showdestinations", "-scheme", "Kit-Package"]},
   "xcodebuild_fail": {"exit": 65, "tool": "xcodebuild", "kind": "compile", "fix_in": "code", "file": "/work/sw/Sources/Kit/Kit.swift", "line": 1, "column": 47, "test": null, "rerun": ["xcodebuild", "-scheme", "Kit-Package", "-destination", "platform=macOS", "-derivedDataPath", "/work/dd", "build"]},
   "xcodebuild_scheme": {"exit": 65, "tool": "xcodebuild", "kind": "scheme", "fix_in": "setup", "file": null, "line": null, "column": null, "test": null, "rerun": ["xcodebuild", "-list"]},
-  "xcodebuild_test_fail": {"exit": 65, "tool": "xcodebuild", "kind": "test", "fix_in": "code", "file": "/work/sx/Tests/KitTests/KitTests.swift", "line": 4, "column": null, "test": "KitTests.KitTests/testArea", "rerun": ["xcodebuild", "test", "-scheme", "Kit-Package", "-destination", "platform=macOS", "-derivedDataPath", "/work/dx", "-only-testing:KitTests/KitTests/testArea"]}
+  "xcodebuild_test_fail": {"exit": 65, "tool": "xcodebuild", "kind": "test", "fix_in": "code", "file": "/work/sx/Tests/KitTests/KitTests.swift", "line": 4, "column": null, "test": "KitTests.KitTests/testArea", "rerun": ["xcodebuild", "test", "-scheme", "Kit-Package", "-destination", "platform=macOS", "-derivedDataPath", "/work/dx", "-only-testing:KitTests/KitTests/testArea"]},
+  "bun_test_fail": {"exit": 1, "tool": "bun", "kind": "test", "fix_in": "code", "file": "/work/bt/kit.test.ts", "line": 4, "column": 22, "test": "area multiplies", "rerun": ["bun", "test", "/work/bt/kit.test.ts", "-t", "^area\\ multiplies$"]},
+  "clang_link_fail": {"exit": 1, "tool": "ld", "kind": "link", "fix_in": "unclear", "file": "link.c", "line": null, "column": null, "test": null, "rerun": null},
+  "eslint_fail": {"exit": 1, "tool": "eslint", "kind": "lint", "fix_in": "code", "file": "/work/es/kit.js", "line": 1, "column": 7, "test": null, "rerun": ["eslint", "/work/es/kit.js"]},
+  "gcc_compile_fail": {"exit": 1, "tool": "cc", "kind": "compile", "fix_in": "code", "file": "main.c", "line": 2, "column": 38, "test": null, "rerun": null},
+  "gcc_link_fail": {"exit": 1, "tool": "ld", "kind": "link", "fix_in": "unclear", "file": "link.c", "line": null, "column": null, "test": null, "rerun": null},
+  "gxx_compile_fail": {"exit": 1, "tool": "cc", "kind": "compile", "fix_in": "code", "file": "m.cpp", "line": 2, "column": 52, "test": null, "rerun": null},
+  "javac_fail": {"exit": 1, "tool": "javac", "kind": "compile", "fix_in": "code", "file": "Kit.java", "line": 2, "column": null, "test": null, "rerun": ["javac", "Kit.java"]},
+  "ruff_fail": {"exit": 1, "tool": "ruff", "kind": "lint", "fix_in": "code", "file": "m.py", "line": 1, "column": 1, "test": null, "rerun": ["ruff", "check", "m.py"]}
 }

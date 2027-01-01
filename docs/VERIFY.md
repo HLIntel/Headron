@@ -94,6 +94,7 @@ is translated and no hosted runner starts them; a landing posts the `local-ci` s
 .github/ci-local.sh --pipeline polyglot   # the example packs; `--pipeline fuzz` runs the atheris campaign
 .github/ci-local.sh --plan           # the units a run would start, in order; runs nothing
 headron ci --watch                   # beside a run: exit 1 at its first failure while it goes on, 0 when it ends clean
+headron ci --watch --board           # the same answer, with every unit drawn live on a terminal
 .github/ci-local.sh --install-hook   # opt-in pre-push hook running `fast`; --uninstall-hook removes it
 ```
 
@@ -148,6 +149,46 @@ file or JSON key) and keeps its spelling; the prose around it uses the plain ter
 | toolchain probe (`packprobe.py`) | runs each pack's real toolchain to show it exists and executes on this machine |
 | example run (`exrun.py`) | the `examples` instrument: runs every example this machine can and says why it skipped the rest |
 | self-check (`own_enforcement`) | the commit-time rule (every file passes its own toolchain's check) run on Headron's own tracked files |
+
+## May this branch merge?
+
+`headron review` answers pass, block or inconclusive. It adds no checks of its own: it joins the
+[change check](CHANGE-SHAPE.md) (`change.verify`) over the branch and a verify receipt for the same head.
+
+```bash
+headron verify --base origin/main --receipt verify.json
+headron review --base origin/main --checks verify.json --receipt review.json
+```
+
+- **block**: a finding nobody declared in a `Weakens:` trailer, a FAIL check, or a checks receipt that does not verify.
+- **pass**: every rule held over every file it read, and the receipt PASSED for this base, this head and these bytes.
+- **inconclusive**: anything else. A check that did not run, an unread file, or a receipt for another commit is never a pass.
+
+`--verify` runs the checks itself. The `headron.review/1` record is bound to both commits and the tree's input
+digest, and its `evidence_digest` covers every other field: `headron review --audit review.json` refuses
+an edited record. The exit code is 0, 1 or 2, as verify's.
+A proof agent's own contract is checked against the capability registry the same way: [AGENT-CONTRACT.md](AGENT-CONTRACT.md).
+
+In the [GitHub Action](CONSUMING.md#as-a-github-action), `command: review` does both steps against the pull
+request's base and writes one line per reason to the job summary. The checks run the pull request's own code,
+so start it from `pull_request`, never `pull_request_target`, with a read-only token and no stored credentials:
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<sha>
+        with:
+          fetch-depth: 0                # the base commit must be here to diff against
+          persist-credentials: false
+      - uses: HLIntel/Headron@<tag>
+        with:
+          command: review
+```
 
 ## Evidence for external executors
 

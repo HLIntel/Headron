@@ -520,6 +520,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: the failing gate reports a line the agent never edited, or passes when run inside the repository
 - do instead: copy the settings each gate reads into the scratch directory, and refuse any seed that fails a gate before an agent is spent
 
+## a_score_taken_where_the_scored_agent_can_write
+
+- shape: an agent's work is checked by running the test and settings that sit in the directory the agent was editing
+- looks like: a task counts as solved, and the bug is still in the source while the test or a new file beside it changed
+- tell: the scoring command's working directory is the one the agent was started in
+- do instead: score in a fresh copy of the task and carry across only the modules the task shipped
+
 ## a_control_arm_that_can_load_the_tool_under_test
 
 - shape: the arm meant to work without the tool runs in a host that still loads it from a plugin or server configuration
@@ -1066,6 +1073,41 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: the `except` line was written from memory, and no case hands the reader a file that does not parse
 - do instead: plant one torn file for each format the reader takes, and catch the type the parser documents
 
+## a_read_error_taken_for_a_first_run
+
+- shape: a loader answers any failed read with an empty state, so a file that is damaged or briefly unreadable looks like no file at all, and the next save writes the empty state over it
+- looks like: a tidy fallback: the program starts, and the saved history is gone without an error
+- tell: one except branch covers both a missing file and a bad one, and the same path is written later
+- do instead: only a missing file is a first run; keep the unreadable bytes under another name before starting empty, stop when they cannot be kept, and give every loader the one shared reader
+
+## a_pattern_of_the_spellings_someone_listed
+
+- shape: a guard finds a construct by the spellings its author listed, so the same construct in another valid spelling passes unseen
+- looks like: a guard with passing self-tests, because the tests use the listed spellings too
+- tell: the language allows a form the pattern does not match: a bare import, a longer relative path, a resolve call
+- do instead: judge the target the construct resolves to, take the forms from the grammar rather than memory, and plant one case for each form
+
+## a_checker_green_on_a_file_it_never_opened
+
+- shape: a checker passes over the files its configuration includes, and an entry point outside that list is reported by nobody
+- looks like: a clean type check with exit code 0, while the largest file in the program holds errors
+- tell: a planted error in the entry point leaves the result unchanged
+- do instead: compare the files the checker says it read with the files the program starts from, and plant an error in an entry point once
+
+## a_floor_judged_on_a_sample_that_moves
+
+- shape: a test takes every nth row of a growing table and holds the score to a floor, so adding one row changes which rows are asked and the score moves with nothing broken
+- looks like: a change that touched no search code fails the search test by one answer
+- tell: the same code scores far apart when the sample starts at the next row
+- do instead: ask every row when that takes seconds; otherwise choose rows by a hash of their own name, and measure the spread before setting the floor
+
+## a_refusal_tested_without_its_acceptance
+
+- shape: a test covers only the input a route must refuse, so a route that is broken for every correct input still passes
+- looks like: a tested route: the refusal is asserted, and the refusal happens before the broken line
+- tell: no case in the test reaches the code after the guard
+- do instead: pair each refused case with an accepted one that asserts the result, not only the status
+
 ## a_side_of_the_change_left_unread
 
 - shape: a comparison parses only the side of a change that mentions the thing it guards, so deleting the thing reads as nothing to compare
@@ -1093,3 +1135,99 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a rule with a full set of green cases; on 728 past commits, 25 of the 45 it stopped needed no fix
 - tell: the rule's evidence is only cases its author wrote
 - do instead: run a new rule over past commits before it may block, read every finding, and turn each false one into a case that must stay quiet
+
+## a_fix_that_changes_the_public_contract
+
+- shape: a fix makes the failing test pass by changing what a public function, type or endpoint accepts or returns, so every caller outside the tree breaks while the suite stays green
+- looks like: a green suite and a patch release, followed by reports from users whose code no longer compiles or whose requests are now refused
+- tell: the diff removes, renames or retypes an exported name or a response field, and no test outside the changed module calls it
+- do instead: compare the public surface against the last release before calling the fix done, and treat any removed or changed item as a major change that needs its own decision
+- not yet seen here: taken from public sources
+
+## a_test_that_checks_the_mock_not_the_implementation
+
+- shape: a test replaces the code under test, or everything it calls, with mocks and then asserts what the mocks were told to return, so it passes whatever the implementation does
+- looks like: high coverage and a green suite on a change that is plainly broken when run for real
+- tell: the test still passes with the implementation body deleted or its logic inverted
+- do instead: mock only the boundary the test cannot run (network, clock, paid service), assert on what the real code produced, and check the test fails once on a deliberately broken implementation
+- not yet seen here: taken from public sources
+
+## a_type_assertion_that_hides_the_error
+
+- shape: a type error is silenced with a cast, an any, a non-null assertion or an ignore comment instead of being fixed, so the compiler passes and the wrong value reaches run time
+- looks like: tsc or mypy clean after the fix, then a crash on undefined or None at the line the assertion covered
+- tell: the diff that cleared the error adds `as any`, `as unknown as`, `!`, `@ts-ignore`, `# type: ignore` or `cast(` at the reported line and changes no logic
+- do instead: fix the type or the value, and where a suppression is truly needed, scope it to one error code and give the reason in the comment
+- not yet seen here: taken from public sources
+
+## a_retry_that_duplicates_a_write
+
+- shape: a request that creates or charges is retried after a timeout or a dropped connection, but the first attempt had already succeeded, so the write happens twice
+- looks like: two orders, two charges or two emails for one action, usually after a slow network or a restart
+- tell: the two records have the same inputs and were created seconds apart, and the client log shows a retry between them
+- do instead: send a client-made idempotency key with every create or update and reuse it on retry, so the server returns the first result instead of acting again; never retry a write without one
+- not yet seen here: taken from public sources
+
+## a_success_from_the_wrong_environment
+
+- shape: the check that reports the change works runs against staging, a preview, a cache or a local server, while production still runs the old build
+- looks like: a verified deploy and a user reporting the old behavior on the live site
+- tell: the build or commit the check read is not the one production reports, or the check never read a build identity at all
+- do instead: make every post-deploy check read the build identity from the production address itself and fail unless it is the commit that was approved
+- not yet seen here: taken from public sources
+
+## a_dependency_that_resolves_but_cannot_run
+
+- shape: a package or binary installs cleanly but was built for another C library, Node.js ABI or CPU architecture, so it fails the first time it is loaded
+- looks like: a clean install and lockfile, then a crash at import or start-up naming GLIBC, NODE_MODULE_VERSION or exec format
+- tell: the error names a library version, an ABI number or the binary format, not a line of the project code
+- do instead: build or install native parts on the oldest system they must run on, rebuild native modules for the runtime that loads them, and pick the artifact for the target architecture
+- not yet seen here: taken from public sources
+
+## a_build_that_uses_stale_generated_output
+
+- shape: generated code or a built artifact is checked in or cached, the source it comes from changes, and the build keeps using the old output
+- looks like: a change that appears to have no effect, or tests that pass locally and fail after a clean build
+- tell: running the generator or a clean build produces a diff against what the build used
+- do instead: regenerate from source in CI and fail on any difference, and key build caches on the generator inputs rather than on time
+- not yet seen here: taken from public sources
+
+## a_passing_suite_that_excludes_the_changed_code
+
+- shape: the suite passes because none of it runs the changed code: the test is filtered out, skipped, in a shard that did not run, or the file is outside the collected paths
+- looks like: green CI on a change that breaks the moment it is used
+- tell: coverage of the changed lines is zero, or the test count did not move after tests were added
+- do instead: require coverage of the changed lines, and compare the count of tests run against the previous run
+- not yet seen here: taken from public sources
+
+## a_refactor_that_changes_error_semantics
+
+- shape: a refactor keeps the happy path but changes which exception is raised, whether an error is raised at all, or what a failure returns, and callers that handled the old error now miss it
+- looks like: a clean refactor, then an error surfacing where it used to be caught, or a silent wrong result where there used to be an error
+- tell: the diff changes a raise, a catch, an error type or an error return value, and no test asserts the failure path
+- do instead: pin each failure path with a test that asserts the error type and message before refactoring, and treat a change in them as a change of contract
+- not yet seen here: taken from public sources
+
+## a_parallel_run_that_races_shared_state
+
+- shape: tests or workers that pass one at a time share a file, port, database row or variable, and run together they read each other half-written state
+- looks like: a failure that comes and goes, changes with the number of workers, and never reproduces alone
+- tell: the failing runs had another worker touching the same path, port or row at the same moment; Go prints WARNING: DATA RACE with both stacks
+- do instead: give each test and worker its own temporary directory, port and data, and run the race detector where the language has one
+- not yet seen here: taken from public sources
+
+## a_migration_that_cannot_restore_the_data
+
+- shape: a migration drops or reshapes a column or table, and its rollback restores the structure but not the data, or cannot run at all
+- looks like: a rollback that succeeds and leaves empty columns, or a rollback that stops with an irreversible migration error during an incident
+- tell: the down step recreates the schema without copying data back, or raises instead of reversing
+- do instead: split a destructive migration into expand, backfill and contract steps, keep the old data until the new path is proven, and test the rollback on a copy with data
+- not yet seen here: taken from public sources
+
+## a_repair_that_introduces_a_hidden_regression
+
+- shape: a repair makes the reported failure pass and breaks something no test covers, so the run reads as fixed
+- looks like: the original bug closed and a new one reported days later in code the repair touched
+- tell: the repair changed shared code, and tests that passed before it were not all rerun after it
+- do instead: run the whole suite before and after the repair and compare the sets of passing tests, and add a test for each behavior the repair changes
+- not yet seen here: taken from public sources

@@ -368,6 +368,7 @@ def chat_skill_failures() -> str:
             f"- looks like: {spec['looks_like']}",
             f"- tell: {spec['tell']}",
             f"- do instead: {spec['prevented_by']}",
+            *(["- not yet seen here: taken from public sources"] if not spec.get("sightings") else []),
             "",
         ]
     return "\n".join(lines)

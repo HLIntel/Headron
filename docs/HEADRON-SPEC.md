@@ -59,3 +59,4 @@ One line is one condition: what was measured, `<`, `<=`, `=`, `>=` or `>`, and i
 - **Three answers.** It holds, it does not (`fail`), or the number could not be read (`incomplete`).
 - **Limits combine.** Every line must hold, so two that no number satisfies together are refused before anything runs,
   as is a line where every number was typed by hand.
+- **No measurement, no proof.** `headron ron` refuses to close a task whose conditions its run did not measure.

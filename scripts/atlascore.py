@@ -44,12 +44,11 @@ except ModuleNotFoundError:
 
 # THE TWO PARTS BELOW THE CONTRACT, each named once here so all the modules that read them through atlascore keep one
 # import. A part imports nothing from this module, so the arrow cannot turn into a cycle.
+import atlasgit  # noqa: E402
 import atlasparse  # noqa: E402
 from atlasgit import changed_paths as changed_paths  # noqa: E402
 from atlasgit import diff_names as diff_names  # noqa: E402
-from atlasgit import files_under as files_under  # noqa: E402
 from atlasgit import git_run as git_run  # noqa: E402
-from atlasgit import ls_files as ls_files  # noqa: E402
 from atlasgit import worktree as worktree  # noqa: E402
 from atlasparse import StrictLoader as StrictLoader  # noqa: E402
 from atlasparse import nodes_of as nodes_of  # noqa: E402
@@ -343,6 +342,34 @@ def _git_index() -> Path | None:
         return None
     found = Path(out.decode().strip())
     return found if found.is_absolute() else ROOT / found
+
+
+def _subtree_prefixes(tree: Path) -> tuple[str, ...]:
+    """The folders of THIS tree that hold another project under its own checks: atlas.yaml/subtrees, none when absent.
+    Only ROOT has them; another tree's listing is never trimmed by this atlas. An atlas that cannot be read trims
+    nothing, so the parse check still sees every file and reports the broken one."""
+    if resolved_once(Path(tree)) != resolved_once(ROOT):
+        return ()
+    try:
+        held = atlas().get("subtrees") or {}
+    except SystemExit:
+        return ()
+    return tuple(f"{name.strip('/')}/" for name in held)
+
+
+def ls_files(
+    tree: Path, *pathspec: str, flags: tuple[str, ...] = (), env: dict | None = None, timeout: float = 600
+) -> list[str]:
+    """atlasgit.ls_files without a subtree's files: no check of this contract reads another project's tree."""
+    found = atlasgit.ls_files(tree, *pathspec, flags=flags, env=env, timeout=timeout)
+    held = _subtree_prefixes(tree)
+    return [name for name in found if not name.startswith(held)] if held else found
+
+
+def files_under(root: Path) -> list[Path]:
+    """atlasgit.files_under without a subtree's files, for the same reason."""
+    found, held = atlasgit.files_under(root), _subtree_prefixes(root)
+    return [path for path in found if not rel(path, root).startswith(held)] if held else found
 
 
 _TRACKED: dict[tuple[int, int], list[Path]] = {}

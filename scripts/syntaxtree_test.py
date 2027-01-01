@@ -215,6 +215,46 @@ def headron_agrees() -> list[tuple]:
     return rows
 
 
+PYTHON = """\
+# what this is
+import os
+
+# about keep
+@deco(
+    1
+)
+def keep():
+    pass
+LAST = keep()
+
+class Box:
+    pass
+
+
+if LAST:
+    os.sep
+# the end
+"""
+
+
+def python_divides() -> list[tuple]:
+    """Read by Python's own `ast`: no line in two parts, every line that says something in one."""
+    rows: list[tuple] = [
+        ("planted", _spans("x.py", PYTHON), [[1, 4, PREAMBLE], [5, 9, "keep"], [10, 10, PREAMBLE], [12, 13, "Box"], [16, 18, PREAMBLE]]),
+        ("a setting keeps its own shape", [p.shape.count("call_keep") for p in parts_of("x.py", PYTHON)[0]], [0, 0, 1, 0, 0]),
+    ]  # fmt: skip
+    for path in _files(".py"):
+        text = text_of(path)
+        parts, rule = parts_of(rel(path), text)
+        if rule == WHOLE:
+            continue
+        held = [line for part in parts for line in range(part.first, part.last + 1)]
+        missed = {at for at, line in enumerate(text.splitlines(), 1) if line.strip()} - set(held)
+        if len(held) != len(set(held)) or missed:
+            rows.append((rel(path), (len(held) - len(set(held)), sorted(missed)[:3]), (0, [])))
+    return rows
+
+
 def documents() -> list[tuple]:
     text = "intro\n# One\n```sh\n# a comment\n```\n## Two\nend\n"
     return [
@@ -229,6 +269,7 @@ RULES = (
     (go_reads, "Go is read by where a statement begins", "a declaration named in a string or a comment"),
     (yaml_agrees, "YAML parts are the YAML parser's top-level keys", "a settings file searched as one lump"),
     (headron_agrees, "a .headron part is the task the compiler reads", "a program search cannot see"),
+    (python_divides, "every line of Python is in one part", "a function indexed twice, or a decorator cut off"),
     (documents, "what cannot be divided is one whole part", "a file dropped from the index, or cut by length"),
 )
 JUDGED_BY_GO = ((go_agrees, "every Go part is one go/ast declares", "a Go function cut short or missed"),)

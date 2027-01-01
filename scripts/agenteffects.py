@@ -23,7 +23,8 @@ from __future__ import annotations
 import re
 import shlex
 
-from agentpolicy import Verdict, _resolves, policy
+from agentpolicy import Verdict, _resolves, budget_verdict, policy
+from agentvocab import REPORTED_BUDGETS
 
 
 def effect_classes() -> dict:
@@ -159,6 +160,21 @@ def delegation_errors(contract: dict) -> list[str]:
                 "child may never be handed more than its parent holds, on any axis"
             )
     return errors
+
+
+def usage_verdict(contract: dict, usage: object) -> Verdict:
+    """The host's report of what it spent. A malformed one is refused, never read as zero spend."""
+    names = sorted(usage) if isinstance(usage, dict) else []
+    if not isinstance(usage, dict) or not names or set(names) - set(REPORTED_BUDGETS):
+        return Verdict(
+            False,
+            "budget",
+            f"usage must name only {list(REPORTED_BUDGETS)}, which only the host spends; "
+            f"it named {names or 'none'}, and the runner counts the rest",
+        )
+    if bad := sorted(k for k, v in usage.items() if type(v) is not int or v < 0 or v.bit_length() > 63):
+        return Verdict(False, "budget", f"usage {bad} requires a nonnegative signed 64-bit integer")
+    return budget_verdict(contract, usage)
 
 
 def declaration_errors(declared: dict) -> list[str]:

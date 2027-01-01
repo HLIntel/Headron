@@ -6,6 +6,7 @@ runs in and the branch that started it name the same file. Any runner may write 
 `<HEAD, 12 hex>-<anything unique>`, so runs that overlap on one commit stay apart:
   start    pid, whole, jobs    a run began, still waiting for the machine; whole: the full contract, on the commit
   running                      it has the machine
+  unit     unit, state         a unit began (state: running) or answered (state: its status)
   failed   unit, step, status, why, next    one failure, written when it is known
   end      rc                  the run answered; every failure is above this line
 Runs append, so an earlier failure stays on record beside a later pass.
@@ -22,6 +23,7 @@ closed_by: cilocal_test.py, which plants an early failure in a slow run, a kille
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import subprocess
@@ -29,6 +31,7 @@ import sys
 import time
 from pathlib import Path
 
+import liveview
 from atlascore import text_of
 from resilience import wait_until
 
@@ -130,6 +133,26 @@ def end(tree: Path, run: str, rc: int) -> None:
         _append(held[0], "end", run, rc=rc)
 
 
+def unit(tree: Path, run: str, name: str, state: str) -> None:
+    """A unit of a live run began (`running`) or answered (its status): what `--board` draws."""
+    if held := _live(tree, run):
+        _append(held[0], "unit", run, unit=name, state=state)
+
+
+def board(run: list[Event], now: float) -> list[str]:
+    """One run as lines: a head with its count and age, then each unit with its state and seconds."""
+    rows: dict[str, list[object]] = {}
+    for event in _named(run, "unit"):
+        row = rows.setdefault(str(event.get("unit")), [event.get("state"), event.get("at"), None])
+        row[0], row[2] = event.get("state"), None if event.get("state") == "running" else event.get("at")
+    ok = sum(state == "ok" for state, _, _ in rows.values())
+    head = f"{_label(run)}: {ok}/{len(rows)} ok, {now - float(str(run[0].get('at'))):.0f}s"
+    return [head] + [
+        f"  {state!s:<8} {name:<32} {float(str(end or now)) - float(str(began)):>5.0f}s"
+        for name, (state, began, end) in rows.items()
+    ]
+
+
 def failed(tree: Path, run: str, unit: str, step: str, status: str, why: str, again: str) -> None:
     """Record one failure of a live run: a suite run by hand has nobody watching, and leaves no log."""
     if held := _live(tree, run):
@@ -170,11 +193,25 @@ def watch(argv: list[str], tree: Path) -> int:
     )
     parser.add_argument("--all", action="store_true", help="print every failure, and answer when the run ends")
     parser.add_argument("--wait", type=float, default=3600, help="seconds to wait for a run to begin and be admitted")
+    parser.add_argument("--board", action="store_true", help="on a terminal, every unit of the run live as it goes")
     args = parser.parse_args(argv)
     watcher = _Watch(tree, args)
-    if not wait_until(watcher.answered, timeout=args.wait + RUN_S, interval=POLL_S):
-        print(f"watch: no answer in {args.wait + RUN_S:g}s; NOT RUN")
-        return 2
+    screen = liveview.Screen() if args.board else None
+
+    def looked() -> bool:
+        done = watcher.answered()
+        if screen and watcher.latest:
+            screen.draw(board(watcher.latest, time.time()), now=done)
+        return done
+
+    with contextlib.redirect_stdout(liveview.Said(screen) if screen and screen.live else sys.stdout):
+        try:
+            if not wait_until(looked, timeout=args.wait + RUN_S, interval=POLL_S):
+                print(f"watch: no answer in {args.wait + RUN_S:g}s; NOT RUN")
+                return 2
+        finally:
+            if screen:
+                screen.close()
     return watcher.answer
 
 
@@ -186,6 +223,7 @@ class _Watch:
         self.began, self.since = time.monotonic(), time.time()
         self.said: set[str] = set()
         self.failures = 0
+        self.latest: list[Event] = []  # the newest run on the commit, which `--board` draws
 
     def answered(self) -> bool:
         rc = self._look()
@@ -236,6 +274,7 @@ class _Watch:
         # ASKED BEFORE THE READ: a run that ends between the two is read whole, never taken for a dead one.
         dead = {run[0].get("run") for run in _runs(read(path)) if not _alive(run[0].get("pid"))}
         runs = _runs(read(path))
+        self.latest = runs[-1] if runs else []
         wholes = [run for run in runs if run[0].get("whole") is True]
         if any(self._heard(run, dead) for run in runs if run in wholes[-1:] or run not in wholes):
             return 1

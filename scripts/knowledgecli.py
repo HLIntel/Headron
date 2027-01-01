@@ -370,6 +370,8 @@ COMMANDS = {
         )
     ),
     "landed": lambda a: __import__("branchstate").landed(a.branch, a.base),
+    "review": lambda a: __import__("review").main(__import__("commands").forwarded_argv(a, "review")),
+    "agent": lambda a: __import__("agentcontract").main(__import__("commands").forwarded_argv(a, "agent")),
     "md": lambda a: __import__("mdshape").main(
         [*([a.repo] if a.repo else []), *(["--staged"] if a.staged else []), *(["--base", a.base] if a.base else [])]
     ),

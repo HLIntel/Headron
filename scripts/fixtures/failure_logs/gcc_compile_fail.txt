@@ -1,0 +1,5 @@
+main.c: In function 'main':
+main.c:2:38: error: 'missing' undeclared (first use in this function)
+    2 | int main(void) { return area(2, 5) + missing; }
+      |                                      ^~~~~~~
+main.c:2:38: note: each undeclared identifier is reported only once for each function it appears in

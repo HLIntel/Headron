@@ -23,6 +23,7 @@ the routed documents — read when something names one
 ## Read here
 
 - [ABOUT.md](ABOUT.md)
+- [AGENT-CONTRACT.md](AGENT-CONTRACT.md)
 - [BENCHMARK-POLYGLOT.md](BENCHMARK-POLYGLOT.md)
 - [CERTIFICATION.md](CERTIFICATION.md)
 - [CHANGE-SHAPE.md](CHANGE-SHAPE.md)
@@ -66,6 +67,7 @@ the routed documents — read when something names one
 - [SECURITY-HYGIENE.md](SECURITY-HYGIENE.md)
 - [SPEC.md](SPEC.md)
 - [SYMLINKS-PATHS.md](SYMLINKS-PATHS.md)
+- [TASK-LIFECYCLE.md](TASK-LIFECYCLE.md)
 - [VERIFY.md](VERIFY.md)
 - [VERSIONING.md](VERSIONING.md)
 - [engineering-concepts/01-i-structural-prevention-the-fault.md](engineering-concepts/01-i-structural-prevention-the-fault.md)

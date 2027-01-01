@@ -63,18 +63,30 @@ def shape_of(tree: ast.AST) -> tuple[str, ...]:
 
 
 def _python(text: str) -> list[Part]:
-    """Each top-level definition, and one part for the imports and constants: "where is this configured" is most of
-    what anyone asks a codebase."""
+    """Each top-level definition from its first decorator, and one part for each stretch between them that says
+    anything: "where is this configured" is most of what anyone asks a codebase. No line is in two parts."""
     if (tree := parsed_python(text, "<part>")) is None:
         return []
-    parts, loose, end = [], [], 0
+    lines = text.splitlines()
+    parts: list[Part] = []
+    loose: list[str] = []
+    at = 1  # the first line no part holds yet
+
+    def between(last: int) -> None:
+        said = [line for line in range(at, last + 1) if lines[line - 1].strip()]
+        if said:
+            parts.append(Part(said[0], said[-1], PREAMBLE, tuple(loose)))
+
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            parts.append(Part(node.lineno, node.end_lineno or node.lineno, node.name, shape_of(node)))
+            first = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
+            between(first - 1)
+            parts.append(Part(first, node.end_lineno or node.lineno, node.name, shape_of(node)))
+            at, loose = parts[-1].last + 1, []
         else:
             loose += shape_of(node)
-            end = max(end, node.end_lineno or 0)
-    return [Part(1, end, PREAMBLE, tuple(loose)), *parts] if end else parts
+    between(len(lines))
+    return parts
 
 
 def _markdown(text: str) -> list[Part]:

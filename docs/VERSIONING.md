@@ -1,6 +1,6 @@
 # Repository Versioning
 
-Current version: 3.70.1
+Current version: 3.71.0
 
 Version tracks the behavioral and tooling contract — **not the content**. Adding a paragraph to a
 guide is not a version change; changing what the harness enforces, what a route resolves to, or
@@ -161,6 +161,7 @@ commit message carries the detail; this file carries the sentence.
 3.68.0 Enforce policy mutation tests, isolate parallel shards, honor cached prerequisites and validate consumer receipts, signed statements and MCP requests.
 3.69.0 Judge pull requests with the default branch's verifier, refuse edited pinned checkouts, malformed artifacts and self-contradicting receipts, and stop a land before its suite when the push would be refused.
 3.70.0 `headron find` no longer locks an installed release out of its own checkout, `headron run -- <command>` records what an agent changed, `headron capabilities` lists every operation, `headron-verify` reads receipts without Python, the CLI ships as a container image, and each kind of reader gets one entry file.
-3.70.1 publishes the promoted 3.70.0 public tree as a new immutable release.
+3.70.1 Validate agent contracts and review receipts, bound parallel work and report the context selected for each task.
+3.71.0 `headron head` and `headron ron` open and close a task with its proof, a task may cap the tokens and cost it spends, a closed task says why a receipt closed nothing, a verify run no longer accepts tests that were all skipped as proof and names the checks it did not make, a change that turns off its own check is named, agent benchmark runs are scored in a fresh folder, and symbol search finds Python names bound inside `if`, `try`, `for`, `with` and `match` blocks.
 
 The 3.70.1 source archive includes the Headronist design module and the Obsidian integration.

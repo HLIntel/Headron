@@ -1,0 +1,8 @@
+
+/work/es/kit.js
+  1:7   error  'unused' is assigned a value but never used  no-unused-vars
+  2:25  error  'h' is defined but never used                no-unused-vars
+  3:14  error  'hh' is not defined                          no-undef
+
+✖ 3 problems (3 errors, 0 warnings)
+

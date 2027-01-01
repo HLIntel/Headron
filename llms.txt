@@ -1,4 +1,4 @@
-# Headron Software by HLIntel LLC (contract v3.70.1)
+# Headron Core by HLIntel LLC (contract v3.71.0)
 
 > Code verification for developers and AI agents. Select checks by file and record what passed, failed or never ran.
 
@@ -15,7 +15,8 @@ pip install headron && headron doctor
 headron port <file>                # before: route, gates, lessons
 headron verify --receipt out.json  # after: PASS / FAIL / NOT RUN per gate
 headron plan <file> --change source_change --headron --objective "<done when>" > ../t.headron
-headron compile ../t.headron     # what is wrong with it, or nothing
+headron head ../t.headron        # what it owes; next lines
+headron ron <opened>.head --run  # proof, or why not
 ```
 <!-- END generated: install-pip -->
 

@@ -25,16 +25,20 @@ such a name is an exemption WITH its reason, which is the point: the indirection
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
+import time
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
 from atlascore import ROOT, atlas, text_of, tracked
 from localtools import find_tool
+from slot import pool_size
 from syntaxfacts import SCRIPT_PATH, WORD, facts, files_spelled, imported
 
 TEXT = (".py", ".yaml", ".yml", ".md", ".json", ".toml", ".txt", ".sh")
@@ -56,7 +60,8 @@ RUNS_CODE = (
 TEST_SIDE = {"edges", "conftest"}
 COLLECTED = re.compile(r"^\s*def test_", re.M)
 RUN_REST = "--run-rest"
-REST_TIMEOUT_S = 900
+REST_TIMEOUT_S = 240  # one file; the slowest took 71 s alone on six cores
+NO_VERDICT = 124  # as `timeout` exits; pytest exits 2 when a file cannot be imported, and that is a failure
 CI_JOBS = "cipipeline"  # the module that lists every CI step
 STARTERS = {CI_JOBS, "testgroups"}  # testgroups lists the groups the planted suite runs
 EXEMPTIONS = re.compile(r"^orphan_exemptions:.*?(?=^\S)", re.M | re.S)
@@ -303,16 +308,44 @@ def tests_left() -> list[str]:
     return unrun_tests(_tree_sources())
 
 
+def _run_module(command: list[str]) -> tuple[int, float, str]:
+    """One test file in its own process: exit code, seconds and output. A file that outlives its limit decided nothing."""
+    started = time.monotonic()
+    try:
+        done = subprocess.run(  # noqa: S603
+            command, cwd=ROOT, check=False, timeout=REST_TIMEOUT_S, capture_output=True, text=True, errors="replace"
+        )
+        code, said = done.returncode, done.stdout + done.stderr
+    except subprocess.TimeoutExpired:
+        code, said = NO_VERDICT, f"NOT RUN: no verdict within {REST_TIMEOUT_S}s"
+    return code, time.monotonic() - started, said.strip()
+
+
 def run_rest() -> int:
-    """Run every test no other step starts, in the runner the artifacts_tests gate pins."""
+    """Run every test no other step starts, in the runner the artifacts_tests gate pins.
+
+    Files run side by side: in one process they took 235 s on six cores, most of it idle, and passed the step's limit.
+    Every file's result is printed. A failure exits 1; with none, a file that gave no verdict exits 2.
+    """
     rest = [f"scripts/{name}.py" for name in tests_left()]
     gate = next(g for g in atlas()["verification_policy"]["done_set"] if g["id"] == "artifacts_tests")
     runner = [arg for arg in gate["argv"] if not arg.endswith("_test.py")]
     if (tool := find_tool(runner[0], ROOT)) is None:
         print(f"orphans: NOT RUN: {runner[0]} is not installed here")
         return 2
-    print(f"orphans: {len(rest)} test module(s) no other step starts", flush=True)
-    return subprocess.run([tool, *runner[1:], *rest], cwd=ROOT, check=False, timeout=REST_TIMEOUT_S).returncode  # noqa: S603
+    if not rest:
+        print("orphans: NOT RUN: no test module is left to this step")
+        return 2
+    size = pool_size(min(8, os.cpu_count() or 2), len(rest))
+    print(f"orphans: {len(rest)} test module(s) no other step starts, {size} at a time", flush=True)
+    with ThreadPoolExecutor(max_workers=size) as pool:
+        results = pool.map(_run_module, ([tool, *runner[1:], path] for path in rest))
+        codes = []
+        for path, (code, seconds, said) in zip(rest, results, strict=True):
+            codes.append(code)
+            shown = said if code else (said.splitlines() or ["no output"])[-1]
+            print(f"{'ok' if code == 0 else f'exit {code}'} {path} {seconds:.0f}s: {shown}", flush=True)
+    return 0 if not any(codes) else 2 if set(codes) <= {0, NO_VERDICT} else 1
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ Hermes — commits through git, so a git pre-commit hook is the one place all of
   check <files> | --staged   route each file, run its compiler_or_typechecker command in a scratch
                              directory (so a compiler cannot litter the repository), print
                              PASS / FAIL / SKIP per file; exit 1 on any FAIL
+  check --tracked --rest-elsewhere   the same sweep, leaving to `orphans.py --run-rest` the tests it runs
   install                    add a pre-commit hook that runs `check --staged`, chaining any hook already there
   uninstall                  remove it and restore the hook install moved aside
   measure                    plant a syntax break in each example whose toolchain is installed and count
@@ -36,6 +37,8 @@ from pathlib import Path
 import atomicfile
 from gaterunner import run as run_process
 from localtools import find_tool
+from orphans import tests_left
+from slot import pool_size
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -57,10 +60,11 @@ from atlascore import (  # noqa: E402
     tracked,
     worktree,
 )
-from verifyinputs import undecided_exit  # noqa: E402 — one reader of enforcement/undecided_exits for both runners
+from verifyinputs import skipped_only, undecided_exit  # noqa: E402 — one reader of each declaration for both runners
 from atlasindex import STORE as INDEX_STORE  # noqa: E402
 
 TIMEOUT = 120
+REST_ELSEWHERE = "--rest-elsewhere"
 RERUNS = 2  # each may spend TIMEOUT on its check and again on its test
 
 
@@ -225,8 +229,10 @@ def check_file(path: Path) -> tuple[str, str]:
 
 
 def staged() -> list[Path]:
-    """NUL-split by diff_names: git quotes a non-ASCII name otherwise, and the hook passed a file it never read."""
-    return [Path(p) for p in diff_names(Path.cwd(), "--cached", "--diff-filter=ACMR")]
+    """NUL-split by diff_names: git quotes a non-ASCII name otherwise, and the hook passed a file it never read.
+    Only files the tree lists: a subtree holds another project, judged by its own checks (atlascore.ls_files)."""
+    listed = set(ls_files(worktree()))
+    return [Path(p) for p in diff_names(Path.cwd(), "--cached", "--diff-filter=ACMR") if p in listed]
 
 
 def tracked_here() -> list[Path]:
@@ -253,15 +259,17 @@ def test_file(path: Path) -> tuple[str, str] | None:
     if why := misread(path, argv[0], spec):
         return "SKIP", why
     # A CHECK MUST NOT WRITE: pytest keeps a .pytest_cache beside the source by default, so a run here
-    # left a cache in the tree that the next step then reported as a write. The cache is off for pytest.
-    no_cache = ["-p", "no:cacheprovider"] if "pytest" in argv else []
+    # left a cache in the tree that the next step then reported as a write. The cache is off for pytest, and
+    # only -v says which tests skipped every subtest.
+    no_cache = ["-v", "-p", "no:cacheprovider"] if "pytest" in argv else []
     try:
         done = run_process([tool, *argv[1:], *no_cache, str(path)], timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return "FAIL", TimedOut(f"{argv[0]} {path} timed out after {TIMEOUT}s")
     tail = (done.stdout + done.stderr).strip().splitlines()
     if done.returncode == 0:
-        return "PASS", f"{argv[0]} {path}"
+        untested = skipped_only(done.stdout + "\n" + done.stderr)
+        return ("SKIP", f"{argv[0]} {path}: {untested}") if untested else ("PASS", f"{argv[0]} {path}")
     # COULD NOT DECIDE IS NOT DECIDED NO, and this is where it bit: six harnesses here are named
     # *_test.py and are standalone programs with their own main, not pytest suites, so pytest collected
     # nothing, exited 5, and the step called every one of them refused. The file's own docblock already
@@ -300,29 +308,45 @@ def missing_declared(output: str) -> str:
     return module if module in names else ""
 
 
-def _verdict(path: Path) -> tuple[str, str]:
-    """One file's verdict: its check, then its test file when the check passed."""
+def _verdict(path: Path, elsewhere: frozenset[Path] = frozenset()) -> tuple[str, str]:
+    """One file's verdict: its check, then its test file when the check passed and no other step runs it."""
     state, detail = check_file(path)
-    if state == "PASS":
+    if state == "PASS" and path not in elsewhere:
         state, detail = test_file(path) or (state, detail)
     return state, detail
 
 
-def check(paths: list[Path], strict: bool = False) -> int:
+def rest_tests() -> frozenset[Path]:
+    """The tests `orphans.py --run-rest` runs, asked of the function that step asks, so the two cannot disagree.
+
+    EACH RAN TWICE IN ONE JOB: here, then there under the pinned runner. Those 30 modules held 8 of the 12
+    slowest test files. Every one is still parsed here. Another repository has no such step, so none is left out.
+    """
+    if worktree() != resolved_once(ROOT):
+        return frozenset()
+    left = {f"{name}.py" for name in tests_left()}
+    return frozenset(p for p in tracked_here() if p.name in left and p.parent.name == "scripts")
+
+
+def check(paths: list[Path], strict: bool = False, elsewhere: frozenset[Path] = frozenset()) -> int:
     counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
     absent = 0
     # EACH FILE WAITS ON ITS OWN COMPILER, so they run as a pool. `map` keeps input order, and the refusals below
     # print in that order, so the output matches a serial run line for line. HEADRON_ENFORCE_WORKERS=1 is the serial path.
     workers = int(os.environ.get("HEADRON_ENFORCE_WORKERS") or min(8, os.cpu_count() or 2))
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        verdicts = list(pool.map(_verdict, paths))
+    size = pool_size(workers, len(paths))
+    if size <= 1:
+        verdicts = [_verdict(path, elsewhere) for path in paths]
+    else:
+        with ThreadPoolExecutor(max_workers=size) as pool:
+            verdicts = list(pool.map(lambda path: _verdict(path, elsewhere), paths))
     # A TIMEOUT IN A FULL POOL MAY MEASURE THE POOL. It decided nothing about the file, so the file runs once more
     # with the pool drained, under the same limit. A second timeout refuses, and a decided failure never reruns.
     # More than RERUNS of them refuse as they stand: reruns must not outlast the time verify gives this gate.
     late = [i for i, (_, detail) in enumerate(verdicts) if isinstance(detail, TimedOut)]
     for i in late if len(late) <= RERUNS else ():
         print(f"RETRY {paths[i]}  {verdicts[i][1]}; running it once more alone")
-        verdicts[i] = _verdict(paths[i])
+        verdicts[i] = _verdict(paths[i], elsewhere)
     for path, (state, detail) in zip(paths, verdicts, strict=True):
         counts[state] += 1
         absent += (
@@ -330,6 +354,8 @@ def check(paths: list[Path], strict: bool = False) -> int:
         )
         if state != "PASS":
             print(f"{state:<5} {path}  {detail}")
+    if elsewhere:
+        print(f"headron enforce: {len(elsewhere)} test file(s) parsed here and run by `orphans.py --run-rest`")
     # THE COVERAGE LINE NAMES ITS OWN BLIND SPOT (3.32.1). A clean pass here was read as a verdict and
     # was not one: this machine has no dotnet, so it SKIPPED an F# script that CI fed to `dotnet build`,
     # which refused it. A skip for an absent toolchain is a question nobody asked, not an answer.
@@ -536,6 +562,8 @@ def main(argv: list[str]) -> int:
             return check(staged(), strict=strict)  # zero staged files is a real, honest zero
         if clean_argv[1:] == ["--tracked"]:
             return check(tracked_here(), strict=strict)  # the caller's whole tree, which is what a GATE must sweep
+        if clean_argv[1:] == ["--tracked", REST_ELSEWHERE]:
+            return check(tracked_here(), strict=strict, elsewhere=rest_tests())
         if not clean_argv[1:]:
             # A BARE `check` SWEPT NOTHING AND EXITED 0 — a vacuous pass, and the one shape this
             # repository refuses everywhere else: refusing 0 of 0 and 0 of many print the same 0.

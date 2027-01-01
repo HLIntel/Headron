@@ -194,6 +194,28 @@ def test_words_reach_the_identifier_made_of_them():
         assert top["symbols"] == ["command_verdict"] and top["found_by"] == "bm25", top
 
 
+def test_a_chunk_whose_file_is_about_the_question_ranks_first():
+    """Two chunks say the question's words alike; the one in a file about them, not the stray mention, comes first.
+
+    Measured on 300 fix commits of 10 Python projects the chunk arm never saw: MRR 0.502 to 0.524."""
+    alike = "def handle(req):\n    return retry(req)\n"
+    about = alike + "".join(
+        f"\n\ndef retry_{n}(req):\n    # retry the timeout with backoff\n    return req\n" for n in range(4)
+    )
+    stray = alike + "".join(f"\n\ndef render_{n}(page):\n    return page.html\n" for n in range(4))
+    from unittest.mock import patch
+
+    with _planted({"net.py": about, "ui.py": stray}), patch.object(atlasindex, "_enrich_hit", return_value={}):
+        hits = [h for h in atlasindex.search("retry the timeout", limit=20) if h["symbols"] == ["handle"]]
+        assert [h["path"] for h in hits] == ["net.py", "ui.py"], hits
+        assert hits[0]["score"] > hits[1]["score"]
+        symbol = atlasindex.search("render_0", limit=20)[0]
+        assert symbol["symbols"] == ["render_0"] and symbol["score"] > 1.5, symbol
+        assert all(h["score"] < 1.5 for h in atlasindex.search("retry timeout backoff req", limit=20)), (
+            "a topical match outranked the floor an exact symbol sits on"
+        )
+
+
 def test_structure_is_asked_only_by_code():
     """Code finds code of its shape though they share no word; plain words never wake the structural arm."""
     shaped = "async def alpha(one, two) -> int:\n    return await one.fetch(two)\n"
@@ -477,7 +499,9 @@ def test_plain_questions_reach_the_file_that_answers():
     whose guard refuses it, and what each instrument proves, against its script.
 
     MEASURED on all of them when BM25 replaced TF-IDF cosine: 0.52 against 0.28, and 0.96 against 0.28. The floors sit
-    below the measurement, so they catch a scorer that stopped working and not one reworded sentence."""
+    below the measurement, so they catch a scorer that stopped working and not one reworded sentence.
+
+    Every question is asked. Every third one gave 0.29 to 0.54 by the order of the rows alone, so one added row failed it."""
     from unittest.mock import patch
 
     policy = atlasindex.atlas()
@@ -498,7 +522,7 @@ def test_plain_questions_reach_the_file_that_answers():
         patch.object(atlasindex, "_enrich_hit", return_value={}),
     ):
         for name, (pairs, floor) in asked.items():
-            pairs = [(q, files) for q, files in pairs if q and files][::3]
+            pairs = [(q, files) for q, files in pairs if q and files]
             found = 0
             for question, files in pairs:
                 hits = list(dict.fromkeys(_paths(question, limit=15, path_filter="scripts/")))[:5]
@@ -562,6 +586,7 @@ def main() -> int:
         test_search_timing_takes_the_best_sample,
         test_search_speed_and_cache,
         test_plain_questions_reach_the_file_that_answers,
+        test_a_chunk_whose_file_is_about_the_question_ranks_first,
         test_search_filters,
         test_search_snippet,
         test_sweep_line_mode,

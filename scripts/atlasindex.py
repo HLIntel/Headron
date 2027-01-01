@@ -179,6 +179,7 @@ class Index:
         self.tiers: dict | None = None
         self.places: dict[str, tuple[str, str, str]] = {}
         self.answers: dict[tuple, list[dict]] = {}
+        self._file_words: dict[str, int] | None = None  # each path's words over all its chunks, worked out on first use
         used = set(owner.values())
         self.segments = [s for s in segments if s.key in used]
         self.checksums = {rel: s.files[rel] for s in self.segments for rel in s.files if owner.get(rel) == s.key}
@@ -217,6 +218,26 @@ class Index:
                 if live is None or number in live
             ]
         return found
+
+    def filed(self, terms: Iterable[str]) -> dict[str, float]:
+        """Each file holding any of these words, scored as one document: a chunk's file says what the chunk is about.
+
+        A file's length is the words of all its chunks, worked out once per corpus."""
+        if (lengths := self._file_words) is None:
+            counted: dict[str, int] = defaultdict(int)
+            for _, _, row in self.rows():
+                counted[row.path] += row.words
+            self._file_words = lengths = dict(counted)
+        average = (sum(lengths.values()) / len(lengths) if lengths else 0) or 1.0
+        scores: dict[str, float] = defaultdict(float)
+        for term in sorted(set(terms)):
+            per: dict[str, int] = defaultdict(int)
+            for (at, number), times in self.postings(term):
+                per[self.segments[at].rows[number].path] += times
+            rare = bm25.rarity(len(lengths), len(per))
+            for path, times in sorted(per.items()):
+                scores[path] += bm25.weight(rare, times, lengths[path], average)
+        return scores
 
     def ranked(self, terms: Iterable[str], field: str) -> dict[tuple[int, int], float]:
         """Every live chunk holding any of these terms, scored. `field` is "words" or "shapes": each has its own lengths."""
@@ -526,7 +547,8 @@ def search(
     with_snippet: bool = False,
     layer: str | None = None,
 ) -> list[dict]:
-    """Hybrid search: BM25 over words, BM25 over syntax shape, and exact, prefix, acronym and pointer symbol matches.
+    """Hybrid search: BM25 over words, over syntax shape and over each chunk's whole file, and exact, prefix, acronym and
+    pointer symbol matches.
 
     Only the posting lists of the query's own terms are read. Top candidates are enriched with their repository
     layer, stack tier and knowledge-graph tunnels.
@@ -539,6 +561,7 @@ def search(
     )
     text = " ".join(w for w in asked if not w.startswith("-"))
     words = index.ranked(terms_of(text), "words")
+    filed = index.filed(terms_of(text))
     shapes = index.ranked(shape, "shapes")
 
     scored: list[tuple[float, str, Row]] = []
@@ -552,8 +575,11 @@ def search(
             continue
         if path_filter and path_filter.lower() not in place:
             continue
-        # Each ranked arm is squeezed below 1, order kept, so a symbol match (1.5 and up) outranks any topical one.
-        score = symbol + lexical / (lexical + 10) + 0.5 * alike / (alike + 10)
+        # Each ranked arm is squeezed below 1, order kept, and the three together below 1.5, so a symbol match (1.5
+        # and up) outranks any topical one. The file arm lifts a chunk whose whole file is about the question.
+        whole = filed.get(row.path, 0.0)
+        topical = lexical / (lexical + 10) + 0.5 * alike / (alike + 10) + whole / (whole + 20)
+        score = symbol + 0.6 * topical
         arms = [found] * bool(symbol) + ["bm25"] * bool(lexical) + ["structure"] * bool(alike)
         scored.append((round(score, 6), "+".join(arms), row))
     scored.sort(key=lambda item: (-item[0], item[2].path, item[2].start))

@@ -7,7 +7,7 @@ user-invocable: true
 # headron — feed Headron's failure ledger
 
 Portable across agents: a skill folder any skill-aware runtime can load, and plain instructions any
-other model can follow. The ledger is `atlas.yaml/agent_failure_modes` in Headron Software
+other model can follow. The ledger is `atlas.yaml/agent_failure_modes` in Headron Core
 (github.com/HLIntel/Headron); work in a branch, never on main. One entry per SHAPE.
 
 ## Before the change: read the lesson for it

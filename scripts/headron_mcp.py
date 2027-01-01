@@ -50,6 +50,7 @@ import gaterunner
 import mcp_apps
 import mcp_bridge
 import resilience
+import untrusted
 from atlascore import ROOT, atlas
 from commands import command_table
 from mcp_resources import read as _read_resource
@@ -264,9 +265,10 @@ def _argv(command: str, arguments: dict) -> list[str]:
     if command in UNOFFERED:
         raise ValueError(f"'{command}' refused: {UNOFFERED[command]}, so the read-only route does not offer it")
     known = {a.dest: a for a in _arguments(command)}
-    unknown = sorted(set(arguments) - set(known))
-    if unknown:
-        raise ValueError(f"'{command}' takes no argument(s) {unknown} over MCP — writes are refused on this route")
+    if unknown := sorted(set(arguments) - set(known)):
+        writes = set(unknown) & {a.dest for a in command_table()[command]["arguments"]}
+        why = " — writes are refused on this route" if writes else f"; it takes {sorted(known)}"
+        raise ValueError(f"'{command}' takes no argument(s) {unknown} over MCP{why}")
     argv, tail = [command], []
     for dest, action in known.items():
         if dest not in arguments:
@@ -278,6 +280,8 @@ def _argv(command: str, arguments: dict) -> list[str]:
             raise ValueError(f"'{dest}' takes one value, not a list")
         if any(str(v).startswith("-") for v in (value if isinstance(value, list) else [value])):
             raise ValueError(f"'{dest}' refused: a value starting with '-' would be read as an option")
+        if action.choices and any(v not in action.choices for v in (value if isinstance(value, list) else [value])):
+            raise ValueError(f"'{dest.rstrip('_')}' must be one of {list(action.choices)}, not {value!r}")
         if not action.option_strings:
             tail += [str(v) for v in value] if isinstance(value, list) else [str(value)]
         elif isinstance(action, argparse._StoreTrueAction):  # noqa: SLF001
@@ -307,9 +311,10 @@ def _featured(name: str, arguments: dict) -> tuple[list[str], dict]:
     """A typed tool's argv and the paths it resolved. Every refusal a value can earn is `_argv`'s, the one place
     that checks a value; this adds only the scope and the path rules a parser does not state."""
     spec = FEATURED[name]
-    unknown = sorted(set(arguments) - set(spec["args"]))
-    if unknown:
-        raise ValueError(f"'{name}' takes no argument(s) {unknown} over MCP — writes are refused on this route")
+    if unknown := sorted(set(arguments) - set(spec["args"])):
+        writes = set(unknown) & {a.dest for a in command_table()[spec["verb"]]["arguments"]}
+        why = " — writes are refused on this route" if writes else f"; it takes {sorted(spec['args'])}"
+        raise ValueError(f"'{name}' takes no argument(s) {unknown} over MCP{why}")
     if missing := [p for p in spec["required"] if p not in arguments]:
         raise ValueError(f"'{name}' needs {missing}")
     if "scope" in spec and not any(arguments.get(p) for p in spec["scope"]):
@@ -497,6 +502,19 @@ def _bounded(text: str) -> str:
     return text[:MAX_OUTPUT] + f"\n[headron-mcp: output cut at {MAX_OUTPUT} characters; run it in a shell for the rest]"
 
 
+def _tagged(result: dict, origin: str) -> dict:
+    """A result whose text carries a known steering shape, with that said first and as data beside it.
+
+    A command's output quotes files, logs and pages someone else wrote; an agent reads it beside its own
+    instructions. Nothing is removed: the text stays whole and the tag only tells the reader what it holds."""
+    tag = untrusted.label(result["content"][0]["text"])
+    if tag is None:
+        return result
+    result["content"][0]["text"] = untrusted.notice(tag, origin) + "\n" + result["content"][0]["text"]
+    result["structuredContent"]["untrusted"] = tag
+    return result
+
+
 def _mind_api_argv(name: str, arguments: dict) -> tuple[list[str], dict]:
     """Build argv for a Mind API tool call."""
     spec = MIND_API[name]
@@ -521,16 +539,18 @@ def _mind_api_argv(name: str, arguments: dict) -> tuple[list[str], dict]:
             files = [files]
         if not isinstance(files, list):
             raise ValueError(f"'{name}' 'files' must be a list of paths")
-        resolved_files = []
-        for f in files:
-            raw = str(f)
-            if os.path.exists(raw):
-                resolved_files.append(os.path.abspath(raw))
-            elif spec["paths"].get("files", False):
-                raise ValueError(
-                    f"no such path '{raw}' under {os.getcwd()}: pass an absolute path or set HEADRON_CLIENT_DIR"
-                )
-            argv.append(raw)
+        # A CHANGED SET NAMES ITS DELETED FILES: `git diff --name-only` lists every file a change
+        # removed, and refusing the whole set for one of them failed Mind on any change that deletes code. Mind reads
+        # a path by its name and extension, so a missing one still classifies. Only a set where NOTHING exists is
+        # refused: that is the wrong client directory, not a deletion.
+        raws = [str(f) for f in files]
+        resolved_files = [os.path.abspath(raw) for raw in raws if os.path.exists(raw)]
+        if raws and not resolved_files and spec["paths"].get("files", False):
+            raise ValueError(
+                f"no listed path exists under {os.getcwd()} (first: '{raws[0]}'): pass absolute paths or set "
+                "HEADRON_CLIENT_DIR; a set may name deleted files, but not only those"
+            )
+        argv += raws
         if resolved_files:
             resolved["files"] = resolved_files
     return argv + ["--json"], resolved
@@ -586,11 +606,12 @@ def _call_hosted_mind_api(name: str, arguments: dict, url: str, key: str | None,
             if not isinstance(record, dict):
                 raise ValueError("hosted Mind API returned a non-object result")
             shown = json.dumps(record, indent=2) if isinstance(record, (dict, list)) else str(record)
-            return {
+            reply = {
                 "content": [{"type": "text", "text": shown}],
                 "structuredContent": {"exit": 0, "record": record, **({"resolved": resolved} if resolved else {})},
                 "isError": False,
             }
+            return _tagged(reply, f"hosted {name} output")
     except urllib.error.HTTPError as err:
         err.close()
         return _hosted_error(f"hosted Mind API HTTP {err.code}")
@@ -682,7 +703,7 @@ def call(name: str, arguments: dict) -> dict:
                     return _call_hosted_mind_api(name, arguments, hosted_url, hosted_key, resolved)
         except ValueError as refused:
             return {"content": [{"type": "text", "text": str(refused)}], "isError": True}
-    name = argv[0]
+    none_found, name = FEATURED.get(name, {}).get("none_found"), argv[0]
     try:
         # THE CLIENT'S DIRECTORY, NOT THE ATLAS: a relative path names the consumer's file. The first draft
         # ran in ROOT, so `route app.py` answered for a file in the atlas the client never meant.
@@ -708,15 +729,17 @@ def call(name: str, arguments: dict) -> dict:
     shown = text.strip() or f"exit {done.returncode}"
     # THE TEXT RIDES IN BOTH: a client that renders structuredContent in place of content (Claude Code
     # does) showed a text-mode `route` as {"exit":0} and nothing else — the answer reached no agent.
-    return {
+    reply = {
         "content": [{"type": "text", "text": shown}],
         "structuredContent": {
             "exit": done.returncode,
             **({"record": record} if record is not None else {"text": shown}),
             **({"resolved": resolved} if resolved else {}),
         },
-        "isError": done.returncode != 0,
+        # NOTHING FOUND IS AN ANSWER: a record with the tool's declared none_found exit is a result, not a broken call.
+        "isError": done.returncode != 0 and not (record is not None and done.returncode == none_found),
     }
+    return _tagged(reply, f"headron {name} output")
 
 
 def negotiate(asked: object) -> str:

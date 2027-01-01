@@ -54,15 +54,6 @@ def evaluate_freshness(cached_digest: str, path: Path) -> str:
     return "live" if current_digest == cached_digest else "stale"
 
 
-def verify_provenance(provenance_record: dict[str, Any], root: Path) -> bool:
-    """Verify whether a recorded provenance entry is still byte-identical to disk."""
-    if not provenance_record.get("exists", False):
-        return False
-    target = root / provenance_record.get("path", "")
-    recorded_digest = provenance_record.get("digest", "")
-    return evaluate_freshness(recorded_digest, target) == "live"
-
-
 def main(argv: list[str] | None = None) -> int:
     """CLI dispatcher for provenance compilation and freshness evaluation."""
     import argparse

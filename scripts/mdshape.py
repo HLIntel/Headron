@@ -209,11 +209,9 @@ def preservation_errors(tree: Path, spec: dict, base: str | None) -> list[str]:
     out = git_run(tree, "diff", "-U0", "--no-renames", base or "--cached", "--", "*.md", errors="replace")
     if out.returncode:
         return [f"markdown records NOT compared: {out.stderr.strip()[:200]}"]
-    sites = (
-        {str(k): re.compile(str(v)) for k, v in (atlas().get("version_sites") or {}).items()}
-        if tree == resolved_once(ROOT)
-        else {}
-    )
+    own = tree == resolved_once(ROOT)
+    sites = {str(k): re.compile(str(v)) for k, v in (atlas().get("version_sites") or {}).items()} if own else {}
+    held = tuple(f"{name.strip('/')}/" for name in atlas().get("subtrees") or {}) if own else ()  # their own rules
     removed: dict[str, int] = {}
     rel = ""
     for line in out.stdout.splitlines():
@@ -222,6 +220,7 @@ def preservation_errors(tree: Path, spec: dict, base: str | None) -> list[str]:
             continue
         if (
             line.startswith("-")
+            and not (held and rel.startswith(held))
             and md_class(rel, spec) == "record"
             and not (rel in sites and sites[rel].search(line[1:]))
         ):

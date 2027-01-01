@@ -299,7 +299,7 @@ def places_block() -> str:
 
 
 def consumer_pin() -> str | None:
-    """The change class a consumer pins in its own `.atlas.yaml`, or None when it pins none (reflex.infer_classes reads it too)."""
+    """The change class a consumer pins in its own `.atlas.yaml`, or None when it pins none (changeclass.infer_classes reads it too)."""
     pin = worktree() / ".atlas.yaml"
     if pin.is_file():
         declared = ((strict_yaml(text_of(pin), str(pin)) or {}).get("atlas") or {}).get("change_class")

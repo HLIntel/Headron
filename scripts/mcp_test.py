@@ -27,7 +27,7 @@ from typing import Any, cast
 from unittest import mock
 
 import extension
-from mcp_names_test import EXPECTED_TOOL_NAMES, TOOL_TEST_CALLS
+from mcp_names_test import EXPECTED_TOOL_NAMES, TOOL_TEST_CALLS, check_deleted_files_ride_along
 
 ROOT = CASES = mutated = atlas = cast(Any, None)  # bound by run() from the running atlas_test module
 
@@ -40,7 +40,7 @@ def run(module: ModuleType) -> None:
     scope_cases()
     batch_cases()
     prompt_cases()
-    for part in ("mcp_resources_test", "mcp_apps_test", "mcp_names_test", "mcp_bounds_test"):
+    for part in ("mcp_resources_test", "mcp_apps_test", "mcp_names_test", "mcp_bounds_test", "untrusted_test"):
         importlib.import_module(part).run(module)
     featured_cases()
     portability_cases()
@@ -316,6 +316,8 @@ _FEATURED_REFUSALS = (
     ("route_context", {"path": "no/such/file_zz.py"}, "no such path"),
     *getattr(extension.load("cases"), "TOOL_REFUSALS", ()),
     ("search_failures", {}, "needs one of"),
+    ("search_failures", {"query": "x"}, "it takes ['for', 'id', 'limit', 'match']"),
+    ("plan_file_steps", {"path": "x", "tier": "bogus"}, "'tier' must be one of"),
     ("search_practices", {"id": "x", "fix": True}, "takes no argument"),
     ("list_file_gates", {"path": "x", "modifier": ["--verify"]}, "starting with"),
     ("list_file_gates", {"path": ["a.py", "b.py"]}, "one value"),
@@ -609,6 +611,11 @@ def _check_tool_calls(proc: subprocess.Popen) -> None:
         if "record" not in sc and "text" not in sc:
             raise SystemExit(f"FAIL tools/call '{tool_name}' missing structured output: {sc}")
         print(f"PASS  tools/call {tool_name}")
+    query = {"name": "search_failures", "arguments": {"match": "zz no recorded shape says this zz"}}
+    empty = _rpc_exchange(proc, "tools/call", query, 99).get("result", {})
+    if empty.get("isError") or empty.get("structuredContent", {}).get("record", {}).get("failures") != {}:
+        raise SystemExit(f"FAIL a search that matched nothing must answer an empty result, not an error: {empty}")
+    print("PASS  tools/call search_failures: no match is an empty result, not an error")
 
 
 class MockMindHandler(http.server.BaseHTTPRequestHandler):
@@ -935,6 +942,7 @@ def stdio_suite() -> int:
 
     _check_hosted_dispatch()
     _check_hosted_files_stay_out_of_url()
+    print(check_deleted_files_ride_along())
     _check_unreachable_hosted()
     _check_rejects_non_http_url()
     _check_hosted_auth_boundary()

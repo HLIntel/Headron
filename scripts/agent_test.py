@@ -985,7 +985,7 @@ def main() -> int:
     replay_cases()
     import agent_properties_test
     agent_properties_test.run(sys.modules[__name__])
-    expected = 152  # Includes target-dependent and misclassified role regressions, the parallel-writer race, census model exclusion, per-model breakers, and the key ring.
+    expected = 155  # Includes token and money budgets, target-dependent and misclassified role regressions, the parallel-writer race, census model exclusion, per-model breakers, and the key ring.
     if len(CASES) != expected:
         raise SystemExit(f"CASE COUNT MOVED: {len(CASES)} ran, {expected} expected — a harness that "
                          "silently skips cases prints a full pass over controls that never fired")

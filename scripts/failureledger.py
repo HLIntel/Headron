@@ -52,6 +52,7 @@ FAILURE_ROW_KEYS = frozenset(
         "signature",
         "history",
         "gap",
+        "researched",
     }
 )
 
@@ -70,4 +71,17 @@ def key_errors(name: str, spec: Mapping[str, object]) -> list[str]:
         )
     if spec.get("gap") is not None and not (isinstance(spec["gap"], str) and spec["gap"].strip()):
         errors.append(f"agent_failure_modes/{name} gap must be a non-empty string naming the limit")
+    if spec.get("researched") is not None and not researched(spec):
+        errors.append(
+            f"agent_failure_modes/{name} researched must be a list of non-empty strings, each naming a public source"
+        )
     return errors
+
+
+def researched(spec: Mapping[str, object]) -> bool:
+    """A shape taken from public sources (a tool's documentation, real error output) before anyone here hit it.
+
+    It carries `sightings: 0`, so every summary ranks it after what was really seen, and `researched` names where
+    each part of it came from. The first real occurrence raises the count; the sources stay as its evidence."""
+    rows = spec.get("researched")
+    return isinstance(rows, list) and bool(rows) and all(isinstance(r, str) and r.strip() for r in rows)

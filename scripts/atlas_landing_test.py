@@ -144,6 +144,7 @@ def fast_gate_cases() -> None:
             "_tree": lambda: Path(tree),
             "_is_atlas": lambda: False,
             "clean_checkout_errors": lambda *a: None,
+            "mergehold": types.SimpleNamespace(refusal=lambda *a: ""),
             "_pull_request": lambda b: (None, True),
         }
         for name, value in fakes.items():
@@ -194,6 +195,7 @@ def full_replay_cases() -> None:
         "_is_atlas": lambda: True,
         "policy_refused": lambda *a: None,
         "clean_checkout_errors": lambda *a: None,
+        "mergehold": types.SimpleNamespace(refusal=lambda *a: ""),
         "_pull_request": lambda b: (None, True),
         "replay_local_ci": replay,
         "post_local_ci": post,
@@ -293,6 +295,7 @@ def landing_commit_race_cases(mutant: bool = False) -> None:
         "_is_atlas": lambda: True,
         "policy_refused": lambda *a: None,
         "clean_checkout_errors": clean,
+        "mergehold": types.SimpleNamespace(refusal=lambda *a: ""),
         "_pull_request": lambda _branch: (None, True),
         "replay_local_ci": lambda _tree, sha: sha == "verified",
         "post_local_ci": lambda *_args: True,
@@ -545,9 +548,10 @@ def consumer_placement_cases() -> None:
     29 of 82 FAIL rows were these verbs run from the tree root, against changes that broke nothing."""
     import gateplace  # noqa: PLC0415
     import verify  # noqa: PLC0415
-    from verifyrun_test import javascript_placement_cases  # noqa: PLC0415
+    from verifyrun_test import javascript_placement_cases, locked_graph_case  # noqa: PLC0415
 
     javascript_placement_cases(_placed)
+    locked_graph_case(_placed)
 
     with tempfile.TemporaryDirectory() as top:
         (Path(top) / "Cargo.toml").write_text("")  # ABOVE .git: a stray parent manifest, not the project
@@ -582,7 +586,7 @@ def consumer_placement_cases() -> None:
         home = str(repo.resolve())
         want = [
             f"cargo test @ {home}/crate",
-            f"go test ./... @ {home}/mod",
+            f"go test -v ./... @ {home}/mod",
             f"go vet ./... @ {home}/mod",
             f"rustc --emit=metadata --out-dir {gateplace.gate_output()} loose/x.rs @ {home}",
         ]

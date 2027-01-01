@@ -232,6 +232,12 @@ JOBS: tuple[Job, ...] = (
                 why="A gate of its own (done_set: polyglot_tests): a pull request may add a gate, never edit one.",
             ),
             Step(
+                "Hold each operation to the permissions its capability declares",
+                "python scripts/opeffects.py",
+                timeout_s=480,
+                why="A gate of its own (done_set: operation_permissions): a proof agent's read_only claim reads them.",
+            ),
+            Step(
                 "Lint the workflows",
                 "uvx --from actionlint-py==1.7.7.23 actionlint .github/workflows/*.yml",
                 timeout_s=480,
@@ -408,6 +414,11 @@ JOBS: tuple[Job, ...] = (
                 "python scripts/enforce.py check --tracked",
                 timeout_s=600,
             ),
+            Step(
+                "Run the enforcement step Headron ships, on Headron itself, as this version does",
+                "python scripts/enforce.py check --tracked --rest-elsewhere",
+                timeout_s=600,
+            ),
             Step("Build and verify the retrieval index", "python scripts/atlasindex.py check", timeout_s=600),
             Step("Measure whether the atlas actually helps", "python scripts/bench.py", timeout_s=600),
             Step("Prove the agent controls refuse what they claim to", "python scripts/agent_test.py", timeout_s=600),
@@ -541,6 +552,10 @@ def problems(jobs: Sequence[Job] = JOBS) -> list[str]:
         found += [f"{job.name} needs undeclared job {need!r}" for need in job.needs if need not in known]
         if not job.steps:
             found.append(f"{job.name} has no steps")
+        # A TEST LEFT TO ANOTHER STEP NEEDS THAT STEP, in the same job, or it runs nowhere and nothing says so.
+        commands = [step.run for step in job.steps]
+        if any("--rest-elsewhere" in c for c in commands) and not any("orphans.py --run-rest" in c for c in commands):
+            found.append(f"{job.name} leaves tests to `orphans.py --run-rest` and has no such step")
         for step in job.steps:
             if not 0 < step.timeout_s <= job.budget_s:
                 found.append(

@@ -1,0 +1,4 @@
+m.cpp: In function 'int main()':
+m.cpp:2:52: error: 'nope' was not declared in this scope
+    2 | int main() { std::vector<int> v; return v.size() + nope; }
+      |                                                    ^~~~

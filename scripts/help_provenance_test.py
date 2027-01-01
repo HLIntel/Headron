@@ -5,7 +5,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from help_provenance import build_provenance, digest_file, evaluate_freshness, verify_provenance
+from help_provenance import build_provenance, digest_file, evaluate_freshness
 
 
 def test_provenance_existing_file():
@@ -47,25 +47,10 @@ def test_evaluate_freshness():
         assert evaluate_freshness(orig_digest, target) == "stale"
 
 
-def test_verify_provenance_record():
-    with tempfile.TemporaryDirectory() as tmpdir:
-        root = Path(tmpdir)
-        f = root / "contract.txt"
-        f.write_text("fixed content", encoding="utf-8")
-        rec = build_provenance(f, root=root)
-
-        assert verify_provenance(rec, root) is True
-
-        # Tamper with file
-        f.write_text("tampered content", encoding="utf-8")
-        assert verify_provenance(rec, root) is False
-
-
 def main() -> int:
     test_provenance_existing_file()
     test_provenance_missing_file()
     test_evaluate_freshness()
-    test_verify_provenance_record()
     print("provenance_test: ok")
     return 0
 

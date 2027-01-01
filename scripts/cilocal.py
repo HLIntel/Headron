@@ -249,6 +249,30 @@ class _Done:
         return None
 
 
+class _Told:
+    """A started unit that writes `unit` events: running when it begins, its status when it answers."""
+
+    def __init__(self, unit: str, running: micrograph.Running, run: str) -> None:
+        self.unit, self.running, self.run = unit, running, run
+
+    @classmethod
+    def wrap(cls, start: Callable[[micrograph.Node, float], micrograph.Running], run: str):
+        def told(node: micrograph.Node, timeout_s: float) -> micrograph.Running:
+            cievents.unit(Path.cwd(), run, node.name, "running")
+            return cls(node.name, start(node, timeout_s), run)
+
+        return told
+
+    def poll(self) -> MicroResult | None:
+        if (answer := self.running.poll()) is not None:
+            cievents.unit(Path.cwd(), self.run, self.unit, answer.status)
+        return answer
+
+    def stop(self) -> None:
+        cievents.unit(Path.cwd(), self.run, self.unit, "stopped")
+        self.running.stop()
+
+
 class _Child:
     """A unit in its own detached worktree of HEAD; its log prints whole when it ends, then its tree goes.
 
@@ -339,6 +363,7 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
         trees = runner_temp / "units"
         trees.mkdir(parents=True, exist_ok=True)
         env = {name: value for name, value in os.environ.items() if name not in ("VIRTUAL_ENV", RESUME)}
+        env["HEADRON_CI_WIDTH"] = str(width)
         kept = _Kept(head)
         count = iter(range(len(graph)))
         recalled: set[str] = set()
@@ -362,8 +387,9 @@ def run_graph(jobs: Sequence[cipipeline.Job], runner_temp: Path, *, head: str | 
 
         admit = lambda: True  # noqa: E731
     cievents.running(Path.cwd(), run)
+    told = _Told.wrap(start, run)
     try:
-        results = micrograph.run(graph, start, budget_s=sum(node.timeout_s for node in graph), width=width, admit=admit)
+        results = micrograph.run(graph, told, budget_s=sum(node.timeout_s for node in graph), width=width, admit=admit)
     finally:
         if held is not None:
             held.close()

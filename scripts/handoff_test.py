@@ -160,7 +160,7 @@ def hook_ruff_pin_case(module: ModuleType) -> None:
     with module.mutated(".githooks/pre-commit", lambda t: t.replace("pin=ruff==0.17.3", "pin=ruff==0.16.8", 1)):
         module.case(
             "a commit hook pinning another ruff than the done set FAILS",
-            "a hosted verifier's ruff 0.16.8 refusing a clean tree the pinned 0.17.3 passes: guards-0 red on main",
+            "a hosted verifier's ruff 0.16.8 refusing a clean tree the pinned 0.17.8 passes: guards-0 red on main",
             True,
             "tool pin drift: ruff",
             by="_pin_errors",
@@ -451,7 +451,8 @@ def _land_force_push_plant(module: ModuleType) -> None:
 
     def local_run(args: list[str], *pos: object, **kwargs: object):
         if args[0] == "gh":
-            return subprocess.CompletedProcess(args, 0, "", "")
+            # a base with a required check: the merge is the forge's to hold, so nothing here waits on runs
+            return subprocess.CompletedProcess(args, 0, "1" if "/branches/" in " ".join(args) else "", "")
         return forwarded(args, *pos, **kwargs)
 
     anchors = {

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import functools
+import io
 import json
 import os
+import runpy
 import subprocess
+import sys
 import tempfile
 import types
 from collections.abc import Callable, Sequence
@@ -157,6 +161,29 @@ def _run_draft_publish_with_fakes(fakes: dict) -> int:
             setattr(branchstate, name, value)
 
 
+def _check_draft_push_refusal() -> None:
+    """A push the hook refuses names the hook's reason, which it prints on stdout, beside git's own on stderr."""
+
+    def gh(*args: str):
+        repo = '{"nameWithOwner":"HLIntel/Headron","defaultBranchRef":{"name":"main"}}'
+        return subprocess.CompletedProcess(args, 0, repo if args[0] == "repo" else "[]", "")
+
+    fakes = _draft_publish_fakes([], "a" * 40, gh)
+    allowed = fakes["subprocess"].run
+
+    def run(argv: Sequence[str], **kwargs: object):
+        if argv[:2] == ["git", "push"]:
+            return subprocess.CompletedProcess(argv, 1, "hook: audit refused", "git: failed to push")
+        return allowed(argv, **kwargs)
+
+    fakes["subprocess"].run = run
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        result = _run_draft_publish_with_fakes(fakes)
+    if result != 1 or "hook: audit refused" not in said.getvalue() or "git: failed to push" not in said.getvalue():
+        raise SystemExit(f"FAIL a refused draft push hid its reason: result={result}, said={said.getvalue()!r}")
+
+
 def _check_draft_create_case() -> None:
     """Verify draft publish creates a new draft PR with explicit summary arguments."""
     calls: list[list[str]] = []
@@ -179,15 +206,16 @@ def _check_draft_create_case() -> None:
     result = _run_draft_publish_with_fakes(_draft_publish_fakes(calls, "a" * 40, gh))
     pushes = [argv for argv in calls if argv[:2] == ["git", "push"]]
     queries = [argv for argv in calls if argv[:3] == ["gh", "pr", "list"]]
+    lookups = [i for i, argv in enumerate(calls) if argv[:3] == ["gh", "pr", "list"]]
     creates = [argv for argv in calls if argv[:3] == ["gh", "pr", "create"]]
     merges = [argv for argv in calls if argv[:3] == ["gh", "pr", "merge"]]
     if (
         result
         or len(pushes) != 1
-        or len(queries) != 1
+        or len(queries) != 2
         or len(creates) != 1
         or merges
-        or calls.index(pushes[0]) > calls.index(queries[0])
+        or not lookups[0] < calls.index(pushes[0]) < lookups[1]
     ):
         raise SystemExit(
             f"FAIL draft publishing result={result}, pushes={pushes}, queries={queries}, creates={creates}, merges={merges}"
@@ -205,6 +233,27 @@ def _check_draft_create_case() -> None:
         or bodies != ["## Summary\n\n- Add contract efficiency\n- Add draft publish path\n"]
     ):
         raise SystemExit(f"FAIL draft PR lacks explicit summary arguments: {creates}, bodies={bodies}")
+
+
+def _check_draft_as_a_script() -> None:
+    """Run as a script, no module is named `branchstate`: the publisher must be handed the running one."""
+    import draftpublish
+
+    got: list[Any] = []
+    real, imported = draftpublish.publish_draft, sys.modules.pop("branchstate", None)
+    draftpublish.publish_draft = lambda _branch, state=None: got.append(state) or 0
+    argv, sys.argv = sys.argv, ["branchstate.py", "--publish-draft"]
+    try:
+        runpy.run_path(str(Path(branchstate.__file__)), run_name="__main__")
+    except SystemExit as done:
+        if done.code:
+            raise SystemExit(f"FAIL --publish-draft run as a script exited {done.code}") from done
+    finally:
+        draftpublish.publish_draft, sys.argv = real, argv
+        if imported is not None:
+            sys.modules["branchstate"] = imported
+    if len(got) != 1 or not hasattr(got[0], "landing"):
+        raise SystemExit(f"FAIL --publish-draft run as a script was handed no branch state: {got}")
 
 
 def _check_draft_reuse_case() -> None:
@@ -231,13 +280,21 @@ def _check_draft_reuse_case() -> None:
     reused = _run_draft_publish_with_fakes(_draft_publish_fakes(calls, "a" * 40, gh_reuse))
     reused_queries = [argv for argv in calls if argv[:3] == ["gh", "pr", "list"]]
     reused_creates = [argv for argv in calls if argv[:3] == ["gh", "pr", "create"]]
-    if reused or len(reused_queries) != 1 or reused_creates or any(argv[:3] == ["gh", "pr", "merge"] for argv in calls):
+    if reused or len(reused_queries) != 2 or reused_creates or any(argv[:3] == ["gh", "pr", "merge"] for argv in calls):
         raise SystemExit(f"FAIL draft publishing did not reuse the matching open PR: {calls}")
+
+    calls.clear()
+    existing_pr["isDraft"] = False
+    result = _run_draft_publish_with_fakes(_draft_publish_fakes(calls, "a" * 40, gh_reuse))
+    if not result or any(cmd[:2] == ["git", "push"] or cmd[:3] == ["gh", "pr", "ready"] for cmd in calls):
+        raise SystemExit(f"FAIL draft publishing touched a ready PR: {calls}")
 
 
 def draft_publish_cases(cases: list) -> None:
     """Draft publishing runs fast gates and never arms or invokes a merge."""
     _check_draft_create_case()
+    _check_draft_push_refusal()
+    _check_draft_as_a_script()
     _check_draft_reuse_case()
     cases.append(
         (
@@ -321,6 +378,7 @@ def regen_before_push_case() -> list[str]:
         "_is_atlas": lambda: True,
         "policy_refused": lambda *a: calls.append(["policy", "refused"]),
         "clean_checkout_errors": lambda *a: None,
+        "mergehold": types.SimpleNamespace(refusal=lambda *a: ""),
         "_pull_request": lambda b: (None, True),
         "replay_local_ci": lambda _tree, sha: True,
         "post_local_ci": lambda *a: True,
@@ -416,6 +474,7 @@ def landing_reason_cases(cases: list) -> None:
                 "_is_atlas": lambda: False,
                 "policy_refused": lambda *a: None,
                 "clean_checkout_errors": lambda *a: None,
+                "mergehold": types.SimpleNamespace(refusal=lambda *a: ""),
                 "_pull_request": lambda b: (None, True),
                 "replay_local_ci": lambda *a: True,
                 "post_local_ci": lambda *a, **k: True,

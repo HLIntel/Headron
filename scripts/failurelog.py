@@ -64,6 +64,16 @@ MYPY_ERROR = re.compile(r"^(\S[^:]*\.pyi?):(\d+): error: (.+)$")
 HEADRON_EVENT = re.compile(r"^FAIL (\S+) / (\S+) \[\w+\]: (.+)$")
 HEADRON_VERDICT = re.compile(r": FAIL \(\d+ errors\)$")
 HEADRON_FINDING = re.compile(r"^- (?:([\w./-]+?)(?::(\d+))?: )?(.+)$")
+BUN_FAIL = re.compile(r"^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$")
+BUN_AT = re.compile(r"^\s+at .*?\(?(\S+?):(\d+):(\d+)\)?$")
+BUN_SIDE = re.compile(r"^(Expected|Received): (.+)$")
+ESLINT_FILE = re.compile(r"^(\S+\.(?:[cm]?[jt]sx?|vue|svelte))$")
+ESLINT_ROW = re.compile(r"^\s+(\d+):(\d+)\s+error\s+(.+?)\s{2,}(\S+)$")
+RUFF_HEAD = re.compile(r"^([A-Z]{1,4}\d{3,4}) (?:\[\*\] )?(.+)$")
+RUFF_AT = re.compile(r"^\s*--> (\S[^:]*\.pyi?):(\d+):(\d+)$")
+JAVAC_ERROR = re.compile(r"^(\S[^:]*\.java):(\d+): error: (.+)$")
+JAVAC_SYMBOL = re.compile(r"^\s+symbol:\s+(.+)$")
+LINK_UNDEFINED = re.compile(r"^(\S+?):\(\.[^)]*\): undefined reference to [`'](.+)'$")
 MISSING_MODULE = re.compile(
     r"No module named|unresolved import|no required module provides|unable to resolve module dependency|no such module|Cannot find module",
     re.IGNORECASE,
@@ -300,6 +310,72 @@ def _headron(lines: list[str]) -> list[Failure]:
     return found
 
 
+def _bun(lines: list[str]) -> list[Failure]:
+    """bun test prints the error, its labelled sides and the stack, then `(fail) <name>`."""
+    found: list[Failure] = []
+    pending = Failure("bun", "test", "")
+    for line in lines:
+        if line.startswith("error: ") and not pending.message:
+            pending.message = line.removeprefix("error: ")
+        elif match := BUN_SIDE.match(line):
+            setattr(pending, "expected" if match[1] == "Expected" else "observed", match[2][:MAX_MESSAGE])
+        elif pending.message and pending.file is None and (match := BUN_AT.match(line)):
+            pending.file, pending.line, pending.column = match[1], int(match[2]), int(match[3])
+        elif line.startswith(("(pass) ", "(skip) ", "(todo) ")):
+            pending = Failure("bun", "test", "")
+        elif match := BUN_FAIL.match(line):
+            pending.test = match[1]
+            found.append(pending)
+            pending = Failure("bun", "test", "")
+    return found
+
+
+def _eslint(lines: list[str]) -> list[Failure]:
+    """The stylish format: a file on its own line, then one indented row per problem. Warnings are left out."""
+    found = []
+    path: str | None = None
+    for line in lines:
+        if match := ESLINT_FILE.match(line):
+            path = match[1]
+        elif path and (match := ESLINT_ROW.match(line)):
+            found.append(Failure("eslint", "lint", f"{match[4]}: {match[3]}", path, int(match[1]), int(match[2])))
+        elif not line.strip():
+            path = None
+    return found
+
+
+def _ruff(lines: list[str]) -> list[Failure]:
+    """ruff's full format: `CODE message`, then ` --> file:line:column` on the next line."""
+    found = []
+    for head, at in zip(lines, lines[1:], strict=False):
+        if (rule := RUFF_HEAD.match(head)) and (place := RUFF_AT.match(at)):
+            found.append(Failure("ruff", "lint", f"{rule[1]}: {rule[2]}", place[1], int(place[2]), int(place[3])))
+    return found
+
+
+def _javac(lines: list[str]) -> list[Failure]:
+    found: list[Failure] = []
+    for index, line in enumerate(lines):
+        if match := JAVAC_ERROR.match(line):
+            message = match[3]
+            # `cannot find symbol` names the symbol two or three lines on, under the caret.
+            for after in lines[index + 1 : index + 4]:
+                if symbol := JAVAC_SYMBOL.match(after):
+                    message = f"{message}: {symbol[1]}"
+                    break
+            found.append(Failure("javac", "compile", message, match[1], int(match[2])))
+    return found
+
+
+def _linker(lines: list[str]) -> list[Failure]:
+    """GNU ld, through gcc or clang: the object's source file, but no line, and no command to rerun."""
+    found = []
+    for line in lines:
+        if match := LINK_UNDEFINED.match(line):
+            found.append(Failure("ld", "link", f"undefined reference to `{match[2]}'", match[1]))
+    return found
+
+
 def _crash(lines: list[str]) -> list[Failure]:
     """A Python program that died outside any test runner: its last traceback."""
     if any(UNITTEST_HEAD.match(line) or PYTEST_SUMMARY.match(line) for line in lines):
@@ -311,7 +387,23 @@ def _crash(lines: list[str]) -> list[Failure]:
     return [Failure("python", "crash", message, path, row)] if message else []
 
 
-READERS = (_apple, _typescript, _node, _go, _rust, _mypy, _pytest, _unittest, _headron, _crash)
+READERS = (
+    _apple,
+    _typescript,
+    _node,
+    _go,
+    _rust,
+    _mypy,
+    _pytest,
+    _unittest,
+    _bun,
+    _eslint,
+    _ruff,
+    _javac,
+    _linker,
+    _headron,
+    _crash,
+)
 
 
 def read_failures(lines: list[str]) -> list[Failure]:
@@ -398,6 +490,16 @@ def rerun_command(failure: Failure, lines: list[str]) -> list[str] | None:
         return _go_rerun(failure)
     if failure.tool == "cargo":
         return ["cargo", "test", test, "--", "--exact"] if test else ["cargo", "check"]
+    if failure.tool == "bun":
+        if not failure.file or not failure.test:
+            return None
+        if " > " in failure.test:  # a test inside describe: -t matches the full name, so run the file
+            return ["bun", "test", failure.file]
+        return ["bun", "test", failure.file, "-t", f"^{re.escape(failure.test)}$"]
+    if failure.tool in {"eslint", "javac"}:
+        return [failure.tool, failure.file] if failure.file else None
+    if failure.tool == "ruff":
+        return ["ruff", "check", failure.file] if failure.file else None
     if failure.tool == "mypy":
         return ["mypy", failure.file] if failure.file else None
     if failure.tool != "unittest":
@@ -415,6 +517,8 @@ FIX_IN: dict[str, tuple[str, str]] = {
     "crash": ("code", "fix the cause there"),
     "compile": ("code", "fix the cause there"),
     "contract": ("code", "make the declaration and the tree agree"),
+    "lint": ("code", "fix the flagged lines; a rule the project wants off belongs in its config, not a suppression"),
+    "link": ("unclear", "check whether the symbol is defined nowhere or its library is not linked"),
     "missing_module": ("unclear", "check whether the module name is wrong or the module is not installed"),
     "scheme": ("setup", "fix the command or the machine; a code change will not help"),
     "destination": ("setup", "fix the command or the machine; a code change will not help"),
