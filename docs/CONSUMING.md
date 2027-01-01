@@ -128,9 +128,12 @@ steps:
   - uses: HLIntel/Headron@<tag>
     id: headron
     with:
-      command: verify                               # verify, check, plan or port
+      command: verify                               # verify, review, check, plan or port
       mind-key: ${{ secrets.HEADRON_MIND_KEY }}     # optional; leave unset to skip the hosted plan
 ```
+
+`command: review` judges the pull request against its base; [May this branch merge?](VERIFY.md#may-this-branch-merge)
+shows a fork-safe workflow.
 
 Inputs: `command`, `args`, `mind-key`, `mind-url` (default `https://headron.tech/api/mind`), `mind-files`
 (one per line; empty reads the triggering event) and `risk-modifiers` (comma separated).
@@ -283,9 +286,9 @@ it is the property every consumption route above depends on. See [SECURITY.md](.
 
 ## Optional HLIntel services
 
-HLIntel (Headron Layer Intelligence) runs two commercial products beside this repository:
+HLIntel (Head Layer Intelligence) runs two commercial Headron products beside this repository:
 
-- **Headron Cloud:** the workspace, connected agents, orchestration and hosted services.
+- **Headron Studio:** the workspace, connected agents, orchestration and hosted services.
 - **Headron Mind:** context, reasoning and computation, through an API and MCP.
 
 [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) says which side a part is on.

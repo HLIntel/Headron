@@ -1,6 +1,9 @@
 # Each row weakens mutants.py in one way; mutants_test.py must fail on every one.
 exit_code_is_a_kill	    except (OSError, ValueError):\n        return "ERROR"	    except (OSError, ValueError):\n        return "KILLED"
-no_control	    if trial(original, CONTROL_TIMEOUT_S) != "SURVIVED" and trial(original, CONTROL_TIMEOUT_S) != "SURVIVED":	    if False:
+no_control	        if (\n            trial(original, CONTROL_TIMEOUT_S, said) != "SURVIVED"\n            and trial(original, CONTROL_TIMEOUT_S, said) != "SURVIVED"\n        ):	        if False:
 stale_row_planted	        if old == new or original.count(old) != 1:	        if old not in original:
 timed_out_row_never_retried	if verdict == TIMED_OUT else verdict	if False else verdict
 timeout_read_as_a_kill	        return TIMED_OUT	        return "KILLED"
+failed_control_says_nothing	stdout=said or subprocess.DEVNULL	stdout=subprocess.DEVNULL
+exit_message_swallowed	        traceback.print_exc()	        pass
+buffered_output_hides_the_cause	env["PYTHONUNBUFFERED"] = "1"	env["PYTHONUNBUFFERED"] = ""

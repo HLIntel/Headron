@@ -172,6 +172,15 @@
         "compute_steps": {
           "$ref": "#/$defs/budget",
           "description": "Enforced chiplet graph nodes after duplicate-node merging."
+        },
+        "input_tokens": {
+          "$ref": "#/$defs/reported_budget"
+        },
+        "output_tokens": {
+          "$ref": "#/$defs/reported_budget"
+        },
+        "cost_microusd": {
+          "$ref": "#/$defs/reported_budget"
         }
       }
     },
@@ -263,6 +272,15 @@
         },
         "compute_steps": {
           "$ref": "#/$defs/budget"
+        },
+        "input_tokens": {
+          "$ref": "#/$defs/reported_budget"
+        },
+        "output_tokens": {
+          "$ref": "#/$defs/reported_budget"
+        },
+        "cost_microusd": {
+          "$ref": "#/$defs/reported_budget"
         }
       },
       "description": "The ceiling this task hands to anything it starts. Required when `effects` names `delegate`, refused when it does not, and never larger than this contract's own budget on the same axis \u2014 the mechanism Go's context.Context proves: a derived context carries a deadline no LATER than the one it derives from, so a child cannot outlive its parent by being asked nicely."
@@ -349,6 +367,12 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 100000000
+    },
+    "reported_budget": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000000,
+      "description": "An axis the model host spends and reports, not one the runner counts: tokens, or money in millionths of a US dollar. It has no policy ceiling; the contract's own value holds when a host reports usage against it (agenteffects.usage_verdict)."
     },
     "repo_path": {
       "type": "string",

@@ -66,6 +66,14 @@ def workers() -> int:
     return int(raw)
 
 
+def pool_size(requested: int, items: int) -> int:
+    """Share cores across concurrent CI units. Empty and single-item batches need no pool."""
+    width = int(os.environ.get("HEADRON_CI_WIDTH") or 1)
+    if width > 1:
+        requested = min(requested, max(1, (os.cpu_count() or 2) // width))
+    return min(items, max(1, requested))
+
+
 def slot_count() -> int:
     raw = os.environ.get("HEADRON_SLOTS", "")
     if not raw:

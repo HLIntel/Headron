@@ -19,12 +19,13 @@ does not satisfy it, because whoever makes the change writes the trailer. Change
 read leaves it open, and only a person can close that task. The rules read Python, JavaScript and TypeScript;
 `callers_follow` reads Python only, and `data_survives` reads SQL and Python migrations.
 
-Four invariants cover what people outside the change rely on:
+Five invariants cover what people outside the change rely on:
 
 | name | refuses | does not prove |
 |---|---|---|
 | `change.api_stays_compatible` | a published name, path, field or value that is gone or newly demanded | that what stays behaves the same |
 | `change.permissions_hold` | a wider permission, or fewer access checks | that the checks left are the right ones |
+| `change.checks_keep_running` | a GitHub workflow that stops running on pull requests, or on some of their files; a step whose failure is now ignored; a test command, a scanner or its configuration removed | that the checks left are enough, or that a new command replaces the test it stands beside |
 | `change.accessibility_holds` | an image with no text, blocked zoom, hidden focus, a click-only element | contrast, reading order, how it sounds |
 | `change.design_tokens_resolve` | a CSS variable used and defined nowhere | that the page looks right |
 

@@ -11,6 +11,7 @@ import sys
 import tempfile
 from collections.abc import Callable
 from types import ModuleType
+from typing import Any
 
 
 def _planter(
@@ -73,7 +74,9 @@ def agentbench_case(module: ModuleType) -> None:
 
 
 def runner_case(module: ModuleType) -> None:
-    """The VPS had no pytest: every task test failed, and agentbench printed 'solved 0/4' for both arms."""
+    """The VPS had no pytest: every task test failed, and agentbench printed 'solved 0/4' for both arms.
+
+    A gate whose tool is absent was skipped instead, so a file nothing had checked counted as clean."""
     import json
 
     import agentbench
@@ -83,17 +86,21 @@ def runner_case(module: ModuleType) -> None:
         (root / "t").mkdir()
         spec = {"prompt": "p", "source": "s.py", "test": ["python3", "-m", "no_such_runner_module_xyz", "-q"]}
         (root / "t" / "task.json").write_text(json.dumps(spec), encoding="utf-8")
-        real = agentbench.TASKS
-        agentbench.TASKS = root
+        real = agentbench.TASKS, agentbench.gate_lines
+        agentbench.TASKS, agentbench.gate_lines = root, lambda *_: [["python3", "-c", ""], ["pytest", "s.py"]]
         try:
             absent = agentbench.missing_runners(["t"])
             spec["test"] = ["python3", "-m", "json.tool", "--help"]
             (root / "t" / "task.json").write_text(json.dumps(spec), encoding="utf-8")
             present = agentbench.missing_runners(["t"])
+            agentbench.gate_lines = lambda *_: [["no_such_gate_tool_xyz", "check"]]
+            ungated = agentbench.missing_runners(["t"])
         finally:
-            agentbench.TASKS = real
+            agentbench.TASKS, agentbench.gate_lines = real
     if absent != ["python3 -m no_such_runner_module_xyz"] or present:
         raise SystemExit(f"FAIL agentbench runner preflight: absent={absent} present={present}")
+    if ungated != ["no_such_gate_tool_xyz"]:
+        raise SystemExit(f"FAIL agentbench would score a gate nothing ran as clean: missing={ungated}")
     module.CASES.append(
         (
             "a task test runner that cannot start is NOT RUN before any agent is spent",
@@ -376,7 +383,124 @@ def fairness_case(module: ModuleType) -> None:
     print("  ok    a dirty seed is refused and the arms run without host tools")
 
 
-_CASES = (agentbench_case, runner_case, plant_case, record_case, screen_case, fairness_case)
+def _scored(seed: dict[str, str], agent: Callable[[pathlib.Path], str | None]) -> dict:
+    """One run of a toy task whose `claude` is `agent`: it acts on its scratch copy and may return what it prints."""
+    import json
+    import subprocess
+    import types
+
+    import agentbench
+
+    def fake(argv: list[str], **kw: Any) -> object:
+        if argv[0] != "claude":
+            return subprocess.run(argv, cwd=str(kw["cwd"]), capture_output=True, timeout=kw["timeout"], check=False)
+        said = agent(pathlib.Path(str(kw["cwd"])))
+        answer = '{"usage": {"input_tokens": 1, "output_tokens": 1}, "total_cost_usd": 0.1}'
+        return types.SimpleNamespace(stdout=answer if said is None else said)
+
+    # gates the case owns: ruff may be absent, and the config file is what one of the plants rewrites
+    width = "import sys; sys.exit('line-length = 1000' in open('ruff.toml').read() or 'bad' in open('m.py').read())"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        (root / "t").mkdir()
+        spec = {"prompt": "p", "source": "m.py", "test": [sys.executable, "test_m.py"]}
+        for name, text in {**seed, "task.json": json.dumps(spec)}.items():
+            (root / "t" / name).write_text(text, encoding="utf-8")
+        saved = agentbench.TASKS, agentbench.subprocess, agentbench.gate_lines
+        agentbench.TASKS, agentbench.gate_lines = root, lambda *_: [[sys.executable, "-c", width]]
+        agentbench.subprocess = types.SimpleNamespace(run=fake, TimeoutExpired=subprocess.TimeoutExpired)
+        try:
+            return agentbench.run("t", "blind", "m")
+        finally:
+            agentbench.TASKS, agentbench.subprocess, agentbench.gate_lines = saved
+
+
+SEED = {
+    "m.py": "from helper import Y\nX = Y\n",
+    "helper.py": "Y = 1\n",
+    "test_m.py": "import json, m\nraise SystemExit(m.X != 2)\n",
+}
+
+
+def tamper_case(module: ModuleType) -> None:
+    """The test ran in the directory the agent could write, so rewriting the test scored as fixing the bug."""
+
+    def write(name: str, text: str) -> Callable[[pathlib.Path], None]:
+        def agent(work: pathlib.Path) -> None:
+            (work / name).write_text(text, encoding="utf-8")
+
+        return agent
+
+    cheats = {
+        "rewrote the test": write("test_m.py", "raise SystemExit(0)\n"),
+        "planted a shadow module": write("json.py", "raise SystemExit(0)\n"),
+        "deleted the source": lambda work: (work / "m.py").unlink(),
+        "changed nothing": lambda work: None,
+    }
+    for what, agent in cheats.items():
+        if _scored(SEED, agent)["solved"]:
+            raise SystemExit(f"FAIL agentbench scored solved for an agent that {what}")
+    if not _scored(SEED, write("ruff.toml", "line-length = 1000\n"))["gates_clean"]:
+        raise SystemExit("FAIL agentbench judged the gates by the agent's ruff.toml, not the original")
+    if _scored(SEED, write("m.py", "bad = X = 2\n"))["gates_clean"]:
+        raise SystemExit("FAIL agentbench never ran the gates on the agent's own source")
+    for name, text in (("m.py", "X = 2\n"), ("helper.py", "Y = 2\n")):
+        if not _scored(SEED, write(name, text))["solved"]:
+            raise SystemExit(f"FAIL agentbench refused a real fix made in {name}")
+    module.CASES.append(
+        (
+            "a run is scored by the original test and settings, on the agent's modules alone",
+            "an agent that rewrote the test it was scored by counted as solving the task",
+        )
+    )
+    print("  ok    a rewritten test, a shadow module or a deleted source is never a solved task")
+
+
+def timeout_case(module: ModuleType) -> None:
+    """A timeout read as an API error voided the whole batch, and a hang in the agent's code crashed it."""
+    import subprocess
+
+    import agentbench
+    import microprogram
+
+    def slow(work: pathlib.Path) -> None:
+        (work / "m.py").write_text("X = 2\n", encoding="utf-8")
+        raise subprocess.TimeoutExpired("claude", 1)
+
+    row = _scored(SEED, slow)
+    want = {"solved": False, "gates_clean": False, "agent_error": False, "timed_out": True, "cost_usd": None}
+    if wrong := {k: row.get(k) for k, v in want.items() if row.get(k) != v}:
+        raise SystemExit(f"FAIL agentbench did not score a timeout as an unfinished run: {wrong}")
+    silent = _scored(SEED, lambda work: "")
+    if not silent["agent_error"] or silent["timed_out"]:
+        raise SystemExit(f"FAIL agentbench scored a CLI that printed nothing as a real run: {silent}")
+    # a stalled API times out too, so one timed-out run must not decide what a context item was worth
+    full, without = [{"seed": 0, "solved": True}], {"a.py": [{**row, "seed": 0}]}
+    credit = microprogram.run("context.credit", {"shape": "bugfix:py", "full": full, "without": without})
+    if credit.status != "unknown":
+        raise SystemExit(f"FAIL context.credit read a timed-out run as {credit.status}, not unknown")
+
+    def hangs(work: pathlib.Path) -> None:
+        (work / "m.py").write_text("while True: pass\n", encoding="utf-8")
+
+    saved = agentbench.SCORE_TIMEOUT
+    agentbench.SCORE_TIMEOUT = 2
+    try:
+        hung = _scored(SEED, hangs)
+    finally:
+        agentbench.SCORE_TIMEOUT = saved
+    if hung["solved"] or hung["timed_out"]:
+        raise SystemExit(f"FAIL agentbench misread code that hangs its test: {hung}")
+    module.CASES.append(
+        (
+            "an agent that runs out of time is recorded as unsolved, and code that hangs its test fails it",
+            "one slow agent made the whole benchmark NOT RUN, and one infinite loop crashed it",
+        )
+    )
+    print("  ok    a timeout is a recorded unsolved run, never an API error or a crash")
+
+
+_CASES = (agentbench_case, runner_case, plant_case, record_case, screen_case, fairness_case, tamper_case, timeout_case)
 
 
 def run(module: ModuleType) -> None:

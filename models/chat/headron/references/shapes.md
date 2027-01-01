@@ -76,6 +76,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_chain_lane_read_as_a_model` (any): small, code, judge, cheap and deep all served codestral after their first choices returned 400, and scored 0.861 to 0.877 in one external run
 - `a_task_one_arm_could_not_see` (any): blind 0 of 8 and headron 7 of 8 on the gate-policy task moved a four-task total from 40.8% to 59.2%, while the three code tasks moved by 2 of 41
 - `a_seed_that_fails_a_check_nobody_named` (any): the failing gate reports a line the agent never edited, or passes when run inside the repository
+- `a_score_taken_where_the_scored_agent_can_write` (any): the scoring command's working directory is the one the agent was started in
 - `a_control_arm_that_can_load_the_tool_under_test` (any): the agent was started with the host's plugins and servers loaded, whatever its settings sources say
 - `a_defective_task_carrying_the_difference` (any): a slice ended before the function the answer needs
 - `a_named_mechanism_that_does_not_exist` (any): the policy says a scheduled workflow runs these examples, and the workflows directory holds no such file
@@ -154,7 +155,24 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_layout_that_follows_the_slower_of_two_signals` (any): log both values through the change: on iOS Safari window.innerHeight is back to full height about 500 ms before visualViewport.height is, and the gap lasts exactly that long
 - `a_page_transition_that_draws_both_pages_at_once` (any): a frame captured mid-navigation holds text from both pages, and the source declares @view-transition with navigation: auto
 - `a_parser_whose_own_error_nobody_catches` (any): the `except` line was written from memory, and no case hands the reader a file that does not parse
+- `a_read_error_taken_for_a_first_run` (any): one except branch covers both a missing file and a bad one, and the same path is written later
+- `a_pattern_of_the_spellings_someone_listed` (any): the language allows a form the pattern does not match: a bare import, a longer relative path, a resolve call
+- `a_checker_green_on_a_file_it_never_opened` (any): a planted error in the entry point leaves the result unchanged
+- `a_floor_judged_on_a_sample_that_moves` (any): the same code scores far apart when the sample starts at the next row
+- `a_refusal_tested_without_its_acceptance` (any): no case in the test reaches the code after the guard
 - `a_side_of_the_change_left_unread` (any): the filter that picks which text to parse runs on each side alone, not on both together
 - `a_clean_environment_that_drops_the_certificates` (any): the same command passes once `SSL_CERT_FILE` is passed through
 - `a_hint_reported_as_the_cause` (any): the reported reason tells you what to try and never says what happened
 - `a_rule_shipped_before_it_was_replayed` (any): the rule's evidence is only cases its author wrote
+- `a_fix_that_changes_the_public_contract` (any): the diff removes, renames or retypes an exported name or a response field, and no test outside the changed module calls it
+- `a_test_that_checks_the_mock_not_the_implementation` (any): the test still passes with the implementation body deleted or its logic inverted
+- `a_type_assertion_that_hides_the_error` (any): the diff that cleared the error adds `as any`, `as unknown as`, `!`, `@ts-ignore`, `# type: ignore` or `cast(` at the reported line and changes no logic
+- `a_retry_that_duplicates_a_write` (any): the two records have the same inputs and were created seconds apart, and the client log shows a retry between them
+- `a_success_from_the_wrong_environment` (any): the build or commit the check read is not the one production reports, or the check never read a build identity at all
+- `a_dependency_that_resolves_but_cannot_run` (any): the error names a library version, an ABI number or the binary format, not a line of the project code
+- `a_build_that_uses_stale_generated_output` (any): running the generator or a clean build produces a diff against what the build used
+- `a_passing_suite_that_excludes_the_changed_code` (any): coverage of the changed lines is zero, or the test count did not move after tests were added
+- `a_refactor_that_changes_error_semantics` (any): the diff changes a raise, a catch, an error type or an error return value, and no test asserts the failure path
+- `a_parallel_run_that_races_shared_state` (any): the failing runs had another worker touching the same path, port or row at the same moment
+- `a_migration_that_cannot_restore_the_data` (any): the down step recreates the schema without copying data back, or raises instead of reversing
+- `a_repair_that_introduces_a_hidden_regression` (any): the repair changed shared code, and tests that passed before it were not all rerun after it

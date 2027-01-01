@@ -41,6 +41,7 @@ from pathlib import Path
 import atomicfile
 import cilocal
 import crosscache
+import mergehold
 import pinguard
 import yaml
 from atlascore import ROOT, atlas, diff_names, git_run, resolved_once, strict_yaml, text_of, worktree
@@ -49,6 +50,8 @@ from consumergates import consumer_gates, enter_lane
 from consumergates import consumer_records as consumer_records
 from dirscope import consumer_pin
 from draftpublish import publish_draft
+from landgate import gate_refusal
+from landgate import run_gate as run_gate
 from landregen import policy_refused, push_refused, regenerate_derived, update_onto
 
 
@@ -420,22 +423,6 @@ CLEAN_GATES = (
     ("uvx", "--from", "ruff==0.17.3", "ruff", "check", "."),
     ("{python}", "scripts/atlas.py", "check"),
 )
-# One gate's wall-clock budget: the 600s every git call uses killed a GREEN 795s suite mid-run (3.49.0).
-# Kept above the measured run with headroom; a gate that overruns it is reported, never raised.
-GATE_SECONDS = 1800
-
-
-def run_gate(gate: list[str], cwd: Path, keep: int = 4096) -> tuple[int, str]:
-    """Run one clean gate with its output in a file; return its code and the last `keep` bytes.
-
-    MEASURED at 3.50.0: a looping test printed one line for its hour-long deadline into a captured pipe,
-    the landing held ~45 GB of it, and the kernel's memory killer took the landing (rc 137, nothing pushed).
-    """
-    from gaterunner import run
-
-    done = run(gate, cwd=cwd, env={**os.environ, "HEADRON_ROOT": str(cwd)}, timeout=GATE_SECONDS, keep=keep, merge=True)
-    return done.returncode, done.stdout
-
 
 PASS_LEDGER_BYTES = 4096  # a byte cap, not a count: the ledger of passed (tree, gates) keys never grows past it
 
@@ -540,17 +527,8 @@ def clean_checkout_errors(gates: list[list[str]] | None = None, head: str | None
                 _record_pass(key)
                 return None
             for gate, cwd in placed:
-                try:
-                    code, out = run_gate(gate, clean / cwd)
-                except FileNotFoundError:
-                    return f"`{gate[0]}` is not installed — install it or declare the gate absent for this route"
-                except subprocess.TimeoutExpired:
-                    return f"NOT RUN `{' '.join(gate)}`: still running after {GATE_SECONDS}s, so it has no verdict"
-                if code == 75:  # atlas_test.BUSY: another suite holds the machine — NOT RUN, not a failure
-                    return f"NOT RUN `{' '.join(gate)}`: {out.strip()[-300:]}"
-                if code != 0:
-                    tail = out.strip().splitlines()[-3:]
-                    return f"`{' '.join(gate)}` exited {code}: {' | '.join(tail)[:300]}"
+                if refused := gate_refusal(gate, clean / cwd, consumer=not _is_atlas()):
+                    return refused
             _record_pass(key)
         finally:
             subprocess.run(["git", "worktree", "remove", "--force", str(clean)], cwd=_tree(), check=False, timeout=600)
@@ -636,9 +614,8 @@ def _land_once(branch: str) -> int:
         return 2
     if not pr:
         steps.append(["gh", "pr", "create", "--base", base, "--head", branch, "--fill-first"])
-    steps.append(
-        ["gh", "pr", "merge", branch, "--auto", merge_method(f"origin/{base}", head), "--match-head-commit", head]
-    )
+    arm = ["gh", "pr", "merge", branch, "--auto", merge_method(f"origin/{base}", head)]
+    steps.append([*arm, "--match-head-commit", head])
     landing_env = {**os.environ, "ATLAS_LANDING": "1", "ATLAS_REPLAYED": head if is_atlas else ""}  # pre-push
     for step in steps:
         if (step[:2] == ["git", "push"] or step[:3] == ["gh", "pr", "merge"]) and (
@@ -648,6 +625,8 @@ def _land_once(branch: str) -> int:
             return refuse("gate", "landing commit or working tree changed after verification")
         if step[:3] == ["gh", "pr", "merge"] and is_atlas and not post_local_ci(branch, _tree(), _git, head):
             return refuse("post_ci")
+        if step[1:3] == ["pr", "merge"] and (why := mergehold.refusal(base, head, _gh, _git)):
+            return 1 if why == mergehold.MOVED else refuse("gate", why)
         done = subprocess.run(
             step, cwd=_tree(), capture_output=True, text=True, check=False, env=landing_env, timeout=600
         )
@@ -817,7 +796,7 @@ def sync() -> int:
                 print(
                     f"  CONFLICT #{pr['number']} ({pr['headRefName']}): armed, and nothing merges it until rebased by hand"
                 )
-        for pr in open_prs:
+        for pr in mergehold.armable(open_prs, base, _gh):
             if pr.get("autoMergeRequest") or pr.get("isCrossRepository") or pr.get("isDraft"):
                 continue  # armed already; a fork's request is a maintainer's call; a draft is unfinished
             method = merge_method(base_ref, f"origin/{pr['headRefName']}")
@@ -893,7 +872,7 @@ def main(argv: list[str] | None = None) -> int:
             enter_lane(lane, "branchstate.py", argv)
         return land(_git("rev-parse", "--abbrev-ref", "HEAD"))
     if argv and "--publish-draft" in argv:
-        return publish_draft(_git("rev-parse", "--abbrev-ref", "HEAD"))
+        return publish_draft(_git("rev-parse", "--abbrev-ref", "HEAD"), sys.modules[__name__])
     if argv and "--rekick" in argv:
         from ghaudit import rekick  # noqa: PLC0415 — the forge's Actions runs, audited where the forge is
 

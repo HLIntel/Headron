@@ -1,8 +1,8 @@
 # GitHub reads this file and offers "Cite this repository"; search engines and agents read it as metadata.
 # No version or date is typed here: VERSION is the one declaration, and a copy would go stale first.
 cff-version: 1.2.0
-message: "If you use Headron Software, cite the repository."
-title: "Headron Software — code verification for developers and AI agents"
+message: "If you use Headron Core, cite the repository."
+title: "Headron Core — code verification for developers and AI agents"
 type: software
 authors:
   - name: "HLIntel LLC"

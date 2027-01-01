@@ -141,7 +141,9 @@ def infrastructure_case() -> None:
             raise RuntimeError(value)
         return {"verdict": "PASS"}
 
-    rows = shardtree.fan_out(Path.cwd(), ["a", "b"], False, attempt, 1, time.monotonic() + 10)
+    with patch.object(shardtree, "ThreadPoolExecutor", side_effect=AssertionError("serial shard started a pool")):
+        rows = shardtree.fan_out(Path.cwd(), ["a", "b"], False, attempt, 1, time.monotonic() + 10)
+        assert shardtree.fan_out(Path.cwd(), ["b"], False, attempt, 4, time.monotonic() + 10)[0]["verdict"] == "PASS"
     if [r["verdict"] for r in rows] != ["NOT RUN", "PASS"]:
         raise SystemExit("FAIL shard exception interrupted aggregation")
     with patch.object(shardtree, "drop_trees", side_effect=OSError("orphan")):

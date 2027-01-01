@@ -124,21 +124,20 @@ def _find_open_pr(repo: str, branch: str, base: str, state: Any) -> tuple[int, d
         "number,isDraft,headRefName,headRepository,baseRefName",
     )
     if query.returncode:
-        print(
-            "draft publish: push succeeded, but pull request lookup failed — "
-            + (query.stderr or query.stdout).strip()[-500:]
-        )
+        print("draft publish: pull request lookup failed — " + (query.stderr or query.stdout).strip()[-500:])
         return 2, None
     try:
-        matches = json.loads(query.stdout or "[]")
+        matches = json.loads(query.stdout)
     except json.JSONDecodeError:
-        print("draft publish: push succeeded, but GitHub returned malformed pull request data — REFUSING")
+        print("draft publish: GitHub returned malformed pull request data — REFUSING")
         return 2, None
     invalid = (
         not isinstance(matches, list)
         or len(matches) > 1
         or any(
             not isinstance(row, dict)
+            or row.get("isDraft") is not True
+            or type(row.get("number")) is not int
             or row.get("headRefName") != branch
             or row.get("baseRefName") != base
             or not isinstance(row.get("headRepository"), dict)
@@ -147,25 +146,17 @@ def _find_open_pr(repo: str, branch: str, base: str, state: Any) -> tuple[int, d
         )
     )
     if invalid:
-        print("draft publish: push succeeded, but pull request lookup did not match the requested branch — REFUSING")
+        print("draft publish: expected a matching draft or no open pull request — REFUSING")
         return 2, None
     return 0, matches[0] if matches else None
 
 
 def _ensure_draft_pr(repo: str, branch: str, base: str, head: str, state: Any) -> int:
-    """Reuse an open PR (converting to draft if needed) or create a new draft PR."""
+    """Reuse a matching draft or create one. Never change review state."""
     status, pr = _find_open_pr(repo, branch, base, state)
     if status:
         return status
     if pr is not None:
-        if not pr.get("isDraft"):
-            result = state._gh("pr", "ready", "--undo", "--repo", repo, str(pr["number"]))
-            if result.returncode:
-                print(
-                    "draft publish: pushed, but could not convert the existing PR to draft — "
-                    + (result.stderr or result.stdout).strip()[-500:]
-                )
-                return 1
         print(f"draft publish: pushed {head[:12]} and left open draft PR #{pr['number']} without arming a merge")
         return 0
     subjects = state._git("log", "--reverse", "--format=%s", f"origin/{base}..HEAD").splitlines()
@@ -215,6 +206,9 @@ def publish_draft(branch: str, state: Any = None) -> int:
     repo = _resolve_repo(base, state)
     if repo is None:
         return 2
+    status, _ = _find_open_pr(repo, branch, base, state)
+    if status:
+        return status
     if state._git("rev-parse", "HEAD") != head or state._git("status", "--porcelain"):
         print("draft publish: commit or worktree changed after verification — REFUSING")
         return state.refuse("gate", "draft commit or worktree changed after verification")
@@ -229,6 +223,12 @@ def publish_draft(branch: str, state: Any = None) -> int:
         timeout=600,
     )
     if pushed.returncode:
-        print("draft publish: push failed — " + (pushed.stderr or pushed.stdout).strip()[-1000:])
+        # The pre-push hook prints its refusal on stdout while git prints its own on stderr: show both.
+        print(
+            "draft publish: push failed — " + "\n".join(said.strip()[-1000:] for said in (pushed.stdout, pushed.stderr))
+        )
         return 1
-    return _ensure_draft_pr(repo, branch, base, head, state)
+    status = _ensure_draft_pr(repo, branch, base, head, state)
+    if status:
+        print(f"draft publish: {branch} pushed at {head}. Retry --publish-draft to reconcile the pull request.")
+    return status

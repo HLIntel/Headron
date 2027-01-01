@@ -8,6 +8,9 @@
       "$ref": "#/$defs/route"
     },
     {
+      "$ref": "#/$defs/map"
+    },
+    {
       "$ref": "#/$defs/slice"
     },
     {
@@ -131,7 +134,19 @@
       "$ref": "#/$defs/bridge"
     },
     {
+      "$ref": "#/$defs/head"
+    },
+    {
+      "$ref": "#/$defs/ron"
+    },
+    {
       "$ref": "#/$defs/design"
+    },
+    {
+      "$ref": "#/$defs/review"
+    },
+    {
+      "$ref": "#/$defs/agent"
     }
   ],
   "$defs": {
@@ -165,6 +180,36 @@
     "shard": {
       "description": "The search area of a file. Programs match on these values: a new grouping gets its own field, and no value here changes.",
       "enum": ["core", "mind", "graph", "retrieval", "verification", "languages", "adapters", "docs"]
+    },
+    "map": {
+      "type": "object",
+      "description": "`headron map [<file>...] [--goal TEXT] --json`: the parts worth reading, best first, within `budget` tokens. `left_out` counts those that did not fit.",
+      "required": ["schema", "command", "files", "unread", "goal", "budget", "tokens", "left_out", "parts"],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {"const": "headron-map/1"},
+        "command": {"const": "map"},
+        "files": {"type": "array", "items": {"type": "string"}},
+        "unread": {"type": "array", "items": {"type": "string"}, "description": "Named files that are not tracked, or of a kind the index does not read."},
+        "goal": {"type": "string"},
+        "budget": {"type": "integer"},
+        "tokens": {"type": "integer", "minimum": 0},
+        "bytes": {"type": "integer", "minimum": 0, "description": "UTF-8 bytes of the rendered map excluding the summary. Tokens are estimated from these bytes."},
+        "left_out": {"type": "integer", "minimum": 0},
+        "parts": {"type": "array", "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["role", "path", "lines", "name", "sha256", "declares"],
+          "properties": {
+            "declares": {"type": "string", "description": "Its first line."},
+            "role": {"enum": ["here", "calls", "called by", "goal", "most used"], "description": "In the named files, what those parts call, what calls them, what the goal's words find, or what the most files here use."},
+            "path": {"type": "string"},
+            "lines": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+            "name": {"type": "string"},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        }}
+      }
     },
     "slice": {
       "type": "object",
@@ -1592,6 +1637,29 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        },
+        "not_run_here": {
+          "type": "array",
+          "description": "Checks the change owes that this run did not make, such as a dependency scan for a changed lock. Absent when there are none; never part of the verdict.",
+          "items": {
+            "type": "object",
+            "required": [
+              "check",
+              "paths"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "check": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
                 }
               }
             }
@@ -3450,6 +3518,603 @@
         }
       }
     },
+    "head": {
+      "type": "object",
+      "description": "`headron head --json`: an opened task. `head` is the .head file's own record; `moved` lists each guide it names that changed since, and `policy` or `program` when the policy or the .headron did.",
+      "required": [
+        "command",
+        "schema",
+        "mode",
+        "path",
+        "head",
+        "moved"
+      ],
+      "properties": {
+        "command": {
+          "const": "head"
+        },
+        "schema": {
+          "const": 1
+        },
+        "mode": {
+          "enum": [
+            "open",
+            "read"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "head": {
+          "$ref": "#/$defs/head_file"
+        },
+        "contract_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The contract's own name, shared by its .headron, .head, ledger and .ron. Worked out from the contract each time."
+        },
+        "reads": {
+          "type": "array",
+          "description": "The parts of `head.reads` where they stand now: `lines` is null for one that is gone.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "path", "lines", "name"],
+            "properties": {
+              "role": {"type": "string"},
+              "path": {"type": "string"},
+              "lines": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+              "name": {"type": "string"}
+            }
+          }
+        },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ron": {
+      "type": "object",
+      "description": "`headron ron --json`: a closed or verified .ron. `intact` is its bytes, `findings` why it is refused, `standing` whether every obligation is proven, `proof` how each proven one was.",
+      "required": [
+        "command",
+        "schema",
+        "mode",
+        "path",
+        "intact",
+        "findings"
+      ],
+      "properties": {
+        "command": {
+          "const": "ron"
+        },
+        "schema": {
+          "const": 1
+        },
+        "mode": {
+          "enum": [
+            "close",
+            "verify"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "intact": {
+          "type": "boolean"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "standing": {
+          "enum": [
+            "proven",
+            "open"
+          ]
+        },
+        "head_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "not_owed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contract_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The contract's own name, shared by its .headron, .head, ledger and .ron. Worked out from the contract each time."
+        },
+        "run": {
+          "type": "object",
+          "description": "The digests of the run in evidence/run.json: the plan it carried out, the graph with its file contents, and that graph with every answer.",
+          "additionalProperties": false,
+          "required": [
+            "plan",
+            "program",
+            "evidence"
+          ],
+          "properties": {
+            "plan": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "program": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "evidence": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "description": "Each obligation's kind of evidence, strongest first. `ran` is the bundle writer's word that it ran; `reproduced` ran again here.",
+          "additionalProperties": {
+            "enum": [
+              "reproduced",
+              "ran",
+              "receipt",
+              "supplied",
+              "claimed",
+              "unresolved"
+            ]
+          }
+        },
+        "parts": {"$ref": "#/$defs/changed_parts"},
+        "usage": {
+          "type": "object",
+          "description": "What the model host reported the task spent, on the contract's reported budget axes, held to them when it closed. The host's word: nothing here measured it.",
+          "additionalProperties": false,
+          "properties": {
+            "input_tokens": {"type": "integer", "minimum": 0},
+            "output_tokens": {"type": "integer", "minimum": 0},
+            "cost_microusd": {"type": "integer", "minimum": 0}
+          }
+        },
+        "unreported": {
+          "type": "array",
+          "description": "The reported budget axes the contract caps and the model host said nothing about, so those caps were not checked.",
+          "minItems": 1,
+          "items": {"enum": ["input_tokens", "output_tokens", "cost_microusd"]}
+        },
+        "claims": {
+          "type": "array",
+          "description": "What was said and not checked. It proves no obligation.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "attested": {
+          "type": "object",
+          "description": "A signed in-toto Statement about this bundle: who signed it, the obligations they say they ran again, and whether their key differs from the one that signed the bundle (null when the bundle is unsigned).",
+          "additionalProperties": false,
+          "required": [
+            "by",
+            "reproduced",
+            "other_key"
+          ],
+          "properties": {
+            "by": {
+              "type": "string"
+            },
+            "reproduced": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "other_key": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        "signed_by": {
+          "type": "string",
+          "description": "The identity whose trusted signature was checked. Absent when none was."
+        },
+        "proof": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ran",
+            "receipt",
+            "supplied"
+          ],
+          "properties": {
+            "ran": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "receipt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "supplied": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "next_step": {
+          "type": "object",
+          "description": "Ready arguments for the hosted Mind's next_step tool. Names, outcomes and a commit; never a path or code."
+        }
+      }
+    },
+    "head_file": {
+      "type": "object",
+      "description": "A .head file: one opened task. head_id is the sha256 of the canonical JSON of every other field.",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "task",
+        "tree",
+        "contract",
+        "owes",
+        "context",
+        "lessons",
+        "mind",
+        "head_id"
+      ],
+      "properties": {
+        "schema": {
+          "const": "headron-head/1"
+        },
+        "task": {
+          "type": "string"
+        },
+        "tree": {
+          "type": "string"
+        },
+        "contract": {
+          "type": "object",
+          "description": "The task contract, by tools/agent-task.schema.json.",
+          "required": [
+            "task_id"
+          ]
+        },
+        "owes": {
+          "type": "object",
+          "description": "What the change class and acceptance checks owe.",
+          "additionalProperties": false,
+          "required": [
+            "gates",
+            "checks"
+          ],
+          "properties": {
+            "gates": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "invariants": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "reads": {
+          "type": "object",
+          "description": "The parts worth reading, ranked when the task opened: line ranges and digests, never code. `left_out` counts those the budget left.",
+          "additionalProperties": false,
+          "required": ["left_out", "parts"],
+          "properties": {
+            "files_selected": {"type": "integer", "minimum": 0},
+            "unread": {"type": "array", "items": {"type": "string"}},
+            "map_bytes": {"type": "integer", "minimum": 0, "description": "Rendered map bytes before declarations are stripped. Excludes the summary."},
+            "map_tokens_estimated": {"type": "integer", "minimum": 0},
+            "left_out": {"type": "integer", "minimum": 0},
+            "parts": {"type": "array", "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["role", "path", "lines", "name", "sha256"],
+              "properties": {
+                "role": {"enum": ["here", "calls", "called by", "goal", "most used"], "description": "In the named files, what those parts call, what calls them, what the goal's words find, or what the most files here use."},
+            "path": {"type": "string"},
+            "lines": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 2, "maxItems": 2},
+            "name": {"type": "string"},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            }}
+          }
+        },
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "One file to read first, by digest.",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "role": {
+                "enum": [
+                  "target",
+                  "guide",
+                  "card",
+                  "place"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        },
+        "lessons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "failure",
+              "tell",
+              "do"
+            ],
+            "properties": {
+              "failure": {
+                "type": "string"
+              },
+              "tell": {
+                "type": "string"
+              },
+              "do": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "mind": {
+          "type": "object",
+          "description": "The local Mind's route, and `hosted`: ready arguments for the hosted Mind's prepare_task.",
+          "additionalProperties": false,
+          "required": [
+            "risk",
+            "agent",
+            "tier",
+            "isolated",
+            "attempts",
+            "hosted"
+          ],
+          "properties": {
+            "risk": {
+              "type": "integer"
+            },
+            "agent": {
+              "type": "string"
+            },
+            "tier": {
+              "type": "string"
+            },
+            "isolated": {
+              "type": "boolean"
+            },
+            "attempts": {
+              "type": "integer"
+            },
+            "hosted": {
+              "type": "object",
+              "required": [
+                "tool",
+                "arguments"
+              ],
+              "properties": {
+                "tool": {
+                  "const": "prepare_task"
+                },
+                "arguments": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "policy": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "The digest a receipt for this task names as its policy. Absent when there was none to read, and in a .head from before it was recorded."
+        },
+        "graph": {
+          "type": "object",
+          "description": "The contract compiled to what must run, by scripts/headronir.py. `digest` covers schema, contract, domains, steps and open; it is null, with refusals, while the target file does not exist. Absent in a .head from before it was recorded.",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "contract",
+            "steps",
+            "open",
+            "digest",
+            "refusals"
+          ],
+          "properties": {
+            "schema": {
+              "const": "headron.plan/1"
+            },
+            "contract": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "domains": {
+              "type": "array",
+              "description": "The domains the contract works in, those they require included, each by id, version and the sha256 of its definition.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "version", "sha256"],
+                "properties": {
+                  "id": {"type": "string"},
+                  "version": {"type": "integer"},
+                  "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+                }
+              }
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "op",
+                  "argv",
+                  "cwd",
+                  "needs",
+                  "covers"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "integer"
+                  },
+                  "argv": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "cwd": {
+                    "type": "string"
+                  },
+                  "needs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "covers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "open": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "digest": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "refusals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "at",
+                  "why"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "head_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "check_file": {
+      "type": "object",
+      "description": "One owed gate as `headron ron --run` ran it, kept in a .ron as evidence.",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "check",
+        "tree",
+        "exit_code",
+        "output"
+      ],
+      "properties": {
+        "schema": {
+          "const": "headron-check/1"
+        },
+        "check": {
+          "type": "string"
+        },
+        "tree": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "ended_at": {
+          "type": "string"
+        },
+        "output_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Of all the check printed; `output` keeps only the end of it."
+        },
+        "containment": {
+          "type": "string",
+          "description": "Only `pid_namespace` means that nothing the check started outlived it."
+        },
+        "output": {
+          "type": "string"
+        }
+      }
+    },
     "claim_file": {
       "type": "object",
       "description": "evidence/claims.json in a .ron: what its writer says and no check answers.",
@@ -3466,6 +4131,133 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "run_file": {
+      "type": "object",
+      "description": "evidence/run.json in a .ron: the compiled graph as it ran, by scripts/graphrun.py.",
+      "required": [
+        "schema",
+        "contract",
+        "plan",
+        "program",
+        "evidence",
+        "verdict",
+        "steps"
+      ],
+      "properties": {
+        "schema": {
+          "const": "headron.run/1"
+        },
+        "contract": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "domains": {
+          "type": "array",
+          "description": "The domains the contract works in, those they require included, each by id, version and the sha256 of its definition.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "version", "sha256"],
+            "properties": {
+              "id": {"type": "string"},
+              "version": {"type": "integer"},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }
+          }
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "program": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail",
+            "incomplete"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "op",
+              "state",
+              "said"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "op": {
+                "type": "integer"
+              },
+              "state": {
+                "type": "string"
+              },
+              "said": {
+                "type": "string"
+              },
+              "covers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "holds": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "command": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "required": [
+                  "argv",
+                  "ran",
+                  "exit_code"
+                ],
+                "properties": {
+                  "argv": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "ran": {
+                    "type": "boolean"
+                  },
+                  "exit_code": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3525,6 +4317,16 @@
           "type": "string"
         },
         "parts": {"$ref": "#/$defs/changed_parts"},
+        "usage": {
+          "type": "object",
+          "description": "What the model host reported the task spent, on the contract's reported budget axes, held to them when it closed. The host's word: nothing here measured it.",
+          "additionalProperties": false,
+          "properties": {
+            "input_tokens": {"type": "integer", "minimum": 0},
+            "output_tokens": {"type": "integer", "minimum": 0},
+            "cost_microusd": {"type": "integer", "minimum": 0}
+          }
+        },
         "run": {
           "type": "object",
           "description": "The digests of the run in evidence/run.json: the plan it carried out, the graph with its file contents, and that graph with every answer.",
@@ -3597,6 +4399,210 @@
       "properties": {
         "command": {
           "const": "ask"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "description": "`headron review --json`: may this branch merge? The verdict joins change.verify's findings and a verify receipt's checks; evidence_digest covers every other field.",
+      "required": [
+        "schema",
+        "command",
+        "base_commit",
+        "head_commit",
+        "input_digest",
+        "policy_digest",
+        "checks_receipt",
+        "findings",
+        "declared",
+        "unread",
+        "checks",
+        "verdict",
+        "reasons",
+        "evidence_digest"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "headron.review/1"
+        },
+        "command": {
+          "const": "review"
+        },
+        "base_commit": {
+          "type": "string"
+        },
+        "head_commit": {
+          "type": "string"
+        },
+        "input_digest": {
+          "type": "string"
+        },
+        "policy_digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checks_receipt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "declared": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "unread": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "block",
+            "inconclusive"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence_digest": {
+          "type": "string"
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "description": "`headron agent <contract> --json`: a headron.agent/1 contract checked against tools/operations.json. NOT RUN is a claim the registry cannot back, never a pass.",
+      "required": [
+        "command",
+        "contract",
+        "verdict",
+        "findings",
+        "capabilities"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "const": "agent"
+        },
+        "contract": {
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NOT RUN"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "id",
+              "pathway",
+              "evidence",
+              "operations",
+              "read_only"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "id": {
+                "type": "integer"
+              },
+              "pathway": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              },
+              "operations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "read_only": {
+                "type": "boolean"
+              },
+              "permissions": {
+                "description": "The capability's measured permissions from tools/operations.json, or 'undeclared'.",
+                "oneOf": [
+                  {
+                    "const": "undeclared"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "effects",
+                      "executables"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "effects": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "executables": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
         }
       }
     }

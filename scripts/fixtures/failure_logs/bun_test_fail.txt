@@ -1,0 +1,20 @@
+bun test v1.4.5 (a7733435c)
+
+kit.test.ts:
+1 | import { test, expect } from "bun:test";
+2 | const area = (w, h) => w + h;
+3 | test("area multiplies", () => {
+4 |   expect(area(2, 5)).toBe(10);
+                         ^
+error: expect(received).toBe(expected)
+
+Expected: 10
+Received: 7
+
+      at <anonymous> (/work/bt/kit.test.ts:4:22)
+(fail) area multiplies [2.22ms]
+
+ 0 pass
+ 1 fail
+ 1 expect() calls
+Ran 1 test across 1 file. [36.00ms]

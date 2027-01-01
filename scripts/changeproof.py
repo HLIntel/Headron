@@ -21,6 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import changerules
+import checkrules
 import chiplet
 import effects
 import surfacerules
@@ -30,9 +31,10 @@ from changerules import INVARIANTS, Change, Facts, normal
 from microresult import MicroResult
 
 MAX_BYTES = 1 << 20  # a larger file is generated or data; it is named as unread, not judged
-RULES = {**changerules.RULES, **surfacerules.RULES}
+RULES = {**changerules.RULES, **surfacerules.RULES, **checkrules.RULES}
 # What each rule opens. A file is read, and counts as unread when it is too large, only for a rule that reads its kind.
 READS = dict.fromkeys(changerules.RULES, (".py", ".sql", *changerules.JS, "package.json")) | surfacerules.READS
+READS[checkrules.NAME] = checkrules.READS
 ADVISED = tuple(name for name in RULES if name not in surfacerules.BY_NAME)  # what change.verify judges unasked
 LOCKS = ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock")
 
@@ -107,6 +109,9 @@ def facts(root: Path, changes: list[Change]) -> Facts:
         locked="\n".join(texts(locks).values()) if locks else None,
         users=_users(root, changes, listed),
         styles=texts(p for p in listed if p.endswith(styled)) if any(map(surfacerules.tells_style, changes)) else {},
+        flows=texts(filter(checkrules.is_workflow, listed))
+        if any(checkrules.is_workflow(c.path) for c in changes)
+        else {},
     )
 
 

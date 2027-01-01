@@ -435,7 +435,7 @@ def knowledge_and_action_cases() -> None:
              "the other, with nothing in the output to say which was read", True,
              "a fact in two layers is updated in one of them", by='knowledge.knowledge_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
-            "  search: [bm25_words, bm25_syntax_shape, exact_symbol]", "  search: [bm25_words]", 1)):
+            "  search: [bm25_words, bm25_syntax_shape, bm25_file, exact_symbol]", "  search: [bm25_words]", 1)):
         case("a dense-only index FAILS", "an index that cannot find an exact symbol, asked a "
              "question that looks exactly like one it can answer", True, "fewer than two methods", by='knowledge.knowledge_errors')
     with mutated("atlas.yaml", lambda s: s.replace(
@@ -527,7 +527,8 @@ def retrieval_cases() -> None:
     # AST's own spans, so a length-based splitter sneaking in would be caught by the boundary and
     # not by a reviewer noticing a odd-looking snippet.
     source = (ROOT / "scripts/agentpolicy.py").read_text(encoding="utf-8")
-    spans = {(n.lineno, n.end_lineno) for n in _ast.parse(source).body
+    # A decorator is part of the definition it decorates, though the AST starts the span below it.
+    spans = {(min([n.lineno, *(d.lineno for d in n.decorator_list)]), n.end_lineno) for n in _ast.parse(source).body
              if isinstance(n, (_ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef))}
     indexed = {tuple(r["lines"]) for r in atlasindex.load()
                if r["path"] == "scripts/agentpolicy.py" and r["symbols"] != ["<module preamble>"]}

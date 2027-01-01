@@ -2,7 +2,7 @@
 # No version or release date is typed here: VERSION is the one declaration, and a copy would go stale first.
 publiccodeYmlVersion: "0"
 
-name: Headron Software
+name: Headron Core
 url: "https://github.com/HLIntel/Headron.git"
 landingURL: "https://headron.tech"
 platforms:

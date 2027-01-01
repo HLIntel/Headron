@@ -51,6 +51,7 @@ FEATURED: dict[str, dict] = {
         "required": [],
         "scope": ["id", "for", "match"],
         "paths": {"for": False},
+        "none_found": 1,  # `--match` with no hit: the CLI's exit 1, answered over MCP as a result, not an error
     },
     "search_practices": {
         "verb": "successes",

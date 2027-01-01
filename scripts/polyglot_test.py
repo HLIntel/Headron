@@ -27,7 +27,6 @@ from capability_catalog import (
     answer,
     catalog_schema,
     get_capability,
-    is_valid_capability,
     list_capabilities,
 )
 from commands import command_table
@@ -41,7 +40,7 @@ def test_capability_catalog_completeness():
     caps = list_capabilities()
     assert len(caps) >= 12
     for cap in caps:
-        assert is_valid_capability(cap.capability)
+        assert get_capability(cap.capability) is cap
         assert cap.contract_version == 1
         assert len(cap.name) > 0
         assert cap.result_schema.startswith("headron.")

@@ -85,6 +85,14 @@
       },
       "required": []
     },
+    "map_code": {
+      "arguments": {
+        "files": "array",
+        "goal": "string",
+        "tokens": "integer"
+      },
+      "required": []
+    },
     "plan_changed_files": {
       "arguments": {
         "files": "array"

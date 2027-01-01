@@ -32,6 +32,10 @@ from collections.abc import Iterable
 import changerules
 from atlascore import ROOT, atlas, route_targets, text_of
 
+# WHAT THE RUNNER CANNOT COUNT: tokens and money, spent by the model host. No policy ceiling, since one the agent writes
+# can only narrow; a contract that names one is held to it when the host reports its usage (agenteffects.usage_verdict).
+REPORTED_BUDGETS = ("input_tokens", "output_tokens", "cost_microusd")
+
 
 def _skill_names() -> set[str]:
     """Every skill in the tree, FROM the tree. A typed list here would narrow the moment one is

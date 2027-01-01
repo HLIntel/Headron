@@ -36,7 +36,7 @@ flowchart LR
 | `identity/banner` | tree | 1 |
 | `public_surface/network_modules/*` | file | 13 |
 | `instruments/*/script` | tree | 96 |
-| `instrument_roster/not_a_script/@` | script | 51 |
+| `instrument_roster/not_a_script/@` | script | 56 |
 | `instrument_roster/unreached/@` | script | 8 |
 | `language_selection/*/packs/*` | route | 60 |
 | `linguist_names/@` | route | 40 |

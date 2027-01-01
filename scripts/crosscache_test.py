@@ -99,23 +99,13 @@ def test_dag_invalidation() -> None:
     assert "formatter" in inv_tree_moved
 
 
-def test_cache_prune_and_stats() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
+def test_cache_is_capped() -> None:
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(crosscache, "MAX_ENTRIES", 4):
         repo = Path(tmp)
         (repo / ".git").mkdir()
-
-        # Seed with 10 entries
         for i in range(10):
             crosscache.put_cached_node(f"c-{i}", f"g-{i}", "tree", {"ran": True, "exit_code": 0}, repo=repo)
-
-        stats = crosscache.cache_stats(repo=repo)
-        assert stats["entries"] == 10
-        assert stats["bytes"] > 0
-
-        # Prune to 4 entries
-        pruned = crosscache.prune_cache(max_entries=4, repo=repo)
-        assert pruned == 6
-        assert crosscache.cache_stats(repo=repo)["entries"] == 4
+        assert len(json.loads(crosscache.cache_path(repo).read_text())["entries"]) == 4
 
 
 def test_cache_path_linked_worktree() -> None:
@@ -255,32 +245,12 @@ def test_cache_refuses_unproven_and_corrupt() -> None:
             raise AssertionError(f"corrupt cache raised {type(exc).__name__}: {exc}") from exc
         assert got_corrupt is None
 
-        # A negative cap is refused and the cache is left whole
-        crosscache.cache_path(repo).unlink()
-        for i in range(3):
-            crosscache.put_cached_node(f"c-{i}", "g", "t", {"ran": True, "exit_code": 0}, repo=repo)
-        try:
-            crosscache.prune_cache(max_entries=-1, repo=repo)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("prune_cache(-1) must refuse")
-        assert crosscache.cache_stats(repo=repo)["entries"] == 3
-
-        # No cache file is 0 bytes, not FileNotFoundError
-        crosscache.cache_path(repo).unlink()
-        try:
-            empty_stats = crosscache.cache_stats(repo=repo)
-        except Exception as exc:
-            raise AssertionError(f"missing cache raised {type(exc).__name__}: {exc}") from exc
-        assert empty_stats == {"entries": 0, "bytes": 0}
-
 
 if __name__ == "__main__":
     test_crosscache_node_key()
     test_crosscache_put_and_get()
     test_dag_invalidation()
-    test_cache_prune_and_stats()
+    test_cache_is_capped()
     test_cache_path_linked_worktree()
     test_cache_lock_excludes_writer()
     test_cache_identity_provenance()

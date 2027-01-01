@@ -6,19 +6,22 @@ import functools
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
+from typing import IO
 
 import atomicfile
 from atlascore import ROOT, atlas, ls_files, resolved_once
-from contentcache import Snapshot
+from contentcache import FileState, Snapshot
 
 
 @functools.cache
 def verifier_identity() -> str:
     """The release and code that grade a gate. Another repository's tree holds neither, so an upgrade re-measures it."""
     here = Path(__file__).resolve().parent
-    graders = (here.parent / "VERSION", here / "verify.py", here / "verifyinputs.py", here / "contentcache.py")
+    code = ("verify.py", "verifyinputs.py", "gaterunner.py", "contentcache.py")
+    graders = (here.parent / "VERSION", *(here / name for name in code))
     return hashlib.sha256(b"\0".join(path.read_bytes() for path in graders)).hexdigest()
 
 
@@ -33,9 +36,32 @@ def _digest(root: Path, names: list[bytes], seen: Snapshot | None = None) -> str
     return now.digest(map(os.fsdecode, names))
 
 
+_LOOKS: dict[str, dict[str, FileState]] = {}  # what each digest this process took was made of
+
+
 def input_digest(root: Path = ROOT) -> str:
     """Bind each path, file kind, mode and bytes with unambiguous lengths."""
-    return _digest(root, _input_names(root))
+    names, seen = _input_names(root), Snapshot(root)
+    digest = _digest(root, names, seen)
+    _LOOKS[digest] = {name: seen.state(name) for name in map(os.fsdecode, names)}
+    return digest
+
+
+def unstable_row(before: str, after: str) -> dict | None:
+    """The FAIL for inputs that changed while the gates ran, naming them; None when they held still.
+
+    A build tool writes a lock it did not find (`cargo test` and Cargo.lock), and a refusal that named no file left
+    the reader to look for it. The new file is still a refusal: no gate that ran before it was measured with it."""
+    if before == after:
+        return None
+    then, now = _LOOKS.get(before, {}), _LOOKS.get(after, {})
+    moved = sorted(name for name in then.keys() | now.keys() if then.get(name) != now.get(name))
+    why = "repository inputs changed during verification"
+    if moved:
+        why += f": {', '.join(moved[:3])}{f' +{len(moved) - 3} more' if len(moved) > 3 else ''}"
+    if moved and not then.keys() & set(moved):
+        why += "; created during the run, so commit or ignore it and verify again"
+    return {"id": "input_stability", "verdict": "FAIL", "why": why}
 
 
 def undecided_exit(tool: str, code: int) -> str:
@@ -44,6 +70,78 @@ def undecided_exit(tool: str, code: int) -> str:
     codes = spec.get(tool.rsplit("/", 1)[-1]) or []
     reason = " ".join(str(spec.get("reason") or "could not decide").split()).split(". ")[0]  # the rule, not its history
     return reason if code in [int(c) for c in codes] else ""
+
+
+class SummaryScan:
+    """Reads a gate's output as it is written and says whether any test ran, however long the output is.
+
+    A summary is judged in whole lines with the lines before it, since one runner's verdict spans three. A runner that
+    names each program it starts is also counted: one that printed no summary has its own harness, and its exit decides.
+    unittest counts each skipped subtest, so its skips can pass its tests: only fewer skips than tests shows one ran."""
+
+    LINE = 65536  # of one unfinished line: no runner's summary is longer
+
+    def __init__(self) -> None:
+        spec = (atlas().get("enforcement") or {}).get("skipped_only") or {}
+        rules = (spec.get("runners") or {}).values()
+        self._reason = str(spec.get("reason") or "")
+        self._patterns = {
+            kind: [re.compile(rule[kind], re.MULTILINE) for rule in rules if kind in rule]
+            for kind in ("ran", "ran_quiet", "verbose", "skipped")
+        }
+        self._counted = [
+            (re.compile(r["started"], re.M), re.compile(r["ended"], re.M)) for r in rules if "started" in r
+        ]
+        self._fewer = [re.compile(rule["fewer"], re.MULTILINE) for rule in rules if "fewer" in rule]
+        self._open = [0] * len(self._counted)
+        self._seen: set[str] = set()
+        self._before, self._line = "", b""
+
+    def feed(self, chunk: bytes) -> None:
+        if "ran" in self._seen:
+            return
+        whole, newline, rest = chunk.rpartition(b"\n")
+        if newline:
+            self._judge(self._line + whole)
+            self._line = b""
+        self._line += rest[: max(0, self.LINE - len(self._line))]
+
+    def read(self, *streams: IO[bytes]) -> None:
+        """Feed each finished stream from its start; a line never runs on from one into the next."""
+        for stream in streams:
+            stream.seek(0)
+            while chunk := stream.read(65536):
+                self.feed(chunk)
+            self.feed(b"\n")
+
+    def _judge(self, lines: bytes) -> None:
+        new = re.sub(r"\x1b\[[0-9;]*m", "", lines.decode(errors="replace")) + "\n"
+        for at, (started, ended) in enumerate(self._counted):  # only the new lines: `_before` was counted already
+            self._open[at] += len(started.findall(new)) - len(ended.findall(new))
+        text = self._before + new
+        for kind, patterns in self._patterns.items():
+            if kind not in self._seen and any(pattern.search(text) for pattern in patterns):
+                self._seen.add(kind)
+        if any(int(skips) < int(tests) for pattern in self._fewer for tests, skips in pattern.findall(text)):
+            self._seen.add("ran")
+        self._before = "\n".join(text.rsplit("\n", 4)[-4:])
+
+    def untested(self) -> str:
+        """The declared reason this output proves nothing, or "" when a test ran or no runner's summary is there."""
+        if self._line:
+            self.feed(b"\n")
+        ran = "ran" in self._seen or ("ran_quiet" in self._seen and "verbose" not in self._seen)
+        ran = ran or any(count > 0 for count in self._open)
+        return self._reason if "skipped" in self._seen and not ran else ""
+
+
+def skipped_only(output: str) -> str:
+    """The declared reason a passing run tested nothing, or "" when a test ran or no runner's summary is there.
+
+    A runner that skips every test exits 0. One test that ran, under any runner, is evidence, and its exit decides."""
+    scan = SummaryScan()
+    scan.feed(output.encode(errors="replace"))
+    return scan.untested()
 
 
 def target_tree() -> Path:

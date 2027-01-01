@@ -193,6 +193,8 @@ def fan_out(
 
     if isolate:
         sweep_dead(cwd, min(deadline, time.monotonic() + 60))
+    if workers == 1 or len(values) == 1:
+        return [attempt(value) for value in values]
     with ThreadPoolExecutor(max_workers=min(workers, len(values))) as pool:
         return list(pool.map(attempt, values))
 

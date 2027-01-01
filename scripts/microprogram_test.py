@@ -147,7 +147,7 @@ def wrapper_cases(module: ModuleType) -> None:
     if bad_pg.status != "refused" or good_pg.status != "ok" or not good_pg.output.get("languages"):
         raise SystemExit(f"FAIL micro polyglot: bad {bad_pg.to_dict()}, good {good_pg.to_dict()}")
 
-    added = getattr(extension.load("programs"), "PROGRAMS", ())
+    added = [*getattr(extension.load("programs"), "PROGRAMS", ()), *getattr(extension.load("parts"), "PROGRAMS", ())]
     core = {
         "classify",
         "search",

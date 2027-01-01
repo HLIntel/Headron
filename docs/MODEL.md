@@ -1,6 +1,6 @@
 # MODEL.md
 
-**Control plane version: 3.70.1**
+**Control plane version: 3.71.0**
 
 Canonical model-aware operating layer. Runtimes:
 

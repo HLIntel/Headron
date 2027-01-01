@@ -53,7 +53,7 @@ from callshape import blind_skip_errors, forbidden_call_errors, oid_literal_erro
 from cidrift import NATIVE_CI, workflow_files
 from contextcost import entry_cost_errors, footprint, measure, per_turn_errors, skill_cost_errors
 from declcheck import declaration_errors
-from failureledger import key_errors, signature_errors
+from failureledger import key_errors, researched, signature_errors
 from leaks import leak_errors
 from nativetools import native_agent_tool_errors
 from orphans import orphan_errors
@@ -613,9 +613,12 @@ def _sighting_errors(name: str, spec: dict) -> list[str]:
     verdict now. Reported after the enforcer findings, so a row's older finding keeps its place.
     """
     sightings = spec.get("sightings")
-    if not (isinstance(sightings, int) and not isinstance(sightings, bool) and sightings >= 1):
-        return [f"agent_failure_modes/{name} carries sightings {sightings!r} — a count of at least 1 "
-                "is what ranks a shape; anything else drops it from every summary silently"]
+    # RESEARCHED, NOT SEEN (3.71.0): a shape from public sources carries 0, so it ranks after every real one,
+    # and names its sources; a 0 without them is a count that was never taken.
+    least = 0 if researched(spec) else 1
+    if not (isinstance(sightings, int) and not isinstance(sightings, bool) and sightings >= least):
+        return [f"agent_failure_modes/{name} carries sightings {sightings!r} — a count of at least 1, or 0 with "
+                "`researched` sources, is what ranks a shape; anything else drops it from every summary silently"]
     if sightings >= 2 and spec.get("intake"):
         return [f"agent_failure_modes/{name} is in intake at {sightings} occurrences — the second occurrence "
                 "is a rule: guard it, or drop `intake` and keep the reason as a standing verdict"]
@@ -690,6 +693,7 @@ INVARIANT_CHECKS = {
     "code_blobs_are_bounded": _inv_code_blobs_are_bounded,
     "schemas_share_one_verdict": schemainv._inv_schemas_share_one_verdict,
     **getattr(extension.load("parts"), "INVARIANTS", {}),
+    **getattr(extension.load("domains"), "INVARIANTS", {}),
     **getattr(extension.load("boundary"), "INVARIANTS", {}),
     "github_intake_is_routable": intakeinv._inv_github_intake_is_routable,
     "tool_surfaces_are_bounded": _inv_tool_surfaces_are_bounded,

@@ -391,11 +391,11 @@ def _report(version: str, errors: list[str], warnings: list[str], counts: str) -
     """Record the findings as data, then print them; the exit code is the verdict."""
     LAST_CHECK.update(version=version, errors=sorted(set(errors)), warnings=sorted(set(warnings)), counts=counts)
     if errors:
-        print(f"Headron Software contract {version}: FAIL ({len(set(errors))} errors)")
+        print(f"Headron Core contract {version}: FAIL ({len(set(errors))} errors)")
         print("\n".join(f"- {e}" for e in sorted(set(errors))))
         print(counts)
         return 1
-    print(f"Headron Software contract {version}: OK")
+    print(f"Headron Core contract {version}: OK")
     print(counts)
     if warnings:
         print("warnings (non-blocking):")
@@ -475,7 +475,7 @@ def check() -> int:
     try:
         atlas()
     except ValueError as exc:
-        print(f"Headron Software contract {version}: FAIL (atlas.yaml does not parse)")
+        print(f"Headron Core contract {version}: FAIL (atlas.yaml does not parse)")
         print(f"- {exc}")
         return 1
     # ANY OTHER FILE THAT DOES NOT LOAD IS A FINDING, AND THE REST STILL REPORT. A reader that then raises on it

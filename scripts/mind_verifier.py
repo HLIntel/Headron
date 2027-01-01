@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import contextlib
 import hashlib
 import http.client
 import json
@@ -657,6 +658,34 @@ def _reconcile(required: list[str], rec: dict | None, summary_path: str) -> None
             handle.write(f"\n### Hosted Mind gates not proven by this run\n\n{names}: {why}.\n")
 
 
+def review_args(cli_args: list[str], event_path: str, record: Path) -> list[str]:
+    """`headron review` in a workflow: the pull request's base, checks run here, and a record to read back.
+
+    Each is added only when the workflow did not set it, so `args` can name another base or a receipt."""
+    added = [] if {"--checks", "--verify", "--audit"} & set(cli_args) else ["--verify"]
+    if "--base" not in cli_args and event_path:
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            base = (json.loads(text_of(Path(event_path))).get("pull_request") or {}).get("base", {}).get("sha")
+            added += ["--base", str(base)] if base else []
+    return [*cli_args, *added, *([] if _receipt_flag_path(cli_args) else ["--receipt", str(record)])]
+
+
+def _review_surface(rec: dict, summary_path: str, comment_pr: bool, event_path: str, default_repo: str) -> None:
+    notes, body = githubreceipt.review_surface(rec)
+    for line in notes:
+        print(line, flush=True)
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(body)
+    token = (os.environ.get("GH_TOKEN") or "").strip()
+    repo, pr = _event_pr(event_path, default_repo) if comment_pr and token else (None, None)
+    if repo and pr:
+        body = githubreceipt.review_surface(rec, heading=githubreceipt.REPORT_HEADING)[1]
+        githubreceipt.post_pr_comment(
+            lambda m, p, d=None: _gh_api(token, m, p, d), {"repo": repo, "pr": pr}, {"comment_markdown": body}
+        )
+
+
 def _run_action(args: argparse.Namespace) -> int:
     cmd = (os.environ.get("HEADRON_CMD") or "verify").strip() or "verify"
     cli_args = shlex.split((os.environ.get("HEADRON_ARGS") or "").strip())
@@ -670,8 +699,17 @@ def _run_action(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="headron-action-") as tmp:
         receipt_path = explicit or (Path(tmp) / "verify.json" if auto_receipt else None)
         run_args = [*cli_args, "--receipt", str(receipt_path)] if auto_receipt and receipt_path else cli_args
+        if cmd == "review":
+            run_args = review_args(cli_args, event_path, Path(tmp) / "review.json")
+            receipt_path = _receipt_flag_path(run_args)
         child_env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
         done = subprocess.run(["headron", cmd, *run_args], env=child_env, check=False, timeout=1800)
+        if cmd == "review":  # its record is no verify receipt: it reports its own verdict and reasons
+            with contextlib.suppress(OSError, ValueError):
+                rec = json.loads(text_of(receipt_path)) if receipt_path and receipt_path.is_file() else None
+                if isinstance(rec, dict) and rec.get("schema") == "headron.review/1":
+                    _review_surface(rec, summary_path, comment_pr, event_path, args.repo or "")
+            return done.returncode
         if receipt_path and receipt_path.is_file():
             try:
                 rec = json.loads(text_of(receipt_path))

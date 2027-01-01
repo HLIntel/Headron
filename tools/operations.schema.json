@@ -259,12 +259,45 @@
           "description": "The plan that unlocks it; 'open' needs none."
         },
         "permissions": {
+          "description": "What its operations may do besides compute, as scripts/opeffects.py measures it, or 'undeclared'; never read 'undeclared' as 'none'.",
           "oneOf": [
             {
               "const": "undeclared"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "effects",
+                "executables"
+              ],
+              "properties": {
+                "effects": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "read",
+                      "state",
+                      "output",
+                      "write",
+                      "spawn",
+                      "net"
+                    ]
+                  }
+                },
+                "executables": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
             }
-          ],
-          "description": "Undeclared until a measurement backs it; never read as 'none'."
+          ]
         },
         "budget": {
           "oneOf": [

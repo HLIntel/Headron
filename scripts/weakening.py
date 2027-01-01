@@ -50,9 +50,8 @@ import re
 import sys
 from pathlib import Path
 
-from atlascore import git_run, parsed_python, strict_yaml, walked
+from atlascore import git_run, parsed_python, strict_yaml, walked, worktree
 
-ROOT = Path(__file__).resolve().parent.parent
 PATTERNS = "tools/weakening.json"
 KINDS = ("sections", "pins", "guarded_files")
 TRAILER = re.compile(r"^Weakens:\s*(\S+)\s+(?:[—-]+\s*)?((?=.*\w)\S.*)$", re.M)
@@ -67,6 +66,24 @@ def _git(root: Path, *args: str) -> str:
     if done.returncode:
         raise NotRun(f"git {' '.join(args)}: {done.stderr.strip()[:200]}")
     return done.stdout
+
+
+def _caller() -> Path:
+    try:
+        return worktree()
+    except ValueError as error:
+        raise NotRun(str(error)) from error
+
+
+def _rules_at(root: Path, base: str) -> dict:
+    """The base's own pattern file. A repository that has none is told so: nothing here can judge it."""
+    _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+    if not _git(root, "ls-tree", "--name-only", base, "--", PATTERNS).strip():
+        raise NotRun(
+            f"{root} has no {PATTERNS} at {base}, so it names no enforcement for this check to guard; "
+            "`headron review` reads what any repository's change breaks"
+        )
+    return patterns(_show(root, base, PATTERNS))
 
 
 def _show(root: Path, ref: str, path: str) -> str:
@@ -216,7 +233,7 @@ def _lost_files(root: Path, base: str, head: str, guarded: list[re.Pattern[str]]
 def findings(root: Path, base: str, head: str) -> list[str]:
     """Every enforcement the head has that the base had more of. A space in a path or a step's name is written %20,
     so a `Weakens:` trailer, which ends the finding at a space, can name it."""
-    rules = patterns(_show(root, base, PATTERNS))  # the BASE decides what counts; never the head, never __file__
+    rules = _rules_at(root, base)  # the BASE decides what counts; never the head, never __file__
     out = _dropped_patterns(root, base, head, rules)
     sections = rules["sections"]
     ours = enforcers(_show(root, base, "atlas.yaml"), sections)
@@ -249,10 +266,12 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--root", type=Path, help="the repository to judge; the one you stand in when not given")
     args = parser.parse_args(argv)
-    root = Path(args.root)
     try:
+        # NEVER THE TREE THIS FILE IS INSTALLED IN: that default compared the installed atlas with itself, so every
+        # other repository read "0 finding(s)" about a change nobody had looked at.
+        root = args.root or _caller()
         found, reasons = findings(root, args.base, args.head), declared(root, args.base, args.head)
     except NotRun as error:
         print(f"weakening: NOT RUN — {error}")

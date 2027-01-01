@@ -7,7 +7,10 @@ base's pattern file in turn: the plant must then go unseen, so no entry is decor
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -269,6 +272,49 @@ def _file_name_cases(module: ModuleType) -> None:
     )
 
 
+def _caller_cases(module: ModuleType) -> None:
+    """With no --root the repository judged is the caller's, never the one this script is installed in."""
+    was = Path.cwd()
+    said = io.StringIO()
+    with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stdout(said):
+        root = Path(scratch).resolve()
+        base = _repo(root)
+        (root / ".github/workflows/ci.yml").unlink()
+        weakening._git(root, "commit", "-qam", "drop the workflow")
+        try:
+            os.chdir(root)
+            weakened = weakening.main(["--base", base])
+            weakening._git(root, "rm", "-q", weakening.PATTERNS)
+            weakening._git(root, "commit", "-qm", "a repository that declares no patterns")
+            undeclared = weakening.main(["--base", "HEAD"])
+        finally:
+            os.chdir(was)
+    with tempfile.TemporaryDirectory() as plain, contextlib.redirect_stdout(said):
+        try:
+            os.chdir(plain)
+            nowhere = weakening.main(["--base", "HEAD"])
+        finally:
+            os.chdir(was)
+    _case(
+        module,
+        "with no --root the caller's repository is judged",
+        "the installed tree compared with itself, so every consumer read 0 findings",
+        weakened == 1 and "deleted/.github/workflows/ci.yml" in said.getvalue(),
+    )
+    _case(
+        module,
+        "a repository with no pattern file is NOT RUN and is told which command reads its change",
+        "a raw git error, or 0 findings, for a tree this check has no rules for",
+        undeclared == 2 and "headron review" in said.getvalue(),
+    )
+    _case(
+        module,
+        "outside any repository weakening is NOT RUN, never the installed tree",
+        "a fallback that judged the policy tree and called it the caller's",
+        nowhere == 2 and "not inside a git repository" in said.getvalue(),
+    )
+
+
 def run(module: ModuleType) -> None:
     _pattern_cases(module)
     rc, found = _verdict(_replace("atlas.yaml", "[guard.check, guard_test.cases]", "[guard.check]"))
@@ -355,6 +401,7 @@ def run(module: ModuleType) -> None:
     _case(
         module, "a base that does not resolve is NOT RUN, never clean", "a missing ref read as an empty diff", rc == 2
     )
+    _caller_cases(module)
 
 
 if __name__ == "__main__":

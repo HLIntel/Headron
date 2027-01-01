@@ -65,8 +65,9 @@ def arm_summary(tasks: dict[str, Any], arm: str, ci_cycle_s: float, ci_runner_us
     clean = sum(bool(r.get("gates_clean")) for r in rows)
     rework = 1.0 - clean / n
     avg_s = sum(float(r.get("seconds") or 0.0) for r in rows) / n
-    avg_tok = sum(int(r.get("tokens") or 0) for r in rows) / n
-    avg_cost = sum(float(r.get("cost_usd") or 0.0) for r in rows) / n
+    # one run with no recorded cost (it timed out) leaves the arm's cost unknown; counting it as 0 made it the cheapest
+    avg_tok = None if any(r.get("tokens") is None for r in rows) else sum(int(r["tokens"]) for r in rows) / n
+    avg_cost = None if any(r.get("cost_usd") is None for r in rows) else sum(float(r["cost_usd"]) for r in rows) / n
     return {
         "solved_count": solved,
         "total_tasks": n,
@@ -76,10 +77,10 @@ def arm_summary(tasks: dict[str, Any], arm: str, ci_cycle_s: float, ci_runner_us
         "rework_rate": round(rework, 4),
         "direct_seconds": round(avg_s, 2),
         "effective_seconds": round(avg_s + rework * (avg_s + ci_cycle_s), 2),
-        "direct_tokens": round(avg_tok, 1),
-        "effective_tokens": round(avg_tok * (1.0 + rework), 1),
-        "direct_cost_usd": round(avg_cost, 4),
-        "effective_cost_usd": round(avg_cost + rework * (avg_cost + ci_runner_usd), 4),
+        "direct_tokens": None if avg_tok is None else round(avg_tok, 1),
+        "effective_tokens": None if avg_tok is None else round(avg_tok * (1.0 + rework), 1),
+        "direct_cost_usd": None if avg_cost is None else round(avg_cost, 4),
+        "effective_cost_usd": None if avg_cost is None else round(avg_cost + rework * (avg_cost + ci_runner_usd), 4),
     }
 
 
@@ -115,7 +116,7 @@ def compute_economic_metrics(
         advantages = {
             "first_pass_hygiene_gain_pct": round((headron["clean_gates_rate"] - blind["clean_gates_rate"]) * 100, 1),
             "direct_token_change_pct": round((headron["direct_tokens"] / blind["direct_tokens"] - 1.0) * 100, 1)
-            if blind["direct_tokens"]
+            if blind["direct_tokens"] and headron["direct_tokens"] is not None
             else None,
             "effective_time_to_green_ratio": round(blind["effective_seconds"] / headron["effective_seconds"], 2)
             if headron["effective_seconds"]
@@ -123,12 +124,12 @@ def compute_economic_metrics(
             "effective_token_savings_pct": round(
                 (1.0 - headron["effective_tokens"] / blind["effective_tokens"]) * 100, 1
             )
-            if blind["effective_tokens"]
+            if blind["effective_tokens"] and headron["effective_tokens"] is not None
             else None,
             "effective_cost_savings_pct": round(
                 (1.0 - headron["effective_cost_usd"] / blind["effective_cost_usd"]) * 100, 1
             )
-            if blind["effective_cost_usd"]
+            if blind["effective_cost_usd"] and headron["effective_cost_usd"] is not None
             else None,
         }
     return {
@@ -156,12 +157,17 @@ def format_summary_table(metrics: dict[str, Any]) -> str:
     n = metrics["paired_tasks"]
 
     def row(label: str, key: str, fmt: str, note: str = "") -> str:
-        return f"{label:<26} {format(blind[key], fmt):<20} {format(headron[key], fmt):<20} {note}"
+        cells = ["unmeasured" if arm[key] is None else format(arm[key], fmt) for arm in (blind, headron)]
+        return f"{label:<26} {cells[0]:<20} {cells[1]:<20} {note}"
 
     def delta(key: str, spec: str, suffix: str) -> str:
-        # A delta is None when its baseline recorded zero; say so instead of crashing or printing "None%".
+        # A delta is None when its baseline recorded zero or a run recorded nothing; never crash or print "None%".
         value = adv[key]
-        return "unmeasured (zero baseline)" if value is None else f"{format(value, spec)}{suffix}"
+        return (
+            "unmeasured (zero baseline or a run with no recorded cost)"
+            if value is None
+            else f"{format(value, spec)}{suffix}"
+        )
 
     lines = [
         "=" * 78,

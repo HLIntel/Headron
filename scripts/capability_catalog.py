@@ -183,6 +183,7 @@ OPERATION_CAPABILITIES: Final[dict[int, CapabilityDefinition]] = {
         _op(460, "file.inspect", "Read an office or archive file into findings and a receipt without extracting it."),
         _op(470, "data.check", "Read tables, check one against a schema and trace a report's numbers."),
         _op(480, "branch.landed", "Answer whether every change on a branch is in its base."),
+        _op(490, "change.review", "Judge whether a branch may merge from its findings and a checks receipt."),
         _op(510, "environment.check", "Report local prerequisites and the health of the planning service."),
         _op(600, "plan.gates", "Plan the gates and ordered steps a task and change class need."),
         _op(610, "task.intake", "Turn a prompt or change into a task: file, role, change class and gates."),
@@ -217,14 +218,25 @@ PATHWAYS: Final[dict[str, str]] = {
 }
 RUNS_ON: Final = ("local", "hosted")
 ENTITLEMENTS: Final = ("open", "trust", "pro")
+# What an operation may do besides compute, as scripts/opeffects.py measures it. A capability declares the union
+# over its operations; "read" is always among them.
+PERMISSION_EFFECTS: Final[dict[str, str]] = {
+    "read": "reads files in the repository or Headron's own state",
+    "state": "writes only Headron's own state: HEADRON_HOME, its caches and the repository's .agent/index",
+    "output": "writes only a file the caller named in its arguments",
+    "write": "creates, changes or deletes any other file",
+    "spawn": "starts a process, only the executables it names",
+    "net": "opens a network connection",
+}
 
 
 @dataclass(frozen=True)
 class Binding:
     """What the shared registry declares beside a capability's identity.
 
-    `verification` is a done-set gate id whose instrument exercises the capability. `permissions` and `budget`
-    stay "undeclared" until a measurement backs them; a reader must never take "undeclared" as "none".
+    `verification` is a done-set gate id whose instrument exercises the capability. `permissions` holds the
+    PERMISSION_EFFECTS its operations were measured to cause, with `executables` naming what "spawn" may start;
+    it and `budget` stay "undeclared" until a measurement backs them, and a reader must never take that as "none".
     """
 
     pathway: str
@@ -232,8 +244,16 @@ class Binding:
     verification: str = UNDECLARED
     runs_on: str = "local"
     entitlement: str = "open"
-    permissions: str = UNDECLARED
+    permissions: tuple[str, ...] | str = UNDECLARED
+    executables: tuple[str, ...] = ()
     budget: str = UNDECLARED
+
+
+def permissions_record(bound: Binding) -> dict | str:
+    """A binding's permissions as tools/operations.json publishes them, or "undeclared"."""
+    if bound.permissions == UNDECLARED:
+        return UNDECLARED
+    return {"effects": sorted(bound.permissions), "executables": sorted(bound.executables)}
 
 
 def _b(pathway: str, *operations: str, verification: str = UNDECLARED) -> Binding:
@@ -260,13 +280,14 @@ BINDINGS: Final[dict[int, Binding]] = {
     150: _b("language", "learn"),
     160: _b("domains", "init"),
     250: _b("verification", "do"),
-    420: _b("verification", "check", "invariants", "md", "schedtargets", verification="contract"),
+    420: _b("verification", "agent", "check", "invariants", "md", "schedtargets", verification="contract"),
     430: _b("verification", "gate"),
     440: _b("verification", "shell"),
     450: _b("verification", "run"),
     460: _b("verification", "inspect"),
     470: _b("verification", "data"),
     480: _b("verification", "landed"),
+    490: _b("verification", "review"),
     510: _b("verification", "doctor", "mind.health"),
     600: _b("reasoning", "mind", "mind.plan", "plan", "steps"),
     610: _b("reasoning", "intake", "mind.classify"),
@@ -288,6 +309,28 @@ BINDINGS: Final[dict[int, Binding]] = {
     900: _b("domains", "design", verification="design_module"),
 }
 
+
+# Each declaration is the union of what scripts/opeffects.py measured over every operation of the capability; that
+# instrument refuses a sample that does more, and a declaration with an operation it never samples.
+_READ, _GIT = ("read",), ("git",)
+PERMISSIONS: Final[dict[int, tuple[tuple[str, ...], tuple[str, ...]]]] = {
+    IDENTIFY_PROJECT_BOUNDARY: (("read", "spawn"), _GIT),
+    EXPLAIN_RESULT: (_READ, ()),
+    130: (("read", "spawn"), _GIT),
+    150: (_READ, ()),
+    # doctor asks an installed `headron` its version, and platform.platform() asks `file` on macOS.
+    510: (("read", "spawn"), ("file", "gh", "git", "headron", "ruff", "uname")),
+    610: (("read", "spawn"), _GIT),
+    630: (_READ, ()),
+    640: (_READ, ()),
+    670: (("read", "spawn"), _GIT),
+    700: (("read", "state", "spawn"), _GIT),
+    710: (_READ, ()),
+    730: (_READ, ()),
+    820: (("read", "spawn"), _GIT),
+}
+for _capability, (_effects, _executables) in PERMISSIONS.items():
+    BINDINGS[_capability] = replace(BINDINGS[_capability], permissions=_effects, executables=_executables)
 
 for _operation, _capability in getattr(extension.load("parts"), "CAPABILITIES", {}).items():
     _bound = BINDINGS[_capability]
@@ -322,8 +365,20 @@ def registry_errors(operation_ids: list[str]) -> list[str]:
         errors += [f"capability {cid}: entitlement {b.entitlement!r} is unknown"] * (b.entitlement not in ENTITLEMENTS)
         if b.verification != UNDECLARED and b.verification not in gates:
             errors.append(f"capability {cid}: verification {b.verification!r} is not a done-set gate")
+        errors += _permission_errors(cid, b)
     used = {b.pathway for b in BINDINGS.values()}
     return errors + [f"pathway {p} holds no capability" for p in PATHWAYS if p not in used]
+
+
+def _permission_errors(cid: int, bound: Binding) -> list[str]:
+    if bound.permissions == UNDECLARED:
+        return [f"capability {cid}: names executables with undeclared permissions"] * bool(bound.executables)
+    held = set(bound.permissions)
+    errors = [f"capability {cid}: unknown permission {p!r}" for p in sorted(held - set(PERMISSION_EFFECTS))]
+    errors += [f"capability {cid}: permissions must include read"] * ("read" not in held)
+    if ("spawn" in held) != bool(bound.executables):
+        errors.append(f"capability {cid}: spawn and executables go together")
+    return errors
 
 
 def registry_record() -> dict:
@@ -334,7 +389,8 @@ def registry_record() -> dict:
             "name": c.name,
             "description": c.description,
             "evidence": c.result_schema,
-            **{k: v for k, v in vars(BINDINGS[c.capability]).items() if k != "operations"},
+            **{k: v for k, v in vars(BINDINGS[c.capability]).items() if k not in ("operations", "executables")},
+            "permissions": permissions_record(BINDINGS[c.capability]),
         }
         for c in all_capabilities()
     ]
@@ -348,11 +404,6 @@ def registry_record() -> dict:
 def get_capability(cap_id: int) -> CapabilityDefinition | None:
     """Retrieve capability definition by permanent ID."""
     return CAPABILITY_REGISTRY.get(cap_id)
-
-
-def is_valid_capability(cap_id: int) -> bool:
-    """Check if capability ID is registered."""
-    return cap_id in CAPABILITY_REGISTRY
 
 
 def list_capabilities() -> list[CapabilityDefinition]:

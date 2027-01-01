@@ -1,15 +1,17 @@
-# About Headron Software
+# About Headron Core
 
-**Repository contract: v3.70.1**
+**Repository contract: v3.71.0**
 
-**Headron Software**, by HLIntel LLC, tells an AI coding agent which commands prove a change to a file, and fails the build when a change skipped them. It spans many languages, Git and GitHub workflows, MCP, and agent controls. HLIntel stands for Headron Layer Intelligence.
+**Headron Core**, by HLIntel LLC, tells an AI coding agent which commands prove a change to a file, and fails the build when a change skipped them. It spans many languages, Git and GitHub workflows, MCP, and agent controls. HLIntel stands for Head Layer Intelligence.
 
 The map of everything else is the **Find your way** table in [README.md](../README.md); it is kept in one place only.
 
 ## HLIntel LLC, and this repository
 
-**HLIntel LLC** is the company the work is done under; `HLIntel` is its GitHub account.
-**Headron Software is the public verification toolkit.**
+**HLIntel LLC** is the company the work is done under; `HLIntel` is its GitHub account. **Headron** is the name over
+all of its products, and its account on X is [@HeadronAI](https://x.com/HeadronAI).
+**Headron Core is the public verification toolkit.** [Headron Studio](https://headron.tech/studio) is the workspace
+built on it, in the browser and as a Mac app. Core works on its own, without a Studio account.
 
 That single decision shapes everything here. It is public because a raw URL has to be fetchable by
 any model or agent without a token: an atlas that requires credentials to read cannot route an
@@ -33,7 +35,7 @@ on it.
 ## Build your own product
 
 The MIT License permits anyone to use, modify, merge, publish, distribute, sublicense and sell
-copies or products built with Headron Software, including commercial and closed-source products, while keeping
+copies or products built with Headron Core, including commercial and closed-source products, while keeping
 the required license notice. You do not need an HLIntel service, account or approval.
 
 The public/private boundary protects operations; it does not reserve product categories. Public:

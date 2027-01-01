@@ -162,10 +162,13 @@ class ContextCredit:
                 evidence_refs=("needs a shape, full runs and without runs",),
                 next="pass a task shape, the full-context runs and each item's without-runs",
             )
-        # AN ERRORED RUN IS NOT AN UNSOLVED RUN: agentbench scores a timeout solved=False, so reading it as a
-        # verdict would credit the removed item +1 for an outage.
-        errored = [f"full seed {r.get('seed')}" for r in full if r.get("agent_error")] + [
-            f"{item} seed {r.get('seed')}" for item, runs in without.items() for r in runs if r.get("agent_error")
+        # AN ERRORED RUN IS NOT AN UNSOLVED RUN: agentbench scores a timeout solved=False, and a stalled API times
+        # out too, so reading either as a verdict would credit the removed item +1 for an outage.
+        errored = [
+            f"{label} seed {r.get('seed')}"
+            for label, runs in [("full", full), *without.items()]
+            for r in runs
+            if r.get("agent_error") or r.get("timed_out")
         ]
         if errored:
             return MicroResult(
@@ -363,6 +366,7 @@ REGISTRY: dict[str, MicroProgram] = {
         Diagnose(),
         AnswerCheck(),
         *getattr(extension("programs"), "PROGRAMS", ()),
+        *getattr(extension("parts"), "PROGRAMS", ()),
         ChangeVerify(),
         ChangeFaults(),
         *map(ChangeInvariant, INVARIANTS),

@@ -1,4 +1,4 @@
-version: 3.70.1
+version: 3.71.0
 
 # WHO OWNS THIS TREE, DECLARED ONCE SO A RENAME IS ONE LINE RATHER THAN A SWEEP.
 #
@@ -15,13 +15,15 @@ version: 3.70.1
 identity:
   owner: HLIntel
   # THE PROJECT'S NAME, declared once and read by the generators — never typed into each surface.
-  # Headron Software is the product identity. Published technical identifiers remain stable until
-  # their compatibility and cutover are implemented and verified.
-  project_name: Headron Software
-  owner_expansion: Headron Layer Intelligence
+  # Headron Core is the open-source toolkit in this repository; Headron Studio is the product people
+  # open. Published technical identifiers (`headron-software` among them) remain stable until their
+  # compatibility and cutover are implemented and verified.
+  project_name: Headron Core
+  owner_expansion: Head Layer Intelligence
   product_names:
-    Headron Workspace: desktop app and local runtime
-    Headron Web: browser interface
+    Headron Studio: the workspace people open, in the browser and as a Mac app
+    Headron Core: the open-source checks, commands and local MCP server in this repository
+    Headron: the name over every product; HeadronAI is only the account name on X
     Headron Enterprise: organizational offering across desktop and web
     Headron MCP: integration connecting agents and developer tools
     HL.Verify: shared verification capability
@@ -76,7 +78,8 @@ identity:
     headron-software: the distribution name in pyproject, formerly headron-harness and before that
       code-development-harness; the release workflow publishes it to the index when configured.
       Git installs pin the repository, never the distribution name
-    Headron Software contract: the string this contract PRINTS as its own identity. Every measurement before 3.0.0
+    Headron Core contract: the string this contract PRINTS as its own identity; it was `Headron Software contract`
+      through 3.70.1. Every measurement before 3.0.0
       is stamped against the old string, Code-Development contract, in docs/VERSIONING.md
     headron: the command an install puts on PATH (3.7.0); `atlas`, its earlier name, is still answered.
       `headron <instrument>` runs a declared instrument, so enforce, staleness and branchstate need no path
@@ -299,6 +302,47 @@ enforcement:
       Measured here: scripts/agent_test.py and scripts/agent_properties_test.py are named *_test.py and
       are standalone harnesses with their own main, not pytest suites, so pytest collected nothing and
       the step called a working harness refused'
+  # EXIT 0 FROM A SUITE THAT RAN NO TEST PROVES NOTHING: skipping the failing test read VERIFIED, and so did a
+  # filter that matched none. Each pattern matches a summary line the runner really printed. Output no pattern
+  # matches keeps the exit's verdict. `ran_quiet` counts only where no `verbose` line was printed: quiet `go test`
+  # says "ok" for a package whose every test was skipped, so the Go gates ask for -v. Two runs stay unread, since a
+  # real run prints the same: a project's own `go test` without -v, and `node --test` whose name filter matched
+  # nothing (it reports the file itself as one passing test, as it does for a file of plain asserts).
+  # pytest counts a test whose every subtest was skipped as passed; under -v it prints that test's name alone, or
+  # SUBSKIPPED, on the line before PASSED, so the pytest gates ask for -v too. `started` and `ended` are counted:
+  # cargo names each test program on stderr and only its own harness prints a result, so a program with `harness =
+  # false` leaves one more start than results, and its exit decides.
+  skipped_only:
+    reason: no test ran (every one was skipped, or none was found), so nothing was tested
+    runners:
+      pytest:
+        skipped: '^[= ]*(?:\d+ [a-z]+, )*[1-9]\d* skipped(?:, \d+ [a-z ]+)* in [\d.]+s\b'
+        ran: '^[= ]*(?:\d+ [a-z]+, )*[1-9]\d* (?:failed|errors?|xfailed|xpassed|subtests passed)\b.* in [\d.]+s\b|^(?!([^:\n]+::.*) (?:SUBSKIPPED\b.*)?\n\1 PASSED\b).*\n(?:[^:\n]+::.* )?PASSED\b'
+        ran_quiet: '^[= ]*(?:\d+ [a-z]+, )*[1-9]\d* passed\b.* in [\d.]+s\b'
+        verbose: '^[^:\n]+::.* PASSED\b'
+      unittest:
+        skipped: '^Ran (?:0 tests in \S+\s+OK(?: \(skipped=\d+\))?|\d+ tests? in \S+\s+OK \(skipped=\d+\))$'
+        ran: '^Ran (?!0 )\d+ tests? in \S+\s+(?=\S)(?!OK \(skipped=\d+\)$)|^[sxuFE]*\.[.sxuFE]*\n-{70}\nRan |^\w+ \([\w.]+\)(?:\n.*)? \.\.\. ok$'
+        fewer: '^Ran (\d+) tests? in \S+\s+OK \(skipped=(\d+)\)$'
+      node:
+        skipped: '^(?:ℹ|#) (?:skipped [1-9]|tests 0$)'
+        ran: '^(?:ℹ|#) (?:pass|fail) [1-9]'
+      cargo:
+        skipped: '^test result: ok\. 0 passed; 0 failed;'
+        ran: '^test result: .*\b[1-9]\d* (?:passed|failed|measured);'
+        started: '^ +(?:Running [^`\n]+ \(.+\)|Doc-tests \S+)$'
+        ended: '^test result: '
+      vitest:
+        skipped: '^ +Tests +.*\b[1-9]\d* (?:skipped|todo)\b|^No test files found, exiting with code 0$'
+        ran: '^ +Tests +.*\b[1-9]\d* (?:passed|failed|expected fail)\b'
+      jest:
+        skipped: '^Tests: +.*\b[1-9]\d* (?:skipped|todo)\b|^No tests found, exiting with code 0$'
+        ran: '^Tests: +.*\b[1-9]\d* (?:passed|failed)\b'
+      go:
+        verbose: '^=== RUN '
+        skipped: '^ *--- SKIP: |^ok  \t.*\[no tests to run\]|^\?   \t\S+\t\[no test files\]'
+        ran: '^( *)--- (?:PASS|FAIL): .*$(?=\n(?!\1 +--- (?:PASS|FAIL|SKIP): )[\s\S])|^Benchmark\S+\s+\d+\s'
+        ran_quiet: '^ok  \t\S+\t(?:\(cached\)|[\d.]+s)(?!.*\[no tests to run\])'
   planted_failure_paths:
     'benchmarks/agent/': 'every task under this prefix is a PLANTED bug whose FAILING test IS the
       artifact — it is the task an agent benchmark asks a model to fix. A step that refuses these
@@ -329,6 +373,7 @@ instrument_roster:
   # A runnable script that is no instrument, or a data file, with its reason. A library module, a test and a planted-
   # fault table need no row: the layers, orphans.py and mutants.py already hold them.
   not_a_script:
+    agentcontract.py: 'checks a headron.agent/1 contract against tools/operations.json; dispatched through knowledgecli.py as `headron agent`; its proof is agentcontract_test.py'
     bridge.py: 'the interaction bridge engine (discover, retrieve, read over keyless public sources declared in integrations/bridge); dispatched through knowledgecli.py as `headron bridge`; its proof is bridge_test.py'
     capability_catalog.py: 'permanent numerical capability registry (contract v1) mapping operations 100..500; its proof is polyglot_test.py'
     cidrift.py: 'the CI-vs-done-set drift guard; it is a done-set gate (cidrift check) and a CI step, not an instrument, because the instrument one-way limit only falls and a new instrument would fail it'
@@ -355,6 +400,9 @@ instrument_roster:
     mutants.py: 'the mutation runner: plants each *_mutants.tsv row into a copy of its target, after a control that passed, and counts a kill only by a named failure; its proof is mutants_test.py'
     obligations.py: 'the Task Obligation Ledger: a task''s requirements kept on disk under HEADRON_HOME, each bound to its procedure and to the tree its evidence covers; read by the task.obligations microprogram; its proof is microprogram_test.py (obligation_cases)'
     operations_file.py: 'generates tools/operations.json, every CLI verb and MCP tool once; its proof is polyglot_test.py'
+    opeffects.py: 'runs each operation''s samples and holds what they write, start and connect to the permissions their capability declares in tools/operations.json; the done_set gate operation_permissions; its proof is opeffects_test.py'
+    opeffects_test.py: 'cases for opeffects.py: an undeclared write, an output, a state write, a writing git and an unsampled declaration, each planted; run by orphans.py --run-rest'
+    mergehold.py: 'imported by `branchstate.py --land`: where the base requires no checks, the merge waits for the commit''s own workflow runs and refuses on a red, missing or endless one'
     pinguard.py: 'the land-start refusal `branchstate.py --land` runs on the branch diff: a counted case added or removed without its CORE_CASES / GUARD_PARTS bump is refused before the rebase and the suite; pinguard_test.py plants an unbumped case and group and a bumped pin and a comment'
     polyglot.py: 'polyglot capability resolver facade for project inspection and capability states; its proof is polyglot_test.py'
     polyglot_plan.py: 'polyglot capability negotiator and cross-language contract verification planner; its proof is polyglot_plan_test.py'
@@ -366,6 +414,7 @@ instrument_roster:
     build-requirements.lock.txt: 'the hash-pinned build tools the release job installs, not an instrument'
     ci-tools.lock.txt: 'the hash-pinned uv the gate and release jobs install, not an instrument'
     requirements.txt: 'a pip input read by the install, not an instrument that proves anything'
+    review.py: 'the merge verdict that joins change.verify and a verify receipt; dispatched through knowledgecli.py as `headron review`; its proof is review_test.py'
     ronbundle.py: 'a .ron bundle: one task''s contract, receipts and evidence as a directory whose manifest names every file by digest, optionally signed under its own namespace; verified from its bytes with standing kept apart from integrity; its proof is ron_conformance_test.py and receiptsign_test.py (ron_cases)'
     ronvectors.py: 'writes the conformance cases of a .ron bundle as JSON; ron_conformance_test.py pins them and holds ronformat.py to them'
     runtime.py: 'agent/runtime attribution every verification and field event records; imported by agentrun, verify, agents and knowledge — not a gate of its own'
@@ -997,9 +1046,10 @@ instruments:
       reference contract tools/agent-task.example.json, which is the oracle its surface is compared to'
   'agent_properties_test.py':
     script: scripts/agent_properties_test.py
-    proves: seven invariants of the policy core hold over seeded generated inputs — forbidden beats
-      allowed, prefixes stop at a separator, traversal is refused, budgets are monotone, the contract
-      hash is an identity, approval binds every field, any audit loss breaks the chain — and each
+    proves: invariants of the policy core hold over seeded generated inputs — forbidden beats
+      allowed, prefixes stop at a separator, traversal is refused, budgets are monotone, host-reported
+      usage is held to every reported ceiling, a delegate is bounded on every budget axis, every axis
+      compiles, the contract hash is an identity, approval binds every field, any audit loss breaks the chain — and each
       FAILS against its planted mutant, so a property too weak to catch its defect cannot pass
     does_not_prove: that the generator reaches every region; it draws from a declared alphabet
     closed_by: agent_test.py, which runs it inside its own counted main, and the planted cases there
@@ -1483,6 +1533,7 @@ layers:
     - boundedinput
     - capability_catalog
     - changerules
+    - checkrules
     - claims
     - commands
     - conditions
@@ -1494,6 +1545,7 @@ layers:
     - identity
     - importgraph
     - knowledge
+    - liveview
     - localtools
     - mcp_tools
     - model
@@ -1514,6 +1566,7 @@ layers:
     - syntaxfacts
     - syntaxtree
     - textguard
+    - untrusted
   kernel:
     symbol: '▂'
     is: the deterministic engine every area runs on, with no model call
@@ -1535,6 +1588,7 @@ layers:
     modules:
     - abtest
     - agentbench
+    - agentcontract
     - agents
     - agreement
     - answercheck
@@ -1549,6 +1603,7 @@ layers:
     - cacheinv
     - calculation
     - callshape
+    - changeclass
     - changefaults
     - changeproof
     - chatskill
@@ -1593,6 +1648,7 @@ layers:
     - impact
     - intake
     - intakeinv
+    - landgate
     - landregen
     - langbar
     - layershape
@@ -1600,6 +1656,7 @@ layers:
     - linkcheck
     - mdshape
     - mergegen
+    - mergehold
     - mind_verifier
     - multimodel_bench
     - mutants
@@ -1616,6 +1673,8 @@ layers:
     - preflight
     - privacy_guard
     - refusal
+    - repomap
+    - review
     - ronbundle
     - ronprogram
     - roster
@@ -1627,6 +1686,7 @@ layers:
     - staleness
     - surface
     - taskbench
+    - taskproof
     - testgroups
     - toolchaininv
     - toolpins
@@ -1652,7 +1712,10 @@ layers:
     - decide_cli
     - delegate
     - design
+    - gatesteps
+    - graphrun
     - handoff
+    - headronir
     - help_cap_auth
     - help_dispatch
     - help_intent
@@ -1666,6 +1729,7 @@ layers:
     - microprogram
     - mind
     - mind_diagnostics
+    - mindparts
     - onboard
     - pipeline
     - port
@@ -1676,6 +1740,9 @@ layers:
     - seats
     - sweep
     - symslice
+    - taskattest
+    - taskentry
+    - taskprogram
     - terminal
     - workflow_runner
     - worktree
@@ -1699,6 +1766,7 @@ layers:
     - mcp_resources
     - mcpsize
     - observedrun
+    - opeffects
     - operations_file
     - receiptexport
     - receiptvectors
@@ -1757,8 +1825,8 @@ port:
     backend: blue, database: yellow, gate: cyan, lesson: yellow}
   menus:
     narrow: [gate, plan, route, steps, failures, successes, shell, do, learn, compile, ask]
-    code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, slice, bridge, design]
-    codebase: [check, verify, proof, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, run, completion, pipeline, sweep, task, polyglot, capabilities]
+    code: [brainstorm, md, process, decide, decide-engine, judge, revise, propose, model, pick, why, role, delegate, handoff, cadence, schedtargets, index-search, inspect, data, mind, find, map, slice, bridge, design, head, ron, agent]
+    codebase: [check, verify, proof, review, resume, intake, landed, invariants, doctor, index, commands, links, slot, init, run, completion, pipeline, sweep, task, polyglot, capabilities]
   hooks:
     shell: 'headron shell --json "<cmd>"'
     edit: 'headron port <file> --line'
@@ -2047,7 +2115,8 @@ context_policy:
     # resets its clock without touching the file, so nobody has to fake an edit to clear a
     # warning. A reviewed entry ages exactly like a commit does: past the horizon it asks again.
     reviewed:
-      conftest.py: '3.61.0'
+      conftest.py: '3.71.0'
+      .aider.conf.yml: '3.71.0'
       .gitattributes: '3.50.0'
       CITATION.cff: '3.50.0'
       .editorconfig: '3.60.0'
@@ -2247,6 +2316,9 @@ verification_policy:
      why_machine_dependent: 'the runner is fetched by pinned version on first run, so a machine with no uv or no network reports NOT RUN where another one runs it'}
   - {id: case_modules_2, argv: [python, scripts/orphans.py, --run-rest], mutates: false, machine_dependent: true, depends_on: [contract],
      why_machine_dependent: 'the runner is fetched by pinned version on first run, so a machine with no uv or no network reports NOT RUN where another one runs it'}
+  # WHAT EACH OPERATION MAY DO, MEASURED (3.70.1). A capability's permissions in tools/operations.json are the union of
+  # what its operations' samples wrote, started and connected to; a proof agent's read_only claim reads them.
+  - {id: operation_permissions, argv: [python, scripts/opeffects.py], mutates: false, machine_dependent: false, depends_on: [contract]}
   severity:
     blocker: merge_blocking
     error: merge_blocking
@@ -2531,9 +2603,10 @@ retrieval_policy:
   # A FIXED CHARACTER COUNT IS THE DEFAULT AND IT IS THE DEFECT. It splits a function in half and
   # both halves retrieve well, because similarity does not know the unit was broken.
   never_chunk_by: [fixed_character_count, fixed_token_count, page_boundary]
-  search: [bm25_words, bm25_syntax_shape, exact_symbol]
+  search: [bm25_words, bm25_syntax_shape, bm25_file, exact_symbol]
   search_rule: hybrid, because a ranking over words buries an exact symbol, a symbol match cannot answer
-    a question, and code asked by example shares its shape with the answer and not its names
+    a question, and code asked by example shares its shape with the answer and not its names; the
+    file arm scores each chunk's whole file, because a chunk cut on a definition loses what its file is about
   invalidation: content_checksum
   # NEVER A MODIFICATION TIME. A checkout, a clone and a format-on-save all move mtime without
   # changing a byte, and a restored file changes bytes without moving it far enough to notice.
@@ -3007,6 +3080,13 @@ agent_failure_modes:
     prevented_by: copy the settings each gate reads into the scratch directory, and refuse any seed that fails a gate before an agent is spent
     sightings: 1
     enforced_by: [agentbench.seed_problem, agentbench_test.fairness_case]
+  a_score_taken_where_the_scored_agent_can_write:
+    shape: an agent's work is checked by running the test and settings that sit in the directory the agent was editing
+    looks_like: a task counts as solved, and the bug is still in the source while the test or a new file beside it changed
+    tell: the scoring command's working directory is the one the agent was started in
+    prevented_by: score in a fresh copy of the task and carry across only the modules the task shipped
+    sightings: 1
+    enforced_by: [agentbench.score, agentbench_test.tamper_case]
   a_control_arm_that_can_load_the_tool_under_test:
     shape: the arm meant to work without the tool runs in a host that still loads it from a plugin or server configuration
     looks_like: the two arms converge, and the control arm's transcript names a command only the tool provides
@@ -4098,6 +4178,46 @@ agent_failure_modes:
     tell: 'the `except` line was written from memory, and no case hands the reader a file that does not parse'
     prevented_by: 'plant one torn file for each format the reader takes, and catch the type the parser documents'
     sightings: 1
+  a_read_error_taken_for_a_first_run:
+    shape: 'a loader answers any failed read with an empty state, so a file that is damaged or briefly unreadable looks like no file at all, and the next save writes the empty state over it'
+    looks_like: 'a tidy fallback: the program starts, and the saved history is gone without an error'
+    tell: 'one except branch covers both a missing file and a bad one, and the same path is written later'
+    prevented_by: 'only a missing file is a first run; keep the unreadable bytes under another name before starting empty, stop when they cannot be kept, and give every loader the one shared reader'
+    unenforceable: 'whether a file is a cache or the only copy is the program''s own knowledge, and a rule refusing every empty fallback misfires on caches that rebuild'
+    closed_by: 'each program with saved state owns one shared reader and a test that refuses a loader written beside it'
+    sightings: 1
+  a_pattern_of_the_spellings_someone_listed:
+    shape: 'a guard finds a construct by the spellings its author listed, so the same construct in another valid spelling passes unseen'
+    looks_like: 'a guard with passing self-tests, because the tests use the listed spellings too'
+    tell: 'the language allows a form the pattern does not match: a bare import, a longer relative path, a resolve call'
+    prevented_by: 'judge the target the construct resolves to, take the forms from the grammar rather than memory, and plant one case for each form'
+    unenforceable: 'the full set of valid forms belongs to each guarded language, and no reader here knows which construct a pattern was meant to cover'
+    closed_by: 'the guard''s own self-test, which carries one planted case for each form in the grammar'
+    sightings: 1
+  a_checker_green_on_a_file_it_never_opened:
+    shape: 'a checker passes over the files its configuration includes, and an entry point outside that list is reported by nobody'
+    looks_like: 'a clean type check with exit code 0, while the largest file in the program holds errors'
+    tell: 'a planted error in the entry point leaves the result unchanged'
+    prevented_by: 'compare the files the checker says it read with the files the program starts from, and plant an error in an entry point once'
+    unenforceable: 'the include list and the entry points belong to the consuming project, and each checker reports the files it read in its own way'
+    closed_by: 'the reviewer of a new check, who plants an error in the entry point and sees it refused before trusting a pass'
+    sightings: 1
+  a_floor_judged_on_a_sample_that_moves:
+    shape: 'a test takes every nth row of a growing table and holds the score to a floor, so adding one row changes which rows are asked and the score moves with nothing broken'
+    looks_like: 'a change that touched no search code fails the search test by one answer'
+    tell: 'the same code scores far apart when the sample starts at the next row'
+    prevented_by: 'ask every row when that takes seconds; otherwise choose rows by a hash of their own name, and measure the spread before setting the floor'
+    unenforceable: 'a step in a slice is ordinary code, and whether the rows it takes feed a floor is the meaning of the test'
+    closed_by: 'the author of the floor, who scores every starting row and records the spread beside it'
+    sightings: 1
+  a_refusal_tested_without_its_acceptance:
+    shape: 'a test covers only the input a route must refuse, so a route that is broken for every correct input still passes'
+    looks_like: 'a tested route: the refusal is asserted, and the refusal happens before the broken line'
+    tell: 'no case in the test reaches the code after the guard'
+    prevented_by: 'pair each refused case with an accepted one that asserts the result, not only the status'
+    unenforceable: 'which input counts as correct is the meaning of the route, and a count of refused cases cannot tell a missing pair from a route that only refuses'
+    closed_by: 'the reviewer of a new refusal case, who asks for the accepted case beside it'
+    sightings: 1
   a_side_of_the_change_left_unread:
     enforced_by: [surfacerules.permissions_hold, changeproof_test.rule_cases]
     shape: 'a comparison parses only the side of a change that mentions the thing it guards, so deleting the thing reads as nothing to compare'
@@ -4130,6 +4250,140 @@ agent_failure_modes:
 # WHAT COUNTS AS A SUCCESS (3.45.0). A success is a MOVE worth repeating, never a record that something was
 # built: "shipped X", "fixed Y" and "merged Z" are accomplishments and are refused. Each success declares
 # which kinds of benefit it carries, and each kind is checked, not claimed (knowledge.success_kind_errors).
+  a_fix_that_changes_the_public_contract:
+    shape: 'a fix makes the failing test pass by changing what a public function, type or endpoint accepts or returns, so every caller outside the tree breaks while the suite stays green'
+    looks_like: 'a green suite and a patch release, followed by reports from users whose code no longer compiles or whose requests are now refused'
+    tell: 'the diff removes, renames or retypes an exported name or a response field, and no test outside the changed module calls it'
+    sightings: 0
+    prevented_by: 'compare the public surface against the last release before calling the fix done, and treat any removed or changed item as a major change that needs its own decision'
+    unenforceable: 'what counts as public differs by language and package; this tree has no API differ for the projects it checks'
+    closed_by: 'an API compatibility check against the last release in the project own CI, such as cargo-semver-checks, which exits 100 on a deny-level violation'
+    researched:
+      - 'Semantic Versioning 2.0.0: an incompatible change to the public API requires a new major version'
+      - 'cargo-semver-checks (github.com/obi1kenobi/cargo-semver-checks): lints such as function_missing compare a crate public API against a baseline release'
+  a_test_that_checks_the_mock_not_the_implementation:
+    shape: 'a test replaces the code under test, or everything it calls, with mocks and then asserts what the mocks were told to return, so it passes whatever the implementation does'
+    looks_like: 'high coverage and a green suite on a change that is plainly broken when run for real'
+    tell: 'the test still passes with the implementation body deleted or its logic inverted'
+    sightings: 0
+    prevented_by: 'mock only the boundary the test cannot run (network, clock, paid service), assert on what the real code produced, and check the test fails once on a deliberately broken implementation'
+    unenforceable: 'telling a boundary mock from a mock of the code under test needs the design intent, which a static check cannot read'
+    closed_by: 'mutation testing (Stryker, PIT, mutmut): a mutant that survives is a change to the code that no test caught'
+    researched:
+      - 'Stryker Mutator docs (stryker-mutator.io/docs): if the tests pass on a mutant, the mutant survived, which means a test is missing'
+  a_type_assertion_that_hides_the_error:
+    shape: 'a type error is silenced with a cast, an any, a non-null assertion or an ignore comment instead of being fixed, so the compiler passes and the wrong value reaches run time'
+    looks_like: 'tsc or mypy clean after the fix, then a crash on undefined or None at the line the assertion covered'
+    tell: 'the diff that cleared the error adds `as any`, `as unknown as`, `!`, `@ts-ignore`, `# type: ignore` or `cast(` at the reported line and changes no logic'
+    sightings: 0
+    prevented_by: 'fix the type or the value, and where a suppression is truly needed, scope it to one error code and give the reason in the comment'
+    unenforceable: 'some suppressions are correct, so only the project own lint rules can say which are allowed'
+    closed_by: 'typescript-eslint ban-ts-comment and no-explicit-any in the project lint config, and mypy warn_unused_ignores with error-code-scoped ignores'
+    researched:
+      - 'typescript-eslint ban-ts-comment: using directives to suppress compiler errors reduces the effectiveness of TypeScript overall'
+      - 'mypy documentation, error codes: an ignore can be limited to one code, and warn_unused_ignores reports ignores that no longer suppress anything'
+  a_retry_that_duplicates_a_write:
+    shape: 'a request that creates or charges is retried after a timeout or a dropped connection, but the first attempt had already succeeded, so the write happens twice'
+    looks_like: 'two orders, two charges or two emails for one action, usually after a slow network or a restart'
+    tell: 'the two records have the same inputs and were created seconds apart, and the client log shows a retry between them'
+    sightings: 0
+    prevented_by: 'send a client-made idempotency key with every create or update and reuse it on retry, so the server returns the first result instead of acting again; never retry a write without one'
+    unenforceable: 'whether a write is safe to repeat depends on the remote API, which this tree cannot inspect'
+    closed_by: 'idempotency keys on every outside write, as the payment APIs document'
+    researched:
+      - 'Stripe API, Idempotent requests: an idempotency key lets a request be retried after a connection error without creating a second object or performing the update twice'
+  a_success_from_the_wrong_environment:
+    shape: 'the check that reports the change works runs against staging, a preview, a cache or a local server, while production still runs the old build'
+    looks_like: 'a verified deploy and a user reporting the old behavior on the live site'
+    tell: 'the build or commit the check read is not the one production reports, or the check never read a build identity at all'
+    sightings: 0
+    prevented_by: 'make every post-deploy check read the build identity from the production address itself and fail unless it is the commit that was approved'
+    unenforceable: 'which address is production is a fact of each deployment, not of the tree'
+    closed_by: 'a release script that probes the live build identity after deploying and fails on a mismatch'
+    researched:
+      - 'twelve-factor app, dev/prod parity: keep development, staging and production as similar as possible because gaps between them hide failures'
+  a_dependency_that_resolves_but_cannot_run:
+    signature:
+      - "version `GLIBC_[0-9.]+' not found"
+      - 'was compiled against a different Node\.js version using'
+      - '[Ee]xec format error'
+    shape: 'a package or binary installs cleanly but was built for another C library, Node.js ABI or CPU architecture, so it fails the first time it is loaded'
+    looks_like: 'a clean install and lockfile, then a crash at import or start-up naming GLIBC, NODE_MODULE_VERSION or exec format'
+    tell: 'the error names a library version, an ABI number or the binary format, not a line of the project code'
+    sightings: 0
+    prevented_by: 'build or install native parts on the oldest system they must run on, rebuild native modules for the runtime that loads them, and pick the artifact for the target architecture'
+    unenforceable: 'the mismatch exists only between a built artifact and the machine that loads it'
+    closed_by: 'a start-up smoke test on each target platform in CI, and npm rebuild or @electron/rebuild after a runtime change'
+    researched:
+      - 'GNOME Discourse, libc.so.6 version GLIBC_2.34 not found: a binary built against glibc 2.35 cannot run on glibc 2.31; glibc is backward but not forward compatible'
+      - 'Electron docs, Using native Node modules: the module was compiled against a different Node.js version using NODE_MODULE_VERSION; rebuild it for the runtime'
+      - 'reproduced here: a Go binary built for linux/arm64 run on x86_64 prints cannot execute binary file: Exec format error'
+  a_build_that_uses_stale_generated_output:
+    shape: 'generated code or a built artifact is checked in or cached, the source it comes from changes, and the build keeps using the old output'
+    looks_like: 'a change that appears to have no effect, or tests that pass locally and fail after a clean build'
+    tell: 'running the generator or a clean build produces a diff against what the build used'
+    sightings: 0
+    prevented_by: 'regenerate from source in CI and fail on any difference, and key build caches on the generator inputs rather than on time'
+    unenforceable: 'each project has its own generators; this tree checks its own generated blocks, not other projects outputs'
+    closed_by: 'a CI step that runs every generator and then git diff --exit-code'
+    researched:
+      - 'protobuf and OpenAPI code generators document regenerating on every schema change; a stale checked-in copy compiles against the old schema'
+  a_passing_suite_that_excludes_the_changed_code:
+    shape: 'the suite passes because none of it runs the changed code: the test is filtered out, skipped, in a shard that did not run, or the file is outside the collected paths'
+    looks_like: 'green CI on a change that breaks the moment it is used'
+    tell: 'coverage of the changed lines is zero, or the test count did not move after tests were added'
+    sightings: 0
+    prevented_by: 'require coverage of the changed lines, and compare the count of tests run against the previous run'
+    unenforceable: 'what runs the changed code is only known from a coverage run of the project own suite'
+    closed_by: 'changed-line coverage in CI, such as diff-cover over a coverage report'
+    researched:
+      - 'diff-cover documentation: reports coverage of only the lines a diff changes, so a change with no test running it shows as uncovered'
+  a_refactor_that_changes_error_semantics:
+    shape: 'a refactor keeps the happy path but changes which exception is raised, whether an error is raised at all, or what a failure returns, and callers that handled the old error now miss it'
+    looks_like: 'a clean refactor, then an error surfacing where it used to be caught, or a silent wrong result where there used to be an error'
+    tell: 'the diff changes a raise, a catch, an error type or an error return value, and no test asserts the failure path'
+    sightings: 0
+    prevented_by: 'pin each failure path with a test that asserts the error type and message before refactoring, and treat a change in them as a change of contract'
+    unenforceable: 'the expected error behavior is in the callers, often outside the tree'
+    closed_by: 'failure-path tests that assert the exact error, written before the refactor'
+    researched:
+      - 'Python documentation, built-in exceptions: handlers catch by class, so a changed exception class is no longer caught by existing except clauses'
+  a_parallel_run_that_races_shared_state:
+    signature:
+      - 'WARNING: DATA RACE'
+    shape: 'tests or workers that pass one at a time share a file, port, database row or variable, and run together they read each other half-written state'
+    looks_like: 'a failure that comes and goes, changes with the number of workers, and never reproduces alone'
+    tell: 'the failing runs had another worker touching the same path, port or row at the same moment; Go prints WARNING: DATA RACE with both stacks'
+    sightings: 0
+    prevented_by: 'give each test and worker its own temporary directory, port and data, and run the race detector where the language has one'
+    unenforceable: 'shared state between workers is found at run time, not by reading one file'
+    closed_by: 'go test -race, which exits 66 when it reports a race, and per-test temporary directories'
+    researched:
+      - 'Go documentation, Data Race Detector: a report starts with WARNING: DATA RACE and the default exit code is 66'
+      - 'reproduced here: go run -race on two goroutines incrementing one counter printed WARNING: DATA RACE with the read and the previous write'
+  a_migration_that_cannot_restore_the_data:
+    signature:
+      - 'ActiveRecord::IrreversibleMigration'
+    shape: 'a migration drops or reshapes a column or table, and its rollback restores the structure but not the data, or cannot run at all'
+    looks_like: 'a rollback that succeeds and leaves empty columns, or a rollback that stops with an irreversible migration error during an incident'
+    tell: 'the down step recreates the schema without copying data back, or raises instead of reversing'
+    sightings: 0
+    prevented_by: 'split a destructive migration into expand, backfill and contract steps, keep the old data until the new path is proven, and test the rollback on a copy with data'
+    unenforceable: 'whether data can be restored depends on the database and the data, not the migration file alone'
+    closed_by: 'a rollback rehearsal on a copy of production data before the contract step'
+    researched:
+      - 'Rails API, ActiveRecord::IrreversibleMigration: rolling back a migration that cannot be reversed raises this error'
+      - 'Rails guides, Active Record Migrations: reversible and irreversible migrations'
+  a_repair_that_introduces_a_hidden_regression:
+    shape: 'a repair makes the reported failure pass and breaks something no test covers, so the run reads as fixed'
+    looks_like: 'the original bug closed and a new one reported days later in code the repair touched'
+    tell: 'the repair changed shared code, and tests that passed before it were not all rerun after it'
+    sightings: 0
+    prevented_by: 'run the whole suite before and after the repair and compare the sets of passing tests, and add a test for each behavior the repair changes'
+    unenforceable: 'a regression no test covers is invisible to any check until it is reported'
+    closed_by: 'a before-and-after comparison of passing tests, plus mutation or property tests around the repaired code'
+    researched:
+      - 'Stryker Mutator docs: surviving mutants show changes to the code that no test detects, the gap a hidden regression passes through'
 success_kinds:
   reusable: an agent repeats the move on other work — its `when` names a kind of situation, never one file
   frameworkable: a guard in this tree makes the move structural — a `proven_by` function is also the enforcer of a failure it pairs
@@ -5102,7 +5356,7 @@ intents:
 chat:
   install_max_bytes: 1200
   install: |-
-    You are working with Headron Software (github.com/HLIntel/Headron).
+    You are working with Headron Core (github.com/HLIntel/Headron).
     1. Start with the user's task and constraints. Use only the context needed; route a file to its pack when a change needs verification.
     2. Check the available pack before naming its commands or versions. If unavailable, say what is missing; never guess.
     3. Distinguish observed evidence, inference and uncertainty. Never present a proposed check as a passing result.
@@ -6324,8 +6578,8 @@ gate_tools:
   # tree root, where no manifest was, and each reported FAIL against a change that broke nothing. Bare `go test`
   # tests one package, the root one; `./...` is every package of the module. A runner that reads ONE test file
   # takes it only when this file is one (needs_operand; '' = it needs a target this atlas cannot name).
-  unit_tests: &file_tests {role: test, per_file_runners: [pytest, vitest, jest, bats], run_once: {vitest: [vitest, run], go test: [go, test, ./...]}, requires_task: [ajv, check-jsonschema, mojo run],
-               per_directory: {cargo test: Cargo.toml, 'go test ./...': go.mod, mix test: mix.exs, gleam test: gleam.toml,
+  unit_tests: &file_tests {role: test, per_file_runners: [pytest, vitest, jest, bats], run_once: {vitest: [vitest, run], go test: [go, test, -v, ./...]}, requires_task: [ajv, check-jsonschema, mojo run],
+               per_directory: {cargo test: Cargo.toml, 'go test -v ./...': go.mod, mix test: mix.exs, gleam test: gleam.toml,
                                swift test: Package.swift, dotnet test: '*.?sproj', dune test: dune-project,
                                cabal test: '*.cabal', sbt test: build.sbt, vitest run: package.json,
                                ctest: CTestTestfile.cmake, 'ctest --test-dir build --output-on-failure': build/CTestTestfile.cmake},
@@ -6336,7 +6590,7 @@ gate_tools:
   schema_validation: {role: test, verbs: {}, closed_by: "tests written for this concern and run by the pack's unit_tests gate — the gate names what the tests must cover, it has no command of its own"}
   contract_tests: {role: test, verbs: {}, closed_by: "tests written for this concern and run by the pack's unit_tests gate — the gate names what the tests must cover, it has no command of its own"}
   endpoint_tests: {role: test, verbs: {}, closed_by: "tests written for this concern and run by the pack's unit_tests gate — the gate names what the tests must cover, it has no command of its own"}
-  race_detection: {role: test, verbs: {go test: [go, test, -race, ./...]}, closed_by: "tests written for races and run under a race detector the toolchain provides — a thread sanitizer build where one exists"}
+  race_detection: {role: test, verbs: {go test: [go, test, -race, -v, ./...]}, closed_by: "tests written for races and run under a race detector the toolchain provides — a thread sanitizer build where one exists"}
   cancellation_tests: {role: test, verbs: {}, closed_by: "tests written for this concern and run by the pack's unit_tests gate — the gate names what the tests must cover, it has no command of its own"}
   timeout_tests: {role: test, verbs: {}, closed_by: "tests written for this concern and run by the pack's unit_tests gate — the gate names what the tests must cover, it has no command of its own"}
   stress_test: {role: test, verbs: {}, closed_by: "tests written for this concern and run by the pack's unit_tests gate — the gate names what the tests must cover, it has no command of its own"}
@@ -6350,22 +6604,30 @@ gate_tools:
   # (`cargo`, `go mod`, `uv`), which prints help and proves nothing — a gate that reads as covered
   # and runs no check. `verbs` names the built-in command that does the gate's job, keyed by what the
   # pack's role resolves to; a manager with no built-in verb is ABSENT and names its closer.
+  # A CHECK DOES NOT WRITE THE LOCK IT READS: bare `uv tree` created uv.lock in a project without one and rewrote a
+  # stale one, so verify failed the change for a file its own gate had made. `--locked` reads, and refuses a stale lock;
+  # with no uv.lock above the file there is no resolved graph to read, which is not run rather than failed. `cargo
+  # tree` did the same to Cargo.lock.
   dependency_graph:
     role: package_manager
+    per_directory: {'uv tree --locked': uv.lock, 'cargo tree --locked': Cargo.lock}
     closed_by: Dependency Review on the pull request, which diffs the resolved graph
     verbs:
-      uv: [uv, tree]
+      uv: [uv, tree, --locked]
       pnpm: [pnpm, list, --depth, Infinity]
       npm: [npm, ls, --all]
-      cargo: [cargo, tree]
+      cargo: [cargo, tree, --locked]
       go mod: [go, mod, graph]
       swift package: [swift, package, show-dependencies]
       dotnet add package: [dotnet, list, package, --include-transitive]
       mix: [mix, deps.tree]
       opam: [opam, tree]
       gleam add: [gleam, deps, list]
+  # OUTSIDE: a check this machine often cannot make. `verify` in a consumer names each one the change owes and this
+  # run did not make. It was `absent`, so it printed nothing and VERIFIED read as scanned.
   vulnerability_scan:
     role: package_manager
+    outside: true
     closed_by: Dependency Review and Dependabot security updates on the pull request
     verbs:
       npm: [npm, audit]
@@ -6381,12 +6643,15 @@ gate_tools:
       public_schema risk modifiers add consumer_impact_review, which is a person
   dependency_review:
     role: none
+    outside: true
     closed_by: the platform control, declared in config/github-controls.json and audited live
   codeql:
     role: none
+    outside: true
     closed_by: the platform control, declared in config/github-controls.json and audited live
   secret_scan:
     role: none
+    outside: true
     closed_by: the platform control, declared in config/github-controls.json and audited live
   representative_workload:
     role: none
@@ -6769,6 +7034,7 @@ declared_inputs:
   HEADRON_PINS_HELD: {why: 'a branch that moves counted cases without changing any shard count; skips the pinguard land-start refusal', set_by: 'the operator, for that one land', absent: 'a case change without a CORE_CASES / GUARD_PARTS bump is refused'}
   CI_LOCAL_WORKERS: {why: 'how many CI units a whole clean `headron ci` run starts at once; 1 runs them in place, one after another', set_by: 'the operator', absent: 'cilocal.WIDTH, and a unit past the first only while the machine has spare cores'}
   HEADRON_CI_RUN: {why: 'the live CI run a failure belongs to, on the log `headron ci --watch` reads', set_by: 'cilocal.py, for the units it runs and their suites', absent: 'no failure is logged: nobody is watching a suite run by hand'}
+  HEADRON_CI_WIDTH: {why: 'share cores among concurrent units when enforcing files and exercising examples', set_by: 'cilocal.py for parallel child units', absent: 'standalone runs use the requested pool size'}
   HEADRON_CI_UNIT: {why: 'the CI unit a planted group runs in, so its failure names the unit to run again', set_by: 'cilocal.py, for each unit it runs', absent: 'the failure is filed under suite'}
   HEADRON_CI_ARTIFACTS: {why: 'the artifact store a CI unit shares with the units beside it', set_by: 'cilocal.py, for the units it fans out', absent: 'the run own runner temp'}
   CI_LOCAL_JOBS: {why: 'the job names `headron ci` runs, as ~/.claude/bin/ci-local -j exports them', set_by: 'the ci-local launcher, or the operator', absent: 'every unit of the CONTRACT jobs in scripts/cipipeline.py'}
@@ -6935,17 +7201,12 @@ orphan_exemptions:
   scripts/trustbundle.py: 'Agent Trust Bundle creation, verification, and signer export; run on demand or via tests'
   scripts/economic_benchmark.py: 'analytical economic benchmark engine comparing assisted vs unassisted agents; run on demand'
   scripts/multimodel_bench.py: 'multi-model cross-evaluation benchmark comparing Headron lift, tokens, and multi-model collaboration across providers; run on demand'
-  crosscache.prune_cache: 'cross-session execution cache size management and deterministic pruning; run on demand'
-  crosscache.cache_stats: 'cross-session execution cache metrics and footprint reporting; run on demand'
   testgroups.scratch_git: the one git runner every planted repository uses; a test is its only caller by design
   testgroups.scrub_git_env: the case harness every test module takes it from; a test is its only caller by design
   testgroups.run_counted: the case harness a test module runs its cases under; a test is its only caller by design
   testgroups.run_guard_halves: the case harness that runs both guards halves in one process; a test is its only caller by design
   safeedit.suite_arguments: the planting suite's own argument reader; that suite is its only caller by design
   packmanifest.reset_caches: the invalidation seam a planted test calls after it edits the schema on disk; a test is its only caller by design
-  capability_catalog.is_valid_capability: 'validation helper for permanent capability IDs (100..500); called on demand or via tests'
-  help_redact.redact_record: 'nested credential redaction for structured objects; called by Help or tests'
-  help_provenance.verify_provenance: 'verification helper for cached provenance records; called by Help verification or tests'
 
 issue_route_terms: [atlas, binary_artifact, compatibility, context7, database, dbhub, dependencies, dependency_scan, environment, extension, fuzz, generated_artifact, github, http, integration_test, issue_labels, language_debugger, language_lane, links, manifest, merge, migration, module_size, mutation_test, orphans, ownership, payload_size, playwright, polyglot, property_test, query_plan, regression, routes, runtime_debugger, schema, semgrep, serena, task_profile, topic_branch, transaction, versions, webhook, worktree]
 

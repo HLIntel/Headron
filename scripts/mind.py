@@ -31,7 +31,6 @@ RECEIPTS. A policy says whether a change owes one (`requires_receipt`); `gather_
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 from dataclasses import dataclass
@@ -39,6 +38,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 import adaptive as _adaptive
+import changeclass
 from atlascore import atlas
 from dirscope import layer_gates, layer_of, layers_of, shard_of, tier_of
 from mind_diagnostics import Escalation as Escalation
@@ -49,6 +49,7 @@ from mind_diagnostics import diagnose as diagnose
 from mind_diagnostics import escalate as escalate
 from mind_diagnostics import recover as recover
 from mind_diagnostics import refuse as refuse
+from receipt import digest as policy_digest
 from receipt import gather_receipts as gather_receipts
 from receipt import read_marker
 
@@ -96,7 +97,7 @@ class Classification:
         category: Change class (source_change, api_change, dependency_change, etc.)
         risk: RiskLevel enum value
         matched_rules: Tuple of rule names that matched
-        contract_hash: SHA256 of the policy version used
+        contract_hash: SHA256 of the policy content used (first 16 hex)
         unknown: True if change could not be classified
         files: Tuple of affected file paths
     """
@@ -248,15 +249,15 @@ def classify(change: dict[str, Any]) -> Classification:
     does_not_prove: that the classification is correct for the task context
     closed_by: mind_test.py, which plants ambiguous changes and asserts refusal
     """
-    from reflex import classify_change, classify_diff, infer_classes  # noqa: PLC0415
+    from reflex import classify_change, classify_diff  # noqa: PLC0415
 
     files = change.get("files", [])
     change_class = change.get("change_class", "unknown")
     metadata = change.get("metadata", {})
 
-    # Get contract hash from current atlas.yaml version
-    atlas_version = str(atlas().get("version", "unknown"))
-    contract_hash = hashlib.sha256(atlas_version.encode()).hexdigest()[:16]
+    # THE CONTRACT, NOT ITS VERSION STRING: hashing `version` alone gave two trees on one release with different rules
+    # the same hash. The digest is the one a receipt pins its policy by (receipt.digest over the parsed policy).
+    contract_hash = policy_digest(atlas())[:16]
 
     # Classify the diff if metadata provided
     if metadata:
@@ -265,7 +266,7 @@ def classify(change: dict[str, Any]) -> Classification:
     else:
         matched_rules = ()
 
-    classes = (change_class,) if change_class != "unknown" else infer_classes(files)
+    classes = (change_class,) if change_class != "unknown" else changeclass.infer_classes(files)
     # ONE CLASS NAMES THE CATEGORY; SEVERAL KEEP THE FLOOR AND LIST THEMSELVES (atlas class_signals).
     category = classes[0] if len(classes) == 1 else ("source_change" if classes else "unknown")
     if category != "unknown" and files:

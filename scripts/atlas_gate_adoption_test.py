@@ -211,6 +211,8 @@ def own_test_cases(CASES: list, mutated: Callable[[str, Callable[[str], str]], A
                 return f"{name}: {argv}"
             if test and "no:cacheprovider" not in argv:
                 return f"{name}: a check must not write a .pytest_cache: {argv}"
+            if test and "-v" not in argv:
+                return f"{name}: only -v says which tests skipped every subtest: {argv}"
         return None
 
     if problem := wrong():

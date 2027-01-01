@@ -1,6 +1,6 @@
 # Product boundary and package architecture
 
-**Repository contract: v3.70.1**
+**Repository contract: v3.71.0**
 
 Headron is three products. One is open source; two are commercial.
 

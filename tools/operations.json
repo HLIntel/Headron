@@ -2682,6 +2682,124 @@
       "mcp": null
     },
     {
+      "id": "review",
+      "version": "52e2f0cb2fa5",
+      "capability": 490,
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "the ref the branch merges into; origin's default branch when omitted"
+          },
+          "checks": {
+            "type": "string",
+            "description": "a verify receipt (`headron verify --receipt`) for this head"
+          },
+          "verify": {
+            "type": "boolean",
+            "description": "run `headron verify --receipt` now and judge its checks"
+          },
+          "receipt": {
+            "type": "string",
+            "description": "write the review record to this path"
+          },
+          "audit": {
+            "type": "string",
+            "description": "a review record: exit 1 when it was edited after it was digested"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the headron.review/1 record"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/review",
+      "cli": {
+        "argv": [
+          "review"
+        ],
+        "inputs": [
+          {
+            "name": "base",
+            "flag": "--base",
+            "style": "value"
+          },
+          {
+            "name": "checks",
+            "flag": "--checks",
+            "style": "value"
+          },
+          {
+            "name": "verify",
+            "flag": "--verify",
+            "style": "switch"
+          },
+          {
+            "name": "receipt",
+            "flag": "--receipt",
+            "style": "value"
+          },
+          {
+            "name": "audit",
+            "flag": "--audit",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "agent",
+      "version": "71f82009cdd5",
+      "capability": 420,
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contract": {
+            "type": "string",
+            "description": "a headron.agent/1 file, YAML or JSON"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the verdict, findings and resolved capabilities as a record"
+          }
+        },
+        "required": [
+          "contract"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/agent",
+      "cli": {
+        "argv": [
+          "agent"
+        ],
+        "inputs": [
+          {
+            "name": "contract",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
       "id": "brainstorm",
       "version": "0381d2c18d40",
       "capability": 650,
@@ -3288,7 +3406,7 @@
     },
     {
       "id": "compile",
-      "version": "22ddc26a4e22",
+      "version": "72672a1a21b4",
       "capability": 620,
       "effect": "undeclared",
       "input_schema": {
@@ -3309,6 +3427,10 @@
           "plan": {
             "type": "boolean",
             "description": "print the execution plan: the contract, its refusals and each gate's argv"
+          },
+          "graph": {
+            "type": "boolean",
+            "description": "print the checked graph a runner executes, or every reason this program could never finish"
           }
         },
         "required": [
@@ -3340,6 +3462,11 @@
           {
             "name": "plan",
             "flag": "--plan",
+            "style": "switch"
+          },
+          {
+            "name": "graph",
+            "flag": "--graph",
             "style": "switch"
           }
         ]
@@ -3426,6 +3553,324 @@
           {
             "name": "objective",
             "flag": "--objective",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "map",
+      "version": "041dc29061de",
+      "capability": 700,
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the files the work is about; none maps the whole repository"
+          },
+          "goal": {
+            "type": "string",
+            "default": "",
+            "description": "what the work is for, in words"
+          },
+          "tokens": {
+            "type": "integer",
+            "default": 1000,
+            "description": "the most the map may cost"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the map as JSON: each part's role, path, lines, name and its file's sha256"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/map",
+      "cli": {
+        "argv": [
+          "map"
+        ],
+        "inputs": [
+          {
+            "name": "files",
+            "flag": null,
+            "style": "positional_list"
+          },
+          {
+            "name": "goal",
+            "flag": "--goal",
+            "style": "value"
+          },
+          {
+            "name": "tokens",
+            "flag": "--tokens",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": {
+        "tool": "map_code",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "the files the work is about; none maps the whole repository"
+            },
+            "goal": {
+              "type": "string",
+              "default": "",
+              "description": "what the work is for, in words"
+            },
+            "tokens": {
+              "type": "integer",
+              "default": 1000,
+              "description": "the most the map may cost"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "id": "head",
+      "version": "a758334d82f2",
+      "capability": 620,
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a .headron program or contract to open, or a .head to read"
+          },
+          "out": {
+            "type": "string",
+            "description": "where to write the .head (default: under HEADRON_HOME/tasks)"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit the .head and what moved since as a record"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/head",
+      "cli": {
+        "argv": [
+          "head"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "out",
+            "flag": "--out",
+            "style": "value"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "style": "switch"
+          }
+        ]
+      },
+      "mcp": null
+    },
+    {
+      "id": "ron",
+      "version": "61e762b259d3",
+      "capability": 620,
+      "effect": "undeclared",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "a .head to close, or a .ron to verify"
+          },
+          "out": {
+            "type": "string",
+            "description": "where to write the .ron (default: under HEADRON_HOME/tasks)"
+          },
+          "run": {
+            "type": "boolean",
+            "description": "run each owed gate under the contract's limits and keep its output as evidence"
+          },
+          "receipt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "a `headron verify --receipt` file; repeatable"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "any other file to carry; repeatable"
+          },
+          "usage": {
+            "type": "string",
+            "description": "the model host's report of tokens and cost spent"
+          },
+          "claim": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "something said and not checked, kept as such; repeatable"
+          },
+          "reproduce": {
+            "type": "boolean",
+            "description": "run a .ron's checks again here, worked out from this checkout"
+          },
+          "key": {
+            "type": "string",
+            "description": "sign the bundle, or the --attest file, with this private key"
+          },
+          "attest": {
+            "type": "string",
+            "description": "write what a proven .ron shows as an in-toto Statement"
+          },
+          "attested": {
+            "type": "string",
+            "description": "check a signed --attest file; needs --signed-by"
+          },
+          "tree": {
+            "type": "boolean",
+            "description": "judge standing on the current checkout, not the bundle's own tree"
+          },
+          "signed_by": {
+            "type": "string",
+            "description": "require this identity's signature; needs --trust"
+          },
+          "trust": {
+            "type": "string",
+            "description": "an allowed_signers file"
+          },
+          "revoked": {
+            "type": "string",
+            "description": "a file of revoked keys"
+          },
+          "json": {
+            "type": "boolean",
+            "description": "emit integrity, standing and proof counts as a record"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": "tools/atlas-output.schema.json#/$defs/ron",
+      "cli": {
+        "argv": [
+          "ron"
+        ],
+        "inputs": [
+          {
+            "name": "path",
+            "flag": null,
+            "style": "positional"
+          },
+          {
+            "name": "out",
+            "flag": "--out",
+            "style": "value"
+          },
+          {
+            "name": "run",
+            "flag": "--run",
+            "style": "switch"
+          },
+          {
+            "name": "receipt",
+            "flag": "--receipt",
+            "style": "repeat"
+          },
+          {
+            "name": "evidence",
+            "flag": "--evidence",
+            "style": "repeat"
+          },
+          {
+            "name": "usage",
+            "flag": "--usage",
+            "style": "value"
+          },
+          {
+            "name": "claim",
+            "flag": "--claim",
+            "style": "repeat"
+          },
+          {
+            "name": "reproduce",
+            "flag": "--reproduce",
+            "style": "switch"
+          },
+          {
+            "name": "key",
+            "flag": "--key",
+            "style": "value"
+          },
+          {
+            "name": "attest",
+            "flag": "--attest",
+            "style": "value"
+          },
+          {
+            "name": "attested",
+            "flag": "--attested",
+            "style": "value"
+          },
+          {
+            "name": "tree",
+            "flag": "--tree",
+            "style": "switch"
+          },
+          {
+            "name": "signed_by",
+            "flag": "--signed-by",
+            "style": "value"
+          },
+          {
+            "name": "trust",
+            "flag": "--trust",
+            "style": "value"
+          },
+          {
+            "name": "revoked",
+            "flag": "--revoked",
             "style": "value"
           },
           {
@@ -4065,7 +4510,15 @@
       "verification": "polyglot_tests",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn"
+        ],
+        "executables": [
+          "git"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4089,7 +4542,15 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn"
+        ],
+        "executables": [
+          "git"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4113,7 +4574,12 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read"
+        ],
+        "executables": []
+      },
       "budget": "undeclared"
     },
     {
@@ -4345,6 +4811,18 @@
       "budget": "undeclared"
     },
     {
+      "capability": 490,
+      "name": "change.review",
+      "description": "Judge whether a branch may merge from its findings and a checks receipt.",
+      "evidence": "headron.operation-result/1",
+      "pathway": "verification",
+      "verification": "undeclared",
+      "runs_on": "local",
+      "entitlement": "open",
+      "permissions": "undeclared",
+      "budget": "undeclared"
+    },
+    {
       "capability": 500,
       "name": "result.explain",
       "description": "Generate deterministic explanations of verification and capability states.",
@@ -4353,7 +4831,12 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read"
+        ],
+        "executables": []
+      },
       "budget": "undeclared"
     },
     {
@@ -4365,7 +4848,20 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn"
+        ],
+        "executables": [
+          "file",
+          "gh",
+          "git",
+          "headron",
+          "ruff",
+          "uname"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4389,7 +4885,15 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn"
+        ],
+        "executables": [
+          "git"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4413,7 +4917,12 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read"
+        ],
+        "executables": []
+      },
       "budget": "undeclared"
     },
     {
@@ -4425,7 +4934,12 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read"
+        ],
+        "executables": []
+      },
       "budget": "undeclared"
     },
     {
@@ -4449,7 +4963,15 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn"
+        ],
+        "executables": [
+          "git"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4461,7 +4983,16 @@
       "verification": "index_check",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn",
+          "state"
+        ],
+        "executables": [
+          "git"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4473,7 +5004,12 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read"
+        ],
+        "executables": []
+      },
       "budget": "undeclared"
     },
     {
@@ -4497,7 +5033,12 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read"
+        ],
+        "executables": []
+      },
       "budget": "undeclared"
     },
     {
@@ -4569,7 +5110,15 @@
       "verification": "undeclared",
       "runs_on": "local",
       "entitlement": "open",
-      "permissions": "undeclared",
+      "permissions": {
+        "effects": [
+          "read",
+          "spawn"
+        ],
+        "executables": [
+          "git"
+        ]
+      },
       "budget": "undeclared"
     },
     {
@@ -4664,6 +5213,7 @@
         460,
         470,
         480,
+        490,
         510
       ]
     }

@@ -17,6 +17,8 @@ from testgroups import judged
 
 LOGS = Path(__file__).parent / "fixtures" / "failure_logs"
 FIELDS = ("file", "line", "column", "test")
+# Logs of runs that passed: each must read to no failure.
+PASSES = ("swift_test_pass", "bun_test_pass", "ruff_pass")
 
 
 def _log(name: str) -> str:
@@ -26,7 +28,7 @@ def _log(name: str) -> str:
 def _real_logs() -> list[tuple[str, object, object]]:
     want = json.loads((LOGS / "expected.json").read_text(encoding="utf-8"))
     rows: list[tuple[str, object, object]] = [
-        ("every fixture has an answer", {p.stem for p in LOGS.glob("*.txt")}, {*want, "swift_test_pass"})
+        ("every fixture has an answer", {p.stem for p in LOGS.glob("*.txt")}, {*want, *PASSES})
     ]
     for name, row in want.items():
         found = failurelog.diagnose(_log(name), row["exit"])
@@ -44,6 +46,7 @@ def _exit_code() -> list[tuple[str, object, object]]:
 
     return [
         ("a clean pass", status(_log("swift_test_pass"), 0), "ok"),
+        *((f"{name} reads clean", status(_log(name), 0), "ok") for name in PASSES),
         ("failures under exit 0", status(_log("unittest_fail"), 0), "unknown"),
         ("a passing banner under exit 1", status(_log("swift_test_pass"), 1), "unknown"),
         ("no exit code", program.run({"log": "x"}).status, "refused"),

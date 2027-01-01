@@ -66,6 +66,9 @@ tools/mcp-tools.json linguist-generated=true
 tools/operations.json linguist-generated=true
 Brewfile linguist-generated=true
 
+# AN OPENED TASK IS JSON, so a reviewer reads it highlighted. A `.ron` is a folder of files that each say what they are.
+*.head linguist-language=JSON linguist-detectable=false
+
 # SWIFT IS EXCLUDED FROM DETECTION, AND THE REASON IS NOT COSMETIC.
 # Making the examples detectable (above) expanded CodeQL default setup to every language it could
 # see, including Swift — and `Analyze (swift)` FAILS, because CodeQL must BUILD Swift and autobuild
@@ -125,6 +128,7 @@ examples/swift/** linguist-detectable=false
 /docs/CONSISTENCY.md merge=headron-blocks
 /docs/CONSUMING.md merge=headron-blocks
 /docs/HEADRON-LANGUAGE.md merge=headron-blocks
+/docs/TASK-LIFECYCLE.md merge=headron-blocks
 /docs/INDEX.md merge=headron-blocks
 /docs/INSTRUMENTS.md merge=headron-blocks
 /docs/LANGUAGE-SPEC.md merge=headron-blocks

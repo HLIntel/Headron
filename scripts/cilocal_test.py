@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -39,6 +40,7 @@ JOBS = (
     Job("first", "atlas", 30, (Step("see the tree", """cat dirty.txt >> "$SHARED/dirty" || true
 case "${PLANT:-}" in first) exit 3 ;; kill) kill -9 $PPID; sleep 5 ;; esac""", 20),)),
     Job("pair", "atlas", 30, (Step("meet the other shard", """echo "start $HEADRON_CI_SHARD"
+echo "${HEADRON_CI_WIDTH:-1}" > "$SHARED/width-$HEADRON_CI_SHARD"
 touch "mine-$HEADRON_CI_SHARD" "$SHARED/$HEADRON_CI_SHARD"
 MEET
 [ "$(ls mine-*)" = "mine-$HEADRON_CI_SHARD" ] || exit 8
@@ -251,6 +253,17 @@ def declaration_cases(module: ModuleType) -> None:
         and any("c has no steps" in p for p in found)
         and any("holds a $" in p for p in found),
     )
+    leaves = Step("e", "python scripts/enforce.py check --tracked --rest-elsewhere", 5)
+    rest = Step("r", "python scripts/orphans.py --run-rest", 5)
+    _case(
+        module,
+        "a job that leaves tests to the rest step holds that step, and one without it is refused",
+        "the rest step dropped or moved to another job, so 30 test modules ran nowhere",
+        any(
+            "no such step" in p for p in cipipeline.problems([Job("a", "p", 10, (leaves,)), Job("b", "p", 10, (rest,))])
+        )
+        and cipipeline.problems([Job("a", "p", 10, (leaves, rest))]) == [],
+    )
     # MEASURED at contract 3.63.0: each unit's seconds in one clean land (PR 563, width 3). The graph starts ready
     # units in declared order, so the slowest shard declared after a faster one waits for exercises to free a seat.
     seconds: dict[str, float] = {
@@ -360,7 +373,9 @@ def run_cases(module: ModuleType, base: Path) -> None:
         module,
         "a clean whole run starts ready shards together, each in its own tree, joined through one artifact store",
         "two shards chained, or planting defects into one tree, or a union that never sees a shard's ledger",
-        whole.returncode == 0 and (shared / "union").read_text(encoding="utf-8").split() == ["a", "b"],
+        whole.returncode == 0
+        and (shared / "union").read_text(encoding="utf-8").split() == ["a", "b"]
+        and all((shared / f"width-{key}").read_text(encoding="utf-8").strip() == "2" for key in ("a", "b")),
     )
     _case(
         module,
@@ -639,6 +654,22 @@ def alert_cases(module: ModuleType, base: Path) -> None:
         passed.returncode == 0
         and after.returncode == 0
         and "an earlier run of this commit failed 1 time(s)" in after.stdout,
+    )
+    last = cievents._runs(cievents.read(cievents.log_path(repo) or repo))[-1]
+    units = [(event["unit"], event["state"]) for event in cievents._named(last, "unit")]
+    board = _watch(repo, "--board")
+    drawn = cievents.board(last, float(str(last[-1]["at"])))
+    _case(
+        module,
+        "every unit of a run is logged as it begins and as it answers, the board draws each, and a pipe gets no escape",
+        "a live view that shows a unit as running after it answered, or writes cursor codes into a log",
+        bool(units)
+        and all([state for unit, state in units if unit == name] == ["running", "ok"] for name, _ in units)
+        and all(any(row.split()[:2] == ["ok", name] for row in drawn[1:]) for name, _ in units)
+        and board.returncode == 0
+        and re.sub(r"\d+s before", "", board.stdout)
+        == re.sub(r"\d+s before", "", after.stdout)  # two watches, two ages
+        and "\x1b" not in board.stdout,
     )
     partial = cievents.begin(fresh, whole=False, jobs="fast")  # beside the live whole run, and over before it fails
     cievents.end(fresh, partial, 0)
