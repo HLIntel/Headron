@@ -30,3 +30,5 @@ publish marker excuses a message	scan_line("change:" if where.endswith("content"
 publish content skipped	elif in_hunk and raw.startswith(b"+"):	elif False:
 agent mailbox refused	or email.lower() in AGENT_EMAILS	or False
 publish binary content hidden	"core.quotePath=false", "log", "-p", "--text",	"core.quotePath=false", "log", "-p",
+range scans only its newest commit	for sha in commits:	for sha in commits[:1]:
+range counts deleted bytes	"--irreversible-delete",	"--no-renames",

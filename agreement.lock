@@ -19,7 +19,7 @@
   "sections": {
     "absent_input_owners": "dc1bf9aeba73ccf0",
     "adaptive_recovery": "3091ec1dc9d0a93c",
-    "agent_failure_modes": "eb9ba51e0bd97567",
+    "agent_failure_modes": "5c3df9b3b569ea8a",
     "agent_policy": "80f092f4b51a0dcd",
     "agent_roles": "d16afe3596d247a9",
     "agent_success_patterns": "384f9431b3a63324",

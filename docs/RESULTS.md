@@ -13,7 +13,7 @@ this repo declares the answers, and only tasks both arms answered count.
 <!-- prettier-ignore -->
 | Experiment | Result |
 | :--- | :--- |
-| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **1109** declared planted cases |
+| Enforcement | **31/31** introduced breaks refused across 20 tested toolchains · **1111** declared planted cases |
 | Routing experiment | 89% fewer prompt tokens than whole-tree; 50% fewer than unassisted |
 | Task bench, 3 Claude models (contract 2.29.0) | Headron 137/138; blind 78/138 |
 | OpenAI screen, 9 model runs (contract 3.66.1, 21 tasks) | Headron 173/174; blind 83/174 |
@@ -98,10 +98,10 @@ Free-model screen (paired tasks only; tokens are the model's whole run):
 <!-- prettier-ignore -->
 | Field evidence | Owner-operated history |
 | :--- | :--- |
-| Recorded checks | **40,330** · 25,374 PASS, 1,527 REUSED, 2,066 FAIL, 11,363 NOT RUN |
-| Verification runs | **2,052** · 511 clean, 1,048 failed, 493 incomplete |
-| Coverage | 493 stopped with an unrun check. 271 of those runs ran no check. 0 reported clean despite a failed or unrun check |
-| Operations | **937** recorded landings · **1,273** refusals |
+| Recorded checks | **41,749** · 26,569 PASS, 1,528 REUSED, 2,096 FAIL, 11,556 NOT RUN |
+| Verification runs | **2,151** · 532 clean, 1,067 failed, 552 incomplete |
+| Coverage | 552 stopped with an unrun check. 274 of those runs ran no check. 0 reported clean despite a failed or unrun check |
+| Operations | **1,022** recorded landings · **1,285** refusals |
 
 These records include past failures and incomplete runs. They measure neither current reliability nor customer usage.
 

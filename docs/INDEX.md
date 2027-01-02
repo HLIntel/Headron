@@ -1,7 +1,7 @@
 # Headron Index
 
 <!-- BEGIN generated: glance (python scripts/atlas.py index --write) -->
-**40** languages · **60** extensions · **64** gates · **20** runtimes · **174** failure shapes · **58** success moves · **55** invariants · **96** instruments · **422** agreement edges · **1** dependency
+**40** languages · **60** extensions · **64** gates · **20** runtimes · **174** failure shapes · **58** success moves · **55** invariants · **96** instruments · **423** agreement edges · **1** dependency
 <!-- END generated: glance -->
 
 ## Use it
@@ -32,7 +32,6 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 | reported measurements | [recorded results](../README.md#recorded-results), [per model](RESULTS.md), [polyglot benchmark](BENCHMARK-POLYGLOT.md) |
 | the `.headron` task surface | [HEADRON-LANGUAGE.md](HEADRON-LANGUAGE.md) |
 | security policy and controls | [SECURITY.md](../SECURITY.md) · [github-controls.json](../config/github-controls.json) |
-| package architecture and boundaries | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |
 | version contract | [VERSIONING.md](VERSIONING.md) |
 
 ## Agents and integrations
@@ -74,7 +73,7 @@ Implementation: [task](../scripts/taskimage.py), [verification](../scripts/verif
 | entry and merge | [ENTRY-PLAN.md](ENTRY-PLAN.md) |
 | GitHub backend | [GITHUB-BACKEND.md](GITHUB-BACKEND.md) · [GITHUB-FINALIZATION.md](GITHUB-FINALIZATION.md) · [App implementation](../scripts/githubapp.py) · [offline tests](../scripts/githubapp_test.py); hosting is separate |
 | OpenSSF Scorecard | [SCORECARD-IMPROVEMENT.md](SCORECARD-IMPROVEMENT.md) |
-| product strategy | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |
+| what is open and what is hosted | [PRODUCT-STRATEGY.md](PRODUCT-STRATEGY.md) |
 | what a change costs, and the base-judged design that lowers it | [CHANGE-SHAPE.md](CHANGE-SHAPE.md) |
 | retired pages | [DECISIONS.md](DECISIONS.md) · [PACKAGE-CATALOG.md](PACKAGE-CATALOG.md) · [SECURITY-HYGIENE.md](SECURITY-HYGIENE.md) |
 

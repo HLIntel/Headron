@@ -3,7 +3,7 @@
 [HEADRON](HEADRON.md) · [Proofs](INSTRUMENTS.md).
 
 <!-- BEGIN generated: module-map (python scripts/atlas.py index --write) -->
-230 modules and 797 imports between them, read from the source; 138 test modules are left out of the rows. `atlascore` is left out of the imports column, because 150 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 107 rows are the modules at least 2 others use; the other 123, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md). The mark is the layer, low to high: ▁base ▂kernel ▃checks ▅cli ▇field.
+230 modules and 798 imports between them, read from the source; 138 test modules are left out of the rows. `atlascore` is left out of the imports column, because 150 modules use it. The import diagram is [MODULES-DIAGRAM.md](MODULES-DIAGRAM.md). These 107 rows are the modules at least 2 others use; the other 123, entry points and single-use helpers, are in [MODULES-LEAVES.md](MODULES-LEAVES.md). The mark is the layer, low to high: ▁base ▂kernel ▃checks ▅cli ▇field.
 
 | module | what it is | used by | imports | tested by |
 |---|---|---:|---|---|
@@ -63,7 +63,7 @@
 | ▃ [taskproof](../scripts/taskproof.py) | Whether a `.ron` answers the `.head` it… | 4 | agenteffects, agentpolicy, agentvocab, changerules, obligations, receipt, ronformat | [graphrun_test](../scripts/graphrun_test.py), [taskentry_test](../scripts/taskentry_test.py) |
 | ▃ [agreement](../scripts/agreement.py) | The agreement graph: which file implements… | 3 | atlasinv, commands, mcp_tools | [atlas_landing_test](../scripts/atlas_landing_test.py), [atlas_rules_test](../scripts/atlas_rules_test.py) +1 |
 | ▅ [atlas](../scripts/atlas.py) | Atlas router + repository contract | 3 | agentpolicy, boundedinput, branchstate, capability_catalog, commands, consumergates, decide_cli, dirscope, gateplace, headronlang, knowledge, knowledgecli, microprogram, onboard, presentation, verify, verifyinputs, workflow_runner | [agents_test](../scripts/agents_test.py), [atlas_test](../scripts/atlas_test.py) +8 |
-| ▃ [atlasgen](../scripts/atlasgen.py) | Every document section and file GENERATED… | 3 | abtest, atomicfile, chatskill, commands, contextcost, dirscope, entryglance, exrun, extension, hostgen, i18n, knowledgecli, mergegen, packmanifest, textguard | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +3 |
+| ▃ [atlasgen](../scripts/atlasgen.py) | Every document section and file GENERATED… | 3 | abtest, atomicfile, chatskill, commands, contextcost, dirscope, entryglance, exrun, extension, fieldstats, hostgen, i18n, knowledgecli, mergegen, packmanifest, textguard | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +3 |
 | ▃ [atlasinv](../scripts/atlasinv.py) | The hard invariants: one function per… | 3 | agentpolicy, atlasgen, cacheinv, callshape, cidrift, closureinv, contextcost, declcheck, extension, failureledger, intakeinv, knowledge, langbar, leaks, nativetools, orphans, packmanifest, plantcheck, roster, schemainv, scoreboard, syntaxfacts, toolchaininv, treeformat, yamlshape | [atlas_test](../scripts/atlas_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +2 |
 | ▃ [attest](../scripts/attest.py) | An in-toto Statement signed with an SSH key… | 3 | receipt, receiptsign | [receiptexport_test](../scripts/receiptexport_test.py), [taskproof_test](../scripts/taskproof_test.py) |
 | ▃ [cidrift](../scripts/cidrift.py) | Drift guard: every script CI runs is a… | 3 | cipipeline | [cilocal_test](../scripts/cilocal_test.py) |
@@ -72,6 +72,7 @@
 | ▁ [claims](../scripts/claims.py) | Claims: what Headron believes, the evidence… | 3 |  | [claims_test](../scripts/claims_test.py) |
 | ▁ [conditions](../scripts/conditions.py) | The conditions a `.headron` program ends on:… | 3 |  | [conditions_test](../scripts/conditions_test.py), [headronir_test](../scripts/headronir_test.py) |
 | ▂ [failurelog](../scripts/failurelog.py) | A failed run's log, read into what an agent… | 3 | effects, microresult | [failurelog_test](../scripts/failurelog_test.py) |
+| ▃ [fieldstats](../scripts/fieldstats.py) | Aggregate the local field ledger into public… | 3 | agentaudit | [agents_test](../scripts/agents_test.py) |
 | ▁ [gitobject](../scripts/gitobject.py) | Git's object identity, computed in this… | 3 |  | [gitobject_test](../scripts/gitobject_test.py) |
 | ▇ [headron_mcp](../scripts/headron_mcp.py) | Headron as an MCP server: the same commands… | 3 | agents, atlas, commands, extension, gaterunner, mcp_apps, mcp_bridge, mcp_resources, mcp_tools, mind_verifier, resilience, untrusted | [agents_test](../scripts/agents_test.py), [atlas_guards_test](../scripts/atlas_guards_test.py) +9 |
 | ▁ [mcp_tools](../scripts/mcp_tools.py) | The typed MCP tool tables: per-file… | 3 | extension | [mindparts_test](../scripts/mindparts_test.py), [observedrun_test](../scripts/observedrun_test.py) +1 |
@@ -93,7 +94,6 @@
 | ▃ [consumerimpact](../scripts/consumerimpact.py) | Conservative Python and… | 2 |  | [consumer_test](../scripts/consumer_test.py) |
 | ▃ [declcheck](../scripts/declcheck.py) | declarations_are_read: a block in atlas.yaml… | 2 | abtest, agentpolicy, commands, delegate, knowledge, workflowbench | [agent_test](../scripts/agent_test.py), [edge_cases_test](../scripts/edge_cases_test.py) +3 |
 | ▃ [domain_reconcile](../scripts/domain_reconcile.py) | Compare caller-supplied records by declared… | 2 | calculation |  |
-| ▃ [fieldstats](../scripts/fieldstats.py) | Aggregate the local field ledger into public… | 2 | agentaudit |  |
 | ▃ [finance](../scripts/finance.py) | On-demand, read-only financial equations… | 2 | calculation, finance_capital, finance_catalog, finance_knowledge |  |
 | ▅ [gatesteps](../scripts/gatesteps.py) | Named gates over named files, built into the… | 2 | chiplet, gateplace, repomap | [gatesteps_test](../scripts/gatesteps_test.py), [headronir_test](../scripts/headronir_test.py) |
 | ▃ [githubreceipt](../scripts/githubreceipt.py) | Receipt loading, validation, and PR comment… | 2 | receipt, receiptexport, receiptsign | [githubapp_test](../scripts/githubapp_test.py), [review_test](../scripts/review_test.py) |

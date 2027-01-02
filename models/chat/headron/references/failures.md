@@ -121,6 +121,13 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - tell: a number in a document disagrees with what the tool prints today, and no tool generated that number
 - do instead: the generated blocks, and a reviewer who asks where a number came from
 
+## a_suite_that_writes_the_owners_state
+
+- shape: a test harness that inherits the owner's state directory, so every planted refusal, verify and session lands in the record the README counts as use
+- looks like: busy real usage; it is the suite's own plants
+- tell: a ledger or registry under the owner's home holding a planted fixture's name, or one session re-firing the same refusal shape dozens of times
+- do instead: the planted suite pins HEADRON_HOME to its own temporary directory at start, and the one ledger writer refuses any test entry whose path resolves under the owner's home
+
 ## a_blanket_rule_over_unlike_things
 
 - shape: one directive applied to a suffix or a directory whose members are not the same kind
@@ -211,13 +218,6 @@ GENERATED from atlas.yaml/agent_failure_modes, most-sighted first.
 - looks like: a task every arm solves, or one every arm fails for a reason nobody can find
 - tell: the unchanged plant exits 0 under the task test: ratelimit's test never asked for the first call, and dedupe's list(set(...)) kept first-seen order on 8 of 41 hash seeds
 - do instead: agentbench runs each task's tests against its plant under 32 hash seeds and spends no agent unless every seed fails by assertion; a reference fix kept outside the task must pass
-
-## a_suite_that_writes_the_owners_state
-
-- shape: a test harness that inherits the owner's state directory, so every planted refusal, verify and session lands in the record the README counts as use
-- looks like: busy real usage; it is the suite's own plants
-- tell: a ledger or registry under the owner's home holding a planted fixture's name, or one session re-firing the same refusal shape dozens of times
-- do instead: the planted suite pins HEADRON_HOME to its own temporary directory at start, and a planted case refuses when the ledger path resolves under the owner's home
 
 ## a_turn_spent_rewording_instead_of_building
 

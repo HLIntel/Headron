@@ -566,6 +566,7 @@ def _lifecycle(agents: ModuleType, home: str, now: float) -> dict:
         out["gate_code"] = atlas.gate("planted.nosuchext", "formatter", as_json=True)
     row = agentaudit.read_events(stream)[-1]
     out["gate_row"] = row["event"] == "field_gate_refused" and row["body"]["gate"] == "formatter"
+    out["fixtures"] = _fixtures(agents, stream)
     out["joins"] = _joins(agents, stream)
     _clear(home)
     saved = headron_mcp.CLIENT["name"]
@@ -682,6 +683,24 @@ def _lanes(agents: ModuleType) -> None:
                 assert counts == {"lane": 4, "declared": 1}, counts
             finally:
                 os.chdir(before)
+
+
+def _fixtures(agents: ModuleType, stream: Path) -> tuple[bool, tuple]:
+    """Is a test's write to the owner's ledger refused, and does a planted run already sealed there stay uncounted?"""
+    import fieldstats
+
+    stream.unlink()
+    for body in ({"input_digest": min(fieldstats.FIXTURE_DIGESTS), "tally": {"PASS": 1}}, {"input_digest": "f" * 64}):
+        agents.field("field_verify", body | {"exit": 0})
+    s, before = agents.field_summary([stream]), stream.read_bytes()
+    with patch.object(agents, "_owner_state", return_value=stream.parents[1]), contextlib.suppress(RuntimeError):
+        agents.field("field_verify", {"exit": 0})
+    counts = (s["verify_runs"], s["excluded_fixture_runs"], s["verify_check_verdicts"]["PASS"], s["broken_chains"])
+    marks, left = [], {"high": {"verifications": 2}, "accepted_breaks": [], "left_out": {}}
+    for runs in (2, 3):  # a mark that counted the planted run falls by that one, and by no more
+        marks.append(agents._without_planted(left | {"high": {"verifications": runs}}, s)["high"]["verifications"])
+    again = agents._without_planted(agents._without_planted(left, s), s)["high"]["verifications"]
+    return stream.read_bytes() == before, (*counts, *marks, again)
 
 
 def _joins(agents: ModuleType, stream: Path) -> dict:
@@ -956,6 +975,11 @@ def _rows(agents: ModuleType, home: str) -> list[tuple[str, str, bool]]:
             lifecycle["joins"]["verify_gaps_held"] == 2
             and lifecycle["joins"]["verify_clean_with_gap"] == 1
             and lifecycle["joins"]["verify_ran_nothing"] == 1,
+        ),
+        (
+            "a test writing the owner's ledger is refused, and the planted runs already there are not counted",
+            "852 planted verifies published as use",
+            lifecycle["fixtures"] == (True, (1, 1, 0, 0, 1, 2, 1)),
         ),
         (
             "an MCP client that never named itself writes no session record",

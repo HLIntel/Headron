@@ -18,6 +18,7 @@ PR = "on: pull_request"
 
 def run(status: str = "completed", conclusion: str | None = "success") -> dict[str, Any]:
     return {
+        "id": 7,
         "name": "Product verification",
         "status": status,
         "conclusion": conclusion,
@@ -27,6 +28,10 @@ def run(status: str = "completed", conclusion: str | None = "success") -> dict[s
     }
 
 
+def job(conclusion: str | None = "failure", runner: int | None = 0, steps: int = 0) -> dict[str, Any]:
+    return {"conclusion": conclusion, "runner_id": runner, "steps": [{}] * steps}
+
+
 def ask(
     answers: list[list[dict[str, Any]]],
     classic: str = "0",
@@ -34,8 +39,15 @@ def ask(
     declared: dict[str, str] | None = None,
     code: int = 0,
     tip: str = "same",
+    jobs: list[dict[str, Any]] | None = None,
+    here: tuple[str, ...] = (),
+    unlisted: int = 0,
 ) -> tuple[str, float]:
-    """refusal() against planted run lists, one per ask, on a clock that only sleeping moves."""
+    """refusal() against planted run lists, one per ask, on a clock that only sleeping moves.
+
+    `jobs` is what the forge lists for a run, `unlisted` how many more it counts, `here` the workflows passed locally.
+    """
+    started = [job(runner=5, steps=3)]
     clock, asks = [0.0], iter(answers)
     files = {FAST: PR} if declared is None else declared
     last: list[list[dict[str, Any]]] = [[]]
@@ -45,6 +57,12 @@ def ask(
             return subprocess.CompletedProcess(args, code, rules, "")
         if "/branches/" in args[1]:
             return subprocess.CompletedProcess(args, code, classic, "")
+        if "/jobs?" in args[1]:
+            assert "/runs/7/" in args[1] and "filter=all" in args[1], "an earlier attempt would be hidden"
+            listed = started if jobs is None else jobs
+            return subprocess.CompletedProcess(
+                args, 0, json.dumps({"jobs": listed, "total_count": len(listed) + unlisted}), ""
+            )
         assert HEAD in args[1], "the runs asked for are not this commit's"
         last[0] = next(asks, last[0])
         return subprocess.CompletedProcess(args, 0, json.dumps({"workflow_runs": last[0]}), "")
@@ -61,7 +79,7 @@ def ask(
             return files[args[0].split(":", 1)[1]]
         return {"merge-base": "same", "rev-parse": tip}.get(verb, "")
 
-    return mergehold.refusal("main", HEAD, gh, git, sleep, lambda: clock[0]), clock[0]
+    return mergehold.refusal("main", HEAD, gh, git, here.__contains__, sleep, lambda: clock[0]), clock[0]
 
 
 def test_waits_for_every_run():
@@ -78,6 +96,37 @@ def test_red_run_refuses_without_waiting_for_the_rest():
 def test_no_run_is_not_a_pass():
     assert "no workflow ran" in ask([[]])[0]
     assert ask([[]], declared={})[0] == ""
+
+
+def test_a_job_that_never_started_is_settled_only_by_a_local_pass():
+    red, blocked = [[run(conclusion="failure")]], [job(), job("skipped", None)]
+    assert ask(red, jobs=blocked, here=(FAST,)) == ("", 0)
+    assert ask(red, jobs=[*blocked, job("success", 5, 3)], here=(FAST,)) == ("", 0)
+    for here in ((), (LATE,)):
+        assert mergehold.UNSTARTED in ask(red, jobs=blocked, here=here)[0], here
+    assert ask(red, jobs=blocked, here=(FAST,), tip="moved")[0] == mergehold.MOVED
+
+
+def test_a_job_that_started_and_failed_refuses_over_a_local_pass():
+    red = [[run(conclusion="failure")]]
+    ran = job(runner=5, steps=3)
+    for jobs in ([ran], [job(), ran], [job(runner=5)], [job(steps=1)], [job("skipped", None)], []):
+        why = ask(red, jobs=jobs, here=(FAST,))[0]
+        assert "answered failure" in why and mergehold.UNSTARTED not in why, jobs
+    assert "answered failure" in ask(red, jobs=[job()], here=(FAST,), unlisted=1)[0], "a partial list was believed"
+    pushed = [[dict(run(conclusion="failure"), event="push")]]
+    assert "answered failure" in ask(pushed, jobs=[job()], here=(FAST,))[0]
+
+
+def test_a_local_pass_answers_for_a_run_the_forge_never_gave():
+    assert ask([[]], here=(FAST,))[0] == ""
+    filtered = {FAST: PR, LATE: "on:\n  pull_request:\n    types: [opened]"}
+    assert ask([[]], declared=filtered, here=(FAST,))[0] == ""
+    assert ask([[]], declared={FAST: PR, LATE: PR}, here=(FAST,))[0] == mergehold.NO_RUN
+    waiting = [[run("queued", None)]]
+    why, waited = ask(waiting, jobs=[job(None)], here=(FAST,))
+    assert why == "" and waited >= mergehold.RUN_GRACE, "a queued run had no time to start"
+    assert "did not finish" in ask(waiting, jobs=[job(None, 5, 1)], here=(FAST,))[0], "a running job was not waited for"
 
 
 def test_late_run_passes():
@@ -169,6 +218,9 @@ if __name__ == "__main__":
     test_waits_for_every_run()
     test_red_run_refuses_without_waiting_for_the_rest()
     test_no_run_is_not_a_pass()
+    test_a_job_that_never_started_is_settled_only_by_a_local_pass()
+    test_a_job_that_started_and_failed_refuses_over_a_local_pass()
+    test_a_local_pass_answers_for_a_run_the_forge_never_gave()
     test_late_run_passes()
     test_late_run_fails()
     test_missing_run_outlasts_grace()

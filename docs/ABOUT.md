@@ -4,7 +4,7 @@
 
 **Headron Core**, by HLIntel LLC, tells an AI coding agent which commands prove a change to a file, and fails the build when a change skipped them. It spans many languages, Git and GitHub workflows, MCP, and agent controls. HLIntel stands for Head Layer Intelligence.
 
-The map of everything else is the **Find your way** table in [README.md](../README.md); it is kept in one place only.
+The map of everything else is the [documentation index](INDEX.md); it is kept in one place only.
 
 ## HLIntel LLC, and this repository
 

@@ -8,6 +8,7 @@ A mutant of the guard (scripts/privacy_guard_mutants.tsv) must make one of these
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -211,6 +212,46 @@ def git_diff_size_exits_2() -> None:
         except SystemExit as exc:
             if exc.code != 2:
                 FAILED.append(f"oversized diff exit: {exc.code}")
+    finally:
+        os.chdir(old_cwd)
+        privacy_guard.GIT_DIFF_MAX_BYTES = old_limit
+
+
+def range_bounds_each_commit() -> None:
+    """The bound is per commit: a branch over it in total is scanned whole, and one commit over it still refuses."""
+    sys.path.insert(0, str(GUARD.parent))
+    import privacy_guard
+
+    root, _ = repo_with({"base.txt": b"ok\n"})
+    git(root, "commit", "-qm", "base")
+    old_cwd, old_limit = Path.cwd(), privacy_guard.GIT_DIFF_MAX_BYTES
+    os.chdir(root)
+
+    def scanned(since: str) -> tuple[int, list[str]]:
+        findings: list[str] = []
+        try:
+            privacy_guard.mode_range(f"{since}..HEAD", [re.compile("zorblax")], findings)
+        except SystemExit as exc:
+            return int(exc.code or 0), findings
+        return 0, findings
+
+    def commit(name: str, body: bytes) -> None:
+        (root / name).write_bytes(body) if body else (root / name).unlink()
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "step")
+
+    privacy_guard.GIT_DIFF_MAX_BYTES = 4096
+    try:
+        commit("one.txt", b"zorblax\n" + b"x" * 3000 + b"\n")
+        commit("two.txt", b"y" * 3000 + b"\n")
+        code, findings = scanned("HEAD~2")
+        if code or not any(f.startswith("change:") and ": name:" in f for f in findings):
+            FAILED.append(f"two commits over the bound together: exit {code}, {findings}")
+        commit("big.txt", b"z" * 9000 + b"\n")
+        commit("big.txt", b"")
+        for since, want in (("HEAD~1", 0), ("HEAD~2", 2)):
+            if (code := scanned(since)[0]) != want:
+                FAILED.append(f"range {since}, a 9000-byte file added then deleted: exit {code}, want {want}")
     finally:
         os.chdir(old_cwd)
         privacy_guard.GIT_DIFF_MAX_BYTES = old_limit
@@ -474,6 +515,7 @@ def main() -> int:
     expect("oversized tree line", 2, "--tree", {"oversize": b"x" * ((1 << 20) + 1)}, "incomplete")
     git_timeout_exits_2()
     git_diff_size_exits_2()
+    range_bounds_each_commit()
     # --help answers and scans nothing: the leak below would refuse if the flag fell through to a mode
     expect("help answers", 0, "--help", {"a.txt": key}, "--staged")
     if FAILED:

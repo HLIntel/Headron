@@ -27,6 +27,7 @@ import textguard
 from atlascore import ROOT, atlas, label_for, read, rel, route_for, route_targets, routes, strict_yaml, text_of, tracked
 from entryglance import glance_facts, glance_lines
 from extension import load as load_part
+from fieldstats import record_rows
 from packmanifest import MANIFEST_SCHEMA, declared_entries, manifest_schema
 
 
@@ -207,6 +208,7 @@ def agents_md() -> str:
         "",
         "- CLAUDE.md routes here; Hermes reads `.agent/bootstrap.json`; no shell, `llms.txt`. Adapter: `models/<runtime>/README.md`; [MODEL.md](docs/MODEL.md).",
     ]
+    lines += [f"- Products: [{name}/AGENTS.md]({name}/AGENTS.md)." for name in atlas().get("subtrees") or {}]
     return "\n".join(lines) + "\n"
 
 
@@ -322,11 +324,9 @@ def measured_block() -> str:
 
 
 def headline_block() -> str:
-    """Use the same snapshot as the machine-readable export."""
-    f = public_figures()
-    states = f.get("field_verify_check_verdicts")
-    checks = f"**{sum(states.values()):,}** [recorded checks](docs/RESULTS.md#field-history), failures included · " if states else ""
-    return (f"{checks}**{f['gates']}** verification gates · **{f['languages']}** languages\n\n"
+    """The landing page's record, from the same figures as the machine-readable export."""
+    by_tool = sum((spec or {}).get("role") != "none" for spec in (atlas().get("gate_tools") or {}).values())
+    return ("<!-- prettier-ignore -->\n" + "\n".join(record_rows(public_figures(), by_tool)) + "\n\n"
             "[Quickstart](#quickstart) · [How it works](#how-it-works) · [Agents and MCP](#agent-entry-points) · "
             "[Results](#recorded-results) · [Documentation](docs/INDEX.md)")
 

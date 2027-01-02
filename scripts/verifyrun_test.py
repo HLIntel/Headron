@@ -931,5 +931,6 @@ run_verify_tests = run
 if __name__ == "__main__":
     import types
 
+    __import__("agents_test").pin_suite_home()  # run alone, its planted verifies reached the owner's ledger
     run_verify_tests(types.SimpleNamespace(CASES=[]))
     print("verifyrun tests: pass")

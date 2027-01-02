@@ -3165,11 +3165,11 @@ agent_failure_modes:
     prevented_by: atlas_test.mutated, which refuses when the planted text equals the original
   a_suite_that_writes_the_owners_state:
     tell: 'a ledger or registry under the owner''s home holding a planted fixture''s name, or one session re-firing the same refusal shape dozens of times'
-    enforced_by: [agents_test.run]
+    enforced_by: [agents_test.run, agents.refuse_suite_write]
     shape: a test harness that inherits the owner's state directory, so every planted refusal, verify and session lands in the record the README counts as use
     looks_like: busy real usage; it is the suite's own plants
-    sightings: 2
-    prevented_by: the planted suite pins HEADRON_HOME to its own temporary directory at start, and a planted case refuses when the ledger path resolves under the owner's home
+    sightings: 3
+    prevented_by: the planted suite pins HEADRON_HOME to its own temporary directory at start, and the one ledger writer refuses any test entry whose path resolves under the owner's home
   a_turn_spent_rewording_instead_of_building:
     tell: a size-limit breach fixed by trimming and re-running the check, once per sentence, until it passes
     enforced_by: [contextcost._largest_parts, atlasinv._inv_code_blobs_are_bounded]

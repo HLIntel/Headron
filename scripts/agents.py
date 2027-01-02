@@ -276,6 +276,25 @@ def lane_task(cwd: Path | None = None) -> str | None:
     return hashlib.sha256(salt + named).hexdigest() if salt else None
 
 
+def _owner_state() -> Path:
+    """The account's own state directory, read from the account record so a test's fake HOME cannot hide it."""
+    try:
+        import pwd  # noqa: PLC0415 — absent on Windows
+
+        return Path(pwd.getpwuid(os.getuid()).pw_dir) / ".headron"
+    except (ImportError, KeyError):
+        return Path.home() / ".headron"
+
+
+def refuse_suite_write(stream: Path) -> None:
+    """A test run alone never writes the owner's ledger: 852 planted verifies were counted as use before this.
+
+    Raises outside `field`'s fail-open handler, because a printed miss is how the leak stayed quiet."""
+    entry = Path(getattr(sys.modules.get("__main__"), "__file__", None) or "")
+    if entry.name.endswith("_test.py") and stream.resolve().is_relative_to(_owner_state().resolve()):
+        raise RuntimeError(f"{entry.name} would write the owner's field ledger: call agents_test.pin_suite_home()")
+
+
 def field(kind: str, body: dict) -> dict | None:
     """Seal one field event (a refusal, a verify, a lesson shown, a land, an end) onto the field ledger.
 
@@ -286,6 +305,7 @@ def field(kind: str, body: dict) -> dict | None:
     import agentaudit
     from runtime import resolve  # noqa: PLC0415
 
+    refuse_suite_write(field_stream())
     agent = resolve()
     task, source = body.get("task", os.environ.get("HEADRON_TASK_ID")), "declared"
     if not task:
@@ -549,6 +569,8 @@ HEADLINE = {
     "lessons": "lessons_served",
     "sessions": "sessions_ended",
 }
+# The planted runs each count leaves out. A mark set while they still counted falls by exactly that many.
+LEFT_OUT = {"verifications": "excluded_fixture_runs", "clean_verifications": "excluded_fixture_passes"}
 HEADLINE_DROPPED = 3  # exit code: a headline number fell below its mark; 1 stays "a chain is broken"
 
 
@@ -672,7 +694,7 @@ def headline_mark() -> Path:
 def _read_mark(path: Path) -> dict:
     """A missing mark is no mark yet. An unreadable one raises: resetting it would let any drop pass."""
     if not path.exists():
-        return {"high": {}, "accepted_breaks": []}
+        return {"high": {}, "accepted_breaks": [], "left_out": {}}
     mark = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(mark, dict):
         raise ValueError("headline mark must be an object")
@@ -681,7 +703,22 @@ def _read_mark(path: Path) -> dict:
         raise ValueError("invalid headline counts")
     if not isinstance(breaks, list) or any(not isinstance(b, dict) for b in breaks):
         raise ValueError("invalid accepted break records")
-    return {"high": high, "accepted_breaks": breaks}
+    out = mark.get("left_out", {})
+    if not isinstance(out, dict) or any(type(v) is not int or v < 0 for v in out.values()):
+        raise ValueError("invalid left-out counts")
+    return {"high": high, "accepted_breaks": breaks, "left_out": out}
+
+
+def _without_planted(mark: dict, summary: dict) -> dict:
+    """The mark with each planted run it once counted taken off, one time: what it took off is written beside it."""
+    high, out = dict(mark["high"]), dict(mark["left_out"])
+    for name, key in LEFT_OUT.items():
+        newly = summary[key] - out.get(name, 0)
+        if newly > 0:
+            out[name] = summary[key]
+            if name in high:
+                high[name] = max(0, high[name] - newly)
+    return mark | {"high": high, "left_out": out}
 
 
 def _write_mark(path: Path, mark: dict) -> None:
@@ -760,6 +797,7 @@ def _field_report(record: bool) -> int:
         "reporting_window": "all readable field streams (current and archived)",
         "measured_at": str(atlas().get("version")),
     }
+    mark = _without_planted(mark, summary)
     summary["headline"] = {name: summary[key] for name, key in HEADLINE.items()}
     dropped = {
         name: {"mark": int(mark["high"][name]), "now": now}

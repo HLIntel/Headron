@@ -1,115 +1,78 @@
-# Headronist Design
+# Headronist
 
-Open design benefits for AI agents and models. Headronist gives an agent the design judgement it lacks by default: versioned contracts it can read, tokens it can adopt, composition rules and anti-patterns it can check its own output against, and offline advisory tools it can run. It covers interfaces, presentations, visual assets, documentation and data experiences, without imposing a single visual style.
+**Check an interface for measurable mistakes before you call it finished.** Headronist is the design module of
+[Headron](https://github.com/HLIntel/Headron). It measures a page's contrast, tap targets, line height and small-screen width,
+and gives a coding agent design rules, tokens and starter pages to build from. It is open source, runs offline
+and needs no API key.
 
-**Not a package.** Nothing to install, import or deploy. Point an agent at this repository (or [llms.txt](llms.txt)), or copy the files you need; the tools use the Python 3.9+ standard library only.
+## Check a page
 
-**What an agent gains**
+Install the command with the [Headron quickstart](https://github.com/HLIntel/Headron#quickstart), then pass the colors, HTML and CSS:
 
-- **Judgement, not just components:** [composition rules](contracts/composition.v1.json), [anti-patterns](contracts/anti-patterns.v1.json) and [quality checks](contracts/quality.v1.json) to grade its own design before showing it.
-- **Shared vocabulary:** [design tokens](foundations/tokens.css), palettes and a [route registry](contracts/registry.v1.json) any model can follow the same way.
-- **Self-checks it can run:** `python -m headronist.composition <file>`, `python -m headronist.quality_gate`, or the MCP server `python -m headronist.mcp_stdio`.
-- **Stays current without lock-in:** contracts are versioned (`*.v1.json`) and public identifiers are never silently renamed, so pulling updates never breaks an agent that read an earlier version.
+```console
+$ headron design quality_check --args '{"foreground":"#9aa0a6","background":"#ffffff","html":"<button>Pay</button>","css":"button{width:900px}"}'
+"ok": false
+"errors": [
+  "input.html: fixed width 900px exceeds smallest required viewport 320px",
+  "input.html: missing responsive viewport meta tag",
+  "contrast 2.641:1 is below WCAG AA 4.5:1 for normal text; it also fails the large-text floor"
+]
+```
 
-**Design principles:** hierarchy before decoration; brand-aware, platform-appropriate, accessible, responsive, and visually deliberate. Reuse small components and contracts rather than copying entire frameworks.
+The output above is shortened. Read `ok`, not the exit code: the command exits `0` whenever the check itself ran.
+On first use outside a checkout, the command downloads the matching Headron release and verifies it.
 
-## Start here
+| Command | What it tells you |
+| :--- | :--- |
+| `headron design quality_check` | measured problems in the colors, HTML and CSS you pass |
+| `headron design composition_check` | advice on repeated cards, labels and effects; never a pass |
+| `headron design inspect --args '{"route":"landing"}'` | the files and rules for one kind of page |
+| `headron design` | every design tool and the arguments it takes |
+| `headron design --verify` | whether Headronist itself is intact, not whether your page is good |
 
-- Build from the [website starter](examples/website.html) or [dashboard starter](examples/dashboard.html); follow the [quick-create guide](docs/QUICK-CREATE.md).
-- Pick a theme, font and background with the [visual system](docs/VISUAL-SYSTEM.md) and [asset inventory](assets/manifest.v1.json).
+## What these checks cannot prove
 
-- [Documentation guide](docs/README.md) · [Agent instructions](AGENTS.md) · [LLM context](llms.txt) ([Full](llms-full.txt))
-- [Universal design workflows](docs/UNIVERSAL-WORKFLOWS.md) · [Agent task intake](docs/INTAKE.md)
-- [Capability catalog](contracts/catalog.v1.json) · [Canonical route registry](contracts/registry.v1.json)
-- [Design quality workflow](docs/QUALITY-FLOW.md) · [Rendered visual QA](docs/VISUAL-INSPECTION.md)
+- They read source text. They do not open a browser, so layout, focus order and motion need a [rendered review](docs/VISUAL-INSPECTION.md) and a person.
+- `headron design --verify` reports its own browser check as `NOT RUN`. A check that never ran is never shown as a pass.
+- A clean result means none of the listed mistakes was found. It does not mean the page is accessible or good.
+- Image prompts and chart advice are text. Headronist does not call an image model or draw the chart.
+- Some older demos and output formats are not included. The [route registry](contracts/registry.v1.json) gives the status of each.
 
-## For LLMs, Chat Assistants, and Agents: A Design Tool, Not a Runtime
+## Then check the code
 
-**Do NOT rely on Headronist as a runtime dependency. Point to it as a design tool.**
+A page can measure well and still break the build. Headron checks the code change and writes a receipt:
 
-- **Never vendor or import Headronist as an application runtime:** It is not an npm UI framework, not an active Python web server, and not a runtime template engine to deploy inside user codebases.
-- **Point to Headronist as your design workbench:** Whenever designing pages, authoring CSS, structuring dashboards, selecting palettes, or creating image prompts:
-  - Query design contracts (`contracts/composition.v1.json`, `contracts/anti-patterns.v1.json`).
-  - Adopt design tokens (`foundations/tokens.css`) and color palettes.
-  - Follow composition rules: hierarchy before decoration, editorial flow over card walls, authentic product visuals, and strict responsive flow without horizontal overflow.
-  - Run offline advisory tools (`python -m headronist.composition <file>`, `python -m headronist.assets`, `python -m headronist.visuals`) to lint and guide design decisions.
-  - Connect via MCP (`python -m headronist.mcp_stdio`) for automated tool dispatch.
-  - See [llms.txt](llms.txt) and [llms-full.txt](llms-full.txt) for machine-first intake.
+```bash
+headron verify --receipt ../verify.json
+```
 
-## Visual and data workflows
+## Build with it
 
-- [Context-aware asset sourcing](docs/ASSET-SOURCING.md)
-- [Visual generation, asset lifecycle and chart intelligence](docs/VISUAL-GENERATION-AND-GRAPHS.md)
-- [Design intelligence and reference analysis](docs/DESIGN-INTELLIGENCE.md)
-- [Composition and platform adaptation](docs/COMPOSITION.md) · [Cross-platform design](docs/PLATFORM-ADAPTATION.md)
+- **Start from a page:** [website](examples/website.html) · [dashboard](examples/dashboard.html) · [quick-create guide](docs/QUICK-CREATE.md)
+- **Choose a look:** [visual system](docs/VISUAL-SYSTEM.md) · [tokens](foundations/tokens.css) · [assets](assets/manifest.v1.json) · [asset sourcing](docs/ASSET-SOURCING.md)
+- **Follow the rules:** [composition](contracts/composition.v1.json) · [anti-patterns](contracts/anti-patterns.v1.json) · [quality](contracts/quality.v1.json) · [quality workflow](docs/QUALITY-FLOW.md)
+- **Plan the work:** [task intake](docs/INTAKE.md) · [workflows](docs/UNIVERSAL-WORKFLOWS.md) · [images and charts](docs/VISUAL-GENERATION-AND-GRAPHS.md) · [other platforms](docs/PLATFORM-ADAPTATION.md)
 
-## Agent and developer workflows
+Copy the tokens and patterns you need into your project. Headronist is a design tool, not a runtime dependency or a UI framework.
 
-- [Agent and MCP integration](docs/CLOUD-MCP.md) · [Discovery and local API](docs/SERVER.md)
-- [Operational design engines](docs/DESIGN-ENGINES.md) · [Reuse and compatibility](docs/REUSE.md)
-- [Integration guide](docs/INTEGRATION.md) · [Compatibility contract](docs/COMPATIBILITY.md)
+## Connect an agent
 
-## Common commands
+Point it at [llms.txt](llms.txt) ([full version](llms-full.txt)), or use the [MCP and hosting guide](docs/CLOUD-MCP.md).
+Agents working in this folder start with [AGENTS.md](AGENTS.md).
 
-```sh
+## Work on Headronist
+
+This folder is part of Headron. Its Python tools use only the standard library unless a guide says otherwise. From `integrations/headronist`:
+
+```bash
 python -m headronist.discover --query website
-python -m headronist.discover --group documentation
-python -m headronist.registry routes
-python -m headronist.registry inspect landing
-python -m headronist.registry check
-python -m headronist.hygiene
-python -m headronist.intake < task.json
-python -m headronist.mcp_stdio
-python -m headronist.quality_gate
-python -m headronist.assets recommend --intent 'AI infrastructure trust network'
-python -m headronist.visuals prompt --kind background --intent 'AI trust network hero'
-python -m headronist.visuals graph --data-shape time-series --purpose trend
-```
-
-## Project structure
-
-- `contracts/`: versioned schemas, capability metadata, route definitions and quality rules
-- `foundations/`: palettes and design tokens
-- `engines/`: layout, responsive composition, imagery and visual finish
-- `components/`: reusable interface patterns
-- `headronist/`: deterministic compiler, intake, registry, reference extraction, visual capture/review, repair handoff, local design memory, asset recommendations and visual prompt/graph guidance
-- `assets/`: local reusable visual assets
-- `adapters/`: integration entry points for agents and tools
-- `docs/`: task-oriented guides and design research
-- `tests/`: regression checks
-
-Commands run from the repository root with Python 3.9+ and use the standard library unless an optional integration says otherwise. Discovery and intake return JSON pointers, not rendered output. For tests, install the test-only dependency with `python -m pip install jsonschema==4.25.1`, then run `python -m unittest discover -s tests`.
-
-## Next step: verify the code with Headron
-
-Headronist checks the design surface. [Headron](https://github.com/HLIntel/Headron) checks the code change behind it, with gates and a receipt. Both are open source and neither imports the other.
-
-```bash
-python -m headronist.verify --receipt design.json   # design surface: tokens, contrast, composition, hygiene
-headron init --dry-run                               # preview hooks before applying
-headron verify --receipt verify.json                 # code change: gates and receipt
-```
-
-`headronist.verify` prints this next step to stderr, and the MCP server sends it once in its `initialize` instructions, so agents learn it without extra tokens per call.
-
-## Inside Headron
-
-This copy is a module of Headron. Commands and paths in these documents start from `integrations/headronist`. It keeps its own checks; run them there:
-
-```bash
+python -m pip install jsonschema==4.25.1   # needed by the tests only
 python -m unittest discover -s tests && python -m headronist.registry check && python -m headronist.quality_gate
 ```
 
+`contracts/` holds versioned rules, `headronist/` the tools, `components/` and `engines/` reusable patterns, and `tests/` the checks.
+Headron runs these tools through `headron design`; Headronist does not import Headron.
+
+[Documentation](docs/README.md) · [Capabilities](contracts/catalog.v1.json) · [Integration](docs/INTEGRATION.md) · [Compatibility](docs/COMPATIBILITY.md) · [Design engines](docs/DESIGN-ENGINES.md) · [Design rules](docs/DESIGN-INTELLIGENCE.md) · [Composition guide](docs/COMPOSITION.md) · [Local API](docs/SERVER.md) · [Reuse](docs/REUSE.md)
+
 Not linked elsewhere: [agent entry](CLAUDE.md), [design tokens as prose](DESIGN.md), [agent router](adapters/agent/ROUTER.md), [sign-in navigation](components/navigation/AUTH_GUIDE.md), [asset provenance](docs/ASSET-PROVENANCE.md) and [starter stack](docs/STARTER-STACK.md).
-
-## Scope and boundaries
-
-Headronist is independent of Headron. It supplies design intelligence and reusable presentation contracts; Headron may consume them optionally for design tasks. No vendor-specific design language is mandatory. Favor native capabilities and offline assets where practical.
-
-This repository is a **partial import** of earlier v10–v13 work. Archived demos and some output renderers are not fully present. Inspect registry status before claiming an output format is supported. Machine routing and static lint are not substitutes for rendered visual testing. Playwright and vision-model review are optional integrations; they require explicit installation/configuration and are not silently invoked.
-
-## Related projects
-
-Headronist stands alone and depends on none of these; they use it optionally:
-
-- **[Headron](https://github.com/HLIntel/Headron):** verification for AI coding agents; may read Headronist contracts for design tasks.
