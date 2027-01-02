@@ -241,11 +241,16 @@ def mode_staged(names: list[re.Pattern[str]] | None, findings: list[str]) -> Non
 
 
 def mode_range(span: str, names: list[re.Pattern[str]] | None, findings: list[str]) -> None:
-    fields = "%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e"
+    """Scan each commit on its own, so GIT_DIFF_MAX_BYTES bounds one commit's diff and not a whole branch's.
+
+    As one block, images a merge shows again and bytes a commit deletes filled the bound, and the scan refused a clean
+    branch. Only added lines are scanned, so `--irreversible-delete` leaves out nothing this reads."""
+    fields, commits = "%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e", list[str]()
     for record in git_diff("log", f"--format={fields}", "--no-color", span).split("\x1e"):
         if not record.strip():
             continue
         sha, an, ae, cn, ce, body = (record.lstrip("\n").split("\x00") + [""] * 6)[:6]
+        commits.append(sha)
         check_identity(f"{sha[:7]} author", ae, findings)
         check_identity(f"{sha[:7]} committer", ce, findings)
         for field in (an, cn, *body.splitlines()):
@@ -255,9 +260,10 @@ def mode_range(span: str, names: list[re.Pattern[str]] | None, findings: list[st
     ).split("\0"):
         if path:
             scan_line("history path", path.lstrip("\n"), names, findings)
-    diff = git_diff("log", "-p", "--text", "-U0", "--no-color", "--format=", "--diff-merges=first-parent", span)
-    for n, text in added_lines(diff):
-        scan_line(f"change:{n}", text, names, findings)
+    shape = ("--text", "-U0", "--no-color", "--format=", "--irreversible-delete", "--diff-merges=first-parent")
+    for sha in commits:
+        for n, text in added_lines(git_diff("log", "-1", "-p", *shape, sha)):
+            scan_line(f"change:{sha[:7]}:{n}", text, names, findings)
 
 
 def mode_tree(names: list[re.Pattern[str]] | None, findings: list[str]) -> None:

@@ -19,7 +19,7 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, NoReturn
 from unittest import mock
 
 import effects
@@ -39,7 +39,7 @@ class _OverrunSpawn:
         marker = str(context["marker"])
         subprocess.Popen(["sh", "-c", f"sleep 120 & echo $! > {marker}.direct"])
         threading.Thread(target=lambda: subprocess.Popen(["sh", "-c", f"sleep 120 & echo $! > {marker}.side"])).start()
-        threading.Event().wait(30)  # overrun long past the timeout
+        threading.Event().wait(120)  # overrun long past the longest limit _overrun gives
         return microprogram.MicroResult(self.name, self.version, "ok")
 
 
@@ -51,7 +51,7 @@ class _OverrunWrite:
 
     def run(self, context: Mapping[str, Any]) -> microprogram.MicroResult:
         target = Path(str(context["target"]))
-        for _ in range(600):
+        for _ in range(2400):
             with target.open("a", encoding="utf-8") as fh:
                 fh.write("x" * 1024)
             threading.Event().wait(0.05)
@@ -100,7 +100,7 @@ class _WatchdogOverrun:
         marker = str(context["marker"])
         Path(marker + ".worker").write_text(str(os.getpid()), encoding="utf-8")
         subprocess.Popen(["sh", "-c", f"sleep 120 & echo $! > {marker}.child"])
-        threading.Event().wait(30)  # overrun long past the timeout
+        threading.Event().wait(120)  # overrun long past the longest limit
         return microprogram.MicroResult(self.name, self.version, "ok")
 
 
@@ -130,7 +130,7 @@ class _ReceiptThroughBoundary:
         return microprogram.MicroResult(self.name, self.version, "ok", {"through": "the boundary"})
 
 
-def _fail(what: str) -> None:
+def _fail(what: str) -> NoReturn:
     raise SystemExit(f"FAIL micro boundary: {what}")
 
 
@@ -175,6 +175,39 @@ def fallback_cases(module: ModuleType, home: str) -> None:
     print("  ok    micro the thread fallback kills its declared spawns at the timeout answer")
 
 
+def _orphaned(helper: Path, marker: str, limit: float) -> bool:
+    """Kill one parent mid-run and hold its worker to `limit`; False when the parent answered before the worker acted."""
+    parent = subprocess.Popen(
+        [sys.executable, str(helper), marker, str(limit)],
+        stdout=subprocess.DEVNULL,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent)},
+    )
+    marks = [Path(f"{marker}.worker"), Path(f"{marker}.child")]
+
+    def acted() -> bool:
+        return all(mark.exists() and mark.read_text(encoding="utf-8").strip() for mark in marks)
+
+    try:
+        resilience.wait_until(lambda: acted() or parent.poll() is not None, timeout=limit + 30.0, interval=0.1)
+        if parent.poll() is not None or not acted():
+            if parent.poll() not in (None, 0):
+                _fail(f"the orphan-parent run crashed with exit {parent.returncode}")
+            return False
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(parent.pid, 9)  # the gate-timeout / CI-cancel stand-in: only the parent dies
+        parent.wait()
+        pids = [int(mark.read_text(encoding="utf-8")) for mark in marks]
+        if not resilience.wait_until(lambda: not any(map(_alive, pids)), timeout=limit + 5.0, interval=0.1):
+            for pid in filter(_alive, pids):
+                os.kill(pid, 9)  # never leak a planted worker or its child into the suite
+            _fail(f"the worker outlived its dead parent: worker and child {pids}")
+        return True
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+        parent.wait()
+
+
 def watchdog_cases(module: ModuleType, home: str) -> None:
     """PARENT DEATH: the worker is a session of its own, so a caller that dies mid-run (a gate timeout
     kills only the gate's group; CI cancel and Ctrl-C kill the caller) cannot kill it and nothing waits
@@ -189,44 +222,17 @@ def watchdog_cases(module: ModuleType, home: str) -> None:
         "import microboundary_test\n"
         "import microprogram\n"
         "\n"
-        'microprogram.REGISTRY["boundary.watchdog"] = microboundary_test._WatchdogOverrun()\n'
+        "program = microboundary_test._WatchdogOverrun()\n"
+        "program.timeout_s = float(sys.argv[2])\n"
+        'microprogram.REGISTRY["boundary.watchdog"] = program\n'
         'answer = microprogram.run("boundary.watchdog", {"marker": sys.argv[1]})\n'
         "print(answer.status)\n",
         encoding="utf-8",
     )
-    parent = subprocess.Popen(
-        [sys.executable, str(helper), watchdog_marker],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent)},
-    )
-    try:
-        if not resilience.wait_until(
-            lambda: Path(watchdog_marker + ".worker").exists() and Path(watchdog_marker + ".child").exists(),
-            timeout=15.0,
-            interval=0.1,
-        ):
-            parent.kill()
-            tail = parent.communicate(timeout=10)[1].decode("utf-8", "replace")[-400:]
-            _fail(f"the orphan-parent run never started its boundary worker: {tail}")
-        worker_pid = int(Path(watchdog_marker + ".worker").read_text(encoding="utf-8").strip())
-        child_pid = int(Path(watchdog_marker + ".child").read_text(encoding="utf-8").strip())
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(parent.pid, 9)  # the gate-timeout / CI-cancel stand-in: only the parent dies
-        parent.wait()
-        if not resilience.wait_until(
-            lambda: not _alive(worker_pid) and not _alive(child_pid),
-            timeout=_WatchdogOverrun.timeout_s + 5.0,
-            interval=0.1,
-        ):
-            for pid in (worker_pid, child_pid):
-                if _alive(pid):
-                    os.kill(pid, 9)  # never leak a planted worker or its child into the suite
-            _fail(f"the worker outlived its dead parent: worker {worker_pid}, child {child_pid}")
-    finally:
-        if parent.poll() is None:
-            parent.kill()
-        parent.wait()
+    limits = (_WatchdogOverrun.timeout_s, 10.0, 32.0)
+    # A starved worker that never acted under a short limit proves nothing: only that case gets a longer one.
+    if not any(_orphaned(helper, f"{watchdog_marker}-{limit:g}", limit) for limit in limits):
+        _fail(f"the orphan-parent run never started its boundary worker inside {limits[-1]:g}s")
     module.CASES.append(
         (
             "a boundary worker whose caller is SIGKILLed mid-run ends itself and its spawned child "
@@ -264,6 +270,28 @@ def runtimepath_cases(module: ModuleType, home: str) -> None:
     print("  ok    micro the worker inherits the caller's runtime import path")
 
 
+def _overrun(program: Any, key: str, target: Path, suffixes: tuple[str, ...]) -> list[Path]:
+    """Every file the program left, across tries; each try must answer unknown at its own limit.
+
+    The limit counts the worker's start (MEASURED: 0.3s idle, over 2s with 40 busy processes on 8 cores). A worker
+    killed before it acted proves nothing about the kill, so only that case gets a longer limit, and never a pass."""
+    left: list[Path] = []
+    for limit in (2.0, 8.0, 32.0):
+        program.timeout_s = limit
+        base = f"{target}-{limit:g}"
+        started = time.perf_counter()
+        with mock.patch.dict(microprogram.REGISTRY, {program.name: program}):
+            answer = microprogram.run(program.name, {key: base})
+        waited = time.perf_counter() - started
+        if answer.status != "unknown" or answer.evidence_refs != (f"timeout after {limit:g}s",) or waited > limit + 3:
+            _fail(f"the overrun answered {answer.to_dict()} after {waited:.2f}s")
+        made = [path for suffix in suffixes if (path := Path(base + suffix)).exists()]
+        left += made
+        if len(made) == len(suffixes) and all(path.stat().st_size for path in made):
+            return left
+    _fail(f"{program.name} never acted inside its longest limit: {[path.name for path in left]}")
+
+
 def run_cases(module: ModuleType) -> None:
     """An effectful overrun ends with its whole group, the stdlib is never patched in place, a worker
     that dies mid-run answers error, an uncrossable answer is error, the declaration is enforced inside
@@ -274,35 +302,22 @@ def run_cases(module: ModuleType) -> None:
         _fail("importing microprogram patched subprocess.Popen in place")
 
     with tempfile.TemporaryDirectory() as home:
-        marker = str(Path(home) / "grand")
-        started = time.perf_counter()
-        with mock.patch.dict(microprogram.REGISTRY, {"boundary.spawn": _OverrunSpawn()}):
-            overrun = microprogram.run("boundary.spawn", {"marker": marker})
-        waited = time.perf_counter() - started
-        grandchildren = []
-        for suffix in (".direct", ".side"):
-            handle = Path(marker + suffix)
-            if not resilience.wait_until(handle.exists, timeout=3.0, interval=0.05):
-                _fail(f"the worker never spawned {suffix}: {overrun.to_dict()}")
-            grandchildren.append(int(handle.read_text(encoding="utf-8").strip()))
+        spawns = _overrun(_OverrunSpawn(), "marker", Path(home) / "grand", (".direct", ".side"))
+        grandchildren = [int(text) for path in spawns if (text := path.read_text(encoding="utf-8").strip())]
         if not resilience.wait_until(lambda: all(not _alive(pid) for pid in grandchildren), timeout=3.0, interval=0.1):
             for pid in grandchildren:
                 if _alive(pid):
                     os.kill(pid, 9)  # never leak a planted grandchild into the suite
             _fail(f"the overrun left grandchildren alive: {grandchildren}")
-        if overrun.status != "unknown" or overrun.evidence_refs != ("timeout after 2s",) or waited > 5.0:
-            _fail(f"the overrun answered {overrun.to_dict()} after {waited:.2f}s")
 
-        log = Path(home) / "writer.log"
-        with mock.patch.dict(microprogram.REGISTRY, {"boundary.write": _OverrunWrite()}):
-            writer = microprogram.run("boundary.write", {"target": str(log)})
-        size_at_answer = log.stat().st_size if log.exists() else 0
+        log = _overrun(_OverrunWrite(), "target", Path(home) / "writer.log", ("",))[-1]
+        size_at_answer = log.stat().st_size
         deadline = time.monotonic() + 1.5
 
         def writer_stays_dead() -> bool:
             return time.monotonic() > deadline and log.stat().st_size == size_at_answer
 
-        if writer.status != "unknown" or not resilience.wait_until(writer_stays_dead, timeout=2.5, interval=0.25):
+        if not resilience.wait_until(writer_stays_dead, timeout=2.5, interval=0.25):
             _fail(f"a killed worker kept writing: {size_at_answer} -> {log.stat().st_size}")
 
         with mock.patch.dict(microprogram.REGISTRY, {"boundary.die": _WorkerDies()}):

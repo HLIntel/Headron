@@ -5,10 +5,10 @@
   <img src="docs/media/headron-banner.svg"
        alt="Headron Core: one verification layer ending in a receipt."
        width="512">
-  <h1>Headron</h1>
-  <p><strong>Verification for agentic software.</strong><br>
-  Plan the checks before your coding agent starts. When it says "done",<br>
-  see what passed, what failed and what never ran.</p>
+  <h1>Headron Core</h1>
+  <p><strong>Open-source proof for AI-written code.</strong><br>
+  Your agent says "done". Headron runs the checks the change owes and<br>
+  writes a receipt: what passed, what failed and what never ran.</p>
   <p>
     <a href="https://pypi.org/project/headron/"><img src="https://img.shields.io/badge/dynamic/json?url=https://pypi.org/pypi/headron/json&query=info.version&prefix=v&label=PyPI" alt="PyPI"></a>
     <a href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.HLIntel/headron"><img src="https://img.shields.io/badge/MCP_Registry-listed-blue" alt="Official MCP Registry"></a>
@@ -16,24 +16,7 @@
   </p>
 </div>
 
-<!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
-
-**40,330** [recorded checks](docs/RESULTS.md#field-history), failures included · **64** verification gates · **40** languages
-
-[Quickstart](#quickstart) · [How it works](#how-it-works) · [Agents and MCP](#agent-entry-points) · [Results](#recorded-results) · [Documentation](docs/INDEX.md)
-
-<!-- END generated: headline -->
-
-**Before the change**, Headron turns a request into named checks, with no model call (output shortened):
-
-```console
-$ headron intake "fix the rounding bug in src/calc.py"
-file      src/calc.py -> python
-gates     compiler_or_typechecker, formatter, unit_tests
-next      headron steps src/calc.py --change source_change
-```
-
-**After the change**, Core runs those checks. Here an agent changed `a + b` to `a - b` and reported success:
+Here an agent changed `a + b` to `a - b` and reported success. Headron ran the checks:
 
 ```console
 $ headron verify --receipt ../verify.json
@@ -44,13 +27,26 @@ PASS    compiler_or_typechecker:src/calc.py
 FAIL    unit_tests:src/calc.py  FAILED tests/test_calc.py::test_add - assert -1 == 5
 ```
 
-It runs your repository's own tools. No account; the exit code is the answer:
+CI reads the exit code: `0` every required check passed, `1` one failed, `2` one could not run.
+A check that never ran is never counted as a pass.
 
-| Exit code | Meaning |
-| :--- | :--- |
-| `0` | every required check ran and passed |
-| `1` | a check failed |
-| `2` | a check could not run, such as a missing formatter |
+- **Use any coding agent.** Claude Code, Codex, Cursor and [others](docs/HOST-ADAPTERS.md) meet the same checks.
+- **Run it yourself.** No account, API key or model call.
+- **Check the result.** `headron receipt verify` refuses an edited receipt, offline.
+
+<!-- BEGIN generated: headline (python scripts/atlas.py index --write) -->
+
+<!-- prettier-ignore -->
+| On record | Count | What it means |
+| :--- | ---: | :--- |
+| [Checks](docs/RESULTS.md#field-history) | **41,749** | 26,569 passed, 1,528 reused an earlier pass on the same inputs, 2,096 failed, 11,556 never ran. From our own use, failures included |
+| [Planted breaks refused](docs/RESULTS.md) | **31/31** | broken code added on purpose, in the 20 toolchains tested |
+| [Kinds of check](atlas.yaml) | **64** | 39 answered by a tool or test, 25 by a person or an outside service. A change owes only the ones that apply |
+| [Languages and formats](languages/ATLAS.md) | **40** | each with its own checks and tools |
+
+[Quickstart](#quickstart) · [How it works](#how-it-works) · [Agents and MCP](#agent-entry-points) · [Results](#recorded-results) · [Documentation](docs/INDEX.md)
+
+<!-- END generated: headline -->
 
 ## Quickstart
 
@@ -64,18 +60,23 @@ uv tool install headron && headron doctor
 
 <!-- END generated: install -->
 
+Start with a clean working tree.
+
 ```bash
 # In your repository
 headron init --dry-run
 headron init
+# Review the generated files before committing
 git add -A && git commit -m "Add Headron"
 # Change a file, then check the change
 headron verify --receipt ../verify.json
 headron receipt verify ../verify.json
 ```
 
-`headron init --no-wiring` leaves agent settings alone. Keep the receipt outside the repository, where it
-is not a change. Next: [enforce it in CI](docs/CONSUMING.md).
+`NOT RUN` names what is missing: often no configured formatter, or no remote to compare with (add `--base HEAD`).
+
+`headron init --no-wiring` leaves agent settings alone. Keep the receipt outside the repository.
+Next: [enforce it in CI](docs/CONSUMING.md).
 
 ## How it works
 
@@ -88,23 +89,20 @@ is not a change. Next: [enforce it in CI](docs/CONSUMING.md).
 
 <!-- END generated: proof-flow -->
 
-1. **Plan.** `headron intake "<request>"` names the file, the kind of change and the checks it owes.
+1. **Plan.** `headron intake "<request>"` names the file, the kind of change and the checks it owes. If it cannot tell, it asks.
 2. **Run.** `headron verify` runs those checks and flags [ones that were weakened](scripts/weakening.py).
 3. **Learn.** `headron failures "<error>"` finds a similar recorded mistake and its guard.
-4. **Prove.** The receipt can be [checked again later](docs/VERIFY.md), offline, by someone else.
+4. **Review.** A teammate can [check the receipt](docs/VERIFY.md) offline. An intact receipt alone
+   cannot tell you who ran the checks or whether they cover the bug.
 
 ### Whole tasks
 
-For larger work, a `.headron` file states the goal, scope, budget and required checks. `headron plan` writes one and
-`headron compile` says what is wrong. A `.ron` bundle carries the proof, for others to check. [The language](docs/HEADRON-LANGUAGE.md)
-
-`headron head` opens the task at one commit as a `.head`, and `headron ron` closes it into the `.ron` that answers it.
-[Walkthrough](docs/TASK-LIFECYCLE.md)
+A [`.headron` file](docs/HEADRON-LANGUAGE.md) declares the work. `headron head` binds it to a commit.
+`headron ron` bundles the results. [Walkthrough](docs/TASK-LIFECYCLE.md)
 
 ## Agent entry points
 
-[Set up](llms-install.md#clients) Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf, Cline, Zed, Junie or
-Claude Desktop, or see [other hosts](docs/HOST-ADAPTERS.md). For a chat with no shell, use [CHAT.md](docs/CHAT.md).
+[Connect your coding agent](llms-install.md#clients) · [Other hosts](docs/HOST-ADAPTERS.md) · [Chat without a shell](CHAT.md)
 
 ### MCP server
 
@@ -117,12 +115,13 @@ Any client: `{"mcpServers": {"headron": {"command": "uvx", "args": ["--from", "h
 | | Local (stdio) | Hosted: `https://headron.tech/mcp` |
 | :--- | :--- | :--- |
 | For | your repository, with read-only tools | supplied inputs, no install |
-| Access | free, MIT | Design, docs public; Mind paid, 1 free plan preview a day |
+| Access | free, MIT | [Hosted access and plans](https://headron.tech) |
 
 ## Design and notes
 
 - [Headronist](integrations/headronist/README.md): design rules, tokens and page checks for UI work.
-  `headron design` runs them, from a clone until the next release.
+  After [installation](#quickstart), run `headron design` to list tools or
+  `headron design --verify` for static checks. No clone required.
 - [Obsidian plugin](integrations/obsidian/README.md): checks tasks, receipts and `.ron` proofs in your vault.
 
 ## Recorded results
@@ -149,7 +148,10 @@ Headron's own tests, per model results and run history: [recorded results](docs/
 
 <!-- END generated: measured-benefits -->
 
-## What is in this repository
+## Build on Core
+
+[Embed Core](docs/CONSUMING.md) in your own agent, editor or CI service under [MIT](LICENSE). It is the
+open foundation of [Headron](https://headron.tech), whose hosted products are [separate](docs/PRODUCT-STRATEGY.md).
 
 | Part | Where |
 | :--- | :--- |
@@ -159,13 +161,6 @@ Headron's own tests, per model results and run history: [recorded results](docs/
 | Receipt checker that needs no Python | [`cmd/headron-verify/`](cmd/headron-verify/main.go) |
 
 To contribute: [CONTRIBUTING.md](CONTRIBUTING.md); agents: [`AGENTS.md`](AGENTS.md).
-
-## Plans
-
-- **Core**: this repository, free and MIT ([boundary](docs/PRODUCT-STRATEGY.md)). Plans, checks and receipts, locally.
-- **Headron Mind** is paid and hosted, and goes beyond verification. [Compare plans](https://headron.tech/pricing).
-  - **Trust**: Mind API and MCP, pull request plans, and Headron Studio with ready-made agents and chat on your keys.
-  - **Pro**: also custom agents in Studio, agent handoffs, shared workflows, and apps such as Linear and Notion.
 
 ## Help
 

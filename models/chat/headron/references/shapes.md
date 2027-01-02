@@ -19,6 +19,7 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_reader_that_drops_what_it_cannot_read` (headron): `except <Error>: pass` or a `.get(key, 0)` in a reader whose check-time twin refuses the same input
 - `a_generator_that_reads_the_disk_not_the_tree` (any): the generated table links to files under an ignored build directory that exist only on the machine that ran the example
 - `a_count_typed_into_prose` (any): a number in a document disagrees with what the tool prints today, and no tool generated that number
+- `a_suite_that_writes_the_owners_state` (any): a ledger or registry under the owner's home holding a planted fixture's name, or one session re-firing the same refusal shape dozens of times
 - `a_blanket_rule_over_unlike_things` (any): after the fix, files that were fine before start failing, because the rule matched a suffix or folder whose members are not alike
 - `a_generated_block_carrying_a_relative_link` (any): the same generated block links correctly in one document and to a missing page in another
 - `a_roster_that_resolved_to_nothing` (any): the check reports success while its list of targets was empty: zero files matched and it proceeded
@@ -32,7 +33,6 @@ GENERATED from atlas.yaml/agent_failure_modes. `headron` = about Headron's own c
 - `a_wait_that_matches_itself` (any): the job's output file already holds its final line while the wait loop keeps sleeping
 - `a_check_satisfied_by_a_rendering` (any): the navigation line names an old version, and the check passes because a generated table in the same file carries the new one
 - `a_plant_that_does_not_fail` (any): the unchanged plant exits 0 under the task test: ratelimit's test never asked for the first call, and dedupe's list(set(...)) kept first-seen order on 8 of 41 hash seeds
-- `a_suite_that_writes_the_owners_state` (any): a ledger or registry under the owner's home holding a planted fixture's name, or one session re-firing the same refusal shape dozens of times
 - `a_turn_spent_rewording_instead_of_building` (any): a size-limit breach fixed by trimming and re-running the check, once per sentence, until it passes
 - `a_read_only_audit_that_ran_a_mutating_suite` (any): an agent told to read only ran the planted suite in a worktree another session was editing
 - `a_second_declaration_of_one_value` (any): the same constant is written in two files, and after one edit they hold different values

@@ -22,7 +22,7 @@
     ],
     "deps": 1,
     "deps_closure": 7,
-    "edges": 422,
+    "edges": 423,
     "enf_langs": 20,
     "enf_planted": 31,
     "enf_refused": 31,
@@ -34,55 +34,55 @@
     "failures_host_only": 46,
     "failures_recurred": 59,
     "failures_recurring_host_only": 4,
-    "failures_sightings": 281,
+    "failures_sightings": 282,
     "field_headline": {
-      "clean_verifications": 511,
-      "landings": 937,
-      "lessons": 1034,
-      "refusals": 1273,
-      "sessions": 1108,
-      "verifications": 2052
+      "clean_verifications": 532,
+      "landings": 1022,
+      "lessons": 1035,
+      "refusals": 1285,
+      "sessions": 1152,
+      "verifications": 2151
     },
-    "field_lands": 937,
-    "field_lands_armed": 634,
-    "field_lessons": 1539,
-    "field_lessons_served": 1034,
-    "field_refires": 723,
+    "field_lands": 1022,
+    "field_lands_armed": 689,
+    "field_lessons": 1541,
+    "field_lessons_served": 1035,
+    "field_refires": 731,
     "field_refusal_shapes": 39,
-    "field_refusals": 1273,
-    "field_sessions": 1108,
+    "field_refusals": 1285,
+    "field_sessions": 1152,
     "field_verify_check_verdicts": {
-      "FAIL": 2066,
-      "NOT RUN": 11363,
-      "PASS": 25374,
-      "REUSED": 1527
+      "FAIL": 2096,
+      "NOT RUN": 11556,
+      "PASS": 26569,
+      "REUSED": 1528
     },
     "field_verify_exit_codes": {
-      "0": 511,
-      "1": 1048,
-      "2": 493
+      "0": 532,
+      "1": 1067,
+      "2": 552
     },
-    "field_verify_fail": 1541,
+    "field_verify_fail": 1619,
     "field_verify_measurements": {
       "duplicate_checks_avoided": {
-        "runs": 535,
-        "total": 296
+        "runs": 634,
+        "total": 301
       },
       "ran_seconds": {
-        "runs": 413,
-        "total": 217368.0
+        "runs": 512,
+        "total": 264554.2
       },
       "spared_seconds": {
-        "runs": 535,
-        "total": 4769.9
+        "runs": 634,
+        "total": 4776.0
       },
       "wall_seconds": {
-        "runs": 1175,
-        "total": 526887.58
+        "runs": 1274,
+        "total": 557990.34
       }
     },
-    "field_verify_pass": 511,
-    "field_verify_runs": 2052,
+    "field_verify_pass": 532,
+    "field_verify_runs": 2151,
     "gate_classes": 7,
     "gates": 64,
     "harness_py": 368,
@@ -92,13 +92,13 @@
     "invariants": 55,
     "languages": 40,
     "lazy_docs": 207,
-    "lazy_kib": 985,
+    "lazy_kib": 981,
     "pair_checks": 9,
     "pairs": 360,
     "pairs_absent": 250,
     "pairs_runnable": 110,
     "pairs_silent": 0,
-    "planted": 1109,
+    "planted": 1111,
     "pre_tokens": 1560,
     "runtimes": 20,
     "successes": 58,

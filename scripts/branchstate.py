@@ -462,6 +462,20 @@ def _record_pass(key: str) -> None:
         atomicfile.write_text(path, "\n".join(keys) + "\n")
 
 
+def local_run(head: str, base: str, workflow: str, record: bool = False) -> bool:
+    """Whether this machine passed all that `workflow` runs, on the tree of `head` from the tip of `base`.
+
+    `record` writes that pass down first: only the command that just ran those checks may say so.
+    """
+    tree, tip = _git("rev-parse", f"{head}^{{tree}}"), _git("rev-parse", f"origin/{base}")
+    if not tree or not tip:
+        return False
+    key = _pass_key(tree, [(["<local-run>", workflow, tip], ".")], _tree())
+    if record:
+        _record_pass(key)
+    return _passed(key)
+
+
 def _normalize_gate(g: tuple[str, ...] | list[str]) -> tuple[str, ...]:
     argv = tuple(g)
     if len(argv) >= 4 and argv[:2] == ("uvx", "--from") and argv[2].startswith("ruff==") and argv[3] == "ruff":
@@ -625,7 +639,9 @@ def _land_once(branch: str) -> int:
             return refuse("gate", "landing commit or working tree changed after verification")
         if step[:3] == ["gh", "pr", "merge"] and is_atlas and not post_local_ci(branch, _tree(), _git, head):
             return refuse("post_ci")
-        if step[1:3] == ["pr", "merge"] and (why := mergehold.refusal(base, head, _gh, _git)):
+        if step[1:3] == ["pr", "merge"] and (
+            why := mergehold.refusal(base, head, _gh, _git, lambda workflow: local_run(head, base, workflow))
+        ):
             return 1 if why == mergehold.MOVED else refuse("gate", why)
         done = subprocess.run(
             step, cwd=_tree(), capture_output=True, text=True, check=False, env=landing_env, timeout=600

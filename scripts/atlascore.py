@@ -337,7 +337,9 @@ def known_labels() -> set[str]:
 @lru_cache(maxsize=1)
 def _git_index() -> Path | None:
     try:
-        out = subprocess.check_output(["git", "rev-parse", "--git-path", "index"], cwd=ROOT, timeout=600)
+        out = subprocess.check_output(  # an installed copy has no repository, and None is that answer: git's
+            ["git", "rev-parse", "--git-path", "index"], cwd=ROOT, timeout=600, stderr=subprocess.DEVNULL
+        )  # "fatal: not a git repository" read as Headron failing
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
     found = Path(out.decode().strip())

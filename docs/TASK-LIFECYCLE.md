@@ -9,7 +9,8 @@ proof that answers it. Nobody writes either by hand.
 ```bash
 headron plan <file> --change source_change --headron --objective "<done when>" > ../<program>.headron   # write one, outside the tree
 headron head ../<program>.headron                       # open it: writes a .head and prints the next commands
-headron ron <task>.head --run --receipt verify.json     # close it: runs the owed gates and packs a .ron
+headron verify --base <start> --change source_change --receipt ../verify.json   # work committed: `head` printed this line, commit included
+headron ron <task>.head --run --receipt ../verify.json  # close it: runs the owed gates and packs a .ron
 headron ron <task>.head --run --usage spent.json        # the same, holding what the model host spent to the budget
 headron ron <bundle>.ron                                # verify it: does the proof answer the .head inside
 headron ron <bundle>.ron --reproduce                    # the same, and run its checks again here

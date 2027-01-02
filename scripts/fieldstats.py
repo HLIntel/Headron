@@ -116,6 +116,57 @@ def _not_run_reasons(verifies: list[dict]) -> dict[str, int]:
     return dict(totals.most_common())
 
 
+# What `verifyrun_test.py`, run alone, wrote into real ledgers in December 2026: its planted runs, by the
+# first 16 characters of their input digest.
+# The rows stay in the chain and the chain is still checked whole; only the counts leave them out.
+FIXTURE_DIGESTS = frozenset(
+    {
+        "006965397fe27464",
+        "23531b1c5341ad94",
+        "6fe54327634057b3",
+        "916aad0531eec491",
+        "96168fc45f79c7f4",
+        "9623ec0dc98e059b",
+        "ded06203efb8088a",
+    }
+)
+
+
+def _without_fixtures(chunk: list[dict]) -> list[dict]:
+    """The events a person or agent caused: every row but a planted verify named in FIXTURE_DIGESTS."""
+    return [
+        e
+        for e in chunk
+        if e.get("event") != "field_verify" or str(e["body"].get("input_digest"))[:16] not in FIXTURE_DIGESTS
+    ]
+
+
+def record_rows(figures: dict, by_tool: int) -> list[str]:
+    """The landing page's table: each figure with its meaning and its source.
+
+    Every outcome is its own number. A bare total was read as that many passes, and a bare gate count as that
+    many tools, when some gates name a review only a person can do."""
+    states = figures.get("field_verify_check_verdicts") or {}
+    rows = ["| On record | Count | What it means |", "| :--- | ---: | :--- |"]
+    if states:
+        rows.append(
+            f"| [Checks](docs/RESULTS.md#field-history) | **{sum(states.values()):,}** | {states['PASS']:,} passed, "
+            f"{states['REUSED']:,} reused an earlier pass on the same inputs, {states['FAIL']:,} failed, "
+            f"{states['NOT RUN']:,} never ran. From our own use, failures included |"
+        )
+    if figures.get("enf_planted"):
+        rows.append(
+            f"| [Planted breaks refused](docs/RESULTS.md) | **{figures['enf_refused']}/{figures['enf_planted']}** | "
+            f"broken code added on purpose, in the {figures['enf_langs']} toolchains tested |"
+        )
+    return [
+        *rows,
+        f"| [Kinds of check](atlas.yaml) | **{figures['gates']}** | {by_tool} answered by a tool or test, "
+        f"{figures['gates'] - by_tool} by a person or an outside service. A change owes only the ones that apply |",
+        f"| [Languages and formats](languages/ATLAS.md) | **{figures['languages']}** | each with its own checks and tools |",
+    ]
+
+
 def field_summary(streams: list[Path]) -> dict:
     """The field ledger as aggregates only: counts and rates, never a path, a command or a session id.
 
@@ -123,10 +174,13 @@ def field_summary(streams: list[Path]) -> dict:
     reason did not land); a session whose verify failed and later passed RECOVERED. An event with no session
     id is counted but joins nothing, and the uncounted share is printed, never folded in.
     """
-    events, broken, intact, intact_events, compromised_events = [], [], [], [], []
+    events, broken, intact, intact_events, compromised_events, planted = [], [], [], [], [], []
     for path in streams:
         chunk, fingerprint = agentaudit.read_stream(path)
         problems = agentaudit.verify_events(chunk)
+        sealed, chunk = chunk, _without_fixtures(chunk)
+        kept = {id(e) for e in chunk}
+        planted += [e["body"] for e in sealed if id(e) not in kept]
         if problems:
             broken.append({"stream": path.name, "first_problem": problems[0], "sha256": fingerprint})
             compromised_events.extend(chunk)
@@ -211,6 +265,8 @@ def field_summary(streams: list[Path]) -> dict:
     not_run_gates = _gate_runs(verifies, "not_run", names)
     return {
         "events": len(events),
+        "excluded_fixture_runs": len(planted),
+        "excluded_fixture_passes": sum(b.get("exit") == 0 for b in planted),
         "broken_chains": len(broken),
         "broken_chain_details": broken,
         "refusals": len(by["field_refused"]),

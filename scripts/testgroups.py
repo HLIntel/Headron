@@ -270,10 +270,10 @@ def finish_suite(module: ModuleType, expected: int, guards_ran: int | None = Non
 SHARDS = ("all", "core", "guards", "guards-0", "guards-1")
 CORE_CASES = 198
 GUARD_PARTS = {
-    "guards-0": 97,
+    "guards-0": 98,
     "guards-1": 98,
     "agentbench_test": 8,
-    "agents_test": 29,
+    "agents_test": 30,
     "artifact_edges_test": 2,
     "atomicfile_test": 0,
     "bounds_test": 6,

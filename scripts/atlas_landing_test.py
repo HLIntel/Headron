@@ -40,6 +40,7 @@ def run(module: ModuleType):
     merge_method_cases()
     fast_gate_cases()
     full_replay_cases()
+    local_run_cases()
     landing_commit_race_cases()
     landing_reason_cases(CASES)
     shard_split_cases()
@@ -127,7 +128,7 @@ def fast_gate_cases() -> None:
         code = 1 if argv[-1] == "fast" or argv[:2] == ["git", "show-ref"] else 0
         return subprocess.CompletedProcess(argv, code, f"{noise}\n" * 40 + "pyright: 4 errors", "")
 
-    names = ("subprocess", "_git", "_tree", "_is_atlas", "clean_checkout_errors", "_pull_request")
+    names = ("subprocess", "_git", "_tree", "_is_atlas", "clean_checkout_errors", "mergehold", "_pull_request")
     real = {n: getattr(branchstate, n) for n in names}
     with tempfile.TemporaryDirectory() as tree:
         (Path(tree) / ".github").mkdir()
@@ -165,6 +166,41 @@ def fast_gate_cases() -> None:
         )
     )
     print("  ok    a red pre-push fast gate refuses the landing as the commit (65) before any push")
+
+
+def local_run_cases() -> None:
+    """A recorded local pass answers for its own tree, base tip and workflow, and for nothing else."""
+    import branchstate
+
+    def git(*args: str) -> None:
+        who = ("-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false")
+        subprocess.run(["git", "-C", repo, *who, *args], check=True, capture_output=True, timeout=60)
+
+    flow, other = ".github/workflows/a.yml", ".github/workflows/b.yml"
+    with tempfile.TemporaryDirectory() as repo, patch.object(branchstate, "_tree", lambda: Path(repo)):
+        git("init", "-q", "-b", "lane")
+        for name in ("one", "two"):
+            (Path(repo) / name).write_text(name, encoding="utf-8")
+            git("add", name)
+            git("commit", "-q", "--no-verify", "-m", name)
+        git("update-ref", "refs/remotes/origin/main", "HEAD~1")
+        got = {"unrecorded": branchstate.local_run("HEAD", "main", flow)}
+        got["recorded"] = branchstate.local_run("HEAD", "main", flow, record=True)
+        got["read back"] = branchstate.local_run("HEAD", "main", flow)
+        got["other workflow"] = branchstate.local_run("HEAD", "main", other)
+        got["other tree"] = branchstate.local_run("HEAD~1", "main", flow)
+        got["no base"] = branchstate.local_run("HEAD", "gone", flow, record=True)
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        got["moved base"] = branchstate.local_run("HEAD", "main", flow)
+    if {name for name, passed in got.items() if passed} != {"recorded", "read back"}:
+        raise SystemExit(f"FAIL a local pass answered for something it did not check: {got}")
+    CASES.append(
+        (
+            "a recorded local pass answers only for its own tree, base tip and workflow",
+            "a pass of another tree, base or workflow settling a run the forge never started",
+        )
+    )
+    print("  ok    a recorded local pass answers only for its own tree, base tip and workflow")
 
 
 def full_replay_cases() -> None:

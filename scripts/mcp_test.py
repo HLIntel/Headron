@@ -980,6 +980,7 @@ def stdio_case() -> None:
 
 
 def main() -> int:
+    __import__("agents_test").pin_suite_home()  # run alone, its server's sessions reached the owner's ledger
     return stdio_suite()
 
 

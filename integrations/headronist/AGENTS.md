@@ -1,6 +1,6 @@
 # Headronist agent contract
 
-Pair: [Headron](https://github.com/HLIntel/Headron) is the verification contract and gates; Headronist is the design registry. Neither imports the other at runtime. After design checks pass, hand the code change to Core: with `headron` installed, run `headron verify --receipt verify.json`.
+Pair: [Headron](https://github.com/HLIntel/Headron) is the verification contract and gates; Headronist is the design registry. Headron runs these tools through `headron design`; Headronist does not import Headron. After design checks pass, hand the code change to Core: with `headron` installed, run `headron verify --receipt verify.json`.
 
 Source of truth: executable code and tests > `contracts/registry.v1.json` > schemas > this file > historical discussion. Do not infer functionality from planned routes.
 
